@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { startMock, KEY } from './mock-gateway.mjs';
-import { normalizeUrl, isLoopback, childEnv, settingsConflicts, redact } from '../scripts/freellm.mjs';
+import { normalizeUrl, isLoopback, childEnv, settingsConflicts, redact, findClaude } from '../scripts/freellm.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../scripts/freellm.mjs', import.meta.url));
 const hasClaude = spawnSync('claude', ['--version']).status === 0;
@@ -166,6 +166,25 @@ test('conflicting settings block launch, by name only', async t => {
   assert.ok(gw.seen.every(s => s.path !== '/v1/messages'));
   settings(dir, { env: { ANTHROPIC_AUTH_TOKEN: KEY } });
   assert.deepEqual(settingsConflicts([{ file: path.join(dir, 'claude', 'settings.json') }], KEY, gw.url), []);
+});
+
+test('Windows: finds claude.exe, npm installs and default folders', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'freellm-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const put = (f, text = '') => { const p = path.join(dir, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); return p; };
+  const find = env => findClaude(env, dir, 'win32');
+  assert.throws(() => find({ Path: '' }), /non trovato/);
+  const pkg = 'npm/node_modules/@anthropic-ai/claude-code/';
+  put('npm/claude.cmd');
+  put(pkg + 'package.json', '{"bin":{"claude":"bin/claude.exe"}}');
+  const exe = put(pkg + 'bin/claude.exe');
+  assert.deepEqual(find({ Path: `C:/x;${dir}/npm` }), [exe]);
+  assert.deepEqual(find({ APPDATA: dir }), [exe]);
+  put(pkg + 'package.json', '{"bin":{"claude":"cli.js"}}');
+  const js = put(pkg + 'cli.js');
+  assert.deepEqual(find({ PATH: `${dir}/npm` }), [process.execPath, js]);
+  const native = put('.local/bin/claude.exe');
+  assert.deepEqual(find({}), [native]);
 });
 
 test('redaction strips keys and terminal escapes', () => {

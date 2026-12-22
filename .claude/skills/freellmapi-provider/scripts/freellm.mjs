@@ -309,6 +309,30 @@ export function settingsConflicts(files, key, url) {
   }
   return [...found];
 }
+// Windows: spawn() without a shell runs only .exe files, and a shell would mangle
+// the JSON argument. So find claude.exe, or the program behind npm's claude.cmd.
+export function findClaude(env = process.env, home = os.homedir(), platform = process.platform) {
+  if (platform !== 'win32') return ['claude'];
+  const isFile = f => fs.statSync(f, { throwIfNoEntry: false })?.isFile();
+  const pathVar = Object.entries(env).find(([k]) => k.toLowerCase() === 'path')?.[1] ?? '';
+  const dirs = pathVar.split(';').map(d => d.trim().replace(/^"|"$/g, '')).filter(Boolean);
+  // Default install folders, for terminals whose PATH was never updated.
+  dirs.push(path.join(home, '.local', 'bin'));
+  if (env.LOCALAPPDATA) dirs.push(path.join(env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links'));
+  if (env.APPDATA) dirs.push(path.join(env.APPDATA, 'npm'));
+  for (const dir of dirs) {
+    const exe = path.join(dir, 'claude.exe');
+    if (isFile(exe)) return [exe];
+    if (!isFile(path.join(dir, 'claude.cmd'))) continue;
+    const pkg = path.join(dir, 'node_modules', '@anthropic-ai', 'claude-code');
+    try {
+      const { bin } = JSON.parse(fs.readFileSync(path.join(pkg, 'package.json'), 'utf8'));
+      const target = path.join(pkg, typeof bin === 'string' ? bin : bin.claude);
+      if (isFile(target)) return /\.[cm]?js$/.test(target) ? [process.execPath, target] : [target];
+    } catch { /* not an npm install: keep looking */ }
+  }
+  return fail('Claude Code non trovato. Installalo con: irm https://claude.ai/install.ps1 | iex');
+}
 async function launch(opts, args) {
   if (args.some(a => /^--(settings|model|fallback-model)(=|$)/.test(a))) {
     fail('--settings, --model e --fallback-model sono gestiti da launch: usa --model/--fallback prima di "--".');
@@ -341,8 +365,9 @@ async function launch(opts, args) {
     out(JSON.stringify({ command: 'claude', args: argv, env: { ...env, ANTHROPIC_AUTH_TOKEN: '[chiave nascosta]' } }, null, 2));
     return 0;
   }
+  const [program, ...prefix] = findClaude();
   return new Promise((resolve, reject) => {
-    const child = spawn('claude', argv, { stdio: 'inherit', env: childEnv(process.env, env, ctx.key) });
+    const child = spawn(program, [...prefix, ...argv], { stdio: 'inherit', env: childEnv(process.env, env, ctx.key) });
     const ignore = () => {};
     process.on('SIGINT', ignore); // the terminal already signals the child
     child.on('error', e => reject(new CliError(e.code === 'ENOENT' ? 'Comando claude non trovato nel PATH.' : e.message)));
