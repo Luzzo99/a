@@ -42,7 +42,8 @@ export function redact(text) {
   let s = String(text);
   if (activeKey) s = s.split(activeKey).join('[chiave nascosta]');
   return s
-    .replace(/\b(freellmapi-|sk-|gsk_|AIza|hf_|nvapi-|csk-)[A-Za-z0-9_-]{8,}/g, '$1[nascosta]')
+    .replace(/\b(freellmapi-)[0-9a-f]{16,}/gi, '$1[nascosta]')
+    .replace(/\b(sk-|gsk_|AIza|hf_|nvapi-|csk-)[A-Za-z0-9_-]{8,}/g, '$1[nascosta]')
     // Gateway text is untrusted: drop terminal control characters.
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '');
 }
@@ -381,7 +382,7 @@ const commands = {
       if (!/^\S{8,}$/.test(key)) fail('Chiave vuota o non valida.');
       if (key.startsWith('sk-ant-')) fail('Questa è una chiave Anthropic: serve quella unificata di FreeLLMAPI.');
       writePrivate(KEY_FILE, key + '\n');
-      out(`Chiave salvata in ${KEY_FILE} (solo il tuo utente può leggerla).`);
+      out(`Chiave salvata in ${KEY_FILE}${process.platform === 'win32' ? ' (protetta dai permessi della tua cartella utente)' : ' (solo il tuo utente può leggerla)'}.`);
     } else if (action === 'clear') {
       fs.rmSync(KEY_FILE, { force: true });
       out('Chiave locale rimossa.');

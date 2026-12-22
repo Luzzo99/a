@@ -113,7 +113,7 @@ test('test reports who answered, and errors are explained', async t => {
   assert.equal((await run(['test'])).code, 1);
   gw.state.fail = () => ({ status: 429, headers: { 'retry-after': '42' }, error: { code: 'quota_exceeded', message: `spent ${KEY}` } });
   assert.match((await run(['test'])).text, /Budget mensile[\s\S]*42 s/);
-  assert.match((await run(['models'], { env: { FREELLMAPI_API_KEY: 'freellmapi-wrongwrongwrong' } })).text, /401/);
+  assert.match((await run(['models'], { env: { FREELLMAPI_API_KEY: 'freellmapi-ffffffffffffffffffffffff' } })).text, /401/);
   gw.state.notReady = 'no_upstreams_configured';
   assert.match((await run(['test'])).text, /Nessun provider configurato/);
 });
@@ -169,6 +169,8 @@ test('conflicting settings block launch, by name only', async t => {
 });
 
 test('redaction strips keys and terminal escapes', () => {
+  assert.equal(redact('/x/freellmapi-provider/key'), '/x/freellmapi-provider/key');
+  assert.equal(redact(KEY), 'freellmapi-[nascosta]');
   assert.equal(redact('gsk_abcdefghijkl \u001b[31mx'), 'gsk_[nascosta] [31mx');
 });
 
