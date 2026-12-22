@@ -22,7 +22,9 @@ const TIGHT_WINDOW = 60_000;
 const FREE = new Set(('google groq cerebras zro electronhub experiential bai anyapi powertokens puter cheapllm '
   + 'llmkiwi tokenreply radeon nvidia mistral openrouter cohere cloudflare zhipu ollama kilo pollinations llm7 '
   + 'huggingface ovh agnes siliconflow routeway bazaarlink aion requesty navy nara sealion orcarouter unorouter '
-  + 'xkiro modelscope volcengine longcat xfyun aihorde inferbase simplellm').split(' '));
+  + 'xkiro modelscope volcengine longcat xfyun aihorde inferbase simplellm '
+  // Work without an account: web search (parallel, keenable) and decision-only services.
+  + 'parallel keenable halx aisense classifierdev tanod').split(' '));
 const PAID = {
   opencode: 'solo modelli a pagamento (il roster gratuito è riservato al client OpenCode)',
   reka: 'richiede credito prepagato per i nuovi account',
