@@ -9,7 +9,7 @@ export function voiceRoutes(router: Router, { voice }: Container): void {
     limit: { limit: 20, windowSeconds: 600 },
   });
   router.on(API.connectVoiceSession, async ({ user, params, body, signal }) => ({
-    answer: await voice.connect(user.id, params.id, body, signal),
+    answer: await voice.connect(user, params.id, body, signal),
   }));
   router.on(API.sendVoiceHeartbeat, async ({ user, params }) => ({
     remainingSeconds: await voice.heartbeat(user.id, params.id),

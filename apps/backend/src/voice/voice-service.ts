@@ -90,6 +90,7 @@ export class VoiceService {
   ): Promise<VoiceSession> {
     const { db, kv, box, conversations, agents, context, usage, audit, secret } = this.options;
     const realtime = this.requireRealtime();
+    usage.assertConsent(user);
     await this.endAll(user.id);
     const left = await usage.voiceSecondsLeft(user);
     if (left < MIN_SECONDS) {
@@ -174,14 +175,15 @@ export class VoiceService {
 
   /** Opens the call with the connection offer of the phone. The time starts here. */
   async connect(
-    userId: string,
+    user: UserRow,
     sessionId: string,
     input: { token: string; offer: string },
     signal: AbortSignal,
   ): Promise<string> {
-    const { db, kv, box, clock } = this.options;
-    await this.find(userId, sessionId);
+    const { db, kv, box, usage, clock } = this.options;
+    await this.find(user.id, sessionId);
     const realtime = this.requireRealtime();
+    usage.assertConsent(user);
     const stored = await kv.take(connectKey(sessionId, input.token));
     if (!stored) throw new AppError('forbidden', 'Il permesso di aprire la chiamata è scaduto');
     const { answer, callId } = await realtime.connect(
@@ -415,6 +417,7 @@ export class VoiceService {
   }
 
   private async charge(user: UserRow, seconds: number): Promise<void> {
+    this.options.usage.assertConsent(user);
     if ((await this.options.usage.voiceSecondsLeft(user)) < 1) {
       throw new AppError(
         'quota_exceeded',

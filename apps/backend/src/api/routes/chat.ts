@@ -4,9 +4,10 @@ import { toConversation } from '../../database/conversations';
 import type { Router } from '../router';
 
 const SEND_LIMIT = { limit: 30, windowSeconds: 60 };
+const REPORT_LIMIT = { limit: 20, windowSeconds: 3_600 };
 
 export function chatRoutes(router: Router, container: Container): void {
-  const { chat, conversations, work, approvals, runs } = container;
+  const { chat, conversations, work, approvals, runs, reports } = container;
 
   router.on(API.listConversations, ({ user, query }) => conversations.list(user.id, query));
   router.on(API.createConversation, ({ user, body }) => chat.createConversation(user.id, body));
@@ -58,6 +59,10 @@ export function chatRoutes(router: Router, container: Container): void {
     await conversations.get(user.id, params.id);
     const run = await runs.findActive(params.id);
     return { run: run && { id: run.id, status: run.status } };
+  });
+
+  router.on(API.createReport, ({ user, body }) => reports.create(user.id, body), {
+    limit: REPORT_LIMIT,
   });
 
   router.on(API.listApprovals, ({ user, query }) => approvals.list(user.id, query));

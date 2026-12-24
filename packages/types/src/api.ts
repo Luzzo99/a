@@ -9,6 +9,7 @@ import {
   RegisterRequestSchema,
   ResetPasswordRequestSchema,
   SessionSchema,
+  SetAiConsentRequestSchema,
   UpdateProfileRequestSchema,
   UserSchema,
 } from './auth';
@@ -17,6 +18,7 @@ import {
   CreateConversationRequestSchema,
   MessageSchema,
   MessageSearchResultSchema,
+  ReportRequestSchema,
   RunEventSchema,
   RunStatusSchema,
   SendMessageRequestSchema,
@@ -222,6 +224,12 @@ export const API = {
     body: UpdateProfileRequestSchema,
     response: UserSchema,
   }),
+  setAiConsent: endpoint({
+    method: 'PUT',
+    path: '/v1/me/ai-consent',
+    body: SetAiConsentRequestSchema,
+    response: UserSchema,
+  }),
   getSettings: endpoint({ method: 'GET', path: '/v1/me/settings', response: UserSettingsSchema }),
   updateSettings: endpoint({
     method: 'PATCH',
@@ -332,6 +340,7 @@ export const API = {
     events: RunEventSchema,
   }),
   cancelRun: endpoint({ method: 'POST', path: '/v1/runs/:id/cancel', params: ById }),
+  createReport: endpoint({ method: 'POST', path: '/v1/reports', body: ReportRequestSchema }),
 
   // Approvals ---------------------------------------------------------------------------------------------
   listApprovals: endpoint({

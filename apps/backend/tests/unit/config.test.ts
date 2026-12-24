@@ -78,6 +78,8 @@ describe('loadConfig', () => {
     ['WEB_DIR', '/cartella/che/non/esiste', /WEB_DIR/],
     ['APNS_KEY_ID', 'ABC', /APNs incompleta/],
     ['GOOGLE_CLIENT_ID', 'id', /GOOGLE_CLIENT_SECRET/],
+    ['PRIVACY_URL', 'javascript:alert(1)', /PRIVACY_URL/],
+    ['SUPPORT_EMAIL', 'nessuno', /SUPPORT_EMAIL/],
   ])('refuses to start in production when %s is %s', (name, value, message) => {
     expect(() => loadConfig({ ...PRODUCTION, [name]: value })).toThrow(ConfigError);
     expect(() => loadConfig({ ...PRODUCTION, [name]: value })).toThrow(message);

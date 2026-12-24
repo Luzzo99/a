@@ -48,7 +48,11 @@ export class Device {
     try {
       await run('maestro', ['test', '--debug-output', join(RESULTS, `${name}-details`), file], {
         cwd: RESULTS,
-        env: { ...process.env, MAESTRO_CLI_NO_ANALYTICS: '1' },
+        env: {
+          ...process.env,
+          MAESTRO_CLI_NO_ANALYTICS: '1',
+          MAESTRO_DISABLE_UPDATE_CHECK: 'true',
+        },
         maxBuffer: 1e8,
       });
     } catch (error) {

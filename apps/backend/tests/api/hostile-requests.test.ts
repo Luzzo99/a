@@ -36,7 +36,9 @@ interface Request {
 /** Sends the requests a few at a time. Gives those that the server did not answer as it should. */
 async function broken(method: string, requests: Request[]): Promise<string[]> {
   const problems: string[] = [];
-  const send = async ({ title, path, body, type = 'application/json' }: Request) => {
+  const late: Request[] = [];
+  const send = async (request: Request, alone = false) => {
+    const { title, path, body, type = 'application/json' } = request;
     const start = performance.now();
     const answer = await fetch(`${server.url}${path}`, {
       method,
@@ -47,13 +49,18 @@ async function broken(method: string, requests: Request[]): Promise<string[]> {
     const ms = performance.now() - start;
     // Another service that is missing or does not answer is a reason, unlike a mistake of this one.
     const reason = answer.ok ? 'none' : /"code":"(\w+)"/.exec(text)?.[1];
-    if (!reason || reason === 'internal_error' || ms > 2_000) {
+    const slow = ms > 2_000;
+    if (!reason || reason === 'internal_error' || (slow && alone)) {
       problems.push(`${title}: ${answer.status} in ${ms.toFixed(0)} ms ${text.slice(0, 200)}`);
+    } else if (slow) {
+      late.push(request);
     }
   };
   for (let index = 0; index < requests.length; index += 10) {
-    await Promise.all(requests.slice(index, index + 10).map(send));
+    await Promise.all(requests.slice(index, index + 10).map((request) => send(request)));
   }
+  // It may have waited for the others of its group, on a busy computer.
+  for (const request of late) await send(request, true);
   const errors = server.takeErrors().map((line) => JSON.parse(line) as { err?: Error });
   return [...problems, ...errors.map(({ err }) => `log: ${err?.message} ${err?.stack}`)];
 }

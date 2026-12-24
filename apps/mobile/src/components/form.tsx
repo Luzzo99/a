@@ -1,5 +1,12 @@
 import { Eye, EyeOff } from '@/components/icons';
-import { useState, type ReactNode, type Ref } from 'react';
+import {
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from 'react';
 import {
   Platform,
   StyleSheet,
@@ -21,6 +28,8 @@ export function Field({
   secure = false,
   multiline = false,
   style,
+  ref,
+  next,
   ...props
 }: TextInputProps & {
   label: string;
@@ -28,18 +37,23 @@ export function Field({
   error?: string | null;
   secure?: boolean;
   ref?: Ref<TextInputInstance>;
+  /** The field that follows: the key of the keyboard goes there instead of closing it. */
+  next?: RefObject<TextInputInstance | null>;
 }) {
   const { t } = useTranslation();
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
+  const input = useRef<TextInputInstance>(null);
+  useImperativeHandle(ref, () => input.current as TextInputInstance, []);
   return (
     <View style={styles.field}>
       {/* The box already says its name to who does not see the screen. */}
-      <Text variant="label" tone="muted" aria-hidden>
+      <Text variant="label" tone="muted" aria-hidden onPress={() => input.current?.focus()}>
         {label}
       </Text>
       <View style={[styles.box, focused && styles.focused, error ? styles.wrong : null]}>
         <TextInput
+          ref={input}
           accessibilityLabel={label}
           accessibilityHint={error ?? hint}
           placeholderTextColor={colors.faint}
@@ -47,6 +61,11 @@ export function Field({
           keyboardAppearance="dark"
           multiline={multiline}
           secureTextEntry={secure && !visible}
+          {...(next && {
+            returnKeyType: 'next',
+            submitBehavior: 'submit',
+            onSubmitEditing: () => next.current?.focus(),
+          })}
           {...props}
           onFocus={(event) => {
             setFocused(true);

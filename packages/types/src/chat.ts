@@ -94,6 +94,18 @@ export const RunStatusSchema = z.enum([
 export type RunStatus = z.infer<typeof RunStatusSchema>;
 
 /** Events of one agent run, delivered over Server-Sent Events. */
+export const ReportReasonSchema = z.enum(['offensive', 'dangerous', 'wrong', 'other']);
+export type ReportReason = z.infer<typeof ReportReasonSchema>;
+
+/** Tells whoever runs the server that JARVIS should not have written something. */
+export const ReportRequestSchema = z.object({
+  kind: z.enum(['message', 'goal']),
+  id: IdSchema,
+  reason: ReportReasonSchema,
+  note: z.string().trim().max(1_000).default(''),
+});
+export type ReportRequest = z.input<typeof ReportRequestSchema>;
+
 export const RunEventSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('run.snapshot'),

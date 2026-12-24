@@ -24,6 +24,7 @@ export function systemRoutes(router: Router, container: Container): void {
     webSearch: container.webSearch !== null,
     signUp: await container.auth.acceptsAccounts(),
     passwordReset: container.mailer.available,
+    ...config.contacts,
     push: container.push.platforms,
     integrations: container.integrations.available(),
   }));

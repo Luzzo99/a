@@ -6,7 +6,7 @@ import { API } from '@jarvis/types';
 import type { AxeResults } from 'axe-core';
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { App, callTool, checkPages, DESKTOP, PHONE, type TestUser } from './support';
+import { App, callTool, checkPages, DESKTOP, EXTERNAL_AI, PHONE, type TestUser } from './support';
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const ROUTES = fileURLToPath(new URL('../../apps/mobile/app', import.meta.url));
@@ -16,7 +16,7 @@ let user: TestUser;
 /** What stands for the variable parts of the addresses. */
 const examples: Record<string, string[]> = {};
 beforeAll(async () => {
-  app = await App.start();
+  app = await App.start(EXTERNAL_AI);
   user = await app.server.signUp({ displayName: 'Anna' });
   await fill();
 });

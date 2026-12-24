@@ -35,7 +35,8 @@ it('works with the keyboard alone', { timeout: 60_000 }, async () => {
   const page = await app.open('/login', undefined, DESKTOP);
   await reach(page, 'textbox', 'Email');
   await page.keyboard.type(user.user.email);
-  await reach(page, 'textbox', 'Password');
+  // The key that ends a field goes to the next one, and from the last one sends everything.
+  await page.keyboard.press('Enter');
   await page.keyboard.type(PASSWORD);
   await page.keyboard.press('Enter');
 

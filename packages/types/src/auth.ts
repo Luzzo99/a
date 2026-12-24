@@ -57,6 +57,8 @@ export const UserSchema = z.object({
   locale: LocaleSchema,
   timezone: z.string(),
   plan: z.enum(['free', 'pro']),
+  /** When they agreed that an external AI receives what it needs to answer. */
+  aiConsentAt: TimestampSchema.nullable(),
   createdAt: TimestampSchema,
 });
 export type User = z.infer<typeof UserSchema>;
@@ -69,6 +71,8 @@ export const UpdateProfileRequestSchema = z
   })
   .partial();
 export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
+
+export const SetAiConsentRequestSchema = z.object({ granted: z.boolean() });
 
 export const TokenPairSchema = z.object({
   accessToken: z.string(),

@@ -57,6 +57,7 @@ import { SecretBox } from './security/crypto';
 import { PasswordHasher, type ScryptCost } from './security/passwords';
 import { PermissionService } from './security/permission-service';
 import { RateLimiter } from './security/rate-limiter';
+import { ReportService } from './security/report-service';
 import { SafeFetcher } from './security/safe-fetch';
 import { UsageService } from './security/usage-service';
 import { createToolRegistry, TOOL_NAMES } from './tools';
@@ -167,7 +168,8 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const audit = new AuditLog(db);
   const limiter = new RateLimiter(kv);
   const permissions = new PermissionService(db);
-  const usage = new UsageService(db, config.limits, metrics, clock);
+  const externalAi = config.ai.provider !== 'demo';
+  const usage = new UsageService(db, config.limits, externalAi, metrics, clock);
   const notifications = new NotificationService(db, jobs, events);
   const mailer = overrides.mailer ?? createMailer(config, logger);
   const auth = new AuthService({
@@ -202,7 +204,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const finance = new FinanceRepository(db);
   const memoryStore = new PgMemoryStore(db);
   const memory = new MemoryEngine({ store: memoryStore, embeddings, model, clock });
-  const documents = new DocumentService({ db, jobs, events, embeddings, isolated, work });
+  const documents = new DocumentService({ db, jobs, events, embeddings, isolated, work, usage });
 
   // Integrations
   const fetcher = overrides.fetcher ?? new SafeFetcher();
@@ -357,9 +359,17 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     auth,
     integrations,
     voice,
+    chat,
+    goals,
     streams,
     audit,
     clock,
+  });
+  const reports = new ReportService({
+    db,
+    mailer,
+    supportEmail: config.contacts.supportEmail,
+    logger,
   });
   const toolServices: ToolServices = {
     users: { get: (id) => getUser(db, id), settings: (id) => getSettings(db, id) },
@@ -424,7 +434,11 @@ export async function createContainer(config: Config, overrides: ContainerOverri
       { name: 'approvals', everyMs: 15_000, run: () => approvals.expire() },
       { name: 'voice-sessions', everyMs: 15_000, run: () => voice.closeAbandoned() },
       { name: 'device-commands', everyMs: 60_000, run: () => device.expire() },
-      { name: 'embeddings', everyMs: 60_000, run: () => refreshEmbeddings(db, embeddings) },
+      {
+        name: 'embeddings',
+        everyMs: 60_000,
+        run: () => refreshEmbeddings(db, embeddings, { externalAi }),
+      },
       { name: 'clean-up', everyMs: 3_600_000, run: () => cleanUp(db, audit) },
     ],
     logger,
@@ -448,6 +462,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     audit,
     auth,
     account,
+    reports,
     permissions,
     usage,
     notifications,

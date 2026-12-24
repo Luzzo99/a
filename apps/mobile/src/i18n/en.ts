@@ -37,6 +37,7 @@ export const en: Dictionary = {
       invalid_credentials: 'Wrong email or password.',
       session_revoked: 'This session was closed. Sign in again.',
       forbidden: 'You are not allowed to do this.',
+      consent_required: 'Your consent to the use of artificial intelligence is needed.',
       not_found: 'Not found.',
       conflict: 'This conflicts with the current state.',
       rate_limited: 'Too many requests. Wait a moment.',
@@ -172,6 +173,7 @@ export const en: Dictionary = {
       goal: 'Prepare a plan for a three-day trip',
     },
     openLink: 'Open this address?',
+    notHuman: 'JARVIS is an artificial intelligence and can be wrong: check important information.',
   },
   activity: {
     running: 'in progress',
@@ -241,6 +243,7 @@ export const en: Dictionary = {
     openChat: 'Open the transcript',
     again: 'Talk again',
     approvalResult: 'I approved the action. Result:',
+    notHuman: 'You are talking to an artificial intelligence, which can be wrong.',
   },
   agents: {
     title: 'Agents',
@@ -570,6 +573,52 @@ export const en: Dictionary = {
     continue: 'Continue',
     accountDeleted: 'Account deleted',
     note: 'To answer, the server sends OpenAI your messages and the parts of memories and documents it needs. Passwords and keys of connected services are never sent.',
+    noteDemo: 'This server is in demo mode: it sends no data to artificial intelligence services.',
+  },
+  consent: {
+    title: 'How JARVIS works',
+    text: 'Before you start, here is what happens to what you tell it.',
+    ai: 'It is an artificial intelligence',
+    aiText: 'It is not a person and it can be wrong: check important information.',
+    provider: 'It uses OpenAI to answer you',
+    providerText:
+      'OpenAI is another company. It receives the messages you write, your voice when you talk to JARVIS, the parts of memories, documents and connected services needed to answer you, your name, language and time zone.',
+    kept: 'The rest does not get there',
+    keptText:
+      'The email address of your account, your password and the keys of connected services are not sent.',
+    choice: 'It is up to you',
+    choiceText:
+      'Without your consent JARVIS cannot answer you, but tasks, reminders, projects and expenses still work. You can change your mind at any time in More, Data and privacy.',
+    agree: 'I agree',
+    later: 'Not now',
+    needed: 'JARVIS needs your consent to answer you.',
+    read: 'Read and choose',
+    setting: 'Answers with OpenAI',
+    settingText: 'JARVIS sends OpenAI what it needs to answer you. Without your consent it cannot.',
+    withdraw: 'Withdraw consent',
+    withdrawText:
+      'JARVIS will no longer be able to answer you. Answers, goals and voice conversations in progress stop at once. Your data stays on the server until you delete it.',
+  },
+  report: {
+    action: 'Report',
+    title: 'What is wrong with this answer?',
+    text: 'The report, with the text of the answer, goes to whoever runs the server.',
+    reasons: {
+      offensive: 'It is offensive or inappropriate',
+      dangerous: 'It is dangerous',
+      wrong: 'It is wrong or misleading',
+      other: 'Something else',
+    },
+    note: 'Add a comment (optional)',
+    send: 'Send',
+    sent: 'Report sent. Thank you.',
+  },
+  operator: {
+    title: 'Information',
+    support: 'Support',
+    privacy: 'Privacy policy',
+    terms: 'Terms of service',
+    copied: 'Address copied: {{address}}',
   },
   audit: {
     title: 'Activity log',
@@ -586,6 +635,8 @@ export const en: Dictionary = {
       security: 'Security',
     },
     actions: {
+      account_ai_consent_given: 'Consent to the use of AI given',
+      account_ai_consent_withdrawn: 'Consent to the use of AI withdrawn',
       account_deleted: 'Account deleted',
       account_exported: 'Data downloaded',
       approval_approved: 'Action approved',

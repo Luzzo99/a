@@ -19,6 +19,7 @@ export interface UserRow {
   locale: Locale;
   timezone: string;
   plan: 'free' | 'pro';
+  ai_consent_at: Date | null;
   created_at: Date;
 }
 
@@ -30,6 +31,7 @@ export function toUser(row: UserRow): User {
     locale: row.locale,
     timezone: row.timezone,
     plan: row.plan,
+    aiConsentAt: row.ai_consent_at?.toISOString() ?? null,
     createdAt: row.created_at.toISOString(),
   };
 }

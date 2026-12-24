@@ -5,6 +5,7 @@ import {
   Circle,
   CircleAlert,
   CircleCheck,
+  Flag,
   Hourglass,
   MessageSquare,
   SkipForward,
@@ -13,7 +14,7 @@ import {
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { ApprovalCard } from '@/components/approval-card';
-import { Button } from '@/components/button';
+import { Button, IconButton } from '@/components/button';
 import { Loaded } from '@/components/feedback';
 import { Field, Labelled, Segmented } from '@/components/form';
 import { Markdown } from '@/components/markdown';
@@ -22,6 +23,7 @@ import { Card, ProgressBar, Section, Sign } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
 import { useAction, useApi } from '@/services/query';
+import { reportAnswer } from '@/services/reports';
 import { useSettings } from '@/services/settings';
 import { confirm } from '@/stores/feedback';
 import { colors, space } from '@/theme';
@@ -128,7 +130,19 @@ function GoalDetail({ id }: { id: string }) {
                   <ApprovalCard key={approval.id} approval={approval} />
                 ))}
               {data.result && (
-                <Section title={t('goals.result')} plain>
+                <Section
+                  title={t('goals.result')}
+                  plain
+                  action={
+                    <IconButton
+                      icon={Flag}
+                      size={17}
+                      color={colors.faint}
+                      label={t('report.action')}
+                      onPress={() => void reportAnswer('goal', data.id)}
+                    />
+                  }
+                >
                   <Card>
                     <Markdown text={data.result} />
                   </Card>

@@ -6,6 +6,7 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   invalid_credentials: 401,
   session_revoked: 401,
   forbidden: 403,
+  consent_required: 403,
   not_found: 404,
   conflict: 409,
   rate_limited: 429,

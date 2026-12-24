@@ -269,6 +269,12 @@ describe('housekeeping', () => {
       );
     }
     await db.query(
+      `insert into reports (user_id, kind, target_id, reason, note, content, created_at) values
+         ($1, 'message', $1, 'wrong', '', 'vecchia', now() - interval '400 days'),
+         ($1, 'message', $1, 'wrong', '', 'recente', now() - interval '300 days')`,
+      [id],
+    );
+    await db.query(
       `insert into audit_log (user_id, actor, action, outcome, created_at) values
          ($1, 'user', 'auth.vecchia', 'success', now() - interval '400 days'),
          ($1, 'user', 'auth.recente', 'success', now() - interval '300 days')`,
@@ -289,6 +295,7 @@ describe('housekeeping', () => {
     const count = async (table: string) =>
       (await db.query(`select 1 from ${table} where user_id = $1`, [id])).rowCount;
     expect(await count('usage_daily')).toBe(1);
+    expect(await count('reports')).toBe(1);
     expect(await count('sessions')).toBe(1);
     // The user is still signed in.
     await user.api.call(API.getMe);

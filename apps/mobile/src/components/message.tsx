@@ -6,6 +6,7 @@ import {
   CircleAlert,
   CircleSlash,
   Copy,
+  Flag,
   Hourglass,
   Volume2,
   VolumeX,
@@ -15,6 +16,7 @@ import { memo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from '@/i18n';
 import { useCapabilities } from '@/services/capabilities';
+import { reportAnswer } from '@/services/reports';
 import { useSettings } from '@/services/settings';
 import { speak, stopSpeaking, useSpeech } from '@/services/speech';
 import { showToast } from '@/stores/feedback';
@@ -129,6 +131,14 @@ export const MessageItem = memo(function MessageItem({ message }: { message: Mes
               ? stopSpeaking()
               : void speak(message.id, message.content, { serverVoice, speed: voice.speed })
           }
+          style={styles.tool}
+        />
+        <IconButton
+          icon={Flag}
+          size={16}
+          color={colors.faint}
+          label={t('report.action')}
+          onPress={() => void reportAnswer('message', message.id)}
           style={styles.tool}
         />
         {message.source !== 'text' && (

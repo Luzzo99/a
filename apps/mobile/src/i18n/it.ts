@@ -35,6 +35,7 @@ export const it = {
       invalid_credentials: 'Email o password non corretti.',
       session_revoked: 'La sessione è stata chiusa. Accedi di nuovo.',
       forbidden: 'Non hai il permesso per questa operazione.',
+      consent_required: 'Serve il tuo consenso all’uso dell’intelligenza artificiale.',
       not_found: 'Non trovato.',
       conflict: 'Operazione in conflitto con lo stato attuale.',
       rate_limited: 'Troppe richieste. Aspetta un momento.',
@@ -171,6 +172,8 @@ export const it = {
       goal: 'Prepara un piano per un viaggio di tre giorni',
     },
     openLink: 'Aprire questo indirizzo?',
+    notHuman:
+      'JARVIS è un’intelligenza artificiale e può sbagliare: controlla le informazioni importanti.',
   },
   activity: {
     running: 'in corso',
@@ -240,6 +243,7 @@ export const it = {
     openChat: 'Apri la trascrizione',
     again: 'Parla di nuovo',
     approvalResult: 'Ho approvato l’azione. Risultato:',
+    notHuman: 'Parli con un’intelligenza artificiale, che può sbagliare.',
   },
   agents: {
     title: 'Agenti',
@@ -569,6 +573,54 @@ export const it = {
     continue: 'Continua',
     accountDeleted: 'Account eliminato',
     note: 'Per rispondere, il server invia a OpenAI i messaggi e le parti di ricordi e documenti che servono. Le password e le chiavi dei servizi collegati non vengono mai inviate.',
+    noteDemo:
+      'Questo server è in modalità demo: non invia nessun dato a servizi di intelligenza artificiale.',
+  },
+  consent: {
+    title: 'Come funziona JARVIS',
+    text: 'Prima di iniziare, ecco che cosa succede a quello che gli dici.',
+    ai: 'È un’intelligenza artificiale',
+    aiText: 'Non è una persona e può sbagliare: controlla le informazioni importanti.',
+    provider: 'Per risponderti usa OpenAI',
+    providerText:
+      'È un’altra azienda. Riceve i messaggi che scrivi, la tua voce quando parli con JARVIS, le parti di ricordi, documenti e servizi collegati che servono per risponderti, il tuo nome, la lingua e il fuso orario.',
+    kept: 'Il resto non gli arriva',
+    keptText:
+      'L’indirizzo email dell’account, la password e le chiavi dei servizi collegati non vengono inviati.',
+    choice: 'Decidi tu',
+    choiceText:
+      'Senza consenso JARVIS non può risponderti, ma attività, promemoria, progetti e spese funzionano lo stesso. Puoi cambiare idea quando vuoi in Altro, Dati e privacy.',
+    agree: 'Acconsento',
+    later: 'Non ora',
+    needed: 'Per rispondere, JARVIS ha bisogno del tuo consenso.',
+    read: 'Leggi e scegli',
+    setting: 'Risposte con OpenAI',
+    settingText:
+      'JARVIS invia a OpenAI quello che serve per risponderti. Senza consenso non può farlo.',
+    withdraw: 'Ritira il consenso',
+    withdrawText:
+      'JARVIS non potrà più risponderti. Le risposte, gli obiettivi e le conversazioni a voce in corso si fermano subito. I tuoi dati restano sul server finché non li cancelli.',
+  },
+  report: {
+    action: 'Segnala',
+    title: 'Che cosa non va in questa risposta?',
+    text: 'La segnalazione, con il testo della risposta, arriva a chi gestisce il server.',
+    reasons: {
+      offensive: 'È offensiva o inappropriata',
+      dangerous: 'È pericolosa',
+      wrong: 'È sbagliata o ingannevole',
+      other: 'Altro',
+    },
+    note: 'Aggiungi un commento (facoltativo)',
+    send: 'Invia',
+    sent: 'Segnalazione inviata. Grazie.',
+  },
+  operator: {
+    title: 'Informazioni',
+    support: 'Assistenza',
+    privacy: 'Informativa sulla privacy',
+    terms: 'Termini di servizio',
+    copied: 'Indirizzo copiato: {{address}}',
   },
   audit: {
     title: 'Registro delle operazioni',
@@ -585,6 +637,8 @@ export const it = {
       security: 'Sicurezza',
     },
     actions: {
+      account_ai_consent_given: 'Consenso all’uso dell’IA dato',
+      account_ai_consent_withdrawn: 'Consenso all’uso dell’IA ritirato',
       account_deleted: 'Account eliminato',
       account_exported: 'Dati scaricati',
       approval_approved: 'Azione approvata',

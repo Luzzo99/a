@@ -18,6 +18,8 @@ const optional = z
   .transform((value) => value || undefined)
   .optional();
 
+const webPage = z.url({ protocol: /^https?$/ });
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().default('0.0.0.0'),
@@ -84,6 +86,11 @@ const EnvSchema = z.object({
   /** Service account JSON, plain or base64. */
   FCM_SERVICE_ACCOUNT: optional,
 
+  /** What the app shows about whoever runs the server. The stores ask for all three. */
+  PRIVACY_URL: optional.pipe(webPage.optional()),
+  TERMS_URL: optional.pipe(webPage.optional()),
+  SUPPORT_EMAIL: optional.pipe(z.email().optional()),
+
   METRICS_TOKEN: optional,
 });
 
@@ -135,6 +142,7 @@ export interface Config {
   mail: { smtpUrl: string; from: string } | null;
   apns: { key: string; keyId: string; teamId: string; bundleId: string } | null;
   fcm: { projectId: string; clientEmail: string; privateKey: string } | null;
+  contacts: { privacyUrl: string | null; termsUrl: string | null; supportEmail: string | null };
   metricsToken: string | null;
 }
 
@@ -342,6 +350,11 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
       bundleId: apns.APNS_BUNDLE_ID,
     },
     fcm,
+    contacts: {
+      privacyUrl: env.PRIVACY_URL ?? null,
+      termsUrl: env.TERMS_URL ?? null,
+      supportEmail: env.SUPPORT_EMAIL ?? null,
+    },
     metricsToken: env.METRICS_TOKEN ?? null,
   };
 }

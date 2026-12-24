@@ -12,7 +12,9 @@ import type { IsolatedRunner, TextFormat } from '../core/isolated';
 import type { JobContext, JobQueue } from '../core/jobs';
 import { toVector, type Database, type Queryable, type Transaction } from '../database/client';
 import { decodeCursor, toPage } from '../database/pagination';
+import { getUser } from '../database/users';
 import type { WorkRepository } from '../database/work';
+import type { UsageService } from '../security/usage-service';
 
 /** About five hundred pages. */
 const MAX_TEXT_CHARS = 1_000_000;
@@ -139,6 +141,7 @@ export interface DocumentServiceOptions {
   embeddings: EmbeddingModel;
   isolated: IsolatedRunner;
   work: WorkRepository;
+  usage: UsageService;
 }
 
 /** Documents of the user: text extraction, search by meaning and by words, reading. */
@@ -233,7 +236,7 @@ export class DocumentService {
 
   /** Job: extracts the text, splits it and computes the vectors used to search it. */
   async process(documentId: string, job: JobContext): Promise<void> {
-    const { db, isolated, embeddings } = this.options;
+    const { db, isolated, embeddings, usage } = this.options;
     const { rows } = await db.query<
       DocumentRow & { upload: Uint8Array | null; content: string | null }
     >(`select ${COLUMNS}, upload, content from documents where id = $1`, [documentId]);
@@ -265,6 +268,7 @@ export class DocumentService {
       );
     }
     const chunks = chunkText(text);
+    usage.assertConsent(await getUser(db, document.user_id));
     const { vectors } = await embeddings.embed(
       chunks.map((chunk) => `${document.name}\n${chunk}`),
       job.signal,

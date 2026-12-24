@@ -1,10 +1,11 @@
 import { API, EmailSchema, PASSWORD_MIN_LENGTH } from '@jarvis/types';
 import { Link } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useRef, useState } from 'react';
+import { View, type TextInputInstance } from 'react-native';
 import { AuthPage } from '@/components/auth-page';
 import { Button } from '@/components/button';
 import { Field } from '@/components/form';
+import { OperatorPages } from '@/components/operator';
 import { Text } from '@/components/text';
 import { useAuthForm } from '@/hooks/use-auth-form';
 import { deviceLocale, useTranslation } from '@/i18n';
@@ -16,6 +17,8 @@ export default function Register() {
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const emailField = useRef<TextInputInstance>(null);
+  const passwordField = useRef<TextInputInstance>(null);
   const form = useAuthForm();
   const valid =
     displayName.trim().length > 0 &&
@@ -44,8 +47,10 @@ export default function Register() {
         error={form.nameError(displayName)}
         autoComplete="given-name"
         maxLength={80}
+        next={emailField}
       />
       <Field
+        ref={emailField}
         label={t('auth.email')}
         value={email}
         onChangeText={setEmail}
@@ -54,8 +59,10 @@ export default function Register() {
         autoComplete="email"
         keyboardType="email-address"
         inputMode="email"
+        next={passwordField}
       />
       <Field
+        ref={passwordField}
         label={t('auth.password')}
         hint={t('auth.passwordHint', { count: PASSWORD_MIN_LENGTH })}
         value={password}
@@ -78,6 +85,7 @@ export default function Register() {
         busy={form.busy}
         onPress={() => void submit()}
       />
+      <OperatorPages />
       <View style={{ alignItems: 'center' }}>
         <Link href="/login" replace>
           <Text variant="callout" tone="muted">

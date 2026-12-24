@@ -1,6 +1,8 @@
-import { AppError, type Clock } from '@jarvis/shared';
+import { AppError, isAppError, type Clock } from '@jarvis/shared';
 import type { Database } from '../database/client';
 import { getSettings, toUser, type UserRow } from '../database/users';
+import type { ChatService } from '../orchestrator/chat-service';
+import type { GoalService } from '../orchestrator/goal-service';
 import type { RunStreams } from '../orchestrator/run-stream';
 import type { IntegrationService } from '../tools/integrations/integration-service';
 import type { VoiceService } from '../voice/voice-service';
@@ -111,6 +113,11 @@ const SECTIONS: ExportSection[] = [
     columns: 'kind, title, body, read_at, created_at',
     order: 'created_at, id',
   },
+  {
+    name: 'reports',
+    columns: 'kind, reason, note, content, created_at',
+    order: 'created_at, id',
+  },
   { name: 'usage_daily', columns: 'day, tokens, voice_seconds', order: 'day' },
   {
     name: 'audit_log',
@@ -132,6 +139,8 @@ export const NOT_EXPORTED: Record<string, string> = {
 export const EXPORTED_TABLES = SECTIONS.map((section) => section.name);
 
 const PAGE_SIZE = 500;
+const ACTIVE_RUNS = `select id from agent_runs
+  where user_id = $1 and status in ('queued', 'running', 'awaiting_approval')`;
 
 /** Everything the server knows about a person, to read it all or to delete it all. */
 export class AccountService {
@@ -141,6 +150,8 @@ export class AccountService {
       auth: AuthService;
       integrations: IntegrationService;
       voice: VoiceService;
+      chat: ChatService;
+      goals: GoalService;
       streams: RunStreams;
       audit: AuditLog;
       clock: Clock;
@@ -174,17 +185,47 @@ export class AccountService {
     yield '\n}\n';
   }
 
+  /** Without consent nothing more may reach the AI, so what is in progress stops as well. */
+  async setAiConsent(user: UserRow, granted: boolean, ip: string | null): Promise<UserRow> {
+    const { db, audit, clock } = this.options;
+    if (granted === (user.ai_consent_at !== null)) return user;
+    const updated = await db.transaction(async (tx) => {
+      const { rows } = await tx.query<UserRow>(
+        'update users set ai_consent_at = $2, updated_at = now() where id = $1 returning *',
+        [user.id, granted ? clock() : null],
+      );
+      const action = `account.ai_consent_${granted ? 'given' : 'withdrawn'}`;
+      await audit.record({ userId: user.id, actor: 'user', action, ip }, tx);
+      return rows[0] as UserRow;
+    });
+    if (!granted) await this.stopWork(user.id);
+    return updated;
+  }
+
+  private async stopWork(userId: string): Promise<void> {
+    const { db, voice, goals, chat } = this.options;
+    const idsOf = async (sql: string) =>
+      (await db.query<{ id: string }>(sql, [userId])).rows.map(({ id }) => id);
+    /** It may end by itself just before it is stopped. */
+    const unlessEnded = (error: unknown) => {
+      if (!isAppError(error) || error.code !== 'conflict') throw error;
+    };
+    await voice.endAll(userId);
+    for (const id of await idsOf(
+      'select id from goals where user_id = $1 and finished_at is null',
+    )) {
+      await goals.cancel(userId, id).catch(unlessEnded);
+    }
+    for (const id of await idsOf(ACTIVE_RUNS)) await chat.cancel(userId, id);
+  }
+
   /** Deletes the account and, through the foreign keys, everything that refers to it. */
   async delete(user: UserRow, password: string): Promise<void> {
     const { db, auth, integrations, voice, streams, audit } = this.options;
     await auth.confirmPassword(user, password);
     await integrations.revokeAll(user.id);
     await voice.endAll(user.id);
-    const { rows: active } = await db.query<{ id: string }>(
-      `select id from agent_runs
-       where user_id = $1 and status in ('queued', 'running', 'awaiting_approval')`,
-      [user.id],
-    );
+    const { rows: active } = await db.query<{ id: string }>(ACTIVE_RUNS, [user.id]);
     await db.transaction(async (tx) => {
       await auth.closeSessions(tx, user.id);
       const { rowCount } = await tx.query('delete from users where id = $1', [user.id]);

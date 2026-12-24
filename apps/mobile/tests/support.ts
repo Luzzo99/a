@@ -1,4 +1,4 @@
-import type { AuthResponse, TokenPair, User } from '@jarvis/types';
+import type { AuthResponse, ServerCapabilities, TokenPair, User } from '@jarvis/types';
 import { startSession } from '@/services/session';
 
 export const user: User = {
@@ -8,7 +8,24 @@ export const user: User = {
   locale: 'it',
   timezone: 'Europe/Rome',
   plan: 'free',
+  aiConsentAt: '2026-01-01T00:00:00.000Z',
   createdAt: '2026-01-01T00:00:00.000Z',
+};
+
+/** What a server without any key can do. */
+export const capabilities: ServerCapabilities = {
+  version: '1',
+  ai: 'demo',
+  voiceRealtime: false,
+  speech: false,
+  webSearch: false,
+  signUp: true,
+  passwordReset: false,
+  privacyUrl: null,
+  termsUrl: null,
+  supportEmail: null,
+  push: { ios: false, android: false },
+  integrations: [],
 };
 
 /** Tokens valid for `minutes`. A negative number makes one that has already expired. */

@@ -1,8 +1,8 @@
 import { API, EmailSchema } from '@jarvis/types';
 import { Link } from 'expo-router';
 import { Server } from '@/components/icons';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, View, type TextInputInstance } from 'react-native';
 import { AuthPage } from '@/components/auth-page';
 import { Button } from '@/components/button';
 import { Field } from '@/components/form';
@@ -22,6 +22,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [address, setAddress] = useState(server.url);
   const expired = useSession((state) => state.expired);
+  const passwordField = useRef<TextInputInstance>(null);
   const form = useAuthForm();
   const { signUp = true, passwordReset = true } = useCapabilities() ?? {};
 
@@ -59,8 +60,10 @@ export default function Login() {
         autoComplete="email"
         keyboardType="email-address"
         inputMode="email"
+        next={passwordField}
       />
       <Field
+        ref={passwordField}
         label={t('auth.password')}
         value={password}
         onChangeText={setPassword}

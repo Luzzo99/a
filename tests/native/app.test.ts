@@ -29,7 +29,11 @@ afterAll(async () => {
 const see = (text: string, timeout = 20_000): Step => ({
   extendedWaitUntil: { visible: text, timeout },
 });
-const write = (label: string, text: string): Step[] => [{ tapOn: label }, { inputText: text }];
+/** The keyboard may cover what comes next, which can always be reached. */
+const reach = (text: string): Step[] => [
+  { scrollUntilVisible: { element: text } },
+  { tapOn: text },
+];
 const picture = (name: string): Step => ({ takeScreenshot: `${device.platform}-${name}` });
 const say = (text: string): Step[] => [
   { tapOn: 'Chiedi o affida qualcosa a JARVIS|Scrivi a JARVIS' },
@@ -53,14 +57,19 @@ describe('the app on the phone', () => {
       { eraseText: 60 },
       { inputText: device.reach(server.url).replace('http://', '') },
       { tapOn: 'Salva' },
-      { tapOn: '.*Crea account' },
+      ...reach('.*Crea account'),
       see('Il tuo nome'),
-      ...write('Il tuo nome', 'Giulia'),
-      ...write('Email', EMAIL),
-      ...write('Password', PASSWORD),
+      { tapOn: 'Il tuo nome' },
+      // The key of the keyboard goes from each field to the next, and from the last one ahead.
+      { inputText: 'Giulia' },
+      { pressKey: 'Enter' },
+      { inputText: EMAIL },
+      { pressKey: 'Enter' },
+      { inputText: PASSWORD },
+      picture('2-account'),
       { pressKey: 'Enter' },
       see('Buon.*, Giulia'),
-      picture('2-home'),
+      picture('3-home'),
       'launchApp',
       see('Buon.*, Giulia', 60_000),
     ]);
@@ -85,10 +94,10 @@ describe('the app on the phone', () => {
       see('Buon.*, Giulia', 60_000),
       ...say('Segna di chiamare Anna'),
       see('Approva'),
-      picture('3-conferma'),
+      picture('4-conferma'),
       { tapOn: 'Approva' },
       see('.*l’ho aggiunto alle cose da fare.*'),
-      picture('4-chat'),
+      picture('5-chat'),
     ]);
     const { items } = await user.api.call(API.listTodos, { query: {} });
     expect(items.map(({ title }) => title)).toEqual(['Chiamare Anna']);
@@ -101,7 +110,7 @@ describe('the app on the phone', () => {
       see('Buon.*, Giulia', 60_000),
       { tapOn: 'Parla con JARVIS' },
       see('Ti ascolto', 40_000),
-      picture('5-voce'),
+      picture('6-voce'),
     ]);
     await provider.send({ type: 'input_audio_buffer.speech_stopped' }, said('u1', 'Che ore sono?'));
     await provider.send({ type: 'response.created' }, asks('todo_list', {}));
@@ -112,7 +121,7 @@ describe('the app on the phone', () => {
     await device.use('4-voice', [
       see('Che ore sono\\?'),
       see('Sono le nove e mezza\\.'),
-      picture('6-voce'),
+      picture('7-voce'),
       { tapOn: 'Chiudi la conversazione' },
       see('Buon.*, Giulia'),
     ]);
@@ -134,7 +143,7 @@ describe('the app on the phone', () => {
       see('Buon.*, Giulia', 60_000),
       { scrollUntilVisible: { element: 'Medicina', timeout: 30_000 } },
       { runFlow: { when: { visible: 'Attiva le notifiche' }, commands: allowNotifications } },
-      picture('7-promemoria'),
+      picture('8-promemoria'),
       // The phone prepares the reminders a moment after it has read them.
       { waitForAnimationToEnd: { timeout: 5_000 } },
       { pressKey: 'Home' },
@@ -142,11 +151,12 @@ describe('the app on the phone', () => {
     await sleep(at.getTime() - Date.now() - (device.platform === 'ios' ? 25_000 : -5_000));
     if (device.platform === 'android') await device.shell('cmd statusbar expand-notifications');
     await device.use('6-reminder', [
-      see('Prendi la pastiglia blu', 60_000),
-      picture('8-notifica'),
+      // Without a special permission Android can be late: https://developer.android.com/develop/background-work/services/alarms
+      see('Prendi la pastiglia blu', 150_000),
+      picture('9-notifica'),
       { tapOn: 'Prendi la pastiglia blu' },
       see('Promemoria'),
-      picture('9-aperto'),
+      picture('10-aperto'),
     ]);
   });
 });

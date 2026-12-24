@@ -8,6 +8,7 @@ import {
   FolderKanban,
   Gauge,
   LayoutDashboard,
+  LockKeyhole,
   LogOut,
   Mic,
   Bell,
@@ -15,11 +16,11 @@ import {
   ShieldCheck,
   ShieldQuestion,
   SlidersHorizontal,
-  Trash2,
   UserRound,
   type LucideIcon,
 } from '@/components/icons';
 import { View } from 'react-native';
+import { OperatorSection } from '@/components/operator';
 import { Header, Screen } from '@/components/screen';
 import { Divider, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
@@ -58,7 +59,7 @@ const GROUPS = [
       ['more.profile', '/profile', UserRound],
       ['more.security', '/settings/security', ShieldCheck],
       ['more.audit', '/settings/audit', ClipboardList],
-      ['more.privacy', '/settings/privacy', Trash2],
+      ['more.privacy', '/settings/privacy', LockKeyhole],
     ],
   },
 ] as const satisfies {
@@ -91,6 +92,7 @@ export default function More() {
           ))}
         </Section>
       ))}
+      <OperatorSection />
       <Section>
         <Row
           icon={LogOut}

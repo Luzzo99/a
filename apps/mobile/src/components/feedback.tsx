@@ -11,11 +11,11 @@ import {
   View,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import Animated, { FadeIn, FadeInUp, FadeOutUp } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInUp, FadeOutUp, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from '@/i18n';
 import { describeError } from '@/services/errors';
-import { useFeedback, type DialogRequest } from '@/stores/feedback';
+import { closeToast, useFeedback, type DialogRequest, type Toast } from '@/stores/feedback';
 import { colors, radius, space } from '@/theme';
 import { Button, Choice } from './button';
 import { Field } from './form';
@@ -88,27 +88,33 @@ export function Loaded<Q extends Loadable>({
 const TOAST_MS = 4_000;
 
 export function ToastHost() {
-  const toast = useFeedback((state) => state.toast);
+  const toasts = useFeedback((state) => state.toasts);
   const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.toastArea, { top: insets.top + space.sm }]}>
+      {toasts.map((toast) => (
+        <ToastItem key={toast.id} toast={toast} />
+      ))}
+    </View>
+  );
+}
+
+function ToastItem({ toast }: { toast: Toast }) {
   useEffect(() => {
-    if (!toast) return;
     AccessibilityInfo.announceForAccessibility(toast.text);
-    const timer = setTimeout(() => useFeedback.setState({ toast: null }), TOAST_MS);
+    const timer = setTimeout(() => closeToast(toast.id), TOAST_MS);
     return () => clearTimeout(timer);
   }, [toast]);
-  if (!toast) return null;
-  const close = () => useFeedback.setState({ toast: null });
   return (
     <Animated.View
-      key={toast.id}
       entering={FadeInUp.duration(220)}
       exiting={FadeOutUp.duration(160)}
-      style={[styles.toastArea, { top: insets.top + space.sm }]}
+      layout={LinearTransition.duration(160)}
     >
       <Pressable
         role="alert"
         onPress={() => {
-          close();
+          closeToast(toast.id);
           toast.onPress?.();
         }}
         style={[styles.toast, toast.tone === 'error' && styles.toastError]}
@@ -210,10 +216,11 @@ function DialogBody({ dialog }: { dialog: DialogRequest }) {
       </ScrollView>
     );
   }
+  const incomplete = dialog.kind === 'prompt' && !dialog.optional && !text.trim();
   const submit =
     dialog.kind === 'confirm'
       ? dialog.onConfirm
-      : () => text.trim() && dialog.onSubmit(text.trim());
+      : () => !incomplete && dialog.onSubmit(text.trim());
   return (
     <>
       {dialog.kind === 'prompt' && (
@@ -232,7 +239,7 @@ function DialogBody({ dialog }: { dialog: DialogRequest }) {
         <Button
           label={dialog.action}
           kind={dialog.kind === 'confirm' && dialog.destructive ? 'danger' : 'primary'}
-          disabled={dialog.kind === 'prompt' && !text.trim()}
+          disabled={incomplete}
           onPress={submit}
           style={styles.action}
         />
@@ -256,6 +263,7 @@ const styles = StyleSheet.create({
     left: space.lg,
     right: space.lg,
     alignItems: 'center',
+    gap: space.sm,
     zIndex: 100,
     pointerEvents: 'box-none',
   },

@@ -9,6 +9,9 @@ export function accountRoutes(router: Router, container: Container): void {
 
   router.on(API.getMe, async ({ user }) => toUser(user));
   router.on(API.updateMe, async ({ user, body }) => toUser(await updateProfile(db, user.id, body)));
+  router.on(API.setAiConsent, async ({ user, body, ip }) =>
+    toUser(await account.setAiConsent(user, body.granted, ip)),
+  );
   router.on(API.getSettings, ({ user }) => getSettings(db, user.id));
   router.on(API.updateSettings, async ({ user, body, ip }) => {
     const before = await getSettings(db, user.id);

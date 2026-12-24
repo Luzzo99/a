@@ -56,7 +56,7 @@ beforeAll(async () => {
 afterAll(() => queryClient.clear());
 beforeEach(() => {
   server.reset();
-  useFeedback.setState({ toast: null });
+  useFeedback.setState({ toasts: [] });
 });
 
 describe('an action that waits for the user', () => {
@@ -73,7 +73,7 @@ describe('an action that waits for the user', () => {
     await show(true);
     authenticate.mockResolvedValueOnce({ success: false, error: 'user_cancel' } as never);
     await press(i18n.t('approvals.approve'));
-    await waitFor(() => expect(useFeedback.getState().toast?.tone).toBe('error'));
+    await waitFor(() => expect(useFeedback.getState().toasts[0]?.tone).toBe('error'));
     expect(decisions()).toEqual([]);
 
     await press(i18n.t('approvals.approve'));

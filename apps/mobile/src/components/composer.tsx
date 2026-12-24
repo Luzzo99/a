@@ -12,22 +12,15 @@ import {
 import { useDictation } from '@/hooks/use-dictation';
 import { useTranslation } from '@/i18n';
 import { useCapabilities } from '@/services/capabilities';
+import { useNeedsConsent } from '@/services/consent';
 import { colors, radius, space, typography } from '@/theme';
 import { IconButton } from './button';
+import { ConsentNotice } from './consent-notice';
 
 /** Height of the box with one line of text. */
 const LINE = 52;
 
-/** Where the user writes or dictates. */
-export function Composer({
-  placeholder,
-  onSend,
-  onStop,
-  running = false,
-  text,
-  onChangeText,
-  autoFocus = false,
-}: {
+interface ComposerProps {
   placeholder: string;
   onSend: (text: string) => void;
   /** Present when there is an answer that can be interrupted. */
@@ -36,7 +29,22 @@ export function Composer({
   text: string;
   onChangeText: (text: string) => void;
   autoFocus?: boolean;
-}) {
+}
+
+/** Where the user writes or dictates, once the AI may read it. */
+export function Composer(props: ComposerProps) {
+  return useNeedsConsent() ? <ConsentNotice /> : <Box {...props} />;
+}
+
+function Box({
+  placeholder,
+  onSend,
+  onStop,
+  running = false,
+  text,
+  onChangeText,
+  autoFocus = false,
+}: ComposerProps) {
   const { t } = useTranslation();
   const [height, setHeight] = useState(0);
   const speech = useCapabilities()?.speech ?? false;

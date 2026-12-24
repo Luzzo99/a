@@ -33,7 +33,7 @@ beforeEach(() => {
   players.length = 0;
   server.reset();
   server.on(API.speak);
-  useFeedback.setState({ toast: null });
+  useFeedback.setState({ toasts: [] });
 });
 
 describe('reading an answer aloud', () => {
@@ -53,7 +53,7 @@ describe('reading an answer aloud', () => {
     players[0]?.finish('Formato non riconosciuto');
     expect(reading()).toBeNull();
     expect(mockFiles.size).toBe(0);
-    expect(useFeedback.getState().toast?.text).toBe(
+    expect(useFeedback.getState().toasts[0]?.text).toBe(
       'Non riesco a leggere questa risposta ad alta voce',
     );
   });
@@ -92,6 +92,6 @@ describe('reading an answer aloud', () => {
     });
     await speak('two', 'Due', withServer);
     expect(reading()).toBeNull();
-    expect(useFeedback.getState().toast?.text).toBe('Hai finito i minuti di oggi');
+    expect(useFeedback.getState().toasts[0]?.text).toBe('Hai finito i minuti di oggi');
   });
 });

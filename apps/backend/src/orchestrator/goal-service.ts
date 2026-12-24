@@ -396,6 +396,7 @@ export class GoalService implements StepListener {
     const step = await this.findStep(stepId);
     const goal = step && (await this.find(step.goal_id));
     if (!goal || step.status !== 'running' || step.output === null) return;
+    usage.assertConsent(await getUser(db, goal.user_id));
     const { verification, usage: spent } = await verifyStep({
       model,
       objective: goal.objective,
@@ -470,6 +471,7 @@ export class GoalService implements StepListener {
       if (steps.length === 1) {
         result = steps[0]?.output ?? null;
       } else {
+        usage.assertConsent(user);
         const synthesis = await synthesizeResult({
           model,
           objective: goal.objective,

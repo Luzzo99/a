@@ -20,6 +20,7 @@ export async function cleanUp(db: Database, audit: AuditLog): Promise<void> {
   await db.query(`delete from device_commands where created_at < now() - interval '1 day'`);
   await db.query(`delete from automation_runs where created_at < now() - interval '90 days'`);
   await db.query(`delete from usage_daily where day < current_date - 90`);
+  await db.query(`delete from reports where created_at < now() - interval '365 days'`);
   await db.query(
     `delete from jobs where state = 'dead' and created_at < now() - interval '30 days'`,
   );
@@ -30,12 +31,18 @@ const BATCH = 64;
 
 /**
  * Vectors of different models cannot be compared. After the embedding model changes, memories and
- * documents are converted a little at a time; until then they are found by their words.
+ * documents are converted a little at a time; until then they are found by their words. Those of
+ * who does not want an external AI are left as they are.
  */
-export async function refreshEmbeddings(db: Database, embeddings: EmbeddingModel): Promise<number> {
+export async function refreshEmbeddings(
+  db: Database,
+  embeddings: EmbeddingModel,
+  { externalAi }: { externalAi: boolean },
+): Promise<number> {
+  const allowed = `(not $3::boolean or user_id in (select id from users where ai_consent_at is not null))`;
   const memories = await db.query<{ id: string; content: string }>(
-    'select id, content from memories where embedding_model <> $1 limit $2',
-    [embeddings.id, BATCH],
+    `select id, content from memories where embedding_model <> $1 and ${allowed} limit $2`,
+    [embeddings.id, BATCH, externalAi],
   );
   if (memories.rows.length > 0) {
     const { vectors } = await embeddings.embed(memories.rows.map((row) => row.content));
@@ -49,8 +56,9 @@ export async function refreshEmbeddings(db: Database, embeddings: EmbeddingModel
     }
   }
   const chunks = await db.query<{ document_id: string; position: number; content: string }>(
-    `select document_id, position, content from document_chunks where embedding_model <> $1 limit $2`,
-    [embeddings.id, BATCH],
+    `select document_id, position, content from document_chunks
+     where embedding_model <> $1 and ${allowed} limit $2`,
+    [embeddings.id, BATCH, externalAi],
   );
   if (chunks.rows.length > 0) {
     const { vectors } = await embeddings.embed(chunks.rows.map((row) => row.content));

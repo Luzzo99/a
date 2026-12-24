@@ -59,6 +59,7 @@ export const ErrorCodeSchema = z.enum([
   'invalid_credentials',
   'session_revoked',
   'forbidden',
+  'consent_required',
   'not_found',
   'conflict',
   'rate_limited',

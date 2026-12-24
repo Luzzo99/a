@@ -1,5 +1,6 @@
 import { API } from '@jarvis/types';
 import { BrainCircuit, Download, UserX } from '@/components/icons';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { Toggle } from '@/components/form';
@@ -7,16 +8,21 @@ import { Header, Screen } from '@/components/screen';
 import { Divider, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
+import { useCapabilities } from '@/services/capabilities';
+import { setAiConsent } from '@/services/consent';
 import { saveFile } from '@/services/files';
-import { useAction, useApi } from '@/services/query';
-import { api, endSession } from '@/services/session';
+import { refresh, useAction, useApi } from '@/services/query';
+import { api, endSession, useSession } from '@/services/session';
 import { saveSettings, useSettings } from '@/services/settings';
 import { confirm, prompt, showError, showToast } from '@/stores/feedback';
 import { colors } from '@/theme';
 
 export default function Privacy() {
   const { t } = useTranslation();
+  const router = useRouter();
   const { memoryEnabled } = useSettings();
+  const externalAi = useCapabilities()?.ai !== 'demo';
+  const agreed = useSession((state) => state.user?.aiConsentAt != null);
   const memories = useApi(API.listMemories, { query: { limit: 1 } }).data?.total ?? 0;
   const [exporting, setExporting] = useState(false);
   const deleteMemories = useAction(API.deleteAllMemories, {
@@ -30,6 +36,25 @@ export default function Privacy() {
     },
   });
 
+  const changeConsent = async (granted: boolean) => {
+    if (granted) {
+      router.push('/consent');
+      return;
+    }
+    const sure = await confirm({
+      title: t('consent.withdraw'),
+      message: t('consent.withdrawText'),
+      action: t('consent.withdraw'),
+      destructive: true,
+    });
+    if (!sure) return;
+    try {
+      await setAiConsent(false);
+      refresh(API.listGoals, API.getGoal, API.listApprovals, API.getDashboard);
+    } catch (error) {
+      showError(error);
+    }
+  };
   const exportData = async () => {
     setExporting(true);
     try {
@@ -42,22 +67,22 @@ export default function Privacy() {
     }
   };
   const askForget = async () => {
-    const agreed = await confirm({
+    const sure = await confirm({
       title: t('privacy.forget'),
       message: t('privacy.forgetText', { count: memories }),
       action: t('common.delete'),
       destructive: true,
     });
-    if (agreed) deleteMemories.mutate({ body: { confirm: 'ELIMINA' } });
+    if (sure) deleteMemories.mutate({ body: { confirm: 'ELIMINA' } });
   };
   const askDeleteAccount = async () => {
-    const agreed = await confirm({
+    const sure = await confirm({
       title: t('privacy.deleteAccount'),
       message: t('privacy.deleteAccountText'),
       action: t('privacy.continue'),
       destructive: true,
     });
-    if (!agreed) return;
+    if (!sure) return;
     const password = await prompt({
       title: t('privacy.deleteAccount'),
       message: t('privacy.deletePassword'),
@@ -70,6 +95,17 @@ export default function Privacy() {
   return (
     <Screen header={<Header title={t('privacy.title')} />}>
       <Section>
+        {externalAi && (
+          <>
+            <Toggle
+              title={t('consent.setting')}
+              text={t('consent.settingText')}
+              value={agreed}
+              onChange={(granted) => void changeConsent(granted)}
+            />
+            <Divider />
+          </>
+        )}
         <Toggle
           title={t('privacy.memory')}
           text={t('privacy.memoryText')}
@@ -110,7 +146,7 @@ export default function Privacy() {
         />
       </Section>
       <Text variant="caption" tone="faint">
-        {t('privacy.note')}
+        {t(externalAi ? 'privacy.note' : 'privacy.noteDemo')}
       </Text>
     </Screen>
   );

@@ -6,6 +6,7 @@ export const PRIVATE_SCREENS = [
   'approvals/index',
   'automations/[id]',
   'chat/[id]',
+  'consent',
   'documents/[id]',
   'documents/index',
   'finance/index',

@@ -3,7 +3,7 @@ import { startBackgroundRefresh } from '@/services/background';
 import { endSession, useSession } from '@/services/session';
 import { system } from './fakes/notifications';
 import { kept } from './fakes/secure-store';
-import { settle, tokens, user } from './support';
+import { capabilities, settle, tokens, user } from './support';
 
 jest.mock('expo-task-manager', () => {
   const tasks = new Map<string, () => Promise<number>>();
@@ -41,17 +41,7 @@ beforeEach(() => {
   server.reset();
   server
     .on(API.getMe, user)
-    .on(API.getCapabilities, {
-      version: '1',
-      ai: 'demo',
-      voiceRealtime: false,
-      speech: false,
-      webSearch: false,
-      signUp: true,
-      passwordReset: false,
-      push: { ios: false, android: false },
-      integrations: [],
-    })
+    .on(API.getCapabilities, capabilities)
     .on(API.listUpcomingReminders, {
       items: [
         {

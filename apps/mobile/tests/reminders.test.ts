@@ -6,7 +6,7 @@ import { refresh } from '@/services/query';
 import { makeExact, syncReminders } from '@/services/reminders';
 import { endSession } from '@/services/session';
 import { system } from './fakes/notifications';
-import { settle, signIn } from './support';
+import { capabilities, settle, signIn } from './support';
 
 jest.mock('expo-device', () => ({ isDevice: true }));
 jest.mock('expo-application', () => ({
@@ -21,17 +21,7 @@ const reminder = (automationId: string, hours: number, message = 'È ora'): Upco
   message,
   at: new Date(Date.now() + hours * 3_600_000).toISOString(),
 });
-const capabilities = (ios: boolean, android: boolean) => ({
-  version: '1',
-  ai: 'demo' as const,
-  voiceRealtime: false,
-  speech: false,
-  webSearch: false,
-  signUp: true,
-  passwordReset: false,
-  push: { ios, android },
-  integrations: [],
-});
+const reaching = (ios: boolean, android: boolean) => ({ ...capabilities, push: { ios, android } });
 const waiting = () =>
   [...system.scheduled.values()].map(({ content, trigger }) => [
     content.title,
@@ -47,7 +37,7 @@ beforeEach(async () => {
   system.granted = true;
   upcoming = [reminder(PLANTS, 2), reminder(PILLS, 5)];
   server
-    .on(API.getCapabilities, capabilities(false, false))
+    .on(API.getCapabilities, reaching(false, false))
     .on(API.registerPushDevice)
     .on(API.listUpcomingReminders, () => ({ items: upcoming }));
   await signIn();
@@ -135,7 +125,7 @@ describe('a phone the server cannot reach', () => {
 describe('a phone the server can reach', () => {
   const ios = Platform.OS === 'ios';
   beforeEach(() => {
-    server.on(API.getCapabilities, capabilities(ios, !ios));
+    server.on(API.getCapabilities, reaching(ios, !ios));
   });
 
   it('gives its address and lets the server do the rest', async () => {
@@ -163,7 +153,7 @@ describe('a phone the server can reach', () => {
 });
 
 it('a server that reaches only the other kind of phone changes nothing', async () => {
-  server.on(API.getCapabilities, capabilities(Platform.OS !== 'ios', Platform.OS === 'ios'));
+  server.on(API.getCapabilities, reaching(Platform.OS !== 'ios', Platform.OS === 'ios'));
   await syncReminders();
   expect(await pushState()).toBe('reminders');
 });

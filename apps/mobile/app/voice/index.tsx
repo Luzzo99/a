@@ -6,11 +6,13 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApprovalCard } from '@/components/approval-card';
 import { Button, tap } from '@/components/button';
+import { ConsentNotice } from '@/components/consent-notice';
 import { Nucleus, type NucleusMood } from '@/components/nucleus';
 import { Header, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
 import { useCapabilities } from '@/services/capabilities';
+import { useNeedsConsent } from '@/services/consent';
 import {
   callLevel,
   hangUp,
@@ -38,8 +40,20 @@ const SHOW_REMAINING_BELOW = 5 * 60;
 export default function Voice() {
   const { t } = useTranslation();
   const capabilities = useCapabilities();
+  const needsConsent = useNeedsConsent();
   const goBack = useBack();
   if (!capabilities) return <View style={styles.page} />;
+  if (needsConsent) {
+    return (
+      <View style={styles.page}>
+        <Header back="close" />
+        <View style={styles.unavailable}>
+          <Nucleus size={220} mood="off" />
+          <ConsentNotice />
+        </View>
+      </View>
+    );
+  }
   if (capabilities.voiceRealtime) return <Call />;
   return (
     <View style={styles.page}>
@@ -123,6 +137,11 @@ function Call() {
             {call.answer}
           </Text>
         ) : null}
+        {!ended && !call.userText && !call.answer && (
+          <Text variant="caption" tone="faint" align="center">
+            {t('voice.notHuman')}
+          </Text>
+        )}
       </ScrollView>
       {ended ? (
         <View style={styles.endActions}>

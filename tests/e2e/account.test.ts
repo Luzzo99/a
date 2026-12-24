@@ -20,7 +20,9 @@ describe('the account', () => {
   it('is created, left and opened again', async () => {
     const page = await app.open('/');
     await see(page, 'Crea account').click();
-    await type(page, 'Il tuo nome', 'Anna Bianchi');
+    // A touch on the name of a field is enough to write in it.
+    await see(page, 'Il tuo nome').click();
+    await page.keyboard.type('Anna Bianchi');
     await type(page, 'Email', 'anna@example.com');
     await type(page, 'Password', 'corta');
     await press(page, 'Crea account');

@@ -18,6 +18,20 @@ const PICTURES = fileURLToPath(new URL('../failures', import.meta.url));
 /** WebKit is what every browser of an iPhone is made of. */
 export const SAFARI = process.env.BROWSER === 'webkit';
 
+/**
+ * A server whose AI belongs to another company, which has to be said and agreed to. The answers are
+ * still those of the tests.
+ */
+export const EXTERNAL_AI: HarnessOptions = {
+  env: {
+    OPENAI_API_KEY: 'sk-prova',
+    PRIVACY_URL: 'https://jarvis.test/informativa',
+    TERMS_URL: 'https://jarvis.test/termini',
+    SUPPORT_EMAIL: 'assistenza@jarvis.test',
+  },
+  overrides: { realtime: null, speech: null, webSearch: null },
+};
+
 export const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 export const DESKTOP = { viewport: { width: 1280, height: 800 } };
 

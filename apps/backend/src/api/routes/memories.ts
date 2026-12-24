@@ -8,7 +8,7 @@ import type { Router } from '../router';
 const LIMIT = { limit: 60, windowSeconds: 60 };
 
 export function memoryRoutes(router: Router, container: Container): void {
-  const { memory, memoryStore, work, audit } = container;
+  const { memory, memoryStore, work, usage, audit } = container;
 
   router.on(API.listMemories, async ({ user, query }) => {
     const [page, total] = await Promise.all([
@@ -20,6 +20,7 @@ export function memoryRoutes(router: Router, container: Container): void {
   router.on(
     API.searchMemories,
     async ({ user, query }) => {
+      usage.assertConsent(user);
       const found = await memory.recall(user.id, query.q, { limit: query.limit });
       return { items: found.map(({ memory: item, score }) => ({ memory: toMemory(item), score })) };
     },
@@ -28,6 +29,7 @@ export function memoryRoutes(router: Router, container: Container): void {
   router.on(
     API.createMemory,
     async ({ user, body }) => {
+      usage.assertConsent(user);
       await work.assertProject(user.id, body.projectId);
       const { memory: saved } = await memory.remember({
         ...body,
@@ -47,6 +49,7 @@ export function memoryRoutes(router: Router, container: Container): void {
   router.on(
     API.updateMemory,
     async ({ user, params, body }) => {
+      if (body.content !== undefined) usage.assertConsent(user);
       await work.assertProject(user.id, body.projectId);
       const saved = await memory.revise(user.id, params.id, body);
       if (!saved) throw new AppError('not_found', 'Ricordo non trovato');

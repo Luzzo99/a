@@ -3,12 +3,14 @@ import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { startBackgroundRefresh } from '@/services/background';
+import { firstTimeAsking, useNeedsConsent } from '@/services/consent';
 import { runDeviceCommands } from '@/services/device-bridge';
 import { followUserEvents, onUserEvent } from '@/services/events';
 import { hrefOf } from '@/services/links';
 import { onNotificationTap, setBadge } from '@/services/push';
 import { useApi } from '@/services/query';
 import { syncReminders } from '@/services/reminders';
+import { useSession } from '@/services/session';
 import { prepareSoundAtFirstPress } from '@/services/sound';
 import { showToast } from '@/stores/feedback';
 
@@ -17,6 +19,12 @@ export function SignedIn() {
   const router = useRouter();
   const unread = useApi(API.getDashboard).data?.unreadNotifications;
   const speakReplies = useApi(API.getSettings).data?.voice.speakReplies ?? false;
+  const userId = useSession((state) => state.user?.id);
+  const needsConsent = useNeedsConsent();
+  useEffect(() => {
+    if (!needsConsent || !userId) return;
+    void firstTimeAsking(userId).then((first) => first && router.push('/consent'));
+  }, [needsConsent, userId, router]);
   useEffect(() => followUserEvents(), []);
   useEffect(
     () =>

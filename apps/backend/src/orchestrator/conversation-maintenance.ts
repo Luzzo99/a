@@ -52,6 +52,7 @@ export class ConversationMaintenance {
     const conversation = rows[0];
     if (!conversation) return;
     const user = await getUser(db, conversation.user_id);
+    if (!usage.hasConsent(user)) return;
     // Out of budget: the work waits for the next message sent on another day.
     const { tokens } = await usage.get(user);
     if (tokens.used >= tokens.limit) return;

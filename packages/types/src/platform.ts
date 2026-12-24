@@ -342,6 +342,10 @@ export const ServerCapabilitiesSchema = z.object({
   /** False when the server accepts no more accounts. */
   signUp: z.boolean(),
   passwordReset: z.boolean(),
+  /** Pages and address of whoever runs the server, when they have set them. */
+  privacyUrl: z.string().nullable(),
+  termsUrl: z.string().nullable(),
+  supportEmail: z.string().nullable(),
   /** Whether it can reach the phones through Apple and Google while the app is closed. */
   push: z.object({ ios: z.boolean(), android: z.boolean() }),
   integrations: z.array(IntegrationProviderSchema),

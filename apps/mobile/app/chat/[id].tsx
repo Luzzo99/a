@@ -20,6 +20,7 @@ import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
 import { announce } from '@/services/announce';
 import { useCapabilities } from '@/services/capabilities';
+import { useNeedsConsent } from '@/services/consent';
 import { manageConversation } from '@/services/conversations';
 import { call, refresh, useApi, usePages } from '@/services/query';
 import { useSettings } from '@/services/settings';
@@ -56,10 +57,15 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
   const { t } = useTranslation();
   const router = useRouter();
   const agents = useAgents();
+  const needsConsent = useNeedsConsent();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const agent = agents.find((item) => item.id === agentId);
   const start = async (message: string) => {
+    if (needsConsent) {
+      router.push('/consent');
+      return;
+    }
     setBusy(true);
     try {
       const conversation = await call(API.createConversation, {
@@ -132,6 +138,9 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
             ))}
           </View>
         )}
+        <Text variant="caption" tone="faint">
+          {t('chat.notHuman')}
+        </Text>
       </ScrollView>
     </Page>
   );

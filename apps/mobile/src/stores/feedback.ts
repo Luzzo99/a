@@ -1,3 +1,5 @@
+import { isAppError } from '@jarvis/shared';
+import { router } from 'expo-router';
 import { create } from 'zustand';
 import { describeError } from '@/services/errors';
 
@@ -32,17 +34,21 @@ export type DialogRequest = {
       action: string;
       initial: string;
       secure: boolean;
+      /** An empty text is an answer too. */
+      optional: boolean;
       placeholder: string;
       onSubmit: (text: string) => void;
     }
 );
 
 interface FeedbackState {
-  toast: Toast | null;
+  /** The oldest first. A new one must not hide what nobody has had the time to read. */
+  toasts: Toast[];
   dialog: DialogRequest | null;
 }
-export const useFeedback = create<FeedbackState>(() => ({ toast: null, dialog: null }));
+export const useFeedback = create<FeedbackState>(() => ({ toasts: [], dialog: null }));
 
+const MAX_TOASTS = 3;
 let nextId = 0;
 
 export function showToast(
@@ -50,10 +56,22 @@ export function showToast(
   { tone = 'info', onPress }: { tone?: Toast['tone']; onPress?: () => void } = {},
 ): void {
   nextId += 1;
-  useFeedback.setState({ toast: { id: nextId, text, tone, ...(onPress ? { onPress } : {}) } });
+  const toast = { id: nextId, text, tone, ...(onPress ? { onPress } : {}) };
+  useFeedback.setState(({ toasts }) => ({
+    // The same words again only make it stay longer.
+    toasts: [...toasts.filter((other) => other.text !== text), toast].slice(-MAX_TOASTS),
+  }));
 }
 
-export const showError = (error: unknown) => showToast(describeError(error), { tone: 'error' });
+export function closeToast(id: number): void {
+  useFeedback.setState(({ toasts }) => ({ toasts: toasts.filter((toast) => toast.id !== id) }));
+}
+
+export function showError(error: unknown): void {
+  // Here the answer is a choice to make, not something that went wrong.
+  if (isAppError(error) && error.code === 'consent_required') router.push('/consent');
+  else showToast(describeError(error), { tone: 'error' });
+}
 
 /** Shows a dialog and waits for its answer. A dialog that takes its place answers for it. */
 function open<T>(empty: T, build: (answer: (value: T) => void) => DialogRequest): Promise<T> {
@@ -103,12 +121,14 @@ export const prompt = (options: {
   action: string;
   initial?: string;
   secure?: boolean;
+  optional?: boolean;
   placeholder?: string;
 }): Promise<string | null> =>
   open<string | null>(null, (answer) => ({
     kind: 'prompt',
     initial: '',
     secure: false,
+    optional: false,
     placeholder: '',
     ...options,
     onSubmit: (text) => answer(text),

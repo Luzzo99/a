@@ -208,9 +208,17 @@ export class Harness {
     });
   }
 
-  async signUp(
-    input: { email?: string; displayName?: string; timezone?: string; locale?: 'it' | 'en' } = {},
-  ): Promise<TestUser> {
+  async signUp({
+    consent = true,
+    ...input
+  }: {
+    email?: string;
+    displayName?: string;
+    timezone?: string;
+    locale?: 'it' | 'en';
+    /** Agrees to the use of the AI, when the server has one that belongs to somebody else. */
+    consent?: boolean;
+  } = {}): Promise<TestUser> {
     // Each person comes from another address: registrations are limited for each one.
     const answer = await this.client(null, randomAddress()).call(API.register, {
       body: {
@@ -221,7 +229,11 @@ export class Harness {
         ...input,
       },
     });
-    return this.asUser(answer);
+    const person = this.asUser(answer);
+    if (consent && this.container.usage.externalAi) {
+      person.user = await person.api.call(API.setAiConsent, { body: { granted: true } });
+    }
+    return person;
   }
 
   asUser({ user, tokens }: AuthResponse, password = PASSWORD): TestUser {
