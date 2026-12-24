@@ -1,3 +1,4 @@
+import { AppError } from '@jarvis/shared';
 import { z } from 'zod';
 import { say, tool } from './define';
 
@@ -72,6 +73,14 @@ export const documentTools = [
         offset,
         PAGE_CHARS,
       );
+      if (document.status !== 'ready') {
+        throw new AppError(
+          'conflict',
+          document.status === 'processing'
+            ? 'Il documento è ancora in elaborazione'
+            : `Il documento non è leggibile: ${document.error ?? ''}`,
+        );
+      }
       return {
         content: { name: document.name, text, nextOffset: nextOffset ?? undefined },
         source: `documento: ${document.name}`,

@@ -104,7 +104,9 @@ describe('an uploaded file', () => {
       status: 'failed',
       error: expect.stringContaining('testo leggibile'),
     });
-    expect(await codeOf(read(scan.id))).toBe('conflict');
+    expect(await read(scan.id)).toEqual({ document: scan, text: '', nextOffset: null });
+    const { output } = await server.use(user, 'document_read', { id: scan.id });
+    expect(output).toContain('Il documento non è leggibile');
     const broken = await add('rotto.docx', Buffer.from('PK\u0003\u0004 qualcosa di rotto'));
     expect(broken.status).toBe('failed');
     expect(broken.error).toBeTruthy();

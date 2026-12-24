@@ -10,7 +10,8 @@ const POLICY = [
   "img-src 'self' data: blob:",
   "font-src 'self'",
   'media-src blob:',
-  "connect-src 'self'",
+  // Recordings and chosen files are read from the memory of the page, whose addresses are blobs.
+  "connect-src 'self' blob:",
   "manifest-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",

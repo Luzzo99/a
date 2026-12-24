@@ -160,7 +160,7 @@ describe('the web version of the app', () => {
       expect(await answer.text()).toContain('JARVIS');
       const policy = answer.headers.get('content-security-policy') ?? '';
       expect(policy).toContain("script-src 'self';");
-      expect(policy).toContain("connect-src 'self';");
+      expect(policy).toContain("connect-src 'self' blob:;");
       expect(answer.headers.get('cache-control')).toBe('public, no-cache');
     }
   });

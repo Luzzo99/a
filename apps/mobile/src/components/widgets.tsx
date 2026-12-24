@@ -104,7 +104,11 @@ function Goals({ data }: { data: Dashboard }) {
   const { t } = useTranslation();
   const router = useRouter();
   return (
-    <Frame id="goals" href="/activity" empty={data.goals.length === 0 && t('widgets.noGoals')}>
+    <Frame
+      id="goals"
+      href="/activity?view=goals"
+      empty={data.goals.length === 0 && t('widgets.noGoals')}
+    >
       {withDividers(
         data.goals.map((goal) => (
           <Pressable
@@ -133,7 +137,7 @@ function Reminders({ data }: { data: Dashboard }) {
   return (
     <Frame
       id="reminders"
-      href="/activity"
+      href="/activity?view=automations"
       empty={data.reminders.length === 0 && t('widgets.noReminders')}
     >
       {withDividers(
@@ -203,7 +207,11 @@ function Todos({ data }: { data: Dashboard }) {
   const { t } = useTranslation();
   const router = useRouter();
   return (
-    <Frame id="todos" href="/activity" empty={data.todos.length === 0 && t('widgets.noTodos')}>
+    <Frame
+      id="todos"
+      href="/activity?view=todos"
+      empty={data.todos.length === 0 && t('widgets.noTodos')}
+    >
       {withDividers(
         data.todos.map((todo) => (
           <TodoRow

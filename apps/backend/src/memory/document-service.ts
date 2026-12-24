@@ -328,7 +328,7 @@ export class DocumentService {
     return toDocument(rows[0]);
   }
 
-  /** Part of the text, starting from a character position. */
+  /** Part of the text, starting from a character position. Empty when the file was not read. */
   async read(
     userId: string,
     id: string,
@@ -336,14 +336,7 @@ export class DocumentService {
     length: number,
   ): Promise<{ document: Document; text: string; nextOffset: number | null }> {
     const document = await this.get(userId, id);
-    if (document.status !== 'ready') {
-      throw new AppError(
-        'conflict',
-        document.status === 'processing'
-          ? 'Il documento è ancora in elaborazione'
-          : `Il documento non è leggibile: ${document.error ?? ''}`,
-      );
-    }
+    if (document.status !== 'ready') return { document, text: '', nextOffset: null };
     const { rows } = await this.options.db.query<{ text: string; total: number }>(
       `select substr(content, $2::int + 1, $3::int) as text, length(content) as total
        from documents where id = $1`,
