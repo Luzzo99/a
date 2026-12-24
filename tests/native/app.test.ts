@@ -29,11 +29,7 @@ afterAll(async () => {
 const see = (text: string, timeout = 20_000): Step => ({
   extendedWaitUntil: { visible: text, timeout },
 });
-const write = (label: string, text: string): Step[] => [
-  { tapOn: label },
-  { inputText: text },
-  'hideKeyboard',
-];
+const write = (label: string, text: string): Step[] => [{ tapOn: label }, { inputText: text }];
 const picture = (name: string): Step => ({ takeScreenshot: `${device.platform}-${name}` });
 const say = (text: string): Step[] => [
   { tapOn: 'Chiedi o affida qualcosa a JARVIS|Scrivi a JARVIS' },
@@ -62,7 +58,7 @@ describe('the app on the phone', () => {
       ...write('Il tuo nome', 'Giulia'),
       ...write('Email', EMAIL),
       ...write('Password', PASSWORD),
-      { tapOn: 'Crea account' },
+      { pressKey: 'Enter' },
       see('Buon.*, Giulia'),
       picture('2-home'),
       'launchApp',

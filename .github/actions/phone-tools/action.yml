@@ -1,0 +1,12 @@
+name: Prepara le prove sul telefono
+description: Il programma che usa lo schermo del telefono e il browser che risponde alle chiamate
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        MAESTRO_VERSION: 2.13.0
+      run: |
+        curl -fsSL https://get.maestro.mobile.dev | bash
+        echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+        pnpm --filter @jarvis/tests exec playwright install --with-deps chromium

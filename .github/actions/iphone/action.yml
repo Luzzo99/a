@@ -1,0 +1,31 @@
+name: Avvia un iPhone
+description: Un iPhone simulato, in italiano e con la tastiera sullo schermo
+inputs:
+  version:
+    description: La versione di iOS, per esempio 26
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        xcrun simctl list runtimes
+        read -r system model <<< "$(xcrun simctl list runtimes -j | jq -r --arg version "$VERSION." '
+          [.runtimes[]
+            | select(.isAvailable and .platform == "iOS" and (.version | startswith($version)))][-1]
+          | "\(.identifier) \([.supportedDeviceTypes[]
+              | select(.name | test("^iPhone 1[67]$"))][-1].identifier)"')"
+        phone="$(xcrun simctl create JARVIS "$model" "$system")"
+        defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+        restart() {
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+        }
+        restart
+        xcrun simctl spawn "$phone" defaults write 'Apple Global Domain' AppleLanguages -array it-IT
+        xcrun simctl spawn "$phone" defaults write 'Apple Global Domain' AppleLocale -string it_IT
+        xcrun simctl shutdown "$phone"
+        restart
+        xcrun simctl list devices booted

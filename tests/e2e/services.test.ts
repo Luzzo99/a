@@ -1,42 +1,9 @@
-import type { SpeechProvider } from '@jarvis/ai-engine';
 import { API } from '@jarvis/types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FakeGoogle } from '../../apps/backend/tests/support/google';
 import { localFetcher, MockServer, type MockRequest } from '../../apps/backend/tests/support/http';
+import { FakeSpeech } from '../support/speech';
 import { App, checkPages, confirm, press, SAFARI, see, type, type TestUser } from './support';
-
-/** A third of a second of silence, that browsers can play. */
-function silence(): Uint8Array {
-  const samples = 8_000 / 3;
-  const wav = Buffer.alloc(44 + Math.floor(samples), 128);
-  wav.write('RIFF', 0);
-  wav.writeUInt32LE(wav.length - 8, 4);
-  wav.write('WAVEfmt ', 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(8_000, 24);
-  wav.writeUInt32LE(8_000, 28);
-  wav.writeUInt16LE(1, 32);
-  wav.writeUInt16LE(8, 34);
-  wav.write('data', 36);
-  wav.writeUInt32LE(wav.length - 44, 40);
-  return new Uint8Array(wav);
-}
-
-class FakeSpeech implements SpeechProvider {
-  readonly heard: { mimeType: string; bytes: number }[] = [];
-  readonly spoken: { text: string; voice: string }[] = [];
-
-  async transcribe({ audio, mimeType }: Parameters<SpeechProvider['transcribe']>[0]) {
-    this.heard.push({ mimeType, bytes: audio.length });
-    return 'Che tempo fa a Genova?';
-  }
-  async synthesize({ text, voice }: Parameters<SpeechProvider['synthesize']>[0]) {
-    this.spoken.push({ text, voice });
-    return { audio: silence(), mimeType: 'audio/wav' };
-  }
-}
 
 /** Home Assistant and a private API. */
 function answer({ url, headers }: MockRequest) {

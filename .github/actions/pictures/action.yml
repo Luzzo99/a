@@ -1,0 +1,30 @@
+name: Conserva le schermate
+description: Come file da scaricare e, in piccolo, nel registro per chi lo legge con un programma
+inputs:
+  name:
+    description: Il nome del file da scaricare
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.name }}
+        path: tests/results
+        retention-days: 14
+    - shell: bash
+      run: |
+        [ -d tests/results ] || exit 0
+        command -v sips > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null
+        find tests/results -name '*.png' | sort | while read -r picture; do
+          small="$RUNNER_TEMP/small.jpg"
+          if command -v sips > /dev/null; then
+            sips -Z 1000 -s format jpeg -s formatOptions 45 "$picture" --out "$small" > /dev/null
+          else
+            convert "$picture" -resize x1000 -quality 45 "$small"
+          fi
+          echo "::group::$(basename "$picture")"
+          base64 < "$small" | fold -w 200
+          echo
+          echo '::endgroup::'
+        done

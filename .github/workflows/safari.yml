@@ -1,0 +1,48 @@
+# Uses JARVIS in the real Safari of a simulated iPhone, as those who install nothing do.
+name: Safari su iPhone
+
+on:
+  push:
+    paths:
+      - .github/actions/**
+      - .github/workflows/safari.yml
+      - apps/mobile/public/**
+      - apps/mobile/src/**/*.web.*
+      - tests/native/device.ts
+      - tests/native/safari.test.ts
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  safari:
+    name: Safari (iOS ${{ matrix.version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: 26, runner: macos-26 }
+          - { version: 18, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @jarvis/mobile build:web
+      - uses: ./.github/actions/iphone
+        with:
+          version: ${{ matrix.version }}
+      - uses: ./.github/actions/phone-tools
+      - run: pnpm --filter @jarvis/tests test:safari
+      - uses: ./.github/actions/pictures
+        if: always()
+        with:
+          name: schermate-safari-ios-${{ matrix.version }}

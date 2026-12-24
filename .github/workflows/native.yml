@@ -5,11 +5,13 @@ name: App per Android e iPhone
 on:
   push:
     paths:
+      - .github/actions/**
       - .github/workflows/native.yml
       - apps/mobile/app.config.ts
       - apps/mobile/assets/**
       - apps/mobile/package.json
-      - tests/native/**
+      - tests/native/app.test.ts
+      - tests/native/device.ts
   workflow_dispatch:
 
 concurrency:
@@ -22,72 +24,93 @@ permissions:
 env:
   EXPO_NO_TELEMETRY: 1
   EXPO_NO_GIT_STATUS: 1
-  MAESTRO_CLI_NO_ANALYTICS: 1
-  MAESTRO_VERSION: 2.5.1
 
 jobs:
+  android-app:
+    name: App Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      # The app of a previous run, when nothing that ends up in it has changed since.
+      - id: app
+        uses: actions/cache/restore@v5
+        with:
+          path: app-release.apk
+          key: >-
+            android-${{ hashFiles('pnpm-lock.yaml', 'packages/*/src/**', 'apps/mobile/app/**',
+            'apps/mobile/src/**', 'apps/mobile/assets/**', 'apps/mobile/*.*') }}
+
+      - uses: ./.github/actions/setup
+        if: &missing steps.app.outputs.cache-hit != 'true'
+
+      # Signed with the key of the debug builds: good for trying it, not for the store.
+      - name: Build the app
+        if: *missing
+        run: |
+          cd apps/mobile
+          pnpm exec expo prebuild --platform android --no-install
+          cd android
+          ./gradlew :app:assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a,x86_64
+          mv app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE"
+
+      - uses: actions/cache/save@v5
+        if: *missing
+        with:
+          path: app-release.apk
+          key: ${{ steps.app.outputs.cache-primary-key }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jarvis-dev-android
+          path: app-release.apk
+          retention-days: 14
+
   android:
     name: Android
+    needs: android-app
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 45
     env:
       NATIVE_PLATFORM: android
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
-
-      - name: Create the native project
-        working-directory: apps/mobile
-        run: pnpm exec expo prebuild --platform android --no-install
-
-      # Signed with the key of the debug builds: good for trying it, not for the store.
-      - name: Build the app
-        working-directory: apps/mobile/android
-        run: ./gradlew :app:assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a,x86_64
-
-      - uses: actions/upload-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: jarvis-dev-android
-          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
-          retention-days: 14
 
       - name: Start a phone
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          image='system-images;android-34;google_apis;x86_64'
-          yes | sdkmanager --install emulator platform-tools "$image" > /dev/null
-          echo no | avdmanager create avd --name phone --package "$image" --device pixel_6
-          nohup emulator -avd phone -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect \
-            -camera-back none -change-locale it-IT -timezone Europe/Rome > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
-          adb install apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools"
+          export PATH="$tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sudo chmod 666 /dev/kvm
+          df -h /
+          image='system-images;android-34;google_apis;x86_64'
+          (yes || true) | sdkmanager --install emulator platform-tools "$image" > /dev/null
+          echo no | avdmanager create avd --name phone --package "$image" --device pixel_6
+          # One app needs little: the space of a new phone would not fit here.
+          echo 'disk.dataPartition.size=3G' >> ~/.android/avd/phone.avd/config.ini
+          nohup emulator -avd phone -no-window -no-audio -no-snapshot -no-boot-anim \
+            -gpu swiftshader_indirect -camera-back none -change-locale it-IT -timezone Europe/Rome \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 420 adb wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' ||
+            { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb install app-release.apk
 
-      - &tools
-        name: Install the tools that use the app
-        run: |
-          curl -fsSL https://get.maestro.mobile.dev | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-          pnpm --filter @jarvis/tests exec playwright install --with-deps chromium
-
-      - &test
-        name: Use the app
-        run: pnpm --filter @jarvis/tests test:native
+      - uses: ./.github/actions/phone-tools
+      - run: pnpm --filter @jarvis/tests test:native
 
       - name: Messages of the app
         if: failure()
         run: adb logcat -d -v brief '*:E' ReactNativeJS:V | tail -150
 
-      - &pictures
-        uses: actions/upload-artifact@v7
+      - uses: ./.github/actions/pictures
         if: always()
         with:
-          name: schermate-${{ github.job }}
-          path: tests/results
-          retention-days: 14
+          name: schermate-android
 
   ios:
     name: iPhone
@@ -97,40 +120,46 @@ jobs:
       NATIVE_PLATFORM: ios
     steps:
       - uses: actions/checkout@v6
+      - id: app
+        uses: actions/cache/restore@v5
+        with:
+          path: JARVISDev.app
+          key: >-
+            iphone-${{ hashFiles('pnpm-lock.yaml', 'packages/*/src/**', 'apps/mobile/app/**',
+            'apps/mobile/src/**', 'apps/mobile/assets/**', 'apps/mobile/*.*') }}
       - uses: ./.github/actions/setup
 
-      - name: Create the native project
-        working-directory: apps/mobile
+      - name: Choose the newest Xcode
         run: |
           ls -d /Applications/Xcode*.app
           sudo xcode-select --switch "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           xcodebuild -version
-          pnpm exec expo prebuild --platform ios --no-install
-          cd ios && pod install
 
       - name: Build the app
-        working-directory: apps/mobile/ios
+        if: *missing
         run: |
+          cd apps/mobile
+          pnpm exec expo prebuild --platform ios --no-install
+          cd ios
+          pod install
           xcodebuild -workspace JARVISDev.xcworkspace -scheme JARVISDev -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO > "$RUNNER_TEMP/build.log" 2>&1 ||
             { grep -E 'error:|FAILED' -A 4 "$RUNNER_TEMP/build.log" | head -80; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
+          mv build/Build/Products/Release-iphonesimulator/JARVISDev.app "$GITHUB_WORKSPACE"
 
-      - name: Start an iPhone
-        run: |
-          type="$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select(.name | test("^iPhone 1[67]$"))][-1].identifier')"
-          phone="$(xcrun simctl create JARVIS "$type")"
-          xcrun simctl boot "$phone"
-          xcrun simctl bootstatus "$phone" -b
-          xcrun simctl spawn "$phone" defaults write 'Apple Global Domain' AppleLanguages -array it-IT
-          xcrun simctl spawn "$phone" defaults write 'Apple Global Domain' AppleLocale -string it_IT
-          xcrun simctl shutdown "$phone"
-          xcrun simctl boot "$phone"
-          xcrun simctl bootstatus "$phone" -b
-          xcrun simctl install "$phone" apps/mobile/ios/build/Build/Products/Release-iphonesimulator/JARVISDev.app
+      - uses: actions/cache/save@v5
+        if: *missing
+        with:
+          path: JARVISDev.app
+          key: ${{ steps.app.outputs.cache-primary-key }}
 
-      - *tools
-      - *test
+      - uses: ./.github/actions/iphone
+        with:
+          version: 26
+      - run: xcrun simctl install booted JARVISDev.app
+      - uses: ./.github/actions/phone-tools
+      - run: pnpm --filter @jarvis/tests test:native
 
       - name: Messages of the app
         if: failure()
@@ -139,4 +168,7 @@ jobs:
             --predicate 'process == "JARVISDev" AND messageType >= "error"' | tail -120
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | tail
 
-      - *pictures
+      - uses: ./.github/actions/pictures
+        if: always()
+        with:
+          name: schermate-ios

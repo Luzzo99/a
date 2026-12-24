@@ -12,6 +12,11 @@ const RESULTS = fileURLToPath(new URL('../results', import.meta.url));
 /** One instruction for Maestro: https://docs.maestro.dev/reference/commands-available */
 export type Step = string | Record<string, unknown>;
 
+interface Element {
+  attributes?: Record<string, string>;
+  children?: Element[];
+}
+
 /** A phone, emulated or simulated, on which the compiled app is installed. */
 export class Device {
   readonly platform: 'android' | 'ios';
@@ -49,10 +54,26 @@ export class Device {
     } catch (error) {
       await this.photograph(`${name}-failed`).catch(() => undefined);
       const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string };
-      throw new Error(`${name}\n${stdout.slice(-4_000)}\n${stderr.slice(-2_000)}`, {
-        cause: error,
-      });
+      const screen = await this.describe().catch(String);
+      throw new Error(
+        `${name}\n${stdout.slice(-4_000)}\n${stderr.slice(-2_000)}\nOn the screen:\n${screen}`,
+        { cause: error },
+      );
     }
+  }
+
+  /** What the phone tells to those who cannot see the screen, one element a line. */
+  private async describe(): Promise<string> {
+    const { stdout } = await run('maestro', ['hierarchy'], { maxBuffer: 1e8 });
+    const lines: string[] = [];
+    const visit = ({ attributes = {}, children = [] }: Element) => {
+      const { accessibilityText, text, hintText, value, bounds } = attributes;
+      const words = [accessibilityText, text, hintText, value].filter(Boolean);
+      if (words.length > 0) lines.push(`${bounds ?? ''} ${[...new Set(words)].join(' | ')}`);
+      children.forEach(visit);
+    };
+    visit(JSON.parse(stdout.slice(stdout.indexOf('{'))) as Element);
+    return lines.join('\n').slice(0, 8_000);
   }
 
   async photograph(name: string): Promise<void> {
