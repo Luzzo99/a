@@ -24,6 +24,8 @@ const RESET_TOKEN_MINUTES = 30;
 /** A phone that loses the answer to a refresh retries with the same token. */
 const REUSE_GRACE_MS = 30_000;
 const LAST_SEEN_INTERVAL_MS = 5 * 60_000;
+/** Any number different from the one of the migrations. */
+const SIGN_UP_LOCK = 7_042_026;
 
 const QUARTER_HOUR = 15 * 60;
 const HOUR = 60 * 60;
@@ -68,6 +70,8 @@ export interface AuthServiceOptions {
   notifications: NotificationService;
   mailer: Mailer;
   publicUrl: string;
+  /** Null when anyone can sign up. */
+  maxAccounts: number | null;
   clock: Clock;
   logger: Logger;
 }
@@ -75,15 +79,27 @@ export interface AuthServiceOptions {
 export class AuthService {
   constructor(private readonly options: AuthServiceOptions) {}
 
+  async acceptsAccounts(db: Queryable = this.options.db): Promise<boolean> {
+    const { maxAccounts } = this.options;
+    if (maxAccounts === null) return true;
+    const { rows } = await db.query<{ count: string }>('select count(*) as count from users');
+    return Number(rows[0]?.count) < maxAccounts;
+  }
+
   async register(
     input: z.output<typeof RegisterRequestSchema>,
     { ip }: Origin,
   ): Promise<AuthResponse> {
-    const { db, hasher, limiter, audit } = this.options;
+    const { db, hasher, limiter, audit, maxAccounts } = this.options;
     await limiter.consume('register', ip ?? 'unknown', { limit: 10, windowSeconds: HOUR });
     assertStrongPassword(input.password, input.email);
     const passwordHash = await hasher.hash(input.password);
     return db.transaction(async (tx) => {
+      // Two people who sign up at the same moment must not take the same last place.
+      if (maxAccounts !== null) await tx.query(`select pg_advisory_xact_lock(${SIGN_UP_LOCK})`);
+      if (!(await this.acceptsAccounts(tx))) {
+        throw new AppError('forbidden', 'Questo server non accetta nuovi account');
+      }
       const user = await insertUser(tx, { ...input, passwordHash });
       const { tokens, sessionId } = await this.openSession(tx, user.id, input.device, ip);
       await audit.record(

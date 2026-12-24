@@ -45,6 +45,24 @@ describe('loadConfig', () => {
     expect(described).toEqual(defaults);
   });
 
+  it('accepts what a hosting service can fill in by itself', () => {
+    const { PUBLIC_URL: _address, ...hosted } = PRODUCTION;
+    const config = loadConfig({
+      ...hosted,
+      RENDER_EXTERNAL_URL: 'https://jarvis-prova.onrender.com',
+      ENCRYPTION_KEYS: KEY,
+      OPENAI_API_KEY: 'demo',
+      MAX_ACCOUNTS: '1',
+    });
+    expect(config).toMatchObject({
+      publicUrl: 'https://jarvis-prova.onrender.com',
+      ai: { provider: 'demo' },
+      maxAccounts: 1,
+      encryptionKeys: [{ id: '0', key: Buffer.alloc(32, 1) }],
+    });
+    expect(loadConfig(PRODUCTION).maxAccounts).toBeNull();
+  });
+
   it.each([
     ['DATABASE_URL', undefined, /DATABASE_URL/],
     ['JWT_SECRET', undefined, /JWT_SECRET/],
@@ -53,6 +71,8 @@ describe('loadConfig', () => {
     ['ENCRYPTION_KEYS', 'k1:troppocorta', /32 byte/],
     ['PUBLIC_URL', 'http://jarvis.example.com', /https/],
     ['OPENAI_API_KEY', undefined, /demo/],
+    ['ENCRYPTION_KEYS', 'soltantoparole', /32 byte/],
+    ['MAX_ACCOUNTS', '0', /MAX_ACCOUNTS/],
     ['PORT', 'tremila', /PORT/],
     ['WEB_DIR', '/cartella/che/non/esiste', /WEB_DIR/],
     ['APNS_KEY_ID', 'ABC', /APNs incompleta/],

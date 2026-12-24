@@ -8,11 +8,11 @@ import {
   type RunEvent,
   type ToolActivity,
 } from '@jarvis/types';
-import { randomUUID } from 'expo-crypto';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { describeError } from '@/services/errors';
 import { onUserEvent } from '@/services/events';
+import { newId } from '@/services/id';
 import { editPages, refresh } from '@/services/query';
 import { api, onSessionEnd } from '@/services/session';
 
@@ -221,7 +221,7 @@ export async function resume(conversationId: string, attempt = 0): Promise<boole
   return true;
 }
 
-export async function send(conversationId: string, content: string, id = randomUUID()) {
+export async function send(conversationId: string, content: string, id = newId()) {
   update(conversationId, { ...IDLE, phase: 'sending', pending: { id, content } });
   await follow(conversationId, (onEvent, signal) =>
     api.stream(

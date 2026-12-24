@@ -231,6 +231,8 @@ export const it = {
     unavailableText:
       'Per parlare in tempo reale il server ha bisogno di una chiave OpenAI. Intanto puoi scrivere.',
     ended: 'Conversazione terminata',
+    needsHttps:
+      'Il browser concede il microfono solo agli indirizzi https, oppure sul computer dove gira JARVIS.',
     lost: 'La connessione è caduta',
     limit: 'Hai usato tutti i minuti di voce di oggi',
     background: 'La conversazione si è chiusa perché l’app è passata in secondo piano',

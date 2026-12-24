@@ -336,6 +336,8 @@ export const ServerCapabilitiesSchema = z.object({
   voiceRealtime: z.boolean(),
   speech: z.boolean(),
   webSearch: z.boolean(),
+  /** False when the server accepts no more accounts. */
+  signUp: z.boolean(),
   passwordReset: z.boolean(),
   integrations: z.array(IntegrationProviderSchema),
 });

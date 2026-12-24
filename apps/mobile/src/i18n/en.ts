@@ -232,6 +232,8 @@ export const en: Dictionary = {
     unavailableText:
       'To talk in real time the server needs an OpenAI key. You can write in the meantime.',
     ended: 'Conversation ended',
+    needsHttps:
+      'Browsers allow the microphone only on https addresses, or on the computer where JARVIS runs.',
     lost: 'The connection was lost',
     limit: 'You have used all of today’s voice minutes',
     background: 'The conversation ended because the app went to the background',

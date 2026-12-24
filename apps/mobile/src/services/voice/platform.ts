@@ -4,6 +4,8 @@ import { RTCPeerConnection as NativeConnection, mediaDevices } from 'react-nativ
 // The library follows the interface of the browsers, but declares it with types of its own.
 export const createConnection = () => new NativeConnection({}) as unknown as RTCPeerConnection;
 
+export const requireSecureAddress = (): void => undefined;
+
 export const openMicrophone = () =>
   mediaDevices.getUserMedia({ audio: true }) as unknown as Promise<MediaStream>;
 

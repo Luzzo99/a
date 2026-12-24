@@ -1,8 +1,19 @@
+import { createRequire } from 'node:module';
 import { redactSecrets } from '@jarvis/shared';
 import { pino, type Logger as PinoLogger } from 'pino';
 import type { Config } from './config';
 
 export type AppLogger = PinoLogger;
+
+/** Logs for people while developing. The image of the server has only the ones for machines. */
+function canPrettify(): boolean {
+  try {
+    createRequire(import.meta.url).resolve('pino-pretty');
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Structured logger. Bodies, headers and message texts are never logged. */
 export function createLogger(config: Pick<Config, 'logLevel' | 'env' | 'version'>): AppLogger {
@@ -34,7 +45,7 @@ export function createLogger(config: Pick<Config, 'logLevel' | 'env' | 'version'
         };
       },
     },
-    ...(config.env === 'development'
+    ...(config.env === 'development' && canPrettify()
       ? {
           transport: { target: 'pino-pretty', options: { ignore: 'pid,hostname,service,version' } },
         }

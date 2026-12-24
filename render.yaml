@@ -1,0 +1,33 @@
+# JARVIS su Render, con il tuo account: New > Blueprint, poi scegli questo repository.
+# Le istruzioni passo per passo sono in docs/DEPLOYMENT.md.
+services:
+  - type: web
+    name: jarvis
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./infrastructure/docker/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/ready
+    envVars:
+      # Render la chiede quando crei il servizio. Scrivi "demo" per provare senza chiave.
+      - key: OPENAI_API_KEY
+        sync: false
+      # Il primo account è il tuo: dopo, le iscrizioni si chiudono.
+      - key: MAX_ACCOUNTS
+        value: '1'
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jarvis-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEYS
+        generateValue: true
+      - key: TRUSTED_PROXIES
+        value: uniquelocal
+
+databases:
+  - name: jarvis-db
+    plan: free
+    region: frankfurt

@@ -9,6 +9,7 @@ import { Field } from '@/components/form';
 import { Text } from '@/components/text';
 import { useAuthForm } from '@/hooks/use-auth-form';
 import { useTranslation } from '@/i18n';
+import { useCapabilities } from '@/services/capabilities';
 import { deviceInfo } from '@/services/device';
 import { parseServerUrl, server } from '@/services/server';
 import { publicApi, startSession, useSession } from '@/services/session';
@@ -22,6 +23,7 @@ export default function Login() {
   const [address, setAddress] = useState(server.url);
   const expired = useSession((state) => state.expired);
   const form = useAuthForm();
+  const { signUp = true, passwordReset = true } = useCapabilities() ?? {};
 
   const submit = () =>
     form.submit(EmailSchema.safeParse(email).success && password.length > 0, async () => {
@@ -80,19 +82,23 @@ export default function Login() {
         onPress={() => void submit()}
       />
       <View style={styles.links}>
-        <Link href="/register" replace>
-          <Text variant="callout" tone="muted">
-            {t('auth.noAccount')}{' '}
-            <Text variant="callout" tone="cyan">
-              {t('auth.signUp')}
+        {signUp && (
+          <Link href="/register" replace>
+            <Text variant="callout" tone="muted">
+              {t('auth.noAccount')}{' '}
+              <Text variant="callout" tone="cyan">
+                {t('auth.signUp')}
+              </Text>
             </Text>
-          </Text>
-        </Link>
-        <Link href="/forgot-password">
-          <Text variant="callout" tone="cyan">
-            {t('auth.forgot')}
-          </Text>
-        </Link>
+          </Link>
+        )}
+        {passwordReset && (
+          <Link href="/forgot-password">
+            <Text variant="callout" tone="cyan">
+              {t('auth.forgot')}
+            </Text>
+          </Link>
+        )}
       </View>
       {server.editable && (
         <Button

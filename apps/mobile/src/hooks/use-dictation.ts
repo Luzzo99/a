@@ -11,6 +11,7 @@ import { t } from '@/i18n';
 import { formWithFile } from '@/services/files';
 import { api } from '@/services/session';
 import { stopSpeaking } from '@/services/speech';
+import { requireSecureAddress } from '@/services/voice/platform';
 import { confirm, showError } from '@/stores/feedback';
 
 const MAX_MS = 120_000;
@@ -62,6 +63,7 @@ export function useDictation(onText: (text: string) => void) {
   const start = async () => {
     try {
       stopSpeaking();
+      requireSecureAddress();
       if (!(await allowMicrophone())) return;
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();

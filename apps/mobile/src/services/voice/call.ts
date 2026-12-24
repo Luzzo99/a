@@ -10,7 +10,7 @@ import { refresh } from '../query';
 import { api, onSessionEnd } from '../session';
 import { stopSpeaking } from '../speech';
 import { openAudioLink, type AudioLink, type ProviderEvent } from './audio-link';
-import { setSpeaker } from './platform';
+import { requireSecureAddress, setSpeaker } from './platform';
 
 const HEARTBEAT_MS = 20_000;
 const LEVEL_MS = 90;
@@ -76,6 +76,7 @@ export async function startCall(conversationId: string | null): Promise<void> {
   stopSpeaking();
   useCall.setState({ ...IDLE, status: 'connecting', conversationId });
   try {
+    requireSecureAddress();
     const session = await api.call(API.createVoiceSession, { body: { conversationId } });
     call.sessionId = session.id;
     if (call.ended) return void closeOnServer(session.id);

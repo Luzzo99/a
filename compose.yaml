@@ -1,0 +1,41 @@
+# JARVIS sul tuo computer: docker compose up --build, poi apri http://localhost:3000
+# La chiave OpenAI va in un file .env qui accanto: OPENAI_API_KEY=...
+name: jarvis
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://jarvis:jarvis@db:5432/jarvis
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      MAX_ACCOUNTS: ${MAX_ACCOUNTS:-}
+    ports:
+      - '3000:3000'
+    volumes:
+      - server:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: jarvis
+      POSTGRES_PASSWORD: jarvis
+      POSTGRES_DB: jarvis
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'jarvis']
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  server:
+  database:

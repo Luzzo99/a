@@ -22,8 +22,8 @@ const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().default('0.0.0.0'),
   PORT: integer(3000, 0),
-  /** Address of this server as seen by phones and by OAuth providers. */
-  PUBLIC_URL: z.url().default('http://localhost:3000'),
+  /** Address of this server as seen by phones and by OAuth providers. Render tells its own. */
+  PUBLIC_URL: optional.pipe(z.url().optional()),
   /** `api` serves requests, `worker` runs jobs, `all` does both. */
   ROLE: z.enum(['all', 'api', 'worker']).default('all'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
@@ -61,6 +61,7 @@ const EnvSchema = z.object({
   OPENAI_MODEL_TRANSCRIPTION: z.string().default('gpt-4o-mini-transcribe'),
   OPENAI_MODEL_SPEECH: z.string().default('gpt-4o-mini-tts'),
 
+  MAX_ACCOUNTS: optional.pipe(z.coerce.number<string>().int().min(1).optional()),
   FREE_DAILY_TOKENS: integer(300_000),
   FREE_DAILY_VOICE_SECONDS: integer(600),
   PRO_DAILY_TOKENS: integer(5_000_000),
@@ -126,6 +127,7 @@ export interface Config {
           speech: string;
         };
       };
+  maxAccounts: number | null;
   limits: { free: PlanLimits; pro: PlanLimits };
   rateLimitPerMinute: number;
   google: { clientId: string; clientSecret: string } | null;
@@ -152,7 +154,8 @@ function decodeMaybeBase64(value: string, marker: string): string {
 
 function parseEncryptionKeys(value: string): Config['encryptionKeys'] {
   return value.split(',').map((entry) => {
-    const [id, encoded] = entry.trim().split(':');
+    // Hosting services can generate a key, but not write the id in front of it.
+    const [id, encoded] = entry.includes(':') ? entry.trim().split(':') : ['0', entry.trim()];
     const key = Buffer.from(encoded ?? '', 'base64');
     if (!id || !/^[\w-]{1,16}$/.test(id) || key.length !== 32) {
       throw new ConfigError(
@@ -216,6 +219,7 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
   }
   const env = parsed.data;
   const production = env.NODE_ENV === 'production';
+  const publicUrl = env.PUBLIC_URL ?? source.RENDER_EXTERNAL_URL ?? 'http://localhost:3000';
 
   if (production) {
     const missing = (['DATABASE_URL', 'JWT_SECRET', 'ENCRYPTION_KEYS'] as const).filter(
@@ -224,17 +228,21 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
     if (missing.length > 0) {
       throw new ConfigError(`In produzione mancano: ${missing.join(', ')}`);
     }
-    if (!env.PUBLIC_URL.startsWith('https://')) {
+    if (!publicUrl.startsWith('https://')) {
       throw new ConfigError('In produzione PUBLIC_URL deve usare https');
     }
   }
 
-  const provider = env.AI_PROVIDER ?? (env.OPENAI_API_KEY ? 'openai' : 'demo');
+  // "demo" in place of the key helps who can fill only that field of a form.
+  const demo = env.AI_PROVIDER === 'demo' || env.OPENAI_API_KEY === 'demo';
+  const provider = demo || (!env.AI_PROVIDER && !env.OPENAI_API_KEY) ? 'demo' : 'openai';
   if (provider === 'openai' && !env.OPENAI_API_KEY) {
     throw new ConfigError('AI_PROVIDER=openai richiede OPENAI_API_KEY');
   }
-  if (provider === 'demo' && production) {
-    throw new ConfigError('In produzione serve OPENAI_API_KEY: la modalità demo non è ammessa');
+  if (provider === 'demo' && production && !demo) {
+    throw new ConfigError(
+      'In produzione serve OPENAI_API_KEY. Per provare senza intelligenza artificiale scrivi AI_PROVIDER=demo',
+    );
   }
 
   const development =
@@ -280,7 +288,7 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
     version,
     host: env.HOST,
     port: env.PORT,
-    publicUrl: env.PUBLIC_URL.replace(/\/+$/, ''),
+    publicUrl: publicUrl.replace(/\/+$/, ''),
     role: env.ROLE,
     logLevel: env.LOG_LEVEL,
     trustedProxies: list(env.TRUSTED_PROXIES),
@@ -310,6 +318,7 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
               speech: env.OPENAI_MODEL_SPEECH,
             },
           },
+    maxAccounts: env.MAX_ACCOUNTS ?? null,
     limits: {
       free: { tokens: env.FREE_DAILY_TOKENS, voiceSeconds: env.FREE_DAILY_VOICE_SECONDS },
       pro: { tokens: env.PRO_DAILY_TOKENS, voiceSeconds: env.PRO_DAILY_VOICE_SECONDS },

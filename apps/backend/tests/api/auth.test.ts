@@ -48,6 +48,22 @@ describe('registration', () => {
     expect(text).not.toContain(tokens.refreshToken);
   });
 
+  it('closes the registrations of a personal server after the last place', async () => {
+    const personal = await Harness.start({ env: { MAX_ACCOUNTS: '2' }, workers: false });
+    const open = async () => (await personal.client().call(API.getCapabilities)).signUp;
+    const first = await personal.signUp();
+    expect(await open()).toBe(true);
+    const outcomes = await Promise.allSettled([1, 2, 3].map(() => personal.signUp()));
+    expect(outcomes.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+    expect(await open()).toBe(false);
+    expect(await codeOf(personal.signUp())).toBe('forbidden');
+    // Who is already in can always come back.
+    await personal
+      .client()
+      .call(API.login, { body: { email: first.user.email, password: PASSWORD, device } });
+    await personal.close();
+  });
+
   it('refuses an address already in use, whatever its case', async () => {
     const { user } = await server.signUp();
     expect(await codeOf(server.signUp({ email: user.email.toUpperCase() }))).toBe('conflict');
