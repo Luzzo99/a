@@ -97,6 +97,8 @@ export class RunExecutor {
     const cancelled = new AbortController();
     const stopListening = await streams.onCancel(run.id, () => cancelled.abort(CANCELLED));
     const publisher = await streams.open(run.id, run.state?.text ?? '', run.activities);
+    // The devices that did not start it can follow it from here.
+    if (run.conversation_id) this.announce(run, 'running');
     let state = run.state;
     try {
       if (run.cancel_requested) cancelled.abort(CANCELLED);

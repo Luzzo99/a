@@ -11,7 +11,7 @@ import {
   type Verification,
 } from '@jarvis/ai-engine';
 import type { MemoryEngine } from '@jarvis/memory-engine';
-import { AppError, collapseWhitespace, truncate, type Clock, type Logger } from '@jarvis/shared';
+import { AppError, plainText, truncate, type Clock, type Logger } from '@jarvis/shared';
 import {
   FINISHED_GOAL_STATUSES,
   type AutonomyMode,
@@ -717,7 +717,7 @@ export class GoalService implements StepListener {
       {
         kind: 'goal',
         title: titles[status] ?? 'Obiettivo aggiornato',
-        body: truncate(collapseWhitespace(text), 180),
+        body: truncate(plainText(text.slice(0, 2_000)), 180),
         data: { screen: 'goal', goalId: goal.id },
         dedupeKey: `goal:${goal.id}`,
       },

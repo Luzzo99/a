@@ -435,13 +435,12 @@ describe('live updates', () => {
     ];
     await new Promise((resolve) => setTimeout(resolve, 100));
     const { runId, conversationId } = await server.say(user, 'Ciao');
+    const updated = { type: 'run.updated', runId, conversationId } as const;
     await eventually(() =>
-      expect(mine).toContainEqual({
-        type: 'run.updated',
-        runId,
-        conversationId,
-        status: 'completed',
-      }),
+      expect(mine).toEqual([
+        { ...updated, status: 'running' },
+        { ...updated, status: 'completed' },
+      ]),
     );
     expect(others).toEqual([]);
     stop.abort();

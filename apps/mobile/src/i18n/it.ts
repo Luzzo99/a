@@ -224,8 +224,8 @@ export const it = {
     speakerOff: 'Usa l’auricolare',
     remaining_one: 'Resta {{count}} minuto',
     remaining_other: 'Restano {{count}} minuti',
-    noMicrophone:
-      'Senza microfono non posso ascoltarti. Consenti l’accesso nelle impostazioni del telefono.',
+    noMicrophone: 'Senza microfono non posso ascoltarti. Consentine l’uso nelle impostazioni.',
+    missingMicrophone: 'Non trovo un microfono su questo dispositivo',
     openSettings: 'Apri le impostazioni',
     unavailable: 'Voce non disponibile',
     unavailableText:

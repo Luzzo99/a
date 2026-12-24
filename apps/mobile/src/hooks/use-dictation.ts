@@ -1,18 +1,11 @@
 import { API } from '@jarvis/types';
-import {
-  RecordingPresets,
-  requestRecordingPermissionsAsync,
-  setAudioModeAsync,
-  useAudioRecorder,
-} from 'expo-audio';
+import { RecordingPresets, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform } from 'react-native';
-import { t } from '@/i18n';
 import { formWithFile } from '@/services/files';
 import { api } from '@/services/session';
 import { stopSpeaking } from '@/services/speech';
-import { requireSecureAddress } from '@/services/voice/platform';
-import { confirm, showError } from '@/stores/feedback';
+import { allowMicrophone } from '@/services/voice/platform';
+import { showError } from '@/stores/feedback';
 
 const MAX_MS = 120_000;
 /** Enough for speech, a tenth of the size of music. */
@@ -22,20 +15,6 @@ const FORMAT = {
   numberOfChannels: 1,
   bitRate: 48_000,
 };
-
-/** True when the microphone can be used. Explains how to allow it when the system won't ask. */
-export async function allowMicrophone(): Promise<boolean> {
-  const { granted, canAskAgain } = await requestRecordingPermissionsAsync();
-  if (granted) return true;
-  if (canAskAgain || Platform.OS === 'web') return false;
-  const open = await confirm({
-    title: t('chat.dictate'),
-    message: t('voice.noMicrophone'),
-    action: t('voice.openSettings'),
-  });
-  if (open) await Linking.openSettings();
-  return false;
-}
 
 /** Records what the user says and turns it into text. */
 export function useDictation(onText: (text: string) => void) {
@@ -63,7 +42,6 @@ export function useDictation(onText: (text: string) => void) {
   const start = async () => {
     try {
       stopSpeaking();
-      requireSecureAddress();
       if (!(await allowMicrophone())) return;
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();

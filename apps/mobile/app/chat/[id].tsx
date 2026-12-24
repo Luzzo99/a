@@ -21,7 +21,16 @@ import { manageConversation } from '@/services/conversations';
 import { call, refresh, useApi, usePages } from '@/services/query';
 import { useSettings } from '@/services/settings';
 import { speak, stopSpeaking } from '@/services/speech';
-import { discard, resume, retry, send, stop, useChat, type LiveRun } from '@/stores/chat';
+import {
+  discard,
+  resume,
+  retry,
+  send,
+  stop,
+  useChat,
+  watchConversation,
+  type LiveRun,
+} from '@/stores/chat';
 import { choose, showError } from '@/stores/feedback';
 import { MAX_WIDTH, colors, radius, space } from '@/theme';
 
@@ -141,11 +150,12 @@ function Conversation({ id }: { id: string }) {
   // An answer may have started elsewhere, or while the app was closed.
   useFocusEffect(
     useCallback(() => {
-      void resume(id);
+      const leave = watchConversation(id);
       const subscription = AppState.addEventListener('change', (state) => {
         if (state === 'active') void resume(id);
       });
       return () => {
+        leave();
         subscription.remove();
         stopSpeaking();
       };

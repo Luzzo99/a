@@ -8,6 +8,7 @@ import {
   extractUrls,
   mapLimit,
   normalizeUrl,
+  plainText,
   redactSecrets,
   retry,
   Semaphore,
@@ -128,6 +129,41 @@ describe('text helpers', () => {
 
   it('estimates more tokens for longer texts', () => {
     expect(estimateTokens('a'.repeat(350))).toBe(100);
+  });
+});
+
+describe('plain text', () => {
+  it('leaves only the words of a formatted answer', () => {
+    expect(
+      plainText(
+        [
+          '## Ecco il **piano**',
+          '',
+          '1. Prenota [il volo](https://esempio.it/a_(b)?c=1 "x"), poi *riposa*',
+          '- [x] ~~Hotel~~ __confermato__',
+          '> usa `npm start`',
+          '```bash',
+          'npm start',
+          '```',
+          '| Voce | Euro |',
+          '| --- | ---: |',
+        ].join('\n'),
+      ),
+    ).toBe(
+      'Ecco il piano Prenota il volo, poi riposa Hotel confermato usa npm start npm start | Voce | Euro |',
+    );
+  });
+
+  it('does not touch what only looks like formatting', () => {
+    for (const text of ['2 * 3 * 4 = 24', 'il file mio_file_nuovo.txt', 'costa 5* o 6*', 'C# e F#'])
+      expect(plainText(text)).toBe(text);
+  });
+
+  it('is quick on hostile texts', () => {
+    const started = performance.now();
+    for (const piece of ['**a', '[', '![a](', '|---', '_a ', '`', '- - ', '# '])
+      plainText(piece.repeat(2_000));
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });
 

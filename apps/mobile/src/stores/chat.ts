@@ -43,6 +43,10 @@ interface ChatState {
 export const useChat = create<ChatState>(() => ({ live: {} }));
 
 const streams = new Map<string, AbortController>();
+/** Conversations on the screen. */
+const watched = new Set<string>();
+/** The last run followed to its end, by conversation. */
+const ended = new Map<string, string>();
 
 const messagesOf = (conversationId: string) => ({ params: { id: conversationId }, query: {} });
 
@@ -83,6 +87,7 @@ function reader(conversationId: string) {
   };
   const onEvent = (event: RunEvent) => {
     finished = RUN_STOP_EVENTS.has(event.type);
+    if (finished && event.type !== 'run.approval_required') ended.set(conversationId, event.runId);
     switch (event.type) {
       case 'run.started':
         if (event.userMessage) insertMessage(event.userMessage);
@@ -196,6 +201,20 @@ async function recover(conversationId: string, attempt: number): Promise<void> {
   if (!(await resume(conversationId, attempt + 1))) await recover(conversationId, attempt + 1);
 }
 
+const watch = (conversationId: string, runId: string, attempt = 0) =>
+  follow(
+    conversationId,
+    (onEvent, signal) => api.stream(API.watchRun, onEvent, { params: { id: runId } }, { signal }),
+    attempt,
+  );
+
+/** Keeps a conversation on the screen up to date, also when another device writes in it. */
+export function watchConversation(id: string): () => void {
+  watched.add(id);
+  void resume(id);
+  return () => watched.delete(id);
+}
+
 /** Connects to the answer being written, if there is one. False when the server is unreachable. */
 export async function resume(conversationId: string, attempt = 0): Promise<boolean> {
   if (streams.has(conversationId)) return true;
@@ -207,12 +226,7 @@ export async function resume(conversationId: string, attempt = 0): Promise<boole
   }
   if (streams.has(conversationId)) return true;
   if (run) {
-    const params = { id: run.id };
-    void follow(
-      conversationId,
-      (onEvent, signal) => api.stream(API.watchRun, onEvent, { params }, { signal }),
-      attempt,
-    );
+    void watch(conversationId, run.id, attempt);
   } else if (liveOf(conversationId) && liveOf(conversationId)?.phase !== 'failed') {
     // It ended while we were away.
     update(conversationId, null);
@@ -241,6 +255,7 @@ export async function retry(conversationId: string): Promise<void> {
   if (live.pending) return send(conversationId, live.pending.content, live.pending.id);
   if (!live.runId) return;
   const params = { id: live.runId };
+  ended.delete(conversationId);
   update(conversationId, { ...IDLE, phase: 'running', runId: live.runId });
   await follow(conversationId, (onEvent, signal) =>
     api.stream(API.retryRun, onEvent, { params }, { signal }),
@@ -261,16 +276,22 @@ export function discard(conversationId: string): string {
 
 onUserEvent((event) => {
   if (event.type === 'message.created') insertMessage(event.message);
-  // An approval, or another device, has set the run going again.
-  if (event.type === 'run.updated' && event.conversationId && liveOf(event.conversationId)) {
-    if (event.status === 'running' || event.status === 'queued') {
-      if (!streams.has(event.conversationId)) void resume(event.conversationId);
-    }
-  }
+  if (event.type !== 'run.updated' || !event.conversationId) return;
+  // A decision has set the run going again, or another device has written.
+  const { conversationId, runId, status } = event;
+  const live = liveOf(conversationId);
+  const known =
+    streams.has(conversationId) ||
+    (ended.get(conversationId) === runId && status !== 'running') ||
+    (live?.phase === 'awaiting_approval' && status === 'awaiting_approval');
+  if (known || !(live || watched.has(conversationId))) return;
+  if (!live) refresh(API.listMessages);
+  void watch(conversationId, runId);
 });
 
 onSessionEnd(() => {
   for (const connection of streams.values()) connection.abort();
   streams.clear();
+  ended.clear();
   useChat.setState({ live: {} });
 });

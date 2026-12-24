@@ -47,7 +47,7 @@ export default function Security() {
     const agreed = await confirm({
       title: t('security.closeOthers'),
       message: t('security.closeOthersText'),
-      action: t('common.confirm'),
+      action: t('security.close'),
       destructive: true,
     });
     if (agreed) revokeOthers.mutate({});

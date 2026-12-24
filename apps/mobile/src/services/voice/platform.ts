@@ -1,10 +1,25 @@
+import { requestRecordingPermissionsAsync } from 'expo-audio';
+import { Linking } from 'react-native';
 import InCallManager from 'react-native-incall-manager';
 import { RTCPeerConnection as NativeConnection, mediaDevices } from 'react-native-webrtc';
+import { t } from '@/i18n';
+import { confirm } from '@/stores/feedback';
 
 // The library follows the interface of the browsers, but declares it with types of its own.
 export const createConnection = () => new NativeConnection({}) as unknown as RTCPeerConnection;
 
-export const requireSecureAddress = (): void => undefined;
+/** Asks for the microphone. When the system won't ask again, offers to open its settings. */
+export async function allowMicrophone(): Promise<boolean> {
+  const { granted, canAskAgain } = await requestRecordingPermissionsAsync();
+  if (granted || canAskAgain) return granted;
+  const open = await confirm({
+    title: t('voice.title'),
+    message: t('voice.noMicrophone'),
+    action: t('voice.openSettings'),
+  });
+  if (open) await Linking.openSettings();
+  return false;
+}
 
 export const openMicrophone = () =>
   mediaDevices.getUserMedia({ audio: true }) as unknown as Promise<MediaStream>;

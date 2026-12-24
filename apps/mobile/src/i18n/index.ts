@@ -2,6 +2,7 @@ import type { Locale } from '@jarvis/types';
 import { getLocales } from 'expo-localization';
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { Platform } from 'react-native';
 import { en } from './en';
 import { it } from './it';
 
@@ -27,6 +28,13 @@ if (typeof Intl.PluralRules === 'undefined') {
 }
 
 export const deviceLocale = (): Locale => (getLocales()[0]?.languageCode === 'en' ? 'en' : 'it');
+
+if (Platform.OS === 'web') {
+  // Screen readers choose the voice from here.
+  i18next.on('languageChanged', (language) => {
+    document.documentElement.lang = language;
+  });
+}
 
 void i18next.use(initReactI18next).init({
   resources: { it: { translation: it }, en: { translation: en } },

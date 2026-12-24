@@ -221,6 +221,26 @@ describe('sessions', () => {
     expect(await phone.api.call(API.getMe)).toMatchObject({ id: phone.user.id });
   });
 
+  it('ends at once the live channel of a closed device', async () => {
+    const phone = await server.signUp();
+    const tablet = server.asUser(await login(phone.user.email));
+    const lost = server.asUser(await login(phone.user.email));
+    const ended: string[] = [];
+    const listening = Object.entries({ phone, tablet, lost }).map(([name, { api }]) =>
+      api.stream(API.watchEvents, () => undefined).then(() => ended.push(name)),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    const { items } = await lost.api.call(API.listSessions);
+    const { id } = items.find((session) => session.current) as { id: string };
+    await phone.api.call(API.revokeSession, { params: { id } });
+    await eventually(() => expect(ended).toEqual(['lost']), 2_000);
+
+    await phone.api.call(API.deleteAccount, { body: { password: PASSWORD, confirm: 'ELIMINA' } });
+    await Promise.all(listening);
+    expect(ended.toSorted()).toEqual(['lost', 'phone', 'tablet']);
+  });
+
   it('signs out', async () => {
     const user = await server.signUp();
     await user.api.call(API.logout);

@@ -1,0 +1,19 @@
+{
+  "name": "@jarvis/tests",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prove del sistema completo: app nel browser, sicurezza e carico",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test:e2e": "vitest run e2e"
+  },
+  "devDependencies": {
+    "@jarvis/ai-engine": "workspace:*",
+    "@jarvis/shared": "workspace:*",
+    "@jarvis/types": "workspace:*",
+    "axe-core": "^4.14.1",
+    "playwright": "1.63.0"
+  }
+}

@@ -65,7 +65,8 @@ function Call() {
   const window = useWindowDimensions();
   const { conversationId } = useLocalSearchParams<{ conversationId?: string }>();
   const call = useCall();
-  useKeepAwake();
+  // Browsers may refuse, and then they complain that there is nothing to release.
+  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
   useEffect(() => {
     void startCall(conversationId ?? null);
     return hangUp;

@@ -178,6 +178,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     audit,
     notifications,
     mailer,
+    bus,
     publicUrl: config.publicUrl,
     maxAccounts: config.maxAccounts,
     clock,

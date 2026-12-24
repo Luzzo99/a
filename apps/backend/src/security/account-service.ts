@@ -186,6 +186,7 @@ export class AccountService {
       [user.id],
     );
     await db.transaction(async (tx) => {
+      await auth.closeSessions(tx, user.id);
       const { rowCount } = await tx.query('delete from users where id = $1', [user.id]);
       if (rowCount === 0) throw new AppError('not_found', 'Utente non trovato');
       // Nothing here identifies the person: it only proves that the deletion took place.

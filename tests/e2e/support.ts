@@ -1,0 +1,117 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
+import { afterEach, expect } from 'vitest';
+import {
+  Harness,
+  type HarnessOptions,
+  type TestUser,
+} from '../../apps/backend/tests/support/harness';
+
+export { callTool, textIn } from '../../apps/backend/tests/support/model';
+export { PASSWORD, type TestUser } from '../../apps/backend/tests/support/harness';
+
+const WEB_DIR = fileURLToPath(new URL('../../apps/mobile/dist', import.meta.url));
+/** What the pages of the failed tests looked like. */
+const PICTURES = fileURLToPath(new URL('../failures', import.meta.url));
+
+export const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+export const DESKTOP = { viewport: { width: 1280, height: 800 } };
+
+/** The compiled app, in a real browser, with a real server behind it. Only the AI is simulated. */
+export class App {
+  private problems: string[] = [];
+  private pages: Page[] = [];
+
+  private constructor(
+    readonly server: Harness,
+    private readonly browser: Browser,
+  ) {}
+
+  static async start({ env, ...options }: HarnessOptions = {}): Promise<App> {
+    if (!existsSync(`${WEB_DIR}/index.html`)) {
+      throw new Error('The web app is missing: pnpm --filter @jarvis/mobile build:web');
+    }
+    const [server, browser] = await Promise.all([
+      Harness.start({ env: { WEB_DIR, ...env }, ...options }),
+      chromium.launch({
+        args: [
+          '--use-angle=swiftshader',
+          '--enable-unsafe-swiftshader',
+          '--use-fake-device-for-media-stream',
+          '--use-fake-ui-for-media-stream',
+        ],
+      }),
+    ]);
+    return new App(server, browser);
+  }
+
+  async close(): Promise<void> {
+    await this.browser.close();
+    await this.server.close();
+  }
+
+  /** Opens a page of the app, already signed in when there is a user. */
+  async open(path = '/', user?: TestUser, options: BrowserContextOptions = {}): Promise<Page> {
+    const session = user && { name: 'jarvis-session', value: JSON.stringify(user.tokens) };
+    const context = await this.browser.newContext({
+      ...PHONE,
+      locale: 'it-IT',
+      timezoneId: 'Europe/Rome',
+      permissions: ['microphone'],
+      ...options,
+      storageState: {
+        cookies: [],
+        origins: session ? [{ origin: this.server.url, localStorage: [session] }] : [],
+      },
+    });
+    const page = await context.newPage();
+    this.pages.push(page);
+    page.setDefaultTimeout(8_000);
+    const report = (problem: string) => this.problems.push(`${page.url()}: ${problem}`);
+    page.on('pageerror', (error) => report(String(error.stack)));
+    page.on('console', (message) => {
+      if (message.type() === 'error') report(message.text());
+    });
+    await page.goto(this.server.url + path);
+    return page;
+  }
+
+  /** The errors of the pages since the last time. A test that provokes them must take them. */
+  takeProblems(): string[] {
+    return this.problems.splice(0);
+  }
+
+  /** Closes the pages of a test, keeping a picture of them when it failed. */
+  async leave(failed?: string): Promise<void> {
+    for (const [index, page] of this.pages.splice(0).entries()) {
+      if (failed) {
+        const name = `${failed.replace(/[^\w]+/g, '-')}-${index + 1}.png`;
+        await page.screenshot({ path: `${PICTURES}/${name}` }).catch(() => undefined);
+      }
+      await page.context().close();
+    }
+  }
+}
+
+/** What the user sees: the pages below the current one stay in the document, hidden. */
+export const see = (page: Page, text: string | RegExp) =>
+  page.getByText(text).filter({ visible: true }).first();
+export const press = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name }).filter({ visible: true }).last().click();
+/** Presses a button of the window that asks for a confirmation. */
+export const confirm = (page: Page, name: string) =>
+  page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+export const type = (page: Page, label: string | RegExp, text: string) =>
+  page.getByLabel(label, { exact: true }).filter({ visible: true }).last().fill(text);
+
+/** After every test closes its pages, which must have caused no errors. */
+export function checkPages(app: () => App): void {
+  afterEach(async ({ task }) => {
+    await app().leave(task.result?.state === 'fail' ? task.name : undefined);
+    const problems = app().takeProblems();
+    app().server.model.reset();
+    await app().server.idle();
+    expect(problems).toEqual([]);
+  });
+}

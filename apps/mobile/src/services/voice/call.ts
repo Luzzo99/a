@@ -4,13 +4,13 @@ import { AppState } from 'react-native';
 import { makeMutable, withTiming } from 'react-native-reanimated';
 import { create } from 'zustand';
 import { t } from '@/i18n';
-import { describeError } from '../errors';
+import { UserError, describeError } from '../errors';
 import { onUserEvent } from '../events';
 import { refresh } from '../query';
 import { api, onSessionEnd } from '../session';
 import { stopSpeaking } from '../speech';
 import { openAudioLink, type AudioLink, type ProviderEvent } from './audio-link';
-import { requireSecureAddress, setSpeaker } from './platform';
+import { allowMicrophone, setSpeaker } from './platform';
 
 const HEARTBEAT_MS = 20_000;
 const LEVEL_MS = 90;
@@ -76,7 +76,8 @@ export async function startCall(conversationId: string | null): Promise<void> {
   stopSpeaking();
   useCall.setState({ ...IDLE, status: 'connecting', conversationId });
   try {
-    requireSecureAddress();
+    if (!(await allowMicrophone())) throw new UserError(t('voice.noMicrophone'));
+    if (call.ended) return;
     const session = await api.call(API.createVoiceSession, { body: { conversationId } });
     call.sessionId = session.id;
     if (call.ended) return void closeOnServer(session.id);
@@ -106,9 +107,7 @@ export async function startCall(conversationId: string | null): Promise<void> {
       setInterval(() => void measure(call), LEVEL_MS),
     );
   } catch (error) {
-    // The microphone is refused with an error of the system, not of the server.
-    const refused = error instanceof Error && /NotAllowed|Permission|denied/i.test(String(error));
-    finish(call, refused ? t('voice.noMicrophone') : describeError(error));
+    finish(call, describeError(error));
   }
 }
 

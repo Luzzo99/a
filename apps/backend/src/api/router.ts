@@ -107,9 +107,11 @@ export class Router {
       onRequest: (request) => this.admit(endpoint, request, options),
       handler: async (request, reply) => {
         const watch = await handler(callOf(request, reply) as never);
-        return streams.open(request, reply, watch as never, () =>
-          auth.authenticate(bearerToken(request)),
-        );
+        const { sessionId } = request.auth as AuthContext;
+        return streams.open(request, reply, watch as never, {
+          check: () => auth.authenticate(bearerToken(request)),
+          onClosed: (callback) => auth.onSessionClosed(sessionId, callback),
+        });
       },
     });
   }

@@ -1,15 +1,18 @@
 import { t } from '@/i18n';
 import { UserError } from '../errors';
 
-/** Browsers lend the microphone only to pages opened with https, or on the same computer. */
-export function requireSecureAddress(): void {
+/**
+ * The browser asks by itself when the recording starts, but only on pages opened with https or on
+ * the same computer.
+ */
+export async function allowMicrophone(): Promise<boolean> {
   if (!window.isSecureContext) throw new UserError(t('voice.needsHttps'));
+  return true;
 }
 
 export const createConnection = () => new RTCPeerConnection();
 
 export async function openMicrophone(): Promise<MediaStream> {
-  requireSecureAddress();
   return navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });

@@ -8,6 +8,22 @@ export function collapseWhitespace(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+/** The words of a formatted text on one line, for the places that cannot show Markdown. */
+export function plainText(markdown: string): string {
+  return collapseWhitespace(
+    markdown
+      .replace(/^ {0,3}(?:```|~~~).*$/gm, '')
+      .replace(/^[ \t]*\|?(?:[ \t]*:?-{3,}:?[ \t]*\|?)+[ \t]*$/gm, '')
+      .replace(/^[ \t]{0,12}(?:#{1,6}|>|[-*+]|\d{1,3}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?/gm, '')
+      .replace(
+        /!?\[([^\]\n]{0,300})\]\((?:[^()\s]|\([^()\s]{0,500}\)){0,2000}(?:\s+"[^"\n]{0,300}")?\)/g,
+        '$1',
+      )
+      .replace(/(\*\*|__|~~|`+)(?=\S)(.{1,500}?)\1/g, '$2')
+      .replace(/(^|[\s(])([*_])(?=[^\s*_])([^*_\n]{1,300}?)\2(?![\p{L}\p{N}])/gu, '$1$3'),
+  );
+}
+
 /**
  * Rough token count used only for budgeting context. Italian text averages about 3.5 characters
  * per token, so this errs on the high side for English and code.

@@ -4,6 +4,7 @@ import {
   type EndpointEvent,
   type EndpointInput,
   type EndpointResponse,
+  type ErrorCode,
 } from '@jarvis/types';
 import { AppError, isAppError } from './errors';
 
@@ -37,6 +38,9 @@ export class ConnectionError extends Error {
     this.name = 'ConnectionError';
   }
 }
+
+/** Not every 401: a wrong password must not look like a session to renew. */
+const REFUSED_TOKEN: ReadonlySet<ErrorCode> = new Set(['unauthenticated', 'session_revoked']);
 
 export interface ApiClientOptions {
   baseUrl: () => string;
@@ -155,7 +159,7 @@ export class ApiClient {
     try {
       return await this.sendOnce(endpoint, input, options, form, token);
     } catch (error) {
-      if (!token || !isAppError(error) || error.code !== 'unauthenticated') throw error;
+      if (!token || !isAppError(error) || !REFUSED_TOKEN.has(error.code)) throw error;
       const renewed = (await accessToken?.(token)) ?? null;
       if (!renewed || renewed === token) throw error;
       return this.sendOnce(endpoint, input, options, form, renewed);

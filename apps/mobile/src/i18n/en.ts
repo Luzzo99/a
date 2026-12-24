@@ -225,8 +225,8 @@ export const en: Dictionary = {
     speakerOff: 'Use the earpiece',
     remaining_one: '{{count}} minute left',
     remaining_other: '{{count}} minutes left',
-    noMicrophone:
-      'I cannot hear you without the microphone. Allow access in the settings of the phone.',
+    noMicrophone: 'I cannot hear you without the microphone. Allow it in the settings.',
+    missingMicrophone: 'I cannot find a microphone on this device',
     openSettings: 'Open settings',
     unavailable: 'Voice unavailable',
     unavailableText:

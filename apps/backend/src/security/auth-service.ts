@@ -8,7 +8,8 @@ import type {
   TokenPair,
 } from '@jarvis/types';
 import type { z } from 'zod';
-import type { Database, Queryable } from '../database/client';
+import type { EventBus } from '../core/bus';
+import type { Database, Queryable, Transaction } from '../database/client';
 import { findUserByEmail, insertUser, toUser, type UserRow } from '../database/users';
 import type { Mailer } from '../notifications/mailer';
 import type { NotificationService } from '../notifications/notification-service';
@@ -69,6 +70,7 @@ export interface AuthServiceOptions {
   audit: AuditLog;
   notifications: NotificationService;
   mailer: Mailer;
+  bus: EventBus;
   publicUrl: string;
   /** Null when anyone can sign up. */
   maxAccounts: number | null;
@@ -415,7 +417,7 @@ export class AuthService {
       await tx.query('delete from password_resets where user_id = $1 and used_at is null', [
         row.user_id,
       ]);
-      await this.closeSessions(tx, row.user_id, {});
+      await this.closeSessions(tx, row.user_id);
       await audit.record(
         { userId: row.user_id, actor: 'user', action: 'auth.password_reset', ip },
         tx,
@@ -462,13 +464,18 @@ export class AuthService {
     };
   }
 
+  /** Calls back when a session is closed, from any instance of the server. */
+  onSessionClosed(sessionId: string, callback: () => void): Promise<() => void> {
+    return this.options.bus.subscribe(closedChannel(sessionId), callback);
+  }
+
   /** Closes sessions and forgets their push tokens, so a lost phone stops receiving anything. */
-  private async closeSessions(
-    db: Queryable,
+  async closeSessions(
+    tx: Transaction,
     userId: string,
-    filter: { only?: string; except?: string },
+    filter: { only?: string; except?: string } = {},
   ): Promise<number> {
-    const { rows } = await db.query<{ id: string }>(
+    const { rows } = await tx.query<{ id: string }>(
       `update sessions set revoked_at = $2
        where user_id = $1 and revoked_at is null
          and ($3::uuid is null or id = $3) and ($4::uuid is null or id <> $4)
@@ -477,12 +484,21 @@ export class AuthService {
     );
     if (rows.length > 0) {
       const ids = rows.map((row) => row.id);
-      await db.query('delete from push_devices where session_id = any($1::uuid[])', [ids]);
-      await db.query('delete from refresh_tokens where session_id = any($1::uuid[])', [ids]);
+      await tx.query('delete from push_devices where session_id = any($1::uuid[])', [ids]);
+      await tx.query('delete from refresh_tokens where session_id = any($1::uuid[])', [ids]);
+      tx.afterCommit(() => {
+        for (const id of ids) {
+          this.options.bus.publish(closedChannel(id), '').catch((error: unknown) => {
+            this.options.logger.warn({ err: error }, 'closed session not announced');
+          });
+        }
+      });
     }
     return rows.length;
   }
 }
+
+const closedChannel = (sessionId: string) => `session:${sessionId}:closed`;
 
 function wrongCredentials(): AppError {
   return new AppError('invalid_credentials', 'Email o password non corretti');

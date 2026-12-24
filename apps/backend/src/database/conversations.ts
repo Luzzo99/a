@@ -1,4 +1,4 @@
-import { AppError, collapseWhitespace, truncate } from '@jarvis/shared';
+import { AppError, plainText, truncate } from '@jarvis/shared';
 import type {
   Conversation,
   Message,
@@ -200,7 +200,7 @@ export class ConversationRepository {
     );
     const row = rows[0];
     if (!row) return null;
-    const preview = truncate(collapseWhitespace(message.content), 140);
+    const beginning = plainText(message.content.slice(0, 2_000));
     await db.query(
       `update conversations set last_message_at = $2, last_message_preview = $3,
          title = case when title is null and $4 = 'user' then $5 else title end
@@ -208,9 +208,9 @@ export class ConversationRepository {
       [
         message.conversationId,
         row.created_at,
-        preview,
+        truncate(beginning, 140),
         message.role,
-        truncate(collapseWhitespace(message.content), 60),
+        truncate(beginning, 60),
       ],
     );
     return row;
@@ -291,7 +291,7 @@ export class ConversationRepository {
         conversationId: row.conversation_id,
         conversationTitle: row.title,
         role: row.role,
-        snippet: collapseWhitespace(row.snippet),
+        snippet: plainText(row.snippet),
         createdAt: row.created_at.toISOString(),
       })),
       tainted: rows.some((row) => row.untrusted_sources.length > 0),

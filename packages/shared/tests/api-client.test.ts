@@ -107,8 +107,17 @@ describe('ApiClient', () => {
 
   it('does not repeat what failed for another reason', async () => {
     tokens = ['primo', 'secondo'];
+    answers.push(failure('invalid_credentials', 401));
+    await expect(client.call(API.getMe)).rejects.toMatchObject({ code: 'invalid_credentials' });
+    expect(requests).toHaveLength(1);
+    expect(rejected).toEqual([null]);
+  });
+
+  it('reports the token of a closed session, so that the device can forget it', async () => {
+    tokens = ['primo', null];
     answers.push(failure('session_revoked', 401));
     await expect(client.call(API.getMe)).rejects.toMatchObject({ code: 'session_revoked' });
+    expect(rejected).toEqual([null, 'primo']);
     expect(requests).toHaveLength(1);
   });
 
