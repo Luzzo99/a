@@ -7,6 +7,7 @@ import { Header, Screen } from '@/components/screen';
 import { Divider, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
+import { capitalized } from '@/i18n/format';
 import { useCapabilities } from '@/services/capabilities';
 import { saveSettings, useSettings } from '@/services/settings';
 import { speak, stopSpeaking, useSpeech } from '@/services/speech';
@@ -53,13 +54,13 @@ export default function VoiceSettings() {
           <View key={name}>
             {index > 0 && <Divider />}
             <Row
-              title={name.charAt(0).toUpperCase() + name.slice(1)}
+              title={capitalized(name)}
               subtitle={name === voice.voice ? t('voiceSettings.selected') : null}
-              trailing={
+              control={
                 speech ? (
                   <IconButton
                     icon={playing === `voice-${name}` ? Square : Play}
-                    label={t('voiceSettings.listen', { name })}
+                    label={t('voiceSettings.listen', { name: capitalized(name) })}
                     color={colors.cyan}
                     size={20}
                     onPress={() => listen(name)}

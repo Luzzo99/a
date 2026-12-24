@@ -98,7 +98,7 @@ function Call() {
         >
           <Nucleus size={size} mood={MOODS[call.status]} level={callLevel} />
         </Pressable>
-        <Text variant="callout" tone="cyan" align="center" accessibilityLiveRegion="polite">
+        <Text variant="callout" tone="cyan" align="center" aria-live="polite">
           {hint}
         </Text>
         {!ended &&
@@ -196,7 +196,7 @@ function Control({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      aria-disabled={disabled}
       disabled={disabled}
       onPress={() => {
         tap();

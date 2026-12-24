@@ -1,6 +1,6 @@
 import { CircleCheck, Circle } from '@/components/icons';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { tap } from '@/components/button';
+import { StyleSheet, View } from 'react-native';
+import { Choice } from '@/components/button';
 import { Header, Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
@@ -18,15 +18,11 @@ export default function Autonomy() {
           const checked = mode === autonomyMode;
           const Icon = checked ? CircleCheck : Circle;
           return (
-            <Pressable
+            <Choice
               key={mode}
               accessibilityRole="radio"
-              accessibilityState={{ checked }}
-              accessibilityLabel={`${t(`autonomy.${mode}`)}. ${t(`autonomy.${mode}Text`)}`}
-              onPress={() => {
-                tap();
-                void saveSettings({ autonomyMode: mode });
-              }}
+              aria-checked={checked}
+              onPress={() => void saveSettings({ autonomyMode: mode })}
               style={[styles.option, checked && styles.checked]}
             >
               <Icon size={24} color={checked ? colors.cyan : colors.faint} />
@@ -36,7 +32,7 @@ export default function Autonomy() {
                   {t(`autonomy.${mode}Text`)}
                 </Text>
               </View>
-            </Pressable>
+            </Choice>
           );
         })}
       </View>

@@ -12,7 +12,7 @@ import {
   type LucideIcon,
 } from '@/components/icons';
 import { memo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from '@/i18n';
 import { useCapabilities } from '@/services/capabilities';
 import { useSettings } from '@/services/settings';
@@ -21,6 +21,7 @@ import { showToast } from '@/stores/feedback';
 import { colors, radius, space } from '@/theme';
 import { IconButton } from './button';
 import { Markdown } from './markdown';
+import { Sign } from './surface';
 import { Text } from './text';
 
 const STATUS: Record<Exclude<ToolActivity['status'], 'running'>, [LucideIcon, string]> = {
@@ -34,15 +35,15 @@ function Activity({ activity }: { activity: ToolActivity }) {
   const { t } = useTranslation();
   const [Icon, color] = activity.status === 'running' ? [null, ''] : STATUS[activity.status];
   return (
-    <View
-      style={styles.activity}
-      accessible
-      accessibilityLabel={`${activity.title}: ${t(`activity.${activity.status}`)}`}
-    >
+    <View style={styles.activity} accessible>
       {Icon ? (
-        <Icon size={15} color={color} />
+        <Sign icon={Icon} size={15} color={color} label={t(`activity.${activity.status}`)} />
       ) : (
-        <ActivityIndicator size={15} color={colors.cyan} />
+        <ActivityIndicator
+          size={15}
+          color={colors.cyan}
+          accessibilityLabel={t('activity.running')}
+        />
       )}
       <Text variant="caption" tone="muted" style={styles.grow} numberOfLines={2}>
         {activity.summary || activity.title}
@@ -62,7 +63,7 @@ export function Activities({ items, live = false }: { items: ToolActivity[]; liv
       {!live && (
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
+          aria-expanded={open}
           onPress={() => setOpen(!open)}
           style={styles.activity}
           hitSlop={8}
@@ -87,8 +88,9 @@ export function UserBubble({ text, faded = false }: { text: string; faded?: bool
   return (
     <View
       style={[styles.user, faded && styles.faded]}
-      accessible
-      accessibilityLabel={`${t('chat.you')}: ${text}`}
+      {...(Platform.OS === 'web'
+        ? { role: 'article', 'aria-label': t('chat.you') }
+        : { accessible: true, accessibilityLabel: `${t('chat.you')}: ${text}` })}
     >
       <Text selectable>{text}</Text>
     </View>
@@ -102,7 +104,7 @@ export const MessageItem = memo(function MessageItem({ message }: { message: Mes
   const { voice } = useSettings();
   if (message.role === 'user') return <UserBubble text={message.content} />;
   return (
-    <View style={styles.assistant}>
+    <View style={styles.assistant} role="article" aria-label="JARVIS">
       <Activities items={message.activities} />
       <Markdown text={message.content} />
       <View style={styles.tools}>

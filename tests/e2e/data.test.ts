@@ -2,7 +2,7 @@ import { API } from '@jarvis/types';
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { docx } from '../../apps/backend/tests/support/files';
-import { App, checkPages, confirm, press, see, type, type TestUser } from './support';
+import { App, checkPages, confirm, press, see, type, type TestUser, pick } from './support';
 
 let app: App;
 let user: TestUser;
@@ -28,11 +28,11 @@ describe('the memory', () => {
     const page = await app.open('/memory', user);
     await press(page, 'Nuovo ricordo');
     await type(page, 'Cosa devo ricordare', 'Preferisco i voli del mattino');
-    await press(page, 'Preferenze');
+    await pick(page, 'Preferenze');
     await page.getByRole('switch', { name: 'Sempre presente' }).click();
     await press(page, 'Aggiungi');
     await see(page, 'Preferisco i voli del mattino').waitFor();
-    await press(page, 'Eventi');
+    await pick(page, 'Eventi');
     await see(page, 'Nessun ricordo').waitFor();
 
     await type(page, 'Cerca nei ricordi', 'voli del mattino');
@@ -41,7 +41,7 @@ describe('the memory', () => {
     await type(page, 'Cosa devo ricordare', 'Preferisco i voli della sera');
     await press(page, 'Salva');
     await type(page, 'Cerca nei ricordi', '');
-    await press(page, 'Tutti');
+    await pick(page, 'Tutti');
     await press(page, /^Preferisco i voli della sera/);
     await press(page, 'Elimina ricordo');
     await confirm(page, 'Elimina');
@@ -79,10 +79,11 @@ describe('a document', () => {
 
     await page.goto(`${app.server.url}/documents`);
     await type(page, 'Cerca nei documenti', 'canone di affitto');
-    await press(page, /^Affitto\.docx\. .*700 euro/);
+    await press(page, /^Affitto\.docx .*700 euro/);
     await press(page, 'Elimina documento');
     await confirm(page, 'Elimina');
-    await page.goto(`${app.server.url}/documents`);
+    await see(page, 'Niente nei tuoi documenti').waitFor();
+    await type(page, 'Cerca nei documenti', '');
     await see(page, 'Nessun documento').waitFor();
   });
 
@@ -92,7 +93,7 @@ describe('a document', () => {
     await page.getByRole('alert').waitFor();
     app.takeProblems();
     await upload(page, 'rotto.pdf', Buffer.from('%PDF-1.4 niente'));
-    await press(page, /^rotto\.pdf\. Non è stato possibile leggerlo/);
+    await press(page, /^rotto\.pdf Non è stato possibile leggerlo/);
     await see(page, /danneggiat|non è (stato )?possibile/i).waitFor();
     await press(page, 'Elimina documento');
     await page.getByRole('dialog').getByText('rotto.pdf').waitFor();
@@ -152,7 +153,7 @@ describe('the finances', () => {
     await type(page, 'Importo', 'dodici');
     await see(page, 'Scrivi un importo').waitFor();
     await type(page, 'Importo', '1.012,50');
-    await press(page, 'Casa');
+    await pick(page, 'Casa');
     await type(page, 'Descrizione (facoltativo)', 'Divano');
     await press(page, 'Aggiungi');
     await see(page, 'Divano').waitFor();
@@ -160,7 +161,7 @@ describe('the finances', () => {
     await press(page, 'Nuovo movimento');
     await page.getByRole('tab', { name: 'Entrata' }).click();
     await type(page, 'Importo', '2000');
-    await press(page, 'Stipendio');
+    await pick(page, 'Stipendio');
     await press(page, 'Aggiungi');
     await see(page, /^Saldo del mese: 987,50/).waitFor();
 

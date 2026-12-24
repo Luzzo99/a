@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { House, LayoutGrid, ListChecks, MessagesSquare, type LucideIcon } from '@/components/icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { tap } from '@/components/button';
+import { Choice, tap } from '@/components/button';
 import { Nucleus } from '@/components/nucleus';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
@@ -34,18 +34,16 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const buttons = state.routes.map((route, index) => {
+  const pages = state.routes.map((route, index) => {
     const tab = TABS[route.name as keyof typeof TABS];
     const selected = state.index === index;
     const color = selected ? colors.cyan : colors.faint;
     return (
-      <Pressable
+      <Choice
         key={route.key}
         accessibilityRole="tab"
-        accessibilityLabel={t(tab.label)}
-        accessibilityState={{ selected }}
+        aria-selected={selected}
         onPress={() => {
-          tap();
           const event = emitter.emit({
             type: 'tabPress',
             target: route.key,
@@ -57,33 +55,33 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
       >
         <tab.icon size={22} color={color} strokeWidth={selected ? 2.2 : 1.8} />
         <Text style={[styles.label, { color }]}>{t(tab.label)}</Text>
-      </Pressable>
+      </Choice>
     );
   });
   // The nucleus sits in the middle: one touch from anywhere starts a conversation.
-  buttons.splice(
-    2,
-    0,
-    <Pressable
-      key="voice"
-      accessibilityRole="button"
-      accessibilityLabel={t('nucleus.talk')}
-      onPress={() => {
-        tap();
-        router.push('/voice');
-      }}
-      style={({ pressed }) => [styles.voice, pressed && { opacity: 0.75 }]}
-    >
-      <Nucleus size={74} />
-    </Pressable>,
-  );
+  pages.splice(2, 0, <View key="nucleus" style={styles.gap} />);
   return (
     <LinearGradient
       colors={['rgba(5, 9, 20, 0)', colors.background]}
       locations={[0, 0.6]}
       style={[styles.area, { paddingBottom: Math.max(insets.bottom, space.md) }]}
     >
-      <View style={styles.bar}>{buttons}</View>
+      <View style={styles.bar}>
+        <View accessibilityRole="tablist" style={styles.pages}>
+          {pages}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('nucleus.talk')}
+          onPress={() => {
+            tap();
+            router.push('/voice');
+          }}
+          style={({ pressed }) => [styles.nucleus, pressed && { opacity: 0.75 }]}
+        >
+          <Nucleus size={74} />
+        </Pressable>
+      </View>
     </LinearGradient>
   );
 }
@@ -100,8 +98,8 @@ const styles = StyleSheet.create({
     pointerEvents: 'box-none',
   },
   bar: {
-    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     width: '100%',
     maxWidth: 460,
     height: 66,
@@ -113,5 +111,7 @@ const styles = StyleSheet.create({
   },
   tab: { flex: 1, height: 66, alignItems: 'center', justifyContent: 'center', gap: 3 },
   label: { fontSize: 11, lineHeight: 14, fontWeight: '600' },
-  voice: { width: 74, height: 74, alignItems: 'center', justifyContent: 'center' },
+  pages: { flexDirection: 'row', width: '100%' },
+  gap: { width: 74 },
+  nucleus: { position: 'absolute', width: 74, height: 74 },
 });

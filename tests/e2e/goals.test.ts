@@ -1,7 +1,17 @@
 import { AppError } from '@jarvis/shared';
 import { API } from '@jarvis/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { App, callTool, checkPages, confirm, press, see, type, type TestUser } from './support';
+import {
+  App,
+  callTool,
+  checkPages,
+  confirm,
+  press,
+  see,
+  type,
+  type TestUser,
+  pick,
+} from './support';
 
 let app: App;
 beforeAll(async () => {
@@ -47,7 +57,7 @@ describe('a goal', () => {
     await press(page, 'Approva il piano');
     await see(page, /^Completato$/).waitFor();
     await see(page, 'Ecco il viaggio pronto').waitFor();
-    await press(page, 'Passo programma. Completato');
+    await press(page, /^Completato Passo programma/);
     await see(page, 'Riuscito se: programma è completo').waitFor();
     await see(page, 'Primo giorno: Alfama').waitFor();
 
@@ -104,7 +114,7 @@ describe('an automation', () => {
     await page.getByRole('tab', { name: 'Automazioni' }).click();
     await press(page, 'Nuova automazione');
     await type(page, 'Cosa ti devo ricordare', 'Annaffiare le piante');
-    await press(page, 'Ogni settimana');
+    await pick(page, 'Ogni settimana');
     await press(page, 'Aggiungi');
     await see(page, 'Annaffiare le piante').click();
     await press(page, 'Esegui adesso');
@@ -134,7 +144,7 @@ describe('an automation', () => {
     const page = await app.open('/automations/new', user);
     await page.getByRole('tab', { name: 'Svolgere un compito' }).click();
     await type(page, 'Compito da svolgere', 'Riassumi i nuovi ordini');
-    await press(page, 'Da un altro servizio');
+    await pick(page, 'Da un altro servizio');
     await press(page, 'Aggiungi');
     const address = await see(page, /^https:.*\/v1\/hooks\//).textContent();
     const { pathname } = new URL(address ?? '');
@@ -169,7 +179,7 @@ describe('a thing to do', () => {
     await see(page, 'Niente in sospeso').waitFor();
 
     await page.getByRole('link', { name: 'Apri: Cose da fare' }).click();
-    await press(page, 'Fatte');
+    await pick(page, 'Fatte');
     await see(page, 'Chiamare il dentista').click();
     await type(page, 'Cosa c’è da fare', 'Chiamare la dentista');
     await press(page, 'Salva');

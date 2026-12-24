@@ -194,6 +194,7 @@ function When({
               <Chip
                 key={day}
                 label={weekdayName(day, 'short')}
+                multiple
                 selected={selected}
                 onPress={() =>
                   set({

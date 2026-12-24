@@ -60,7 +60,7 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
       {args.length > 0 && (
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
+          aria-expanded={open}
           onPress={() => setOpen(!open)}
           hitSlop={8}
         >

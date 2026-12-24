@@ -39,8 +39,10 @@ const IDLE: Omit<LiveRun, 'phase'> = {
 interface ChatState {
   /** Answers being written, by conversation. */
   live: Record<string, LiveRun>;
+  /** The last answer that arrived, until the page of its conversation says it. */
+  answered: { message: Message; at: number } | null;
 }
-export const useChat = create<ChatState>(() => ({ live: {} }));
+export const useChat = create<ChatState>(() => ({ live: {}, answered: null }));
 
 const streams = new Map<string, AbortController>();
 /** Conversations on the screen. */
@@ -128,7 +130,10 @@ function reader(conversationId: string) {
         break;
       case 'run.completed':
         if (timer) clearTimeout(timer);
-        if (event.message) insertMessage(event.message);
+        if (event.message) {
+          insertMessage(event.message);
+          useChat.setState({ answered: { message: event.message, at: Date.now() } });
+        }
         update(conversationId, null);
         break;
       case 'run.failed':
@@ -293,5 +298,5 @@ onSessionEnd(() => {
   for (const connection of streams.values()) connection.abort();
   streams.clear();
   ended.clear();
-  useChat.setState({ live: {} });
+  useChat.setState({ live: {}, answered: null });
 });

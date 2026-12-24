@@ -99,6 +99,9 @@ export const see = (page: Page, text: string | RegExp) =>
   page.getByText(text).filter({ visible: true }).first();
 export const press = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: true }).filter({ visible: true }).last().click();
+/** Chooses one of several alternatives. */
+export const pick = (page: Page, name: string) =>
+  page.getByRole('radio', { name, exact: true }).filter({ visible: true }).last().click();
 /** Presses a button of the window that asks for a confirmation. */
 export const confirm = (page: Page, name: string) =>
   page.getByRole('dialog').getByRole('button', { name, exact: true }).click();

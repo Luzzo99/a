@@ -2,24 +2,22 @@ import { ChevronRight, type LucideIcon } from '@/components/icons';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, radius, space } from '@/theme';
+import { Choice } from './button';
 import { Text } from './text';
 
 export function Card({
   children,
   onPress,
-  label,
   style,
 }: {
   children: ReactNode;
   onPress?: () => void;
-  label?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   if (!onPress) return <View style={[styles.card, style]}>{children}</View>;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed, style]}
     >
@@ -69,6 +67,7 @@ export function Row({
   icon: Icon,
   leading,
   trailing,
+  control,
   onPress,
   onLongPress,
   tone = 'text',
@@ -79,6 +78,8 @@ export function Row({
   icon?: LucideIcon;
   leading?: ReactNode;
   trailing?: ReactNode;
+  /** A switch or a button of its own, which stays outside the part that opens the row. */
+  control?: ReactNode;
   onPress?: () => void;
   onLongPress?: () => void;
   tone?: 'text' | 'danger';
@@ -103,20 +104,53 @@ export function Row({
         ) : null}
       </View>
       {trailing}
-      {onPress && trailing === undefined && <ChevronRight size={18} color={colors.faint} />}
+      {onPress && trailing === undefined && !control && (
+        <ChevronRight size={18} color={colors.faint} />
+      )}
     </>
   );
-  if (!onPress && !onLongPress) return <View style={styles.row}>{content}</View>;
+  const row =
+    !onPress && !onLongPress ? (
+      <View style={[styles.row, control ? styles.grow : null]}>{content}</View>
+    ) : (
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        onLongPress={onLongPress}
+        style={({ pressed }) => [
+          styles.row,
+          control ? styles.grow : null,
+          pressed && styles.pressed,
+        ]}
+      >
+        {content}
+      </Pressable>
+    );
+  if (!control) return row;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      {content}
-    </Pressable>
+    <View style={styles.withControl}>
+      {row}
+      {control}
+    </View>
+  );
+}
+
+/** An icon that says something no text beside it does. */
+export function Sign({
+  icon: Icon,
+  label,
+  color,
+  size = 21,
+}: {
+  icon: LucideIcon;
+  label: string;
+  color: string;
+  size?: number;
+}) {
+  return (
+    <View role="img" aria-label={label}>
+      <Icon size={size} color={color} />
+    </View>
   );
 }
 
@@ -124,15 +158,19 @@ export function Divider() {
   return <View style={styles.divider} />;
 }
 
+/** A small label or, with `onPress`, one of several choices. */
 export function Chip({
   label,
   selected = false,
+  multiple = false,
   onPress,
   icon: Icon,
   tone = 'muted',
 }: {
   label: string;
   selected?: boolean;
+  /** More than one can be chosen. */
+  multiple?: boolean;
   onPress?: () => void;
   icon?: LucideIcon;
   tone?: 'muted' | 'cyan' | 'success' | 'warning' | 'danger';
@@ -148,16 +186,15 @@ export function Chip({
   );
   if (!onPress) return <View style={styles.tag}>{content}</View>;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      accessibilityLabel={label}
+    <Choice
+      accessibilityRole={multiple ? 'checkbox' : 'radio'}
+      aria-checked={selected}
       onPress={onPress}
       hitSlop={4}
       style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && styles.pressed]}
     >
       {content}
-    </Pressable>
+    </Choice>
   );
 }
 
@@ -167,7 +204,9 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
     <View
       accessibilityRole="progressbar"
       accessibilityLabel={label}
-      accessibilityValue={{ min: 0, max: 100, now: percent }}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
       style={styles.track}
     >
       <View style={[styles.fill, { width: `${percent}%` }, percent >= 90 && styles.fillHigh]} />
@@ -204,6 +243,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
   },
+  withControl: { flexDirection: 'row', alignItems: 'center', paddingRight: space.lg },
   rowTitle: { fontWeight: '500' },
   rowIcon: {
     width: 36,

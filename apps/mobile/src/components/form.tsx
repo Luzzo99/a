@@ -2,7 +2,6 @@ import { Eye, EyeOff } from '@/components/icons';
 import { useState, type ReactNode, type Ref } from 'react';
 import {
   Platform,
-  Pressable,
   StyleSheet,
   Switch as NativeSwitch,
   TextInput,
@@ -12,7 +11,7 @@ import {
 } from 'react-native';
 import { useTranslation } from '@/i18n';
 import { colors, radius, space, typography } from '@/theme';
-import { IconButton, tap } from './button';
+import { Choice, IconButton, tap } from './button';
 import { Text } from './text';
 
 export function Field({
@@ -156,22 +155,18 @@ export function Segmented<T extends string>({
       {options.map((option) => {
         const selected = option.value === value;
         return (
-          <Pressable
+          <Choice
             key={option.value}
             accessibilityRole="tab"
-            accessibilityLabel={option.label}
-            accessibilityState={{ selected }}
-            onPress={() => {
-              tap();
-              onChange(option.value);
-            }}
+            aria-selected={selected}
+            onPress={() => onChange(option.value)}
             style={[styles.segment, selected && styles.segmentOn]}
           >
             <Text variant="label" tone={selected ? 'cyan' : 'muted'} numberOfLines={1}>
               {option.label}
               {option.badge ? ` ${option.badge}` : ''}
             </Text>
-          </Pressable>
+          </Choice>
         );
       })}
     </View>
@@ -181,7 +176,7 @@ export function Segmented<T extends string>({
 /** A labelled group of controls that are not a text field. */
 export function Labelled({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <View style={styles.field}>
+    <View role="group" aria-label={label} style={styles.field}>
       <Text variant="label" tone="muted">
         {label}
       </Text>

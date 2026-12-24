@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   AccessibilityInfo,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,7 +17,7 @@ import { useTranslation } from '@/i18n';
 import { describeError } from '@/services/errors';
 import { useFeedback, type DialogRequest } from '@/stores/feedback';
 import { colors, radius, space } from '@/theme';
-import { Button } from './button';
+import { Button, Choice } from './button';
 import { Field } from './form';
 import { Divider } from './surface';
 import { Text } from './text';
@@ -124,19 +125,26 @@ export function DialogHost() {
   const dialog = useFeedback((state) => state.dialog);
   if (!dialog) return null;
   return (
-    <Modal transparent animationType="fade" onRequestClose={dialog.onClose} statusBarTranslucent>
+    <Modal
+      transparent
+      animationType="fade"
+      onRequestClose={dialog.onClose}
+      statusBarTranslucent
+      aria-label={dialog.title}
+    >
       <KeyboardAvoidingView behavior="padding" style={styles.scrim}>
-        <Pressable
+        {/* Not a button: nobody should get here with the keyboard or a screen reader. */}
+        <View
           style={StyleSheet.absoluteFill}
-          onPress={dialog.onClose}
-          accessible={false}
           importantForAccessibility="no"
+          onStartShouldSetResponder={() => true}
+          onResponderRelease={dialog.onClose}
         />
         <Animated.View
           entering={FadeIn.duration(160)}
           style={styles.dialog}
-          role="dialog"
-          aria-modal
+          // In browsers the whole window has this role already.
+          {...(Platform.OS === 'web' ? null : { role: 'dialog', 'aria-modal': true })}
         >
           <Text variant="title">{dialog.title}</Text>
           {dialog.message && (
@@ -159,20 +167,13 @@ function DialogBody({ dialog }: { dialog: DialogRequest }) {
   if (dialog.kind === 'choose') {
     return (
       <ScrollView style={styles.choices}>
-        {dialog.choices.map((choice, index) => (
-          <View key={index}>
-            {index > 0 && <Divider />}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: choice.value === dialog.selected }}
-              onPress={() => dialog.onChoose(choice.value as never)}
-              style={({ pressed }) => [styles.choice, pressed && styles.choicePressed]}
-            >
+        {dialog.choices.map((choice, index) => {
+          const selected = choice.value === dialog.selected;
+          const content = (
+            <>
               <Text
                 variant="body"
-                tone={
-                  choice.destructive ? 'danger' : choice.value === dialog.selected ? 'cyan' : 'text'
-                }
+                tone={choice.destructive ? 'danger' : selected ? 'cyan' : 'text'}
               >
                 {choice.label}
               </Text>
@@ -181,9 +182,31 @@ function DialogBody({ dialog }: { dialog: DialogRequest }) {
                   {choice.description}
                 </Text>
               )}
-            </Pressable>
-          </View>
-        ))}
+            </>
+          );
+          const props = {
+            onPress: () => dialog.onChoose(choice.value as never),
+            style: ({ pressed }: { pressed: boolean }) => [
+              styles.choice,
+              pressed && styles.choicePressed,
+            ],
+          };
+          return (
+            <View key={index}>
+              {index > 0 && <Divider />}
+              {/* Without a current value they are not choices but things to do. */}
+              {dialog.selected === undefined ? (
+                <Pressable accessibilityRole="button" {...props}>
+                  {content}
+                </Pressable>
+              ) : (
+                <Choice accessibilityRole="radio" aria-checked={selected} {...props}>
+                  {content}
+                </Choice>
+              )}
+            </View>
+          );
+        })}
       </ScrollView>
     );
   }

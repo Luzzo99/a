@@ -1,7 +1,8 @@
+import { plainText } from '@jarvis/shared';
 import { API, type Message } from '@jarvis/types';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { AudioLines, CircleAlert, Ellipsis } from '@/components/icons';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { AudioLines, ChevronDown, CircleAlert, Ellipsis } from '@/components/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -14,8 +15,10 @@ import { Loaded } from '@/components/feedback';
 import { Markdown } from '@/components/markdown';
 import { Activities, MessageItem, UserBubble } from '@/components/message';
 import { Header, useBack } from '@/components/screen';
+import { Sign } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
+import { announce } from '@/services/announce';
 import { useCapabilities } from '@/services/capabilities';
 import { manageConversation } from '@/services/conversations';
 import { call, refresh, useApi, usePages } from '@/services/query';
@@ -99,8 +102,6 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
       <View style={styles.welcome}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('chat.chooseAgent')}
-          accessibilityValue={{ text: agent?.name ?? '' }}
           onPress={() => void chooseAgent()}
           style={styles.agent}
         >
@@ -111,6 +112,7 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
               {agent?.description}
             </Text>
           </View>
+          <Sign icon={ChevronDown} color={colors.faint} label={t('chat.chooseAgent')} />
         </Pressable>
         <Text variant="display" style={styles.hello}>
           {t('chat.hello')}
@@ -161,7 +163,7 @@ function Conversation({ id }: { id: string }) {
       };
     }, [id]),
   );
-  useReadAloud(messages.items[0], live != null);
+  useReadAloud(id, live?.phase);
 
   const running = live != null && live.phase !== 'failed';
   const submit = (message: string) => {
@@ -249,17 +251,30 @@ function Conversation({ id }: { id: string }) {
   );
 }
 
-/** Reads the new answers aloud, if the user has asked for it. */
-function useReadAloud(latest: Message | undefined, running: boolean) {
+/** After this long an answer that nobody was looking at is not news any more. */
+const NEWS_MS = 5_000;
+
+/** Reads the new answers aloud, if the user has asked for it, or leaves it to the screen reader. */
+function useReadAloud(id: string, phase: LiveRun['phase'] | undefined) {
+  const { t } = useTranslation();
   const { voice } = useSettings();
   const serverVoice = useCapabilities()?.speech ?? false;
-  const wasRunning = useRef(false);
+  const focused = useIsFocused();
+  const answered = useChat((state) => state.answered);
   useEffect(() => {
-    if (wasRunning.current && !running && voice.speakReplies && latest?.role === 'assistant') {
-      void speak(latest.id, latest.content, { serverVoice, speed: voice.speed });
+    if (!focused || answered?.message.conversationId !== id) return;
+    useChat.setState({ answered: null });
+    if (Date.now() - answered.at > NEWS_MS) return;
+    const { message } = answered;
+    if (voice.speakReplies) {
+      void speak(message.id, message.content, { serverVoice, speed: voice.speed });
+    } else {
+      announce(plainText(message.content));
     }
-    wasRunning.current = running;
-  }, [running, latest, voice, serverVoice]);
+  }, [answered, focused, id, voice, serverVoice]);
+  useEffect(() => {
+    if (focused && phase === 'awaiting_approval') announce(t('chat.waiting'));
+  }, [focused, phase, t]);
 }
 
 /** The message being sent, the answer being written and what stops it. */
@@ -286,7 +301,7 @@ function Live({
       <Activities items={live.activities} live />
       {live.text ? <Markdown text={live.text} /> : null}
       {!live.text && !failed && !waiting && (
-        <View style={styles.thinking} accessibilityLiveRegion="polite">
+        <View style={styles.thinking} aria-live="polite">
           <ActivityIndicator size="small" color={colors.cyan} />
           <Text variant="callout" tone="muted">
             {t('chat.thinking')}

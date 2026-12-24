@@ -9,7 +9,8 @@ import { useAction } from '@/services/query';
 import { colors, space } from '@/theme';
 import { AgentIcon } from './agent-icon';
 import { ApprovalCard } from './approval-card';
-import { tap } from './button';
+import { Choice } from './button';
+import { Figure, Figures } from './figure';
 import { Card, Divider, ProgressBar, Row, Section } from './surface';
 import { Text } from './text';
 
@@ -168,22 +169,19 @@ export function TodoRow({ todo, onPress }: { todo: Todo; onPress?: () => void })
   const late = !done && todo.dueAt !== null && isPast(todo.dueAt);
   return (
     <View style={styles.todo}>
-      <Pressable
+      <Choice
         accessibilityRole="checkbox"
         accessibilityLabel={todo.title}
-        accessibilityState={{ checked: done }}
+        aria-checked={done}
         hitSlop={10}
-        onPress={() => {
-          tap();
-          update.mutate({ params: { id: todo.id }, body: { completed: !done } });
-        }}
+        onPress={() => update.mutate({ params: { id: todo.id }, body: { completed: !done } })}
       >
         {done ? (
           <CircleCheckBig size={23} color={colors.success} />
         ) : (
           <Circle size={23} color={todo.priority === 'high' ? colors.warning : colors.faint} />
         )}
-      </Pressable>
+      </Choice>
       <Pressable
         accessibilityRole={onPress ? 'button' : undefined}
         onPress={onPress}
@@ -255,19 +253,6 @@ function Conversations({ data }: { data: Dashboard }) {
   );
 }
 
-function Figure({ value, label, tone }: { value: string; label: string; tone?: 'success' }) {
-  return (
-    <View style={styles.grow}>
-      <Text variant="figure" tone={tone ?? 'text'} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-      <Text variant="caption" tone="muted">
-        {label}
-      </Text>
-    </View>
-  );
-}
-
 function Memories({ data }: { data: Dashboard }) {
   const { t } = useTranslation();
   return (
@@ -292,16 +277,18 @@ function Finance({ data }: { data: Dashboard }) {
   return (
     <Frame id="finance" href="/finance" empty={!finance && t('widgets.noFinance')}>
       {finance && (
-        <View style={[styles.box, styles.figures]}>
-          <Figure
-            value={formatMoney(finance.incomeCents, finance.currency)}
-            label={t('widgets.income')}
-            tone="success"
-          />
-          <Figure
-            value={formatMoney(finance.expenseCents, finance.currency)}
-            label={t('widgets.expenses')}
-          />
+        <View style={styles.box}>
+          <Figures>
+            <Figure
+              label={t('widgets.income')}
+              value={formatMoney(finance.incomeCents, finance.currency)}
+              tone="success"
+            />
+            <Figure
+              label={t('widgets.expenses')}
+              value={formatMoney(finance.expenseCents, finance.currency)}
+            />
+          </Figures>
         </View>
       )}
     </Frame>
@@ -376,7 +363,6 @@ const styles = StyleSheet.create({
   },
   done: { color: colors.faint, textDecorationLine: 'line-through' },
   box: { padding: space.lg, gap: space.sm },
-  figures: { flexDirection: 'row', gap: space.lg },
   meter: { gap: space.sm },
   meterHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
 });

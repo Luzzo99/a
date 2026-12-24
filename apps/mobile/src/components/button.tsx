@@ -18,6 +18,32 @@ export function tap(): void {
   if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 }
 
+/**
+ * Something to choose or to tick, rather than a button: in browsers only buttons answer the space
+ * bar by themselves.
+ */
+export function Choice({
+  onPress,
+  ...props
+}: Omit<PressableProps, 'onPress' | 'accessibilityRole'> & {
+  accessibilityRole: 'radio' | 'checkbox' | 'tab';
+  onPress: () => void;
+}) {
+  const choose = () => {
+    tap();
+    onPress();
+  };
+  const onKeyDown = (event: { nativeEvent: { key: string }; preventDefault: () => void }) => {
+    if (event.nativeEvent.key !== ' ') return;
+    // It would also scroll the page.
+    event.preventDefault();
+    choose();
+  };
+  return (
+    <Pressable {...props} {...(Platform.OS === 'web' ? { onKeyDown } : null)} onPress={choose} />
+  );
+}
+
 type Kind = 'primary' | 'secondary' | 'ghost' | 'danger';
 const TONES = { primary: 'onAccent', secondary: 'text', ghost: 'cyan', danger: 'danger' } as const;
 
@@ -47,7 +73,8 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: off, busy }}
+      aria-disabled={off}
+      aria-busy={busy}
       disabled={off}
       {...props}
       onPress={() => {
@@ -112,7 +139,7 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      aria-disabled={disabled}
       disabled={disabled}
       hitSlop={6}
       onPress={() => {

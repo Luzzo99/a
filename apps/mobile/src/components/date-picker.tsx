@@ -1,11 +1,11 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, Minus, Plus } from '@/components/icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { i18n, useTranslation } from '@/i18n';
 import { dayOf } from '@/i18n/format';
 import { weekdayName } from '@/services/schedule';
 import { colors, radius, space } from '@/theme';
-import { IconButton, tap } from './button';
+import { Choice, IconButton } from './button';
 import { Text } from './text';
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -24,19 +24,20 @@ export function DayPicker({ value, onChange }: { value: string; onChange: (day: 
   const today = dayOf(new Date());
   const move = (step: number) =>
     setMonth(new Date(Date.UTC(year, index - 1 + step, 1)).toISOString().slice(0, 7));
-  const text = new Intl.DateTimeFormat(i18n.language, {
+  const long = new Intl.DateTimeFormat(i18n.language, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
-  }).format(new Date(`${value}T00:00:00Z`));
+  });
+  const nameOf = (day: string) => long.format(new Date(`${day}T00:00:00Z`));
   return (
     <View style={styles.box}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${t('dates.day')}: ${text}`}
-        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${t('dates.day')}: ${nameOf(value)}`}
+        aria-expanded={open}
         onPress={() => {
           setMonth(value.slice(0, 7));
           setOpen(!open);
@@ -44,7 +45,7 @@ export function DayPicker({ value, onChange }: { value: string; onChange: (day: 
         style={styles.value}
       >
         <CalendarDays size={19} color={colors.cyan} />
-        <Text variant="callout">{text}</Text>
+        <Text variant="callout">{nameOf(value)}</Text>
       </Pressable>
       {open && (
         <View style={styles.calendar}>
@@ -76,13 +77,12 @@ export function DayPicker({ value, onChange }: { value: string; onChange: (day: 
               const day = `${month}-${pad(offset + 1)}`;
               const selected = day === value;
               return (
-                <Pressable
+                <Choice
                   key={day}
-                  accessibilityRole="button"
-                  accessibilityLabel={day}
-                  accessibilityState={{ selected }}
+                  accessibilityRole="radio"
+                  accessibilityLabel={nameOf(day)}
+                  aria-checked={selected}
                   onPress={() => {
-                    tap();
                     onChange(day);
                     setOpen(false);
                   }}
@@ -96,7 +96,7 @@ export function DayPicker({ value, onChange }: { value: string; onChange: (day: 
                       {offset + 1}
                     </Text>
                   </View>
-                </Pressable>
+                </Choice>
               );
             })}
           </View>
@@ -154,18 +154,19 @@ function Stepper({
   onLess: () => void;
   onMore: () => void;
 }) {
+  // Screen readers on phones change the value with a swipe; in browsers they use the two buttons.
+  const group = { role: 'group', 'aria-label': `${label}: ${value}` } as const;
+  const adjustable = {
+    accessible: true,
+    accessibilityRole: 'adjustable',
+    accessibilityLabel: label,
+    'aria-valuetext': value,
+    accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
+    onAccessibilityAction: ({ nativeEvent }: AccessibilityActionEvent) =>
+      nativeEvent.actionName === 'increment' ? onMore() : onLess(),
+  } as const;
   return (
-    <View
-      style={styles.stepper}
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel={label}
-      accessibilityValue={{ text: value }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={({ nativeEvent }) =>
-        nativeEvent.actionName === 'increment' ? onMore() : onLess()
-      }
-    >
+    <View style={styles.stepper} {...(Platform.OS === 'web' ? group : adjustable)}>
       <IconButton
         icon={Minus}
         size={17}

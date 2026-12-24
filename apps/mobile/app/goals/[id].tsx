@@ -18,7 +18,7 @@ import { Loaded } from '@/components/feedback';
 import { Field, Labelled, Segmented } from '@/components/form';
 import { Markdown } from '@/components/markdown';
 import { Header, Screen, useBack } from '@/components/screen';
-import { Card, ProgressBar, Section } from '@/components/surface';
+import { Card, ProgressBar, Section, Sign } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
 import { useAction, useApi } from '@/services/query';
@@ -214,12 +214,15 @@ function Step({ step }: { step: GoalStep }) {
     <Card style={styles.step}>
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${step.title}. ${t(`goals.step.${step.status}`)}`}
+        aria-expanded={open}
         onPress={() => setOpen(!open)}
         style={styles.stepHead}
       >
-        {Icon ? <Icon size={21} color={color} /> : <ActivityIndicator color={colors.cyan} />}
+        {Icon ? (
+          <Sign icon={Icon} color={color} label={t(`goals.step.${step.status}`)} />
+        ) : (
+          <ActivityIndicator color={colors.cyan} accessibilityLabel={t('goals.step.running')} />
+        )}
         <View style={styles.grow}>
           <Text variant="callout" style={styles.medium}>
             {step.title}

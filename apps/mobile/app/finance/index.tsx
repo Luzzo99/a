@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, IconButton } from '@/components/button';
 import { Empty, Loaded } from '@/components/feedback';
+import { Figure, Figures } from '@/components/figure';
 import { Header, Screen } from '@/components/screen';
 import { Card, Divider, ProgressBar, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
@@ -135,24 +136,14 @@ function Summary({ summary }: { summary: FinanceSummary }) {
     .sort((a, b) => b.totalCents - a.totalCents);
   return (
     <Card>
-      <View style={styles.figures}>
-        <View style={styles.grow}>
-          <Text variant="caption" tone="muted">
-            {t('widgets.income')}
-          </Text>
-          <Text variant="figure" tone="success" numberOfLines={1} adjustsFontSizeToFit>
-            {formatMoney(incomeCents, currency)}
-          </Text>
-        </View>
-        <View style={styles.grow}>
-          <Text variant="caption" tone="muted">
-            {t('widgets.expenses')}
-          </Text>
-          <Text variant="figure" numberOfLines={1} adjustsFontSizeToFit>
-            {formatMoney(expenseCents, currency)}
-          </Text>
-        </View>
-      </View>
+      <Figures>
+        <Figure
+          label={t('widgets.income')}
+          value={formatMoney(incomeCents, currency)}
+          tone="success"
+        />
+        <Figure label={t('widgets.expenses')} value={formatMoney(expenseCents, currency)} />
+      </Figures>
       <Text variant="callout" tone="muted">
         {t('finance.balance', { amount: formatMoney(incomeCents - expenseCents, currency) })}
       </Text>
@@ -179,7 +170,6 @@ function Summary({ summary }: { summary: FinanceSummary }) {
 const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   month: { flexDirection: 'row', alignItems: 'center' },
-  figures: { flexDirection: 'row', gap: space.lg },
   category: { gap: space.xs },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
 });

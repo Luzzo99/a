@@ -144,6 +144,7 @@ function Editor({ agent }: { agent: AgentInfo | null }) {
               <Chip
                 key={tool.name}
                 label={tool.title}
+                multiple
                 selected={selected}
                 onPress={() =>
                   setChosen(

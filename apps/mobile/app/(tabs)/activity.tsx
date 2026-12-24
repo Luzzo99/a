@@ -85,7 +85,6 @@ function Goals({ onAdd }: { onAdd: () => void }) {
               return (
                 <Card
                   key={goal.id}
-                  label={`${goal.objective}. ${t(`goals.status.${goal.status}`)}`}
                   onPress={() => router.push({ pathname: '/goals/[id]', params: { id: goal.id } })}
                 >
                   <Text variant="callout" numberOfLines={3} style={styles.medium}>
@@ -171,7 +170,7 @@ function Automations({ onAdd }: { onAdd: () => void }) {
                         : describeTrigger(item.trigger)
                     }
                     lines={3}
-                    trailing={
+                    control={
                       <Switch
                         label={t('automations.enabled', { name: item.name })}
                         value={enabled}
