@@ -265,7 +265,7 @@ export class GoogleClient {
     for await (const chunk of response.body ?? []) {
       size += (chunk as Uint8Array).length;
       if (size > MAX_BYTES) throw new AppError('payload_too_large', 'Il file supera i 10 MB');
-      chunks.push(chunk as Uint8Array);
+      chunks.push(chunk);
     }
     return Buffer.concat(chunks);
   }

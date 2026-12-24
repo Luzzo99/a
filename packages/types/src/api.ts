@@ -369,6 +369,12 @@ export const API = {
     body: CreateMemoryRequestSchema,
     response: MemorySchema,
   }),
+  getMemory: endpoint({
+    method: 'GET',
+    path: '/v1/memories/:id',
+    params: ById,
+    response: MemorySchema,
+  }),
   updateMemory: endpoint({
     method: 'PATCH',
     path: '/v1/memories/:id',
@@ -417,6 +423,12 @@ export const API = {
     method: 'POST',
     path: '/v1/todos',
     body: CreateTodoRequestSchema,
+    response: TodoSchema,
+  }),
+  getTodo: endpoint({
+    method: 'GET',
+    path: '/v1/todos/:id',
+    params: ById,
     response: TodoSchema,
   }),
   updateTodo: endpoint({

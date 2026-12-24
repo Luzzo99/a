@@ -39,6 +39,11 @@ export function memoryRoutes(router: Router, container: Container): void {
     },
     { limit: LIMIT },
   );
+  router.on(API.getMemory, async ({ user, params }) => {
+    const found = await memoryStore.get(user.id, params.id);
+    if (!found) throw new AppError('not_found', 'Ricordo non trovato');
+    return toMemory(found);
+  });
   router.on(
     API.updateMemory,
     async ({ user, params, body }) => {

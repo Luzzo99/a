@@ -1,0 +1,10 @@
+import { ConnectionError, isAppError } from '@jarvis/shared';
+import { i18n, t } from '@/i18n';
+
+/** What to tell the user about something that went wrong. */
+export function describeError(error: unknown): string {
+  if (error instanceof ConnectionError) return t('errors.offline');
+  if (!isAppError(error)) return t('errors.unknown');
+  // The server explains itself in Italian, with more detail than a fixed text.
+  return i18n.language === 'it' ? error.message : t(`errors.codes.${error.code}`);
+}

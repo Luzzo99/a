@@ -1,0 +1,108 @@
+import { useRouter, type Href } from 'expo-router';
+import {
+  Bot,
+  Brain,
+  ChartNoAxesColumn,
+  ClipboardList,
+  FileText,
+  FolderKanban,
+  Gauge,
+  LayoutDashboard,
+  LogOut,
+  Mic,
+  Bell,
+  Plug,
+  ShieldCheck,
+  ShieldQuestion,
+  SlidersHorizontal,
+  Trash2,
+  UserRound,
+  type LucideIcon,
+} from '@/components/icons';
+import { View } from 'react-native';
+import { Header, Screen } from '@/components/screen';
+import { Divider, Row, Section } from '@/components/surface';
+import { Text } from '@/components/text';
+import { useTranslation } from '@/i18n';
+import { server } from '@/services/server';
+import { signOut, useSession } from '@/services/session';
+import { useCapabilities } from '@/services/capabilities';
+import { confirm } from '@/stores/feedback';
+
+const GROUPS = [
+  {
+    title: 'more.space',
+    rows: [
+      ['more.memory', '/memory', Brain],
+      ['more.agents', '/agents', Bot],
+      ['more.documents', '/documents', FileText],
+      ['more.projects', '/projects', FolderKanban],
+      ['more.finance', '/finance', ChartNoAxesColumn],
+      ['more.approvals', '/approvals', ShieldQuestion],
+    ],
+  },
+  {
+    title: 'more.settings',
+    rows: [
+      ['more.autonomy', '/settings/autonomy', Gauge],
+      ['more.integrations', '/settings/integrations', Plug],
+      ['more.tools', '/settings/tools', SlidersHorizontal],
+      ['more.voice', '/settings/voice', Mic],
+      ['more.notifications', '/settings/notifications', Bell],
+      ['more.dashboard', '/settings/dashboard', LayoutDashboard],
+    ],
+  },
+  {
+    title: 'more.account',
+    rows: [
+      ['more.profile', '/profile', UserRound],
+      ['more.security', '/settings/security', ShieldCheck],
+      ['more.audit', '/settings/audit', ClipboardList],
+      ['more.privacy', '/settings/privacy', Trash2],
+    ],
+  },
+] as const satisfies {
+  title: string;
+  rows: (readonly [string, Href, LucideIcon])[];
+}[];
+
+export default function More() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const user = useSession((state) => state.user);
+  const version = useCapabilities()?.version;
+  const askSignOut = async () => {
+    const agreed = await confirm({
+      title: t('more.signOut'),
+      message: t('more.signOutText'),
+      action: t('more.signOut'),
+    });
+    if (agreed) await signOut();
+  };
+  return (
+    <Screen tabs header={<Header back="none" title={t('more.title')} subtitle={user?.email} />}>
+      {GROUPS.map((group) => (
+        <Section key={group.title} title={t(group.title)}>
+          {group.rows.map(([label, href, icon], index) => (
+            <View key={href}>
+              {index > 0 && <Divider />}
+              <Row icon={icon} title={t(label)} onPress={() => router.push(href)} />
+            </View>
+          ))}
+        </Section>
+      ))}
+      <Section>
+        <Row
+          icon={LogOut}
+          title={t('more.signOut')}
+          tone="danger"
+          trailing={null}
+          onPress={() => void askSignOut()}
+        />
+      </Section>
+      <Text variant="caption" tone="faint" align="center">
+        {[`JARVIS ${version ?? ''}`.trim(), server.url.replace(/^https?:\/\//, '')].join(' · ')}
+      </Text>
+    </Screen>
+  );
+}

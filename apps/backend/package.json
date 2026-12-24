@@ -19,6 +19,7 @@
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.1",
     "@fastify/multipart": "^10.1.10",
+    "@fastify/static": "^10.1.12",
     "@jarvis/agent-sdk": "workspace:*",
     "@jarvis/ai-engine": "workspace:*",
     "@jarvis/memory-engine": "workspace:*",

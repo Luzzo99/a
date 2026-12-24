@@ -48,7 +48,8 @@ export interface ApiClientOptions {
   accessToken?: (rejected: string | null) => Promise<string | null>;
 }
 
-type Input<E extends Endpoint> = {
+/** Everything an endpoint needs to be called. */
+export type EndpointRequest<E extends Endpoint> = {
   [
     K in 'params' | 'query' | 'body' as EndpointInput<E, K> extends undefined ? never : K
   ]: EndpointInput<E, K>;
@@ -58,9 +59,9 @@ interface Options {
 }
 /** The input can be left out only when the endpoint takes none. */
 type Arguments<E extends Endpoint> =
-  Record<never, never> extends Input<E>
-    ? [input?: Input<E>, options?: Options]
-    : [input: Input<E>, options?: Options];
+  Record<never, never> extends EndpointRequest<E>
+    ? [input?: EndpointRequest<E>, options?: Options]
+    : [input: EndpointRequest<E>, options?: Options];
 
 interface RawInput {
   params?: Record<string, unknown>;
@@ -84,7 +85,7 @@ export class ApiClient {
   async upload<E extends Endpoint & { upload: true }>(
     endpoint: E,
     form: unknown,
-    input: Omit<Input<E>, 'body'> = {} as never,
+    input: Omit<EndpointRequest<E>, 'body'> = {} as never,
     options?: Options,
   ): Promise<EndpointResponse<E>> {
     return this.parse(endpoint, await this.send(endpoint, input, options, form));

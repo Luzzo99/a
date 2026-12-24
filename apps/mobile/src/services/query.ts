@@ -1,0 +1,105 @@
+import { ConnectionError, isAppError, type EndpointRequest } from '@jarvis/shared';
+import type { Endpoint, EndpointResponse, Page } from '@jarvis/types';
+import {
+  QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  type InfiniteData,
+} from '@tanstack/react-query';
+import { showError } from '@/stores/feedback';
+import { api, onSessionEnd } from './session';
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: (count, error) =>
+        count < 2 &&
+        (error instanceof ConnectionError || (isAppError(error) && error.status >= 500)),
+    },
+  },
+});
+onSessionEnd(() => queryClient.clear());
+
+type Call = <E extends Endpoint>(
+  endpoint: E,
+  input?: EndpointRequest<E>,
+  options?: { signal?: AbortSignal },
+) => Promise<EndpointResponse<E>>;
+/** The generic form of `api.call`, whose tuple types cannot follow a type parameter. */
+export const call = api.call.bind(api) as Call;
+
+export const keyOf = <E extends Endpoint>(endpoint: E, input?: EndpointRequest<E>) =>
+  input === undefined ? [endpoint.path] : [endpoint.path, input];
+
+/** Marks as out of date everything that was read from these endpoints. */
+export function refresh(...endpoints: Endpoint[]): void {
+  for (const { path } of endpoints) void queryClient.invalidateQueries({ queryKey: [path] });
+}
+
+export function useApi<E extends Endpoint>(
+  endpoint: E,
+  input?: EndpointRequest<E>,
+  options: { enabled?: boolean; refetchInterval?: number } = {},
+) {
+  return useQuery<EndpointResponse<E>>({
+    queryKey: keyOf(endpoint, input),
+    queryFn: ({ signal }) => call(endpoint, input, { signal }),
+    ...options,
+  });
+}
+
+/** A list that arrives one page at a time. */
+export function usePages<E extends Endpoint>(endpoint: E, input: EndpointRequest<E>) {
+  type Item = EndpointResponse<E> extends Page<infer T> ? T : never;
+  const query = useInfiniteQuery({
+    queryKey: keyOf(endpoint, input),
+    queryFn: ({ signal, pageParam }) => {
+      const { query: fixed } = input as { query?: object };
+      const request = {
+        ...input,
+        query: { ...fixed, ...(pageParam ? { cursor: pageParam } : {}) },
+      };
+      return call(endpoint, request, { signal }) as unknown as Promise<Page<Item>>;
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
+  return { ...query, items: query.data?.pages.flatMap((page) => page.items) ?? [] };
+}
+
+/** Changes the pages already read, without asking the server again. */
+export function editPages<E extends Endpoint, T>(
+  endpoint: E,
+  input: EndpointRequest<E>,
+  edit: (pages: Page<T>[]) => Page<T>[],
+): void {
+  queryClient.setQueryData<InfiniteData<Page<T>, string | null>>(keyOf(endpoint, input), (data) =>
+    data ? { ...data, pages: edit(data.pages) } : data,
+  );
+}
+
+/** An operation that changes something. `refreshes` lists what is no longer true afterwards. */
+export function useAction<E extends Endpoint>(
+  endpoint: E,
+  {
+    refreshes = [],
+    onSuccess,
+    silent = false,
+  }: {
+    refreshes?: Endpoint[];
+    onSuccess?: (result: EndpointResponse<E>, input: EndpointRequest<E>) => void;
+    /** The screen shows the error by itself. */
+    silent?: boolean;
+  } = {},
+) {
+  return useMutation<EndpointResponse<E>, unknown, EndpointRequest<E>>({
+    mutationFn: (input) => call(endpoint, input),
+    onSuccess: (result, input) => {
+      refresh(...refreshes);
+      onSuccess?.(result, input);
+    },
+    onError: silent ? undefined : showError,
+  });
+}

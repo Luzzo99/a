@@ -1,0 +1,44 @@
+import type { Href } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { t } from '@/i18n';
+import { confirm } from '@/stores/feedback';
+
+/** The screen a notification is about. */
+export function hrefOf(data: Record<string, string>): Href | null {
+  switch (data.screen) {
+    case 'approvals':
+      return '/approvals';
+    case 'chat':
+      return data.conversationId
+        ? { pathname: '/chat/[id]', params: { id: data.conversationId } }
+        : '/chats';
+    case 'goal':
+      return data.goalId ? { pathname: '/goals/[id]', params: { id: data.goalId } } : '/activity';
+    case 'automations':
+      return { pathname: '/activity', params: { view: 'automations' } };
+    case 'sessions':
+      return '/settings/security';
+    default:
+      return null;
+  }
+}
+
+/**
+ * Opens an address found in an answer. The user always sees where it leads: a text written by
+ * somebody else could have suggested it to the model.
+ */
+export async function openLink(href: string): Promise<void> {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+  const agreed = await confirm({
+    title: t('chat.openLink'),
+    message: href.length > 400 ? `${href.slice(0, 400)}…` : href,
+    action: t('common.open'),
+  });
+  if (agreed) await WebBrowser.openBrowserAsync(href);
+}

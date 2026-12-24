@@ -35,7 +35,7 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
     id: DEFAULT_AGENT_ID,
     name: 'Personal',
     description:
-      'Assistente generale: conversazione, promemoria, attività, calendario, email, casa e coordinamento. Usalo quando nessun altro agente è più adatto o per comporre il risultato finale.',
+      'Assistente generale: conversazione, promemoria, attività, calendario, email e casa. Compone il risultato finale quando lavorano più agenti.',
     icon: 'sparkles',
     instructions: `Sei l'assistente personale dell'utente e il suo punto di riferimento quotidiano.
 - Per ricordare qualcosa a un'ora precisa usa reminder_create; per cose da fare senza orario usa todo_create.

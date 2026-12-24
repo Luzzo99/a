@@ -1,0 +1,41 @@
+import type { Locale } from '@jarvis/types';
+import { getLocales } from 'expo-localization';
+import i18next from 'i18next';
+import { initReactI18next } from 'react-i18next';
+import { en } from './en';
+import { it } from './it';
+
+type Texts<T> = { [K in keyof T]: T[K] extends string ? string : Texts<T[K]> };
+/** The Italian texts are the reference: a language that lacks one does not compile. */
+export type Dictionary = Texts<typeof it>;
+
+declare module 'i18next' {
+  interface CustomTypeOptions {
+    defaultNS: 'translation';
+    resources: { translation: Dictionary };
+  }
+}
+
+// Enough for Italian and English, on JavaScript engines that lack it.
+if (typeof Intl.PluralRules === 'undefined') {
+  Object.assign(Intl, {
+    PluralRules: class {
+      select = (count: number) => (count === 1 ? 'one' : 'other');
+      resolvedOptions = () => ({ pluralCategories: ['one', 'other'] });
+    },
+  });
+}
+
+export const deviceLocale = (): Locale => (getLocales()[0]?.languageCode === 'en' ? 'en' : 'it');
+
+void i18next.use(initReactI18next).init({
+  resources: { it: { translation: it }, en: { translation: en } },
+  lng: deviceLocale(),
+  fallbackLng: 'it',
+  interpolation: { escapeValue: false },
+  initAsync: false,
+});
+
+export { i18next as i18n };
+export const t = i18next.t.bind(i18next);
+export { useTranslation } from 'react-i18next';

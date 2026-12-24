@@ -16,6 +16,7 @@ export function workRoutes(router: Router, { work, finance }: Container): void {
 
   router.on(API.listTodos, ({ user, query }) => work.listTodos(user.id, query));
   router.on(API.createTodo, ({ user, body }) => work.createTodo(user.id, body));
+  router.on(API.getTodo, ({ user, params }) => work.getTodo(user.id, params.id));
   router.on(API.updateTodo, ({ user, params, body }) => work.updateTodo(user.id, params.id, body));
   router.on(API.deleteTodo, ({ user, params }) => work.deleteTodo(user.id, params.id));
 

@@ -1,0 +1,20 @@
+export function keepAudio(data: ArrayBuffer, mimeType: string) {
+  const uri = URL.createObjectURL(new Blob([data], { type: mimeType }));
+  return { uri, dispose: () => URL.revokeObjectURL(uri) };
+}
+
+export async function formWithFile(uri: string, name: string): Promise<FormData> {
+  const form = new FormData();
+  form.append('file', await (await fetch(uri)).blob(), name);
+  return form;
+}
+
+export async function saveFile(data: ArrayBuffer, name: string, mimeType: string): Promise<void> {
+  const { uri, dispose } = keepAudio(data, mimeType);
+  const link = document.createElement('a');
+  link.href = uri;
+  link.download = name;
+  link.click();
+  // The browser reads the address after this function has returned.
+  setTimeout(dispose, 10_000);
+}

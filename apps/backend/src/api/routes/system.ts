@@ -8,6 +8,7 @@ import { dayOf } from '../../core/time';
 import { aborted } from '../event-stream';
 import { resetPasswordPage } from '../pages';
 import type { Router } from '../router';
+import { allowOpener } from '../web-app';
 
 const WEBHOOK_BYTES = 64 * 1024;
 const WEBHOOK_LIMIT = { limit: 30, windowSeconds: 60 };
@@ -137,7 +138,7 @@ export function publicPages(container: Container): FastifyPluginAsync {
       await limiter.consume('address', request.ip, general);
       const query = CallbackQuerySchema.safeParse(request.query);
       if (!query.success) throw new AppError('validation_error', 'Richiesta non valida');
-      return reply.redirect(await integrations.googleReturnUrl(query.data));
+      return allowOpener(reply).redirect(await integrations.googleReturnUrl(query.data));
     });
 
     await app.register(async (hooks) => {

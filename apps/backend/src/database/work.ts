@@ -169,6 +169,15 @@ export class WorkRepository {
     return toTodo(rows[0] as TodoRow);
   }
 
+  async getTodo(userId: string, id: string): Promise<Todo> {
+    const { rows } = await this.db.query<TodoRow>(
+      'select * from todos where user_id = $1 and id = $2',
+      [userId, id],
+    );
+    if (!rows[0]) throw new AppError('not_found', 'Attività non trovata');
+    return toTodo(rows[0]);
+  }
+
   async updateTodo(userId: string, id: string, patch: UpdateTodoRequest): Promise<Todo> {
     await this.assertProject(userId, patch.projectId);
     const update = buildUpdate(

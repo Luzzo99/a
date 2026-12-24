@@ -20,6 +20,7 @@ import { notificationRoutes } from './routes/notifications';
 import { publicPages, systemRoutes } from './routes/system';
 import { voiceRoutes } from './routes/voice';
 import { workRoutes } from './routes/work';
+import { sendScreen, serveWebApp } from './web-app';
 
 const JSON_LIMIT_BYTES = 256 * 1024;
 /** Uploads from a slow mobile network must have the time to finish. */
@@ -49,8 +50,10 @@ export async function createApp(container: Container): Promise<FastifyInstance> 
 
   useZod(app);
   app.setErrorHandler(sendError);
-  app.setNotFoundHandler((request, reply) =>
-    sendError(new AppError('not_found', 'Risorsa non trovata'), request, reply),
+  app.setNotFoundHandler(
+    (request, reply) =>
+      (config.webDir && sendScreen(request, reply)) ||
+      sendError(new AppError('not_found', 'Risorsa non trovata'), request, reply),
   );
 
   await app.register(helmet, {
@@ -58,6 +61,7 @@ export async function createApp(container: Container): Promise<FastifyInstance> 
       useDefaults: false,
       directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
     },
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   });
   await app.register(cors, {
     origin:
@@ -109,6 +113,7 @@ export async function createApp(container: Container): Promise<FastifyInstance> 
   notificationRoutes(router, container);
   systemRoutes(router, container);
   await app.register(publicPages(container));
+  if (config.webDir) await serveWebApp(app, config.webDir);
   return app;
 }
 

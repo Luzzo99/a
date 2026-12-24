@@ -1,0 +1,31 @@
+html,
+body {
+  height: 100%;
+  background: #050914;
+  color: #eaf3ff;
+}
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+#root {
+  display: flex;
+  height: 100%;
+  flex: 1;
+}
+/* Only who moves with the keyboard needs to see where the focus is. */
+:focus-visible {
+  outline: 2px solid #49d9f8;
+  outline-offset: 2px;
+}
+/* The box around it already lights up. */
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #24324d transparent;
+}

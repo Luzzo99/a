@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 
 const flag = (fallback: boolean) =>
@@ -37,6 +37,9 @@ const EnvSchema = z.object({
     .string()
     .regex(/^[a-z][a-z0-9+.-]*$/)
     .default('jarvis'),
+
+  /** Folder with the web version of the app. Without it the server answers only to the app. */
+  WEB_DIR: optional,
 
   DATABASE_URL: optional,
   DATABASE_POOL: integer(15, 1),
@@ -101,6 +104,7 @@ export interface Config {
   logLevel: Env['LOG_LEVEL'];
   trustedProxies: string[];
   corsOrigins: string[];
+  webDir: string | null;
   appScheme: string;
   database: { kind: 'postgres'; url: string; pool: number } | { kind: 'pglite'; dir: string };
   redisUrl: string | null;
@@ -197,6 +201,14 @@ function allOrNothing<K extends string>(
   return values as Record<K, string>;
 }
 
+function webApp(directory: string): string {
+  const path = resolve(directory);
+  if (!existsSync(join(path, 'index.html'))) {
+    throw new ConfigError(`WEB_DIR non contiene la versione web dell'app: ${path}`);
+  }
+  return path;
+}
+
 export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config {
   const parsed = EnvSchema.safeParse(source);
   if (!parsed.success) {
@@ -273,6 +285,7 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
     logLevel: env.LOG_LEVEL,
     trustedProxies: list(env.TRUSTED_PROXIES),
     corsOrigins: list(env.CORS_ORIGINS),
+    webDir: env.WEB_DIR ? webApp(env.WEB_DIR) : null,
     appScheme: env.APP_SCHEME,
     database: env.DATABASE_URL
       ? { kind: 'postgres', url: env.DATABASE_URL, pool: env.DATABASE_POOL }

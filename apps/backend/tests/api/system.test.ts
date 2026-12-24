@@ -1,5 +1,9 @@
 import { once } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { brotliCompressSync } from 'node:zlib';
 import { sleep } from '@jarvis/shared';
 import { API } from '@jarvis/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -127,6 +131,68 @@ describe('the page to choose a new password', () => {
     expect(policy).toContain("frame-ancestors 'none'");
     expect(first.headers.get('cache-control')).toBe('no-store');
     expect(second.headers.get('content-security-policy')).not.toContain(nonce);
+  });
+});
+
+describe('the web version of the app', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'jarvis-web-'));
+  let web: Harness;
+  beforeAll(async () => {
+    mkdirSync(join(folder, '_expo/static/js'), { recursive: true });
+    writeFileSync(join(folder, 'index.html'), '<title>JARVIS</title>');
+    writeFileSync(join(folder, '_expo/static/js/app-1a2b.js'), 'app()');
+    writeFileSync(join(folder, '_expo/static/js/app-1a2b.js.br'), brotliCompressSync('app()'));
+    writeFileSync(join(folder, '.env'), 'SEGRETO=1');
+    web = await Harness.start({ env: { WEB_DIR: folder }, workers: false });
+  });
+  afterAll(async () => {
+    await web.close();
+    rmSync(folder, { recursive: true });
+  });
+  const open = (path: string, accept = 'text/html,*/*;q=0.8') =>
+    fetch(`${web.url}${path}`, { headers: { accept, 'accept-encoding': 'gzip, br' } });
+
+  it('answers the address of any screen with the page of the app', async () => {
+    for (const path of ['/', '/login', '/chat/0190', '/settings/integrations/google?state=x']) {
+      const answer = await open(path);
+      expect(answer.status).toBe(200);
+      expect(answer.headers.get('content-type')).toContain('text/html');
+      expect(await answer.text()).toContain('JARVIS');
+      const policy = answer.headers.get('content-security-policy') ?? '';
+      expect(policy).toContain("script-src 'self';");
+      expect(policy).toContain("connect-src 'self';");
+      expect(answer.headers.get('cache-control')).toBe('public, no-cache');
+    }
+  });
+
+  it('keeps answering the app, and says what is missing instead of opening a screen', async () => {
+    expect(await (await open('/v1/capabilities', '*/*')).json()).toHaveProperty('ai', 'demo');
+    for (const [path, accept] of [
+      ['/v1/non-esiste', 'text/html'],
+      ['/_expo/static/js/vecchia.js', '*/*'],
+      ['/login', 'application/json'],
+      ['/.env', '*/*'],
+      ['/..%2f..%2fetc%2fpasswd', '*/*'],
+    ] as const) {
+      const answer = await open(path, accept);
+      expect([400, 404]).toContain(answer.status);
+      expect(await answer.text()).not.toContain('SEGRETO');
+    }
+  });
+
+  it('lets the browser keep the files that never change, already compressed', async () => {
+    const answer = await open('/_expo/static/js/app-1a2b.js', '*/*');
+    expect(await answer.text()).toBe('app()');
+    expect(answer.headers.get('content-encoding')).toBe('br');
+    expect(answer.headers.get('content-type')).toContain('javascript');
+    expect(answer.headers.get('cache-control')).toContain('immutable');
+  });
+
+  it('keeps the link between the two windows only while Google answers', async () => {
+    const opener = async (path: string) =>
+      (await open(path)).headers.get('cross-origin-opener-policy');
+    expect(await opener('/')).toBe('same-origin-allow-popups');
+    expect(await opener('/oauth/google?state=x&code=y')).toBe('unsafe-none');
   });
 });
 

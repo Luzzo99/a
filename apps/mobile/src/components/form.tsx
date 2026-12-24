@@ -1,0 +1,244 @@
+import { Eye, EyeOff } from '@/components/icons';
+import { useState, type ReactNode, type Ref } from 'react';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Switch as NativeSwitch,
+  TextInput,
+  View,
+  type TextInputInstance,
+  type TextInputProps,
+} from 'react-native';
+import { useTranslation } from '@/i18n';
+import { colors, radius, space, typography } from '@/theme';
+import { IconButton, tap } from './button';
+import { Text } from './text';
+
+export function Field({
+  label,
+  hint,
+  error,
+  secure = false,
+  multiline = false,
+  style,
+  ...props
+}: TextInputProps & {
+  label: string;
+  hint?: string;
+  error?: string | null;
+  secure?: boolean;
+  ref?: Ref<TextInputInstance>;
+}) {
+  const { t } = useTranslation();
+  const [focused, setFocused] = useState(false);
+  const [visible, setVisible] = useState(false);
+  return (
+    <View style={styles.field}>
+      <Text variant="label" tone="muted">
+        {label}
+      </Text>
+      <View style={[styles.box, focused && styles.focused, error ? styles.wrong : null]}>
+        <TextInput
+          accessibilityLabel={label}
+          accessibilityHint={error ?? hint}
+          placeholderTextColor={colors.faint}
+          selectionColor={colors.cyan}
+          keyboardAppearance="dark"
+          multiline={multiline}
+          secureTextEntry={secure && !visible}
+          {...props}
+          onFocus={(event) => {
+            setFocused(true);
+            props.onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            props.onBlur?.(event);
+          }}
+          style={[styles.input, multiline && styles.multiline, style]}
+        />
+        {secure && (
+          <IconButton
+            icon={visible ? EyeOff : Eye}
+            label={t(visible ? 'auth.hidePassword' : 'auth.showPassword')}
+            onPress={() => setVisible(!visible)}
+            color={colors.muted}
+            size={20}
+          />
+        )}
+      </View>
+      {error || hint ? (
+        <Text
+          variant="caption"
+          tone={error ? 'danger' : 'faint'}
+          role={error ? 'alert' : undefined}
+        >
+          {error ?? hint}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+export function Switch({
+  label,
+  value,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <NativeSwitch
+      accessibilityLabel={label}
+      value={value}
+      onValueChange={(next) => {
+        tap();
+        onChange(next);
+      }}
+      disabled={disabled}
+      trackColor={{ false: colors.pressed, true: '#1C86B5' }}
+      thumbColor={value ? '#D9F7FF' : '#8FA1BE'}
+      ios_backgroundColor={colors.pressed}
+      {...(Platform.OS === 'web' && { activeThumbColor: '#D9F7FF' })}
+    />
+  );
+}
+
+export function Toggle({
+  title,
+  text,
+  value,
+  onChange,
+  disabled = false,
+}: {
+  title: string;
+  text?: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <View style={styles.toggle}>
+      <View style={styles.grow}>
+        <Text variant="callout" style={styles.toggleTitle}>
+          {title}
+        </Text>
+        {text && (
+          <Text variant="caption" tone="muted">
+            {text}
+          </Text>
+        )}
+      </View>
+      <Switch label={title} value={value} onChange={onChange} disabled={disabled} />
+    </View>
+  );
+}
+
+/** Two to four alternatives, all visible. */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: { value: T; label: string; badge?: number }[];
+  value: T;
+  onChange: (value: T) => void;
+  label: string;
+}) {
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel={label} style={styles.segments}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="tab"
+            accessibilityLabel={option.label}
+            accessibilityState={{ selected }}
+            onPress={() => {
+              tap();
+              onChange(option.value);
+            }}
+            style={[styles.segment, selected && styles.segmentOn]}
+          >
+            <Text variant="label" tone={selected ? 'cyan' : 'muted'} numberOfLines={1}>
+              {option.label}
+              {option.badge ? ` ${option.badge}` : ''}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A labelled group of controls that are not a text field. */
+export function Labelled({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={styles.field}>
+      <Text variant="label" tone="muted">
+        {label}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grow: { flex: 1, minWidth: 0 },
+  field: { gap: space.sm },
+  box: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 52,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  focused: { borderColor: colors.cyan },
+  wrong: { borderColor: colors.danger },
+  input: {
+    ...typography.body,
+    lineHeight: undefined,
+    flex: 1,
+    minWidth: 0,
+    color: colors.text,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    outlineWidth: 0,
+  },
+  multiline: { minHeight: 110, textAlignVertical: 'top', lineHeight: 23 },
+  toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.lg,
+    minHeight: 60,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+  },
+  toggleTitle: { fontWeight: '500' },
+  segments: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+  },
+  segment: {
+    flex: 1,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.full,
+    paddingHorizontal: space.sm,
+  },
+  segmentOn: { backgroundColor: colors.pressed },
+});

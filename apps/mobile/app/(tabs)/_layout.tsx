@@ -1,0 +1,117 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
+import { useRouter } from 'expo-router';
+import { House, LayoutGrid, ListChecks, MessagesSquare, type LucideIcon } from '@/components/icons';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { tap } from '@/components/button';
+import { Nucleus } from '@/components/nucleus';
+import { Text } from '@/components/text';
+import { useTranslation } from '@/i18n';
+import { colors, radius, space } from '@/theme';
+
+const TABS = {
+  index: { icon: House, label: 'tabs.home' },
+  chats: { icon: MessagesSquare, label: 'tabs.chats' },
+  activity: { icon: ListChecks, label: 'tabs.activity' },
+  more: { icon: LayoutGrid, label: 'tabs.more' },
+} as const satisfies Record<string, { icon: LucideIcon; label: string }>;
+
+export default function TabsLayout() {
+  return (
+    <Tabs
+      tabBar={(props) => <TabBar {...props} />}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
+    >
+      {Object.keys(TABS).map((name) => (
+        <Tabs.Screen key={name} name={name} />
+      ))}
+    </Tabs>
+  );
+}
+
+function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const buttons = state.routes.map((route, index) => {
+    const tab = TABS[route.name as keyof typeof TABS];
+    const selected = state.index === index;
+    const color = selected ? colors.cyan : colors.faint;
+    return (
+      <Pressable
+        key={route.key}
+        accessibilityRole="tab"
+        accessibilityLabel={t(tab.label)}
+        accessibilityState={{ selected }}
+        onPress={() => {
+          tap();
+          const event = emitter.emit({
+            type: 'tabPress',
+            target: route.key,
+            canPreventDefault: true,
+          });
+          if (!selected && !event.defaultPrevented) navigateToTab(route.key);
+        }}
+        style={styles.tab}
+      >
+        <tab.icon size={22} color={color} strokeWidth={selected ? 2.2 : 1.8} />
+        <Text style={[styles.label, { color }]}>{t(tab.label)}</Text>
+      </Pressable>
+    );
+  });
+  // The nucleus sits in the middle: one touch from anywhere starts a conversation.
+  buttons.splice(
+    2,
+    0,
+    <Pressable
+      key="voice"
+      accessibilityRole="button"
+      accessibilityLabel={t('nucleus.talk')}
+      onPress={() => {
+        tap();
+        router.push('/voice');
+      }}
+      style={({ pressed }) => [styles.voice, pressed && { opacity: 0.75 }]}
+    >
+      <Nucleus size={74} />
+    </Pressable>,
+  );
+  return (
+    <LinearGradient
+      colors={['rgba(5, 9, 20, 0)', colors.background]}
+      locations={[0, 0.6]}
+      style={[styles.area, { paddingBottom: Math.max(insets.bottom, space.md) }]}
+    >
+      <View style={styles.bar}>{buttons}</View>
+    </LinearGradient>
+  );
+}
+
+const styles = StyleSheet.create({
+  area: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    paddingHorizontal: space.lg,
+    paddingTop: space.xl,
+    pointerEvents: 'box-none',
+  },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 460,
+    height: 66,
+    borderRadius: radius.xl,
+    backgroundColor: '#0D1528',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.lineStrong,
+    boxShadow: '0px 12px 32px rgba(0, 0, 0, 0.5)',
+  },
+  tab: { flex: 1, height: 66, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  label: { fontSize: 11, lineHeight: 14, fontWeight: '600' },
+  voice: { width: 74, height: 74, alignItems: 'center', justifyContent: 'center' },
+});

@@ -221,7 +221,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
       ),
     allowPrivate: config.allowPrivateIntegrations,
     appScheme: config.appScheme,
-    webOrigins: config.corsOrigins,
+    webOrigins: [...config.corsOrigins, ...(config.webDir ? [config.publicUrl] : [])],
     clock,
     logger,
   });

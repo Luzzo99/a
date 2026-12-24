@@ -1,0 +1,148 @@
+import { useRouter } from 'expo-router';
+import { ChevronLeft, X } from '@/components/icons';
+import type { ReactNode } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from '@/i18n';
+import { MAX_WIDTH, colors, space } from '@/theme';
+import { IconButton } from './button';
+import { Text } from './text';
+
+/** Goes back, or home when the screen was opened from a link. */
+export function useBack(): () => void {
+  const router = useRouter();
+  return () => (router.canGoBack() ? router.back() : router.replace('/'));
+}
+
+export function Header({
+  title,
+  subtitle,
+  back = 'arrow',
+  onBack,
+  actions,
+  children,
+}: {
+  title?: string;
+  subtitle?: string | null;
+  back?: 'arrow' | 'close' | 'none';
+  /** Instead of going to the previous screen. */
+  onBack?: () => void;
+  actions?: ReactNode;
+  /** Takes the place of the title. */
+  children?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const goBack = useBack();
+  return (
+    <View style={[styles.header, { paddingTop: insets.top + space.xs }]}>
+      <View style={styles.headerContent}>
+        {back !== 'none' && (
+          <IconButton
+            icon={back === 'close' ? X : ChevronLeft}
+            label={t(back === 'close' ? 'common.close' : 'common.back')}
+            onPress={onBack ?? goBack}
+            size={25}
+          />
+        )}
+        {children ?? (
+          <View style={[styles.titles, back === 'none' && styles.titlesAlone]}>
+            <Text variant={back === 'none' ? 'title' : 'heading'} role="heading" numberOfLines={1}>
+              {title}
+            </Text>
+            {subtitle ? (
+              <Text variant="caption" tone="muted" numberOfLines={1}>
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
+        )}
+        {actions}
+      </View>
+    </View>
+  );
+}
+
+/** A page that scrolls, keeps the field being edited above the keyboard and can be refreshed. */
+export function Screen({
+  header,
+  footer,
+  children,
+  onRefresh,
+  refreshing = false,
+  form = false,
+  tabs = false,
+  contentStyle,
+}: {
+  header?: ReactNode;
+  /** Stays at the bottom, for the main action. */
+  footer?: ReactNode;
+  children: ReactNode;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  form?: boolean;
+  /** Leaves room for the tab bar. */
+  tabs?: boolean;
+  contentStyle?: ScrollViewProps['contentContainerStyle'];
+}) {
+  const insets = useSafeAreaInsets();
+  const Scroll = form ? KeyboardAwareScrollView : ScrollView;
+  return (
+    <View style={styles.screen}>
+      {header}
+      <Scroll
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + (tabs ? 110 : space.xxl) },
+          contentStyle,
+        ]}
+        refreshControl={
+          onRefresh && (
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.cyan} />
+          )
+        }
+      >
+        {children}
+      </Scroll>
+      {footer && (
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+          {footer}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  header: { backgroundColor: colors.background, zIndex: 1 },
+  headerContent: {
+    minHeight: 52,
+    width: '100%',
+    maxWidth: MAX_WIDTH,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: space.sm,
+  },
+  titles: { flex: 1, minWidth: 0, paddingHorizontal: space.xs },
+  titlesAlone: { paddingHorizontal: space.md },
+  content: {
+    width: '100%',
+    maxWidth: MAX_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: space.lg + 2,
+    paddingTop: space.sm,
+    gap: space.xl,
+  },
+  footer: {
+    width: '100%',
+    maxWidth: MAX_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: space.lg + 2,
+    paddingTop: space.md,
+    backgroundColor: colors.background,
+  },
+});

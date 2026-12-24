@@ -54,6 +54,7 @@ describe('loadConfig', () => {
     ['PUBLIC_URL', 'http://jarvis.example.com', /https/],
     ['OPENAI_API_KEY', undefined, /demo/],
     ['PORT', 'tremila', /PORT/],
+    ['WEB_DIR', '/cartella/che/non/esiste', /WEB_DIR/],
     ['APNS_KEY_ID', 'ABC', /APNs incompleta/],
     ['GOOGLE_CLIENT_ID', 'id', /GOOGLE_CLIENT_SECRET/],
   ])('refuses to start in production when %s is %s', (name, value, message) => {

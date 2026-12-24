@@ -1,0 +1,240 @@
+import * as Clipboard from 'expo-clipboard';
+import { Copy } from '@/components/icons';
+import { marked, type Token, type Tokens } from 'marked';
+import { useMemo, type ReactNode } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from '@/i18n';
+import { openLink } from '@/services/links';
+import { showToast } from '@/stores/feedback';
+import { colors, radius, space, typography } from '@/theme';
+import { IconButton } from './button';
+
+const ENTITIES: Record<string, string> = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&nbsp;': ' ',
+};
+const decode = (text: string) =>
+  text.replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (e) => ENTITIES[e]!);
+
+/**
+ * The answers of JARVIS. HTML is shown as text and pictures as links: loading a picture chosen by
+ * the model could carry data out of the conversation.
+ */
+export function Markdown({ text }: { text: string }) {
+  const tokens = useMemo(() => marked.lexer(text), [text]);
+  return <View style={styles.blocks}>{blocks(tokens)}</View>;
+}
+
+const blocks = (tokens: Token[]): ReactNode[] =>
+  tokens.map((token, index) => <Block key={index} token={token} />);
+
+function Block({ token }: { token: Token }): ReactNode {
+  switch (token.type) {
+    case 'space':
+    case 'def':
+      return null;
+    case 'heading':
+      return (
+        <Text role="heading" selectable style={token.depth <= 2 ? styles.title : styles.heading}>
+          {inline(token.tokens)}
+        </Text>
+      );
+    case 'paragraph':
+      return (
+        <Text selectable style={styles.text}>
+          {inline(token.tokens)}
+        </Text>
+      );
+    case 'text':
+      return (
+        <Text selectable style={styles.text}>
+          {token.tokens ? inline(token.tokens) : decode(token.text)}
+        </Text>
+      );
+    case 'list':
+      return <List token={token as Tokens.List} />;
+    case 'code':
+      return <Code text={token.text} />;
+    case 'blockquote':
+      return <View style={styles.quote}>{blocks(token.tokens ?? [])}</View>;
+    case 'table':
+      return <Table token={token as Tokens.Table} />;
+    case 'hr':
+      return <View style={styles.rule} />;
+    default:
+      return (
+        <Text selectable style={styles.text}>
+          {token.raw}
+        </Text>
+      );
+  }
+}
+
+function List({ token }: { token: Tokens.List }) {
+  const first = token.ordered ? Number(token.start) || 1 : 0;
+  return (
+    <View style={styles.list}>
+      {token.items.map((item, index) => {
+        const mark = item.task
+          ? item.checked
+            ? '☑'
+            : '☐'
+          : token.ordered
+            ? `${first + index}.`
+            : '•';
+        return (
+          <View key={index} style={styles.item}>
+            <Text style={[styles.text, styles.mark, token.ordered && styles.number]}>{mark}</Text>
+            <View style={styles.itemBody}>{blocks(item.tokens)}</View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function Code({ text }: { text: string }) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.codeBlock}>
+      <ScrollView horizontal contentContainerStyle={styles.codeContent}>
+        <Text selectable style={styles.code}>
+          {text}
+        </Text>
+      </ScrollView>
+      <IconButton
+        icon={Copy}
+        size={16}
+        color={colors.muted}
+        label={t('common.copy')}
+        style={styles.copy}
+        onPress={() => {
+          void Clipboard.setStringAsync(text);
+          showToast(t('common.copied'));
+        }}
+      />
+    </View>
+  );
+}
+
+function Table({ token }: { token: Tokens.Table }) {
+  return (
+    <ScrollView horizontal style={styles.table}>
+      <View>
+        {[token.header, ...token.rows].map((cells, row) => (
+          <View key={row} style={[styles.tableRow, row === 0 && styles.tableHead]}>
+            {cells.map((cell, column) => (
+              <Text
+                key={column}
+                selectable
+                style={[
+                  styles.cell,
+                  row === 0 && styles.strong,
+                  { textAlign: cell.align ?? 'left' },
+                ]}
+              >
+                {inline(cell.tokens)}
+              </Text>
+            ))}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+function inline(tokens: Token[] | undefined): ReactNode[] {
+  return (tokens ?? []).map((token, index): ReactNode => {
+    switch (token.type) {
+      case 'strong':
+        return (
+          <Text key={index} style={styles.strong}>
+            {inline(token.tokens)}
+          </Text>
+        );
+      case 'em':
+        return (
+          <Text key={index} style={styles.emphasis}>
+            {inline(token.tokens)}
+          </Text>
+        );
+      case 'del':
+        return (
+          <Text key={index} style={styles.deleted}>
+            {inline(token.tokens)}
+          </Text>
+        );
+      case 'codespan':
+        return (
+          <Text key={index} style={styles.codeInline}>
+            {decode(token.text)}
+          </Text>
+        );
+      case 'br':
+        return '\n';
+      case 'link':
+      case 'image':
+        return (
+          <Text
+            key={index}
+            role="link"
+            style={styles.link}
+            onPress={() => void openLink(token.href)}
+          >
+            {token.type === 'link' ? inline(token.tokens) : token.text || token.href}
+          </Text>
+        );
+      default:
+        return 'tokens' in token && token.tokens
+          ? inline(token.tokens)
+          : decode('text' in token ? String(token.text) : token.raw);
+    }
+  });
+}
+
+const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
+const styles = StyleSheet.create({
+  blocks: { gap: space.md },
+  text: { ...typography.body, color: colors.text },
+  title: { ...typography.title, fontSize: 19, color: colors.text, marginTop: space.xs },
+  heading: { ...typography.heading, color: colors.text, marginTop: space.xs },
+  strong: { fontWeight: '700' },
+  emphasis: { fontStyle: 'italic' },
+  deleted: { textDecorationLine: 'line-through', color: colors.muted },
+  link: { color: colors.cyan, textDecorationLine: 'underline' },
+  list: { gap: 6 },
+  item: { flexDirection: 'row' },
+  itemBody: { flex: 1, minWidth: 0, gap: 6 },
+  mark: { width: 20, color: colors.cyan },
+  number: { width: 28, fontVariant: ['tabular-nums'] },
+  quote: { borderLeftWidth: 2, borderLeftColor: colors.lineStrong, paddingLeft: space.md, gap: 6 },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.lineStrong },
+  codeBlock: {
+    borderRadius: radius.sm,
+    backgroundColor: '#080E1B',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+  },
+  codeContent: { padding: space.md, paddingRight: 48 },
+  code: { fontFamily: mono, fontSize: 13.5, lineHeight: 20, color: '#CFE3FF' },
+  codeInline: { fontFamily: mono, fontSize: 14.5, color: '#A9E9FB' },
+  copy: { position: 'absolute', top: 0, right: 0 },
+  table: { flexGrow: 0 },
+  tableRow: {
+    flexDirection: 'row',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
+  tableHead: { borderBottomColor: colors.lineStrong },
+  cell: {
+    ...typography.callout,
+    color: colors.text,
+    width: 150,
+    paddingVertical: space.sm,
+    paddingRight: space.md,
+  },
+});

@@ -1,0 +1,38 @@
+import {
+  Bot,
+  CalendarRange,
+  ChartNoAxesColumn,
+  CodeXml,
+  FileText,
+  House,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  type LucideIcon,
+} from '@/components/icons';
+import { StyleSheet, View } from 'react-native';
+import { colors } from '@/theme';
+
+const ICONS: Record<string, LucideIcon> = {
+  personal: Sparkles,
+  research: Search,
+  coding: CodeXml,
+  finance: ChartNoAxesColumn,
+  planning: CalendarRange,
+  documents: FileText,
+  smart_home: House,
+  security: ShieldCheck,
+};
+
+export function AgentIcon({ agentId, size = 40 }: { agentId: string; size?: number }) {
+  const Icon = ICONS[agentId] ?? Bot;
+  return (
+    <View style={[styles.icon, { width: size, height: size, borderRadius: size * 0.32 }]}>
+      <Icon size={size * 0.5} color={colors.cyan} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  icon: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
+});
