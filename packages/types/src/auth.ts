@@ -1,0 +1,94 @@
+import { z } from 'zod';
+import { IdSchema, LocaleSchema, TimestampSchema, TimezoneSchema } from './common';
+
+export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_MAX_LENGTH = 128;
+
+export const EmailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
+export const PasswordSchema = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
+
+export const PlatformSchema = z.enum(['ios', 'android', 'web']);
+export type Platform = z.infer<typeof PlatformSchema>;
+
+export const DeviceInfoSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  platform: PlatformSchema,
+  appVersion: z.string().max(40).optional(),
+});
+export type DeviceInfo = z.infer<typeof DeviceInfoSchema>;
+
+export const RegisterRequestSchema = z.object({
+  email: EmailSchema,
+  password: PasswordSchema,
+  displayName: z.string().trim().min(1).max(80),
+  locale: LocaleSchema.default('it'),
+  timezone: TimezoneSchema.default('Europe/Rome'),
+  device: DeviceInfoSchema,
+});
+export type RegisterRequest = z.input<typeof RegisterRequestSchema>;
+
+export const LoginRequestSchema = z.object({
+  email: EmailSchema,
+  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  device: DeviceInfoSchema,
+});
+export type LoginRequest = z.input<typeof LoginRequestSchema>;
+
+export const RefreshRequestSchema = z.object({ refreshToken: z.string().min(20).max(200) });
+
+export const ForgotPasswordRequestSchema = z.object({ email: EmailSchema });
+export const ResetPasswordRequestSchema = z.object({
+  token: z.string().min(20).max(200),
+  password: PasswordSchema,
+});
+export const ChangePasswordRequestSchema = z.object({
+  currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  newPassword: PasswordSchema,
+});
+export const DeleteAccountRequestSchema = z.object({
+  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  confirm: z.literal('ELIMINA'),
+});
+
+export const UserSchema = z.object({
+  id: IdSchema,
+  email: z.string(),
+  displayName: z.string(),
+  locale: LocaleSchema,
+  timezone: z.string(),
+  plan: z.enum(['free', 'pro']),
+  createdAt: TimestampSchema,
+});
+export type User = z.infer<typeof UserSchema>;
+
+export const UpdateProfileRequestSchema = z
+  .object({
+    displayName: z.string().trim().min(1).max(80),
+    locale: LocaleSchema,
+    timezone: TimezoneSchema,
+  })
+  .partial();
+export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
+
+export const TokenPairSchema = z.object({
+  accessToken: z.string(),
+  accessTokenExpiresAt: TimestampSchema,
+  refreshToken: z.string(),
+  refreshTokenExpiresAt: TimestampSchema,
+});
+export type TokenPair = z.infer<typeof TokenPairSchema>;
+
+export const AuthResponseSchema = z.object({ user: UserSchema, tokens: TokenPairSchema });
+export type AuthResponse = z.infer<typeof AuthResponseSchema>;
+
+export const SessionSchema = z.object({
+  id: IdSchema,
+  deviceName: z.string(),
+  platform: PlatformSchema,
+  appVersion: z.string().nullable(),
+  ip: z.string().nullable(),
+  createdAt: TimestampSchema,
+  lastSeenAt: TimestampSchema,
+  current: z.boolean(),
+});
+export type Session = z.infer<typeof SessionSchema>;

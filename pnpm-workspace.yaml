@@ -1,0 +1,23 @@
+packages:
+  - apps/*
+  - packages/*
+  - tests
+
+# React Native tooling resolves native modules most reliably from a flat node_modules.
+nodeLinker: hoisted
+
+# Supply-chain guard: ignore versions published less than 24 hours ago.
+minimumReleaseAge: 1440
+
+# Install scripts are blocked unless listed here.
+onlyBuiltDependencies:
+  - esbuild
+
+catalog:
+  '@eslint/js': ^9.39.5
+  '@types/node': ^22.19.0
+  eslint: ^9.39.5
+  typescript: ~6.0.3
+  typescript-eslint: ^8.76.0
+  vitest: ^5.1.2
+  zod: ^4.6.7

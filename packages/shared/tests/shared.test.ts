@@ -1,0 +1,154 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  AppError,
+  backoffDelay,
+  canonicalJson,
+  containsSecret,
+  estimateTokens,
+  extractUrls,
+  mapLimit,
+  normalizeUrl,
+  redactSecrets,
+  retry,
+  Semaphore,
+  sleep,
+  toAppError,
+  truncate,
+  withTimeout,
+} from '../src';
+
+describe('errors', () => {
+  it('maps codes to HTTP status and retryability', () => {
+    expect(new AppError('not_found', 'x').status).toBe(404);
+    expect(new AppError('ai_unavailable', 'x').retryable).toBe(true);
+    expect(new AppError('forbidden', 'x').retryable).toBe(false);
+  });
+
+  it('hides the message of unknown errors but keeps the cause', () => {
+    const original = new Error('password=segreta at db:5432');
+    const wrapped = toAppError(original);
+    expect(wrapped.code).toBe('internal_error');
+    expect(wrapped.message).not.toContain('segreta');
+    expect(wrapped.cause).toBe(original);
+  });
+
+  it('recognises an aborted operation', () => {
+    const aborted = Object.assign(new Error('aborted'), { name: 'AbortError' });
+    expect(toAppError(aborted).code).toBe('cancelled');
+  });
+});
+
+describe('async helpers', () => {
+  it('retries retryable errors and then succeeds', async () => {
+    const task = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new AppError('ai_unavailable', 'giù'))
+      .mockResolvedValue('ok');
+    await expect(retry(task, { attempts: 3, baseDelayMs: 1 })).resolves.toBe('ok');
+    expect(task).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry permanent errors', async () => {
+    const task = vi.fn().mockRejectedValue(new AppError('forbidden', 'no'));
+    await expect(retry(task, { attempts: 5, baseDelayMs: 1 })).rejects.toThrow('no');
+    expect(task).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up after the last attempt', async () => {
+    const task = vi.fn().mockRejectedValue(new AppError('timeout', 'lento'));
+    await expect(retry(task, { attempts: 3, baseDelayMs: 1 })).rejects.toThrow('lento');
+    expect(task).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the backoff between half and the whole ceiling', () => {
+    expect(backoffDelay(1, 100, 1_000, () => 0)).toBe(50);
+    expect(backoffDelay(3, 100, 1_000, () => 1)).toBe(400);
+    expect(backoffDelay(10, 100, 1_000, () => 1)).toBe(1_000);
+  });
+
+  it('aborts the task when the timeout expires', async () => {
+    let seen: AbortSignal | undefined;
+    const pending = withTimeout(10, (signal) => {
+      seen = signal;
+      return new Promise<never>(() => undefined);
+    });
+    await expect(pending).rejects.toMatchObject({ code: 'timeout' });
+    expect(seen?.aborted).toBe(true);
+  });
+
+  it('propagates the cancellation of the parent signal', async () => {
+    const controller = new AbortController();
+    const pending = withTimeout(5_000, (signal) => sleep(5_000, signal), controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toThrow();
+  });
+
+  it('limits concurrency and preserves order', async () => {
+    let active = 0;
+    let peak = 0;
+    const results = await mapLimit([5, 1, 3, 2], 2, async (value) => {
+      active += 1;
+      peak = Math.max(peak, active);
+      await sleep(value);
+      active -= 1;
+      return value * 10;
+    });
+    expect(results).toEqual([50, 10, 30, 20]);
+    expect(peak).toBe(2);
+  });
+
+  it('releases a semaphore permit also when the task fails', async () => {
+    const semaphore = new Semaphore(1);
+    await expect(semaphore.run(() => Promise.reject(new Error('ko')))).rejects.toThrow('ko');
+    await expect(semaphore.run(() => Promise.resolve('ok'))).resolves.toBe('ok');
+  });
+});
+
+describe('text helpers', () => {
+  it('truncates with an ellipsis within the limit', () => {
+    expect(truncate('abcdef', 4)).toBe('abc…');
+    expect(truncate('abc', 4)).toBe('abc');
+  });
+
+  it('serialises equal objects to the same string', () => {
+    expect(canonicalJson({ b: 1, a: { d: [2, { z: 1, y: 2 }], c: 3 } })).toBe(
+      canonicalJson({ a: { c: 3, d: [2, { y: 2, z: 1 }] }, b: 1 }),
+    );
+    expect(canonicalJson({ a: [1, 2] })).not.toBe(canonicalJson({ a: [2, 1] }));
+  });
+
+  it('extracts and normalises URLs', () => {
+    expect(extractUrls('Vedi https://example.com/a?b=1. E (http://test.it/x), ok')).toEqual([
+      'https://example.com/a?b=1',
+      'http://test.it/x',
+    ]);
+    expect(normalizeUrl('HTTPS://Example.com:443/a#frag')).toBe('https://example.com/a');
+    expect(normalizeUrl('non un url')).toBeNull();
+  });
+
+  it('estimates more tokens for longer texts', () => {
+    expect(estimateTokens('a'.repeat(350))).toBe(100);
+  });
+});
+
+describe('secret redaction', () => {
+  it.each([
+    ['chiave OpenAI', 'usa sk-proj-abcDEF1234567890abcDEF1234567890'],
+    ['JWT', 'token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlMTIz'],
+    ['carta di credito', 'la mia carta è 4111 1111 1111 1111'],
+    ['password in italiano', 'la password è Gatto!2024'],
+    ['header', 'Authorization: Bearer abcdefghijklmnopqrstuvwxyz'],
+  ])('removes %s', (_label, text) => {
+    expect(containsSecret(text)).toBe(true);
+    expect(redactSecrets(text)).toContain('RIMOSS');
+  });
+
+  it.each([
+    'Il mio numero di telefono è +39 333 123 4567',
+    'Codice ordine 1234567890123',
+    'Preferisco il caffè senza zucchero',
+    'Ho dimenticato la password del computer',
+  ])('leaves ordinary text alone: %s', (text) => {
+    expect(redactSecrets(text)).toBe(text);
+  });
+});

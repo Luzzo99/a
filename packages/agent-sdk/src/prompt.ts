@@ -1,0 +1,65 @@
+import { UNTRUSTED_CONTENT_RULES } from '@jarvis/ai-engine';
+import type { AutonomyMode, Locale } from '@jarvis/types';
+
+export const LANGUAGE_NAMES: Record<Locale, string> = { it: 'italiano', en: 'inglese' };
+
+const MODE_TEXT: Record<AutonomyMode, string> = {
+  manual: "manuale: quasi ogni azione viene sottoposta all'utente prima di essere eseguita",
+  assisted: "assistita: le azioni verso l'esterno richiedono la conferma dell'utente",
+  autonomous: 'autonoma controllata: solo le azioni sensibili richiedono la conferma',
+};
+
+export interface PromptInput {
+  agent: { name: string; instructions: string };
+  user: { displayName: string; locale: Locale; timezone: string };
+  mode: AutonomyMode;
+  now: Date;
+  /** Long-term memories relevant to the request, one per line. */
+  memories?: string;
+  /** Summary of the part of the conversation that is no longer in the messages. */
+  summary?: string;
+  /** Rules specific to the channel (voice, background work). */
+  channel?: string;
+}
+
+export function formatNow(now: Date, timezone: string, locale: Locale): string {
+  const text = new Intl.DateTimeFormat(locale === 'it' ? 'it-IT' : 'en-GB', {
+    dateStyle: 'full',
+    timeStyle: 'short',
+    timeZone: timezone,
+  }).format(now);
+  return `${text} (${timezone}, ISO ${now.toISOString()})`;
+}
+
+/**
+ * Builds the system prompt. Text that never changes comes first and volatile text last, so the
+ * provider can reuse the cached prefix from one request to the next.
+ */
+export function buildSystemPrompt(input: PromptInput): string {
+  const sections = [
+    `Sei JARVIS, un assistente personale. In questo momento operi come ${input.agent.name}.
+
+${input.agent.instructions.trim()}
+
+Come lavori:
+- Sii diretto, preciso e cordiale. Rispondi prima di tutto alla domanda, poi aggiungi solo ciò che serve.
+- Usa gli strumenti quando ti servono dati reali o quando devi compiere un'azione. Non inventare dati, date, fonti o risultati.
+- Di' che un'azione è avvenuta solo se lo strumento l'ha confermato. Se uno strumento fallisce, dillo.
+- Se manca un'informazione indispensabile, fai una sola domanda mirata. Altrimenti scegli l'ipotesi più ragionevole e dichiarala.
+- Alcune azioni richiedono la conferma dell'utente: ci pensa il sistema quando chiami lo strumento, quindi non chiedere conferma a parole.
+- Non chiedere mai password, codici di accesso o numeri di carta, e non ripeterli se l'utente li scrive.
+
+${UNTRUSTED_CONTENT_RULES}`,
+  ];
+  if (input.channel) sections.push(input.channel.trim());
+  sections.push(`Utente: ${input.user.displayName}
+Lingua: rispondi in ${LANGUAGE_NAMES[input.user.locale]}, a meno che l'utente non scriva in un'altra lingua.
+Modalità di autonomia: ${MODE_TEXT[input.mode]}.`);
+  if (input.memories) {
+    sections.push(`Cosa ricordi dell'utente (usalo solo se è pertinente, senza elencarlo):
+${input.memories}`);
+  }
+  if (input.summary) sections.push(`Riassunto della conversazione fin qui:\n${input.summary}`);
+  sections.push(`Data e ora: ${formatNow(input.now, input.user.timezone, input.user.locale)}`);
+  return sections.join('\n\n');
+}

@@ -1,0 +1,102 @@
+import { z } from 'zod';
+
+/**
+ * - `manual`: every action that is not a plain read of the user's own data asks first,
+ *   and goals wait for the plan to be approved.
+ * - `assisted`: reads and internal writes run on their own, external effects ask first.
+ * - `autonomous`: authorised external effects run on their own, sensitive ones still ask.
+ */
+export const AutonomyModeSchema = z.enum(['manual', 'assisted', 'autonomous']);
+export type AutonomyMode = z.infer<typeof AutonomyModeSchema>;
+
+export const VoiceNameSchema = z.enum([
+  'marin',
+  'cedar',
+  'alloy',
+  'ash',
+  'ballad',
+  'coral',
+  'echo',
+  'sage',
+  'shimmer',
+  'verse',
+]);
+export type VoiceName = z.infer<typeof VoiceNameSchema>;
+
+export const DashboardWidgetIdSchema = z.enum([
+  'approvals',
+  'goals',
+  'reminders',
+  'todos',
+  'conversations',
+  'memory',
+  'finance',
+  'usage',
+]);
+export type DashboardWidgetId = z.infer<typeof DashboardWidgetIdSchema>;
+
+export const DashboardLayoutSchema = z
+  .array(z.object({ id: DashboardWidgetIdSchema, visible: z.boolean() }))
+  .max(DashboardWidgetIdSchema.options.length)
+  .refine((items) => new Set(items.map((item) => item.id)).size === items.length, {
+    error: 'Widget duplicati',
+  });
+export type DashboardLayout = z.infer<typeof DashboardLayoutSchema>;
+
+const ClockTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+export const VoiceSettingsSchema = z.object({
+  voice: VoiceNameSchema,
+  speakReplies: z.boolean(),
+  speed: z.number().min(0.5).max(1.5),
+});
+
+export const NotificationSettingsSchema = z.object({
+  approvals: z.boolean(),
+  goals: z.boolean(),
+  reminders: z.boolean(),
+  security: z.boolean(),
+  quietHours: z.object({
+    enabled: z.boolean(),
+    start: ClockTimeSchema,
+    end: ClockTimeSchema,
+  }),
+});
+export type NotificationSettings = z.infer<typeof NotificationSettingsSchema>;
+
+export const UserSettingsSchema = z.object({
+  autonomyMode: AutonomyModeSchema,
+  memoryEnabled: z.boolean(),
+  biometricApprovals: z.boolean(),
+  voice: VoiceSettingsSchema,
+  notifications: NotificationSettingsSchema,
+  dashboard: DashboardLayoutSchema,
+});
+export type UserSettings = z.infer<typeof UserSettingsSchema>;
+
+export const DEFAULT_SETTINGS: UserSettings = {
+  autonomyMode: 'assisted',
+  memoryEnabled: true,
+  biometricApprovals: false,
+  voice: { voice: 'marin', speakReplies: false, speed: 1 },
+  notifications: {
+    approvals: true,
+    goals: true,
+    reminders: true,
+    security: true,
+    quietHours: { enabled: false, start: '22:00', end: '07:00' },
+  },
+  dashboard: [
+    { id: 'approvals', visible: true },
+    { id: 'goals', visible: true },
+    { id: 'reminders', visible: true },
+    { id: 'todos', visible: true },
+    { id: 'conversations', visible: true },
+    { id: 'memory', visible: true },
+    { id: 'finance', visible: false },
+    { id: 'usage', visible: false },
+  ],
+};
+
+export const UpdateSettingsRequestSchema = UserSettingsSchema.partial();
+export type UpdateSettingsRequest = z.infer<typeof UpdateSettingsRequestSchema>;

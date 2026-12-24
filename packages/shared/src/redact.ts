@@ -1,0 +1,55 @@
+interface SecretPattern {
+  label: string;
+  pattern: RegExp;
+  accept?: (match: string) => boolean;
+}
+
+function passesLuhn(candidate: string): boolean {
+  const digits = candidate.replace(/\D/g, '');
+  if (digits.length < 13 || digits.length > 19) return false;
+  let sum = 0;
+  for (let index = 0; index < digits.length; index += 1) {
+    let digit = Number(digits[digits.length - 1 - index]);
+    if (index % 2 === 1) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+  }
+  return sum % 10 === 0;
+}
+
+const PATTERNS: SecretPattern[] = [
+  {
+    label: 'PRIVATE_KEY',
+    pattern:
+      /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|(?![\s\S]))/g,
+  },
+  { label: 'JWT', pattern: /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}\b/g },
+  { label: 'API_KEY', pattern: /\b(?:sk|pk|rk)[-_](?:[A-Za-z0-9]+[-_])*[A-Za-z0-9_-]{16,}\b/g },
+  { label: 'API_KEY', pattern: /\bAKIA[0-9A-Z]{16}\b/g },
+  { label: 'API_KEY', pattern: /\bAIza[\w-]{35}\b/g },
+  { label: 'API_KEY', pattern: /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g },
+  { label: 'API_KEY', pattern: /\bxox[abprs]-[\w-]{10,}\b/g },
+  { label: 'TOKEN', pattern: /\bBearer\s+[\w.~+/-]{16,}=*/gi },
+  { label: 'CARD', pattern: /\b(?:\d[ -]?){12,18}\d\b/g, accept: passesLuhn },
+  {
+    label: 'PASSWORD',
+    pattern: /\b(?:password|passwd|pwd|passcode|pin)\b\s*(?:[:=]|è|e'|is)\s*["']?[^\s"',;]{4,}/gi,
+  },
+];
+
+/** Replaces credentials and card numbers so they do not reach logs or long-term memory. */
+export function redactSecrets(text: string): string {
+  let result = text;
+  for (const { label, pattern, accept } of PATTERNS) {
+    result = result.replace(pattern, (match) =>
+      accept && !accept(match) ? match : `[${label} RIMOSSO]`,
+    );
+  }
+  return result;
+}
+
+export function containsSecret(text: string): boolean {
+  return redactSecrets(text) !== text;
+}

@@ -1,0 +1,32 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+coverage/
+*.tsbuildinfo
+
+# environment and credentials
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+
+# expo / react native (native projects are generated with `expo prebuild`)
+.expo/
+expo-env.d.ts
+apps/mobile/ios/
+apps/mobile/android/
+web-build/
+
+# local data
+.data/
+*.log
+.DS_Store

@@ -1,0 +1,93 @@
+import { ZERO_USAGE, type ModelMessage, type ToolCall, type Usage } from '@jarvis/ai-engine';
+import { estimateTokens, extractUrls, normalizeUrl } from '@jarvis/shared';
+
+/** Everything needed to continue a run in another process. It must stay JSON-serialisable. */
+export interface RunState {
+  version: 1;
+  messages: ModelMessage[];
+  /** Tool calls requested by the model and not resolved yet. */
+  pending: ToolCall[];
+  /** Model calls made so far. */
+  steps: number;
+  /** Text shown to the user so far, across all the turns of the run. */
+  text: string;
+  /** Third-party sources read during the run. Not empty means the context is tainted. */
+  untrustedSources: string[];
+  usage: Usage;
+}
+
+export function createRunState(
+  messages: ModelMessage[],
+  options: { untrustedSources?: string[] } = {},
+): RunState {
+  return {
+    version: 1,
+    messages,
+    pending: [],
+    steps: 0,
+    text: '',
+    untrustedSources: options.untrustedSources ?? [],
+    usage: ZERO_USAGE,
+  };
+}
+
+const MAX_SOURCES = 30;
+
+export function markUntrusted(state: RunState, source: string): void {
+  if (state.untrustedSources.length < MAX_SOURCES && !state.untrustedSources.includes(source)) {
+    state.untrustedSources.push(source);
+  }
+}
+
+function plainText(message: ModelMessage): string {
+  if (typeof message.content === 'string') return message.content;
+  return message.content.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
+}
+
+/**
+ * True when a URL was written by the model rather than copied from the user or from a tool result.
+ * After reading third-party text, such a URL could carry private data out in its path or query.
+ */
+export function hasUnverifiedUrl(state: RunState, urls: readonly string[]): boolean {
+  if (urls.length === 0) return false;
+  const seen = new Set<string>();
+  for (const message of state.messages) {
+    if (message.role === 'assistant') continue;
+    for (const url of extractUrls(plainText(message))) {
+      const normalized = normalizeUrl(url);
+      if (normalized) seen.add(normalized);
+    }
+  }
+  return urls.some((url) => {
+    const normalized = normalizeUrl(url);
+    return normalized === null || !seen.has(normalized);
+  });
+}
+
+function messageTokens(message: ModelMessage): number {
+  const extra =
+    message.role === 'assistant'
+      ? JSON.stringify(message.providerState?.items ?? message.toolCalls ?? '').length
+      : 0;
+  return estimateTokens(plainText(message)) + Math.ceil(extra / 3.5);
+}
+
+const OMITTED =
+  '[Risultato rimosso per liberare spazio. Richiama lo strumento se ti serve ancora.]';
+const KEPT_TOOL_RESULTS = 4;
+
+/** Drops the oldest tool results when the context grows beyond the budget. */
+export function fitContext(messages: readonly ModelMessage[], maxTokens: number): ModelMessage[] {
+  let total = messages.reduce((sum, message) => sum + messageTokens(message), 0);
+  if (total <= maxTokens) return [...messages];
+
+  const toolIndexes = messages.flatMap((message, index) =>
+    message.role === 'tool' ? [index] : [],
+  );
+  const removable = new Set(toolIndexes.slice(0, -KEPT_TOOL_RESULTS));
+  return messages.map((message, index) => {
+    if (total <= maxTokens || !removable.has(index) || message.role !== 'tool') return message;
+    total -= messageTokens(message) - estimateTokens(OMITTED);
+    return { ...message, content: OMITTED };
+  });
+}

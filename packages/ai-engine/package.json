@@ -1,0 +1,23 @@
+{
+  "name": "@jarvis/ai-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Provider AI, output strutturato, difese da prompt injection, orchestratore",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "lint": "eslint src tests",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@jarvis/shared": "workspace:*",
+    "openai": "^7.80.0",
+    "zod": "catalog:"
+  }
+}

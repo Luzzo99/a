@@ -1,0 +1,149 @@
+import type { AutonomyMode, Scope, ToolRisk } from '@jarvis/types';
+import { AutonomyModeSchema, ScopeSchema, ToolRiskSchema } from '@jarvis/types';
+import { describe, expect, it } from 'vitest';
+import { canRemember, evaluatePolicy, scopeDefinition, SCOPES, type PolicyContext } from '../src';
+
+function context(overrides: Partial<PolicyContext> = {}): PolicyContext {
+  return {
+    mode: 'assisted',
+    grantedScopes: new Set<Scope>(),
+    integrationConnected: true,
+    rule: null,
+    tainted: false,
+    unverifiedUrl: false,
+    ...overrides,
+  };
+}
+
+describe('autonomy modes', () => {
+  const expected: Record<AutonomyMode, Record<ToolRisk, 'allow' | 'ask'>> = {
+    manual: {
+      read_internal: 'allow',
+      read_external: 'ask',
+      write_internal: 'ask',
+      write_external: 'ask',
+      sensitive: 'ask',
+    },
+    assisted: {
+      read_internal: 'allow',
+      read_external: 'allow',
+      write_internal: 'allow',
+      write_external: 'ask',
+      sensitive: 'ask',
+    },
+    autonomous: {
+      read_internal: 'allow',
+      read_external: 'allow',
+      write_internal: 'allow',
+      write_external: 'allow',
+      sensitive: 'ask',
+    },
+  };
+
+  for (const mode of AutonomyModeSchema.options) {
+    for (const risk of ToolRiskSchema.options) {
+      it(`${mode} + ${risk} -> ${expected[mode][risk]}`, () => {
+        expect(evaluatePolicy({ risk, scopes: [] }, context({ mode })).effect).toBe(
+          expected[mode][risk],
+        );
+      });
+    }
+  }
+});
+
+describe('safety rules', () => {
+  it('always asks for sensitive tools, whatever the user preferences are', () => {
+    for (const mode of AutonomyModeSchema.options) {
+      const decision = evaluatePolicy(
+        { risk: 'sensitive', scopes: [] },
+        context({ mode, rule: 'always_allow' }),
+      );
+      expect(decision).toMatchObject({ effect: 'ask', reason: 'sensitive_action' });
+    }
+  });
+
+  it('stops external writes after reading untrusted content, also in autonomous mode', () => {
+    const decision = evaluatePolicy(
+      { risk: 'write_external', scopes: [] },
+      context({ mode: 'autonomous', tainted: true, rule: 'always_allow' }),
+    );
+    expect(decision).toMatchObject({ effect: 'ask', reason: 'untrusted_context' });
+  });
+
+  it('stops a URL composed by the model after reading untrusted content', () => {
+    const tool = { risk: 'read_external' as const, scopes: [] };
+    expect(evaluatePolicy(tool, context({ tainted: true, unverifiedUrl: true }))).toMatchObject({
+      effect: 'ask',
+      reason: 'unverified_url',
+    });
+    expect(evaluatePolicy(tool, context({ tainted: true })).effect).toBe('allow');
+    expect(evaluatePolicy(tool, context({ unverifiedUrl: true })).effect).toBe('allow');
+  });
+
+  it('refuses tools the user has switched off', () => {
+    expect(
+      evaluatePolicy({ risk: 'read_internal', scopes: [] }, context({ rule: 'never' })),
+    ).toEqual({ effect: 'deny', reason: 'user_rule' });
+  });
+
+  it('refuses tools whose integration is not connected', () => {
+    expect(
+      evaluatePolicy(
+        { risk: 'read_external', scopes: [] },
+        context({ integrationConnected: false }),
+      ),
+    ).toEqual({ effect: 'deny', reason: 'integration_not_connected' });
+  });
+});
+
+describe('explicit permissions', () => {
+  it('asks for the missing scopes, listing only those', () => {
+    const decision = evaluatePolicy(
+      { risk: 'read_external', scopes: ['google.gmail:read', 'web:read'] },
+      context({ mode: 'autonomous', grantedScopes: new Set<Scope>(['web:read']) }),
+    );
+    expect(decision).toEqual({
+      effect: 'ask',
+      reason: 'scope_grant_required',
+      grantScopes: ['google.gmail:read'],
+    });
+  });
+
+  it('requests missing scopes together with the confirmation of a sensitive action', () => {
+    expect(evaluatePolicy({ risk: 'sensitive', scopes: ['google.gmail:send'] }, context())).toEqual(
+      { effect: 'ask', reason: 'sensitive_action', grantScopes: ['google.gmail:send'] },
+    );
+  });
+
+  it('applies per-tool rules once the safety rules are satisfied', () => {
+    expect(
+      evaluatePolicy({ risk: 'write_external', scopes: [] }, context({ rule: 'always_allow' })),
+    ).toEqual({ effect: 'allow' });
+    expect(
+      evaluatePolicy(
+        { risk: 'read_internal', scopes: [] },
+        context({ mode: 'autonomous', rule: 'always_ask' }),
+      ),
+    ).toMatchObject({ effect: 'ask', reason: 'user_rule' });
+  });
+});
+
+describe('catalogue', () => {
+  it('describes every scope in every language', () => {
+    expect(SCOPES.map((definition) => definition.scope).sort()).toEqual(
+      [...ScopeSchema.options].sort(),
+    );
+    for (const { text } of SCOPES) {
+      expect(
+        text.it.title && text.it.description && text.en.title && text.en.description,
+      ).toBeTruthy();
+    }
+    expect(scopeDefinition('home:control').provider).toBe('home_assistant');
+  });
+
+  it('offers "do not ask again" only where it has an effect', () => {
+    expect(canRemember('write_external', 'mode_requires_confirmation')).toBe(true);
+    expect(canRemember('write_external', 'untrusted_context')).toBe(false);
+    expect(canRemember('sensitive', 'sensitive_action')).toBe(false);
+  });
+});
