@@ -164,10 +164,17 @@ export class ConversationRepository {
   }
 
   async delete(userId: string, id: string): Promise<void> {
-    const { rowCount } = await this.db.query(
-      'delete from conversations where user_id = $1 and id = $2',
-      [userId, id],
-    );
+    const rowCount = await this.db.transaction(async (tx) => {
+      // Whoever is writing an answer locks its run first and the conversation later.
+      await tx.query('select 1 from agent_runs where conversation_id = $1 order by id for update', [
+        id,
+      ]);
+      const deleted = await tx.query('delete from conversations where user_id = $1 and id = $2', [
+        userId,
+        id,
+      ]);
+      return deleted.rowCount;
+    });
     if (rowCount === 0) throw new AppError('not_found', 'Conversazione non trovata');
   }
 

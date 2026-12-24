@@ -22,6 +22,8 @@ interface Reply {
   json?: unknown;
   sse?: unknown[];
   bytes?: Buffer;
+  text?: string;
+  headers?: Record<string, string>;
 }
 
 let server: Server;
@@ -54,6 +56,9 @@ beforeEach(async () => {
       } else if (reply.bytes) {
         response.writeHead(200, { 'content-type': 'audio/mpeg' });
         response.end(reply.bytes);
+      } else if (reply.text !== undefined) {
+        response.writeHead(reply.status ?? 200, reply.headers);
+        response.end(reply.text);
       } else {
         response.writeHead(reply.status ?? 200, { 'content-type': 'application/json' });
         response.end(JSON.stringify(reply.json));
@@ -295,7 +300,6 @@ describe('other OpenAI services', () => {
       clientSecret: 'ek_123',
       expiresAt: new Date(1_800_000_000_000),
       model: 'realtime-model',
-      callsUrl: `${baseUrl}/realtime/calls`,
     });
     expect(requests[0]?.path).toBe('/v1/realtime/client_secrets');
     expect(requests[0]?.headers['openai-safety-identifier']).toBe('u_hash');
@@ -313,6 +317,50 @@ describe('other OpenAI services', () => {
         },
         tools: [{ type: 'function', name: 't' }],
       },
+    });
+  });
+
+  it('opens a call with the temporary secret and ends it with the key of the server', async () => {
+    const realtime = new OpenAiRealtime(client(), { realtime: 'm', transcription: 't' });
+    replies.push({
+      status: 201,
+      text: 'v=0\r\nanswer',
+      headers: { location: '/v1/realtime/calls/rtc_123' },
+    });
+    await expect(realtime.connect('ek_123', 'v=0\r\noffer')).resolves.toEqual({
+      answer: 'v=0\r\nanswer',
+      callId: 'rtc_123',
+    });
+    expect(requests[0]).toMatchObject({
+      method: 'POST',
+      path: '/v1/realtime/calls',
+      body: 'v=0\r\noffer',
+    });
+    expect(requests[0]?.headers).toMatchObject({
+      authorization: 'Bearer ek_123',
+      'content-type': 'application/sdp',
+    });
+
+    replies.push({ json: {} });
+    await realtime.hangUp('rtc_123');
+    expect(requests[1]?.path).toBe('/v1/realtime/calls/rtc_123/hangup');
+    expect(requests[1]?.headers.authorization).toBe('Bearer sk-test');
+    // Already over: that is what was wanted.
+    replies.push({ status: 404, json: { error: { message: 'not found' } } });
+    await realtime.hangUp('rtc_123');
+    replies.push({ status: 500, json: { error: { message: 'broken' } } });
+    await expect(realtime.hangUp('rtc_123')).rejects.toMatchObject({ code: 'ai_unavailable' });
+  });
+
+  it('does not begin a call that it could not end', async () => {
+    const realtime = new OpenAiRealtime(client(), { realtime: 'm', transcription: 't' });
+    replies.push({ status: 201, text: 'v=0\r\nanswer' });
+    await expect(realtime.connect('ek_1', 'v=0\r\n')).rejects.toMatchObject({
+      code: 'ai_invalid_output',
+    });
+    replies.push({ status: 400, json: { error: { message: 'bad sdp' } } });
+    await expect(realtime.connect('ek_1', 'v=0\r\n')).rejects.toMatchObject({
+      code: 'validation_error',
     });
   });
 

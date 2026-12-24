@@ -1,7 +1,9 @@
-import { AppError, retry, type Clock } from '@jarvis/shared';
+import { AppError, type Clock } from '@jarvis/shared';
 import type { Database } from '../database/client';
 import { getSettings, toUser, type UserRow } from '../database/users';
+import type { RunStreams } from '../orchestrator/run-stream';
 import type { IntegrationService } from '../tools/integrations/integration-service';
+import type { VoiceService } from '../voice/voice-service';
 import type { AuditLog } from './audit';
 import type { AuthService } from './auth-service';
 
@@ -130,7 +132,6 @@ export const NOT_EXPORTED: Record<string, string> = {
 export const EXPORTED_TABLES = SECTIONS.map((section) => section.name);
 
 const PAGE_SIZE = 500;
-const DEADLOCK = '40P01';
 
 /** Everything the server knows about a person, to read it all or to delete it all. */
 export class AccountService {
@@ -139,6 +140,8 @@ export class AccountService {
       db: Database;
       auth: AuthService;
       integrations: IntegrationService;
+      voice: VoiceService;
+      streams: RunStreams;
       audit: AuditLog;
       clock: Clock;
     },
@@ -173,23 +176,21 @@ export class AccountService {
 
   /** Deletes the account and, through the foreign keys, everything that refers to it. */
   async delete(user: UserRow, password: string): Promise<void> {
-    const { db, auth, integrations, audit } = this.options;
+    const { db, auth, integrations, voice, streams, audit } = this.options;
     await auth.confirmPassword(user, password);
     await integrations.revokeAll(user.id);
-    // Agents may be writing at this very moment: in that case the database picks a loser.
-    await retry(
-      () =>
-        db.transaction(async (tx) => {
-          const { rowCount } = await tx.query('delete from users where id = $1', [user.id]);
-          if (rowCount === 0) throw new AppError('not_found', 'Utente non trovato');
-          // Nothing here identifies the person: it only proves that the deletion took place.
-          await audit.record({ userId: null, actor: 'user', action: 'account.deleted' }, tx);
-        }),
-      {
-        attempts: 5,
-        baseDelayMs: 100,
-        shouldRetry: (error) => (error as { code?: string }).code === DEADLOCK,
-      },
+    await voice.endAll(user.id);
+    const { rows: active } = await db.query<{ id: string }>(
+      `select id from agent_runs
+       where user_id = $1 and status in ('queued', 'running', 'awaiting_approval')`,
+      [user.id],
     );
+    await db.transaction(async (tx) => {
+      const { rowCount } = await tx.query('delete from users where id = $1', [user.id]);
+      if (rowCount === 0) throw new AppError('not_found', 'Utente non trovato');
+      // Nothing here identifies the person: it only proves that the deletion took place.
+      await audit.record({ userId: null, actor: 'user', action: 'account.deleted' }, tx);
+    });
+    for (const { id } of active) await streams.close(id);
   }
 }

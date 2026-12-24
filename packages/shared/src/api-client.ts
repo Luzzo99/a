@@ -238,7 +238,8 @@ export class EventStreamParser {
         .filter((line) => line.startsWith('data:'))
         .map((line) => line.slice(5).trimStart())
         .join('\n');
-      if (data) this.onData(parseJson(data));
+      const value = parseJson(data);
+      if (value !== undefined) this.onData(value);
     }
   }
 }

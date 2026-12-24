@@ -5,6 +5,7 @@ import {
   type ToolRegistry,
 } from '@jarvis/agent-sdk';
 import type { MemoryEngine } from '@jarvis/memory-engine';
+import { scopeDefinition } from '@jarvis/permissions';
 import type { Clock, Logger } from '@jarvis/shared';
 import type { AutonomyMode, IntegrationProvider, Locale } from '@jarvis/types';
 import type { AgentService } from '../agents/agent-service';
@@ -97,7 +98,7 @@ export class RunContextBuilder {
           ? `Questa conversazione fa parte del progetto "${project.name}" (id ${project.id}). ${project.description}`.trim()
           : '',
         api ? `Servizio raggiungibile con http_api_call: ${api}` : '',
-        describeMissingServices(selected, access),
+        describeMissingServices(selected, access, user.locale),
       ]
         .filter(Boolean)
         .join('\n\n'),
@@ -118,17 +119,35 @@ export class RunContextBuilder {
   }
 }
 
+/** What the user would have to connect or authorise to use the other tools of the agent. */
 function describeMissingServices(
   tools: readonly Tool<ToolServices>[],
   access: AccessSnapshot,
+  locale: Locale,
 ): string {
-  const missing = new Set<IntegrationProvider>();
+  const services = new Set<string>();
+  const permissions = new Set<string>();
   for (const tool of tools) {
-    if (tool.provider && !access.providers.has(tool.provider)) missing.add(tool.provider);
+    if (!tool.provider) continue;
+    const accepted = access.providers.get(tool.provider);
+    if (!accepted) {
+      services.add(PROVIDER_TEXT[tool.provider]);
+      continue;
+    }
+    for (const scope of tool.scopes) {
+      if (!accepted.has(scope)) permissions.add(scopeDefinition(scope).text[locale].title);
+    }
   }
-  if (missing.size === 0) return '';
-  const names = [...missing].map((provider) => PROVIDER_TEXT[provider]);
-  return `Servizi non collegati: ${names.join(', ')}. Se servono, di' all'utente che può collegarli in Impostazioni > Integrazioni.`;
+  if (services.size === 0 && permissions.size === 0) return '';
+  return [
+    services.size > 0 ? `Servizi non collegati: ${[...services].join(', ')}.` : '',
+    permissions.size > 0
+      ? `Autorizzazioni non concesse ai servizi collegati: ${[...permissions].join(', ')}.`
+      : '',
+    "Se servono, di' all'utente che può aggiungerli in Impostazioni > Integrazioni.",
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export function toolTitle(

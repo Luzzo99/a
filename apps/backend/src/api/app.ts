@@ -41,6 +41,9 @@ export async function createApp(container: Container): Promise<FastifyInstance> 
     requestTimeout: REQUEST_TIMEOUT_MS,
     keepAliveTimeout: KEEP_ALIVE_MS,
     routerOptions: { maxParamLength: 300 },
+    // Addresses that cannot be decoded never reach the error handler.
+    frameworkErrors: (_error, request, reply) =>
+      sendError(new AppError('validation_error', 'Indirizzo non valido'), request, reply),
   }) as unknown as FastifyInstance;
   const streams = new EventStreams(metrics);
 
@@ -84,6 +87,7 @@ export async function createApp(container: Container): Promise<FastifyInstance> 
   });
   // Open streams would keep the server waiting for ever.
   app.addHook('preClose', async () => streams.closeAll());
+  closeUnusedConnections(app);
 
   const router = new Router({
     app,
@@ -106,4 +110,28 @@ export async function createApp(container: Container): Promise<FastifyInstance> 
   systemRoutes(router, container);
   await app.register(publicPages(container));
   return app;
+}
+
+/**
+ * When the server stops, Node closes the connections left idle after a request but waits for those
+ * never used, which some clients keep ready. This closes them all once the last answer is complete.
+ */
+function closeUnusedConnections(app: FastifyInstance): void {
+  let active = 0;
+  let stopping = false;
+  const close = () => {
+    if (stopping && active === 0) app.server.closeAllConnections();
+  };
+  app.server.on('request', (_request, response) => {
+    active += 1;
+    response.once('close', () => {
+      active -= 1;
+      close();
+    });
+  });
+  app.addHook('preClose', async () => {
+    stopping = true;
+    // Just after the server has stopped accepting new ones.
+    setImmediate(close);
+  });
 }

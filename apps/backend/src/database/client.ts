@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import type { Logger } from '@jarvis/shared';
+import { retry, type Logger } from '@jarvis/shared';
 import pg from 'pg';
 import type { Config } from '../core/config';
 
@@ -20,6 +20,7 @@ export interface Transaction extends Queryable {
 }
 
 export interface Database extends Queryable {
+  /** The task may run more than once: everything it does must go through `tx`. */
   transaction<T>(task: (tx: Transaction) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
@@ -33,15 +34,38 @@ const PARSERS: Record<number, (value: string) => unknown> = {
   [DATE]: (value) => value,
 };
 
+const DEADLOCK = '40P01';
+
 class PostgresDatabase implements Database {
-  constructor(private readonly pool: pg.Pool) {}
+  constructor(
+    private readonly pool: pg.Pool,
+    private readonly logger: Logger,
+  ) {}
 
   async query<T>(sql: string, params: unknown[] = []): Promise<QueryResult<T>> {
-    const result = await this.pool.query(sql, params);
+    const result = await this.repeated(() => this.pool.query(sql, params));
     return { rows: result.rows as T[], rowCount: result.rowCount ?? 0 };
   }
 
-  async transaction<T>(task: (tx: Transaction) => Promise<T>): Promise<T> {
+  transaction<T>(task: (tx: Transaction) => Promise<T>): Promise<T> {
+    return this.repeated(() => this.attempt(task));
+  }
+
+  /**
+   * When two operations wait for each other the database undoes one of them, which only has to be
+   * repeated. It is rare, because they take their locks in the same order, but deletions reach many
+   * tables in an order that nobody chooses.
+   */
+  private repeated<T>(task: () => Promise<T>): Promise<T> {
+    return retry(task, {
+      attempts: 4,
+      baseDelayMs: 20,
+      shouldRetry: (error) => (error as { code?: string }).code === DEADLOCK,
+      onRetry: (error) => this.logger.warn({ err: error }, 'repeated after a deadlock'),
+    });
+  }
+
+  private async attempt<T>(task: (tx: Transaction) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
     const callbacks: (() => void)[] = [];
     let failure: Error | undefined;
@@ -57,7 +81,9 @@ class PostgresDatabase implements Database {
         },
         afterCommit: (callback) => callbacks.push(callback),
       });
-      await client.query('commit');
+      const { command } = await client.query('commit');
+      // An error caught inside the task has already undone everything: it must not look like success.
+      if (command !== 'COMMIT') throw new Error('Transaction was rolled back instead of committed');
       for (const callback of callbacks) callback();
       return value;
     } catch (error) {
@@ -144,7 +170,7 @@ export async function openDatabase(
   });
   // Without a listener an idle connection dropped by the server would crash the process.
   pool.on('error', (error) => logger.warn({ err: error }, 'idle database connection lost'));
-  return new PostgresDatabase(pool);
+  return new PostgresDatabase(pool, logger);
 }
 
 /** pgvector text format. */

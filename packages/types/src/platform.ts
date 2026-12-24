@@ -120,14 +120,22 @@ export type CreateVoiceSessionRequest = z.input<typeof CreateVoiceSessionRequest
 export const VoiceSessionSchema = z.object({
   id: IdSchema,
   conversationId: IdSchema,
-  /** Short-lived credential for the realtime provider. The server key never leaves the backend. */
-  clientSecret: z.string(),
-  clientSecretExpiresAt: TimestampSchema,
-  callsUrl: z.string(),
-  model: z.string(),
+  /** Opens this call, once and within a minute. Credentials of the provider stay on the server. */
+  token: z.string(),
+  tokenExpiresAt: TimestampSchema,
   maxDurationSeconds: z.number().int(),
 });
 export type VoiceSession = z.infer<typeof VoiceSessionSchema>;
+
+/** The two halves of a WebRTC connection, in the SDP format. */
+export const ConnectVoiceRequestSchema = z.object({
+  token: z.string().min(1).max(200),
+  offer: z
+    .string()
+    .max(100_000)
+    .regex(/^v=0\r?\n/),
+});
+export const ConnectVoiceResponseSchema = z.object({ answer: z.string() });
 
 export const VoiceToolCallRequestSchema = z.object({
   callId: z.string().min(1).max(200),
@@ -154,15 +162,6 @@ export const VoiceTranscriptRequestSchema = z.object({
 });
 export type VoiceTranscriptRequest = z.infer<typeof VoiceTranscriptRequestSchema>;
 
-/** Sent while the call is open. Without it the server considers the call over. */
-export const VoiceHeartbeatRequestSchema = z.object({
-  /** Id the provider gave to the call, when the client can read it: lets the server end it. */
-  providerCallId: z
-    .string()
-    .regex(/^[\w-]{1,200}$/)
-    .nullable()
-    .default(null),
-});
 export const VoiceHeartbeatResponseSchema = z.object({ remainingSeconds: z.number().int() });
 
 export const TranscriptionResponseSchema = z.object({ text: z.string() });

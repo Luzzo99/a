@@ -43,7 +43,9 @@ function classify(error: unknown): AppError {
 export function sendError(error: unknown, request: FastifyRequest, reply: FastifyReply): void {
   const known = classify(error);
   if (known.status >= 500) {
-    request.log.error({ err: known.cause ?? known, code: known.code }, 'request failed');
+    // Another service that fails or was never configured is not a fault of this one.
+    const level = known.code === 'internal_error' ? 'error' : 'warn';
+    request.log[level]({ err: known.cause ?? known, code: known.code }, 'request failed');
   }
   const { retryAfterSeconds } = (known.details ?? {}) as { retryAfterSeconds?: number };
   if (retryAfterSeconds) reply.header('retry-after', retryAfterSeconds);

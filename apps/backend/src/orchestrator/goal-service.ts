@@ -8,7 +8,6 @@ import {
   type AgentSummary,
   type ChatModel,
   type Plan,
-  type Usage,
   type Verification,
 } from '@jarvis/ai-engine';
 import type { MemoryEngine } from '@jarvis/memory-engine';
@@ -230,7 +229,8 @@ export class GoalService implements StepListener {
     const [steps, approvals] = await Promise.all([
       this.steps(db, goalId),
       db.query<ApprovalRow>(
-        `select * from approvals where goal_id = $1 and status = 'pending' order by created_at`,
+        `select * from approvals where goal_id = $1 and status = 'pending'
+         order by created_at, run_id, position`,
         [goalId],
       ),
     ]);
@@ -320,8 +320,9 @@ export class GoalService implements StepListener {
       signal: job.signal,
     });
 
+    await usage.recordTokens(user.id, spent);
+
     await db.transaction(async (tx) => {
-      await usage.recordTokens(user.id, spent, tx);
       const current = await this.lock(tx, goalId);
       if (current?.status !== 'planning') return;
       await this.insertSteps(tx, current, plan);
@@ -408,10 +409,8 @@ export class GoalService implements StepListener {
       userRef: userReference(goal.user_id, secret),
       signal: job.signal,
     });
-    await db.transaction(async (tx) => {
-      await usage.recordTokens(goal.user_id, spent, tx);
-      await this.settle(tx, goal.id, step, verification);
-    });
+    await usage.recordTokens(goal.user_id, spent);
+    await db.transaction((tx) => this.settle(tx, goal.id, step, verification));
   }
 
   /** The check itself failed for good: the result is kept, saying that nobody checked it. */
@@ -467,7 +466,6 @@ export class GoalService implements StepListener {
     const outcome = outcomeOf(steps);
 
     let result: string | null = null;
-    let spent: Usage | null = null;
     if (outcome.status !== 'failed') {
       if (steps.length === 1) {
         result = steps[0]?.output ?? null;
@@ -487,11 +485,10 @@ export class GoalService implements StepListener {
           signal: job.signal,
         });
         result = synthesis.text;
-        spent = synthesis.usage;
+        await usage.recordTokens(user.id, synthesis.usage);
       }
     }
     await db.transaction(async (tx) => {
-      if (spent) await usage.recordTokens(user.id, spent, tx);
       const current = await this.lock(tx, goalId);
       if (current?.closing && !FINISHED_GOAL_STATUSES.has(current.status)) {
         await this.close(tx, current, { ...outcome, result });

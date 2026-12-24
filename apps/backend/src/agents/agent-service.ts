@@ -74,7 +74,6 @@ export class AgentService {
   }
 
   async update(userId: string, agentId: string, input: SaveCustomAgentRequest): Promise<AgentInfo> {
-    this.assertCustom(agentId);
     this.assertTools(input.tools);
     const { rows } = await this.db.query<CustomAgentRow>(
       `update custom_agents set name = $3, description = $4, instructions = $5, tools = $6,
@@ -87,21 +86,11 @@ export class AgentService {
   }
 
   async delete(userId: string, agentId: string): Promise<void> {
-    this.assertCustom(agentId);
     const { rowCount } = await this.db.query(
       'delete from custom_agents where user_id = $1 and id = $2',
       [userId, agentId],
     );
     if (rowCount === 0) throw new AppError('not_found', 'Agente non trovato');
-  }
-
-  private assertCustom(agentId: string): void {
-    if (this.builtin.get(agentId)) {
-      throw new AppError('forbidden', 'Gli agenti predefiniti non si possono modificare');
-    }
-    if (!z.uuid().safeParse(agentId).success) {
-      throw new AppError('not_found', 'Agente non trovato');
-    }
   }
 
   private assertTools(names: readonly string[]): void {

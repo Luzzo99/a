@@ -310,36 +310,19 @@ export class RunExecutor {
     state: RunState,
     publisher: RunPublisher,
   ): Promise<void> {
-    const { db, runs, usage, conversations, streams, metrics } = this.options;
+    const { db, runs, usage, streams, metrics } = this.options;
     const activities = publisher.listActivities();
-    const message = await db.transaction(async (tx): Promise<MessageRow | null> => {
+    const message = await db.transaction(async (tx) => {
       const stored = await runs.lock(tx, run);
       const owned = await runs.finish(tx, run.id, 'completed', { executor, activities });
       if (!owned) throw new RunLost();
+      const saved = await this.saveAnswer(tx, run, state, activities);
+      // Last, because this row is shared by all that the user has in progress.
       await usage.recordTokens(
         run.user_id,
         subtractUsage(state.usage, stored?.state?.usage ?? ZERO_USAGE),
         tx,
       );
-      if (run.kind === 'step') {
-        await this.options.steps().stepAnswered(tx, run, state.text, state.untrustedSources);
-        return null;
-      }
-      const conversationId = run.conversation_id as string;
-      const saved = await conversations.addMessage(
-        {
-          conversationId,
-          userId: run.user_id,
-          role: 'assistant',
-          content: state.text,
-          agentId: run.agent_id,
-          runId: run.id,
-          activities,
-          untrustedSources: state.untrustedSources,
-        },
-        tx,
-      );
-      await this.scheduleMaintenance(tx, conversationId);
       return saved;
     });
     metrics.runs.inc({ kind: run.kind, agent: metricAgent(run), outcome: 'completed' });
@@ -350,6 +333,35 @@ export class RunExecutor {
     });
     this.announce(run, 'completed');
     await streams.forget(run.id);
+  }
+
+  /** The answer becomes a message of the conversation, or the output of a step. */
+  private async saveAnswer(
+    tx: Transaction,
+    run: RunRow,
+    state: RunState,
+    activities: ToolActivity[],
+  ): Promise<MessageRow | null> {
+    if (run.kind === 'step') {
+      await this.options.steps().stepAnswered(tx, run, state.text, state.untrustedSources);
+      return null;
+    }
+    const conversationId = run.conversation_id as string;
+    const message = await this.options.conversations.addMessage(
+      {
+        conversationId,
+        userId: run.user_id,
+        role: 'assistant',
+        content: state.text,
+        agentId: run.agent_id,
+        runId: run.id,
+        activities,
+        untrustedSources: state.untrustedSources,
+      },
+      tx,
+    );
+    await this.scheduleMaintenance(tx, conversationId);
+    return message;
   }
 
   async scheduleMaintenance(tx: Transaction, conversationId: string): Promise<void> {

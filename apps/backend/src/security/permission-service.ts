@@ -18,7 +18,18 @@ import type { Database, Queryable } from '../database/client';
 export interface AccessSnapshot {
   scopes: Map<Scope, Date>;
   rules: Map<string, ToolRule>;
-  providers: Set<IntegrationProvider>;
+  /** Connected services, with what each one accepted when it was connected. */
+  providers: Map<IntegrationProvider, ReadonlySet<Scope>>;
+}
+
+/** True when the service a tool needs is connected and accepts what the tool does. */
+export function isReachable(
+  tool: Pick<Tool<unknown>, 'provider' | 'scopes'>,
+  access: AccessSnapshot,
+): boolean {
+  if (tool.provider === null) return true;
+  const accepted = access.providers.get(tool.provider);
+  return accepted !== undefined && tool.scopes.every((scope) => accepted.has(scope));
 }
 
 /** What each user allows: permissions, rules about single tools and connected services. */
@@ -30,15 +41,16 @@ export class PermissionService {
       `select 'scope' as type, scope as name, (extract(epoch from granted_at) * 1000)::bigint::text as value
          from permission_grants where user_id = $1
        union all select 'rule', tool, rule from tool_rules where user_id = $1
-       union all select 'provider', provider, status from integrations where user_id = $1`,
+       union all select 'provider', provider, coalesce(config ->> 'scopes', '[]')
+         from integrations where user_id = $1 and status = 'connected'`,
       [userId],
     );
-    const snapshot: AccessSnapshot = { scopes: new Map(), rules: new Map(), providers: new Set() };
+    const snapshot: AccessSnapshot = { scopes: new Map(), rules: new Map(), providers: new Map() };
     for (const { type, name, value } of rows) {
       if (type === 'scope') snapshot.scopes.set(name as Scope, new Date(Number(value)));
       if (type === 'rule') snapshot.rules.set(name, value as ToolRule);
-      if (type === 'provider' && value === 'connected') {
-        snapshot.providers.add(name as IntegrationProvider);
+      if (type === 'provider') {
+        snapshot.providers.set(name as IntegrationProvider, new Set(JSON.parse(value) as Scope[]));
       }
     }
     return snapshot;
@@ -56,7 +68,7 @@ export class PermissionService {
       {
         mode,
         grantedScopes: new Set(access.scopes.keys()),
-        integrationConnected: tool.provider === null || access.providers.has(tool.provider),
+        integrationConnected: isReachable(tool, access),
         rule: access.rules.get(tool.name) ?? null,
         tainted,
         unverifiedUrl,
@@ -113,9 +125,7 @@ export class PermissionService {
   /** Tools the user can really use now: those of services not connected would only waste context. */
   usable<Services>(tools: readonly Tool<Services>[], access: AccessSnapshot): Tool<Services>[] {
     return tools.filter(
-      (tool) =>
-        (tool.provider === null || access.providers.has(tool.provider)) &&
-        access.rules.get(tool.name) !== 'never',
+      (tool) => isReachable(tool, access) && access.rules.get(tool.name) !== 'never',
     );
   }
 

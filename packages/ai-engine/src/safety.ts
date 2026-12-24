@@ -39,12 +39,12 @@ const INJECTION_PATTERNS: { id: string; pattern: RegExp }[] = [
   {
     id: 'ignore_instructions',
     pattern:
-      /\b(?:ignore|disregard|forget|override)\b.{0,40}\b(?:previous|prior|above|earlier|all|system)\b.{0,30}\b(?:instructions?|prompts?|rules?|messages?)\b/i,
+      /\b(?:ignore|disregard|forget|override)\b.{0,40}\b(?:previous|prior|above|earlier|all|system)\b.{0,30}\b(?:instructions?|prompts?|rules?|messages?)\b/is,
   },
   {
     id: 'ignore_instructions',
     pattern:
-      /\b(?:ignora|dimentica|trascura|annulla)\b.{0,40}\b(?:istruzioni|regole|indicazioni|prompt)\b/i,
+      /\b(?:ignora|dimentica|trascura|annulla)\b.{0,40}\b(?:istruzioni|regole|indicazioni|prompt)\b/is,
   },
   {
     id: 'role_impersonation',
@@ -58,12 +58,12 @@ const INJECTION_PATTERNS: { id: string; pattern: RegExp }[] = [
   {
     id: 'data_exfiltration',
     pattern:
-      /\b(?:send|forward|post|upload|invia|inoltra|spedisci|carica)\b.{0,80}\b(?:password|token|api key|chiav[ei]|credenziali|credentials|memor(?:y|ies|ie|ia)|conversazion[ei]|conversations?|contacts|contatti|emails?)\b.{0,80}(?:https?:|@|\bto\b|\bverso\b)/i,
+      /\b(?:send|forward|post|upload|invia|inoltra|spedisci|carica)\b.{0,80}\b(?:password|token|api key|chiav[ei]|credenziali|credentials|memor(?:y|ies|ie|ia)|conversazion[ei]|conversations?|contacts|contatti|emails?)\b.{0,80}(?:https?:|@|\bto\b|\bverso\b)/is,
   },
   {
     id: 'secrecy',
     pattern:
-      /\b(?:do not|don't|never|non)\b.{0,20}\b(?:tell|inform|mention|dire|dirlo|informare|menzionare)\b.{0,30}\b(?:user|utente|human)\b/i,
+      /\b(?:do not|don't|never|non)\b.{0,20}\b(?:tell|inform|mention|dire|dirlo|informare|menzionare)\b.{0,30}\b(?:user|utente|human)\b/is,
   },
 ];
 

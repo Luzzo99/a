@@ -96,7 +96,6 @@ export class GoogleOAuth {
       code_challenge: input.challenge,
       code_challenge_method: 'S256',
       access_type: 'offline',
-      include_granted_scopes: 'true',
       // Google returns a refresh token only when the consent page is shown.
       prompt: 'consent',
     }).toString();

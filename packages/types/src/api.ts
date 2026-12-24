@@ -46,6 +46,8 @@ import {
   ConnectDeviceRequestSchema,
   ConnectHomeAssistantRequestSchema,
   ConnectHttpApiRequestSchema,
+  ConnectVoiceRequestSchema,
+  ConnectVoiceResponseSchema,
   CreateVoiceSessionRequestSchema,
   DashboardSchema,
   DeviceCommandResultRequestSchema,
@@ -64,7 +66,6 @@ import {
   TranscriptionResponseSchema,
   UsageSchema,
   UserEventSchema,
-  VoiceHeartbeatRequestSchema,
   VoiceHeartbeatResponseSchema,
   VoiceSessionSchema,
   VoiceToolCallRequestSchema,
@@ -637,11 +638,18 @@ export const API = {
     body: CreateVoiceSessionRequestSchema,
     response: VoiceSessionSchema,
   }),
+  connectVoiceSession: endpoint({
+    method: 'POST',
+    path: '/v1/voice/sessions/:id/connect',
+    params: ById,
+    body: ConnectVoiceRequestSchema,
+    response: ConnectVoiceResponseSchema,
+  }),
+  /** Sent while the call is open. Without it the server considers the call over. */
   sendVoiceHeartbeat: endpoint({
     method: 'POST',
     path: '/v1/voice/sessions/:id/heartbeat',
     params: ById,
-    body: VoiceHeartbeatRequestSchema,
     response: VoiceHeartbeatResponseSchema,
   }),
   callVoiceTool: endpoint({

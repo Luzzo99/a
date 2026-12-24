@@ -130,19 +130,25 @@ export interface RealtimeSessionInput {
   speed: number;
   language: string;
   tools: ToolSpec[];
-  /** Seconds the client has to open the connection. */
+  /** Seconds left to open the call. */
   secretTtlSeconds: number;
   userRef?: string;
 }
 
 export interface RealtimeProvider {
-  createSession(input: RealtimeSessionInput): Promise<{
-    clientSecret: string;
-    expiresAt: Date;
-    model: string;
-    callsUrl: string;
-  }>;
-  /** Ends a call from the server, for example when the time is up. */
+  /** Fixes instructions and tools of a call. The secret opens only that call, for a short time. */
+  createSession(
+    input: RealtimeSessionInput,
+  ): Promise<{ clientSecret: string; expiresAt: Date; model: string }>;
+  /**
+   * Opens the call: takes the connection offer of the client and returns the answer. From then on
+   * audio flows directly between the two, but the server knows the call and can end it.
+   */
+  connect(
+    clientSecret: string,
+    offer: string,
+    signal?: AbortSignal,
+  ): Promise<{ answer: string; callId: string }>;
   hangUp(callId: string): Promise<void>;
 }
 

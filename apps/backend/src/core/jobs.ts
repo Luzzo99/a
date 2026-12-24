@@ -14,6 +14,7 @@ export interface JobPayloads {
   'conversation.maintain': { conversationId: string };
   'document.process': { documentId: string };
   'push.send': { notificationId: string };
+  'voice.hang_up': { callId: string };
 }
 export type JobType = keyof JobPayloads;
 
@@ -30,6 +31,7 @@ const QUEUE_OF: Record<JobType, QueueName> = {
   'conversation.maintain': 'background',
   'document.process': 'background',
   'push.send': 'interactive',
+  'voice.hang_up': 'interactive',
 };
 
 export interface EnqueueOptions {

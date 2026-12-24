@@ -313,17 +313,6 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     goals: () => goals,
     clock,
   });
-  const chat = new ChatService({
-    db,
-    conversations,
-    runs,
-    executor,
-    streams,
-    agents,
-    work,
-    usage,
-    jobs,
-  });
   const voice = new VoiceService({
     db,
     kv,
@@ -334,11 +323,24 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     agents,
     usage,
     audit,
+    jobs,
+    box,
     realtime,
     speech,
     clock,
-    logger,
     secret: config.jwtSecret,
+  });
+  const chat = new ChatService({
+    db,
+    conversations,
+    runs,
+    executor,
+    streams,
+    agents,
+    work,
+    usage,
+    jobs,
+    voice,
   });
   const maintenance = new ConversationMaintenance({
     db,
@@ -348,7 +350,15 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     usage,
     secret: config.jwtSecret,
   });
-  const account = new AccountService({ db, auth, integrations, audit, clock });
+  const account = new AccountService({
+    db,
+    auth,
+    integrations,
+    voice,
+    streams,
+    audit,
+    clock,
+  });
   const toolServices: ToolServices = {
     users: { get: (id) => getUser(db, id), settings: (id) => getSettings(db, id) },
     memory,
@@ -404,6 +414,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     onDead: ({ documentId }, error) => documents.abandon(documentId, error),
   });
   jobs.register('push.send', { run: ({ notificationId }) => push.deliver(notificationId) });
+  jobs.register('voice.hang_up', { run: async ({ callId }) => realtime?.hangUp(callId) });
 
   const scheduler = new Scheduler(
     [

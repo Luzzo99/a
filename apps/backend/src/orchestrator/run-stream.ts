@@ -57,6 +57,13 @@ export class RunStreams {
     return new RunPublisher(runId, text, activities, this, this.kv, this.logger);
   }
 
+  /** The run was deleted: stops the worker and tells whoever is reading, since it no longer can. */
+  async close(runId: string): Promise<void> {
+    await this.requestCancel(runId);
+    await this.publish({ type: 'run.cancelled', runId });
+    await this.forget(runId);
+  }
+
   async forget(runId: string): Promise<void> {
     await this.kv.delete(textKey(runId));
     await this.kv.delete(activitiesKey(runId));

@@ -1,8 +1,16 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { HashEmbeddingModel } from '@jarvis/ai-engine';
 import { ApiClient, silentLogger, type HttpFetch } from '@jarvis/shared';
-import { API, type AuthResponse, type Message, type RunEvent, type User } from '@jarvis/types';
+import {
+  API,
+  type Approval,
+  type AuthResponse,
+  type Message,
+  type RunEvent,
+  type User,
+} from '@jarvis/types';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { pino } from 'pino';
@@ -12,9 +20,11 @@ import { loadConfig, type Config } from '../../src/core/config';
 import { openDatabase, type Database } from '../../src/database/client';
 import { migrate } from '../../src/database/migrator';
 import type { Mail, Mailer } from '../../src/notifications/mailer';
-import { TestModel } from './model';
+import { callTool, TestModel, textIn } from './model';
 
 export const PASSWORD = 'cavallo-batteria-42';
+
+export const randomAddress = () => `10.${[...randomBytes(3)].join('.')}`;
 
 /** A clock that tests can move forward. */
 export class TestClock {
@@ -39,12 +49,43 @@ export class TestMailer implements Mailer {
   }
 }
 
+/**
+ * Refuses the queries that leave the transaction in progress: they take a second connection while
+ * the first one waits, and when all the connections are taken the server stops.
+ */
+function guardTransactions(db: Database): Database {
+  const open = new AsyncLocalStorage<{ active: boolean }>();
+  const check = () => {
+    if (open.getStore()?.active) throw new Error('This query left the transaction in progress');
+  };
+  return {
+    query: async (sql, params) => {
+      check();
+      return db.query(sql, params);
+    },
+    transaction: async (task) => {
+      check();
+      const state = { active: true };
+      return db.transaction((tx) =>
+        open.run(state, async () => {
+          try {
+            return await task(tx);
+          } finally {
+            state.active = false;
+          }
+        }),
+      );
+    },
+    close: () => db.close(),
+  };
+}
+
 /** Empty database: in memory, or a new one on the server of `TEST_DATABASE_URL`. */
 export async function createTestDatabase(): Promise<{ db: Database; drop: () => Promise<void> }> {
   const url = process.env.TEST_DATABASE_URL;
   if (!url) {
     const db = await openDatabase({ kind: 'memory' }, silentLogger);
-    return { db, drop: async () => undefined };
+    return { db: guardTransactions(db), drop: async () => undefined };
   }
   const name = `jarvis_test_${randomBytes(6).toString('hex')}`;
   const admin = async (sql: string) => {
@@ -60,7 +101,10 @@ export async function createTestDatabase(): Promise<{ db: Database; drop: () => 
     { kind: 'postgres', url: target.toString(), pool: 10 },
     silentLogger,
   );
-  return { db, drop: () => admin(`drop database ${name} with (force)`) };
+  return {
+    db: guardTransactions(db),
+    drop: () => admin(`drop database ${name} with (force)`),
+  };
 }
 
 export function testConfig(env: Record<string, string> = {}): Config {
@@ -71,7 +115,11 @@ export function testConfig(env: Record<string, string> = {}): Config {
     JWT_SECRET: 'a-secret-used-only-by-the-automatic-tests',
     ENCRYPTION_KEYS: `k1:${Buffer.alloc(32, 7).toString('base64')}`,
     RATE_LIMIT_PER_MINUTE: '100000',
-    ...(process.env.TEST_REDIS_URL ? { REDIS_URL: process.env.TEST_REDIS_URL } : {}),
+    // Lets the tests choose the address they come from.
+    TRUSTED_PROXIES: 'loopback',
+    ...(process.env.TEST_REDIS_URL
+      ? { REDIS_URL: `${process.env.TEST_REDIS_URL}?keyPrefix=${randomUUID()}:` }
+      : {}),
     ...env,
   });
 }
@@ -144,10 +192,12 @@ export class Harness {
     return this.container.db;
   }
 
-  client(accessToken: string | null = null): ApiClient {
+  client(accessToken: string | null = null, ip = '198.51.100.1'): ApiClient {
+    const send = (url: string, init: RequestInit) =>
+      fetch(url, { ...init, headers: { ...init.headers, 'x-forwarded-for': ip } });
     return new ApiClient({
       baseUrl: () => this.url,
-      fetch: fetch as unknown as HttpFetch,
+      fetch: send as unknown as HttpFetch,
       accessToken: async () => accessToken,
     });
   }
@@ -155,7 +205,8 @@ export class Harness {
   async signUp(
     input: { email?: string; displayName?: string; timezone?: string; locale?: 'it' | 'en' } = {},
   ): Promise<TestUser> {
-    const answer = await this.client().call(API.register, {
+    // Each person comes from another address: registrations are limited for each one.
+    const answer = await this.client(null, randomAddress()).call(API.register, {
       body: {
         email: `${randomUUID()}@example.com`,
         displayName: 'Mario',
@@ -196,6 +247,43 @@ export class Harness {
     });
     const last = events.at(-1) as RunEvent;
     return { conversationId: id, runId: last.runId, events, last };
+  }
+
+  /**
+   * Has an agent call one tool. Returns what the tool answered to the model and the confirmations
+   * that were asked, which are given only with `approve`.
+   */
+  async use(
+    user: TestUser,
+    tool: string,
+    args: object,
+    options: { agentId?: string; approve?: boolean; text?: string } = {},
+  ): Promise<{ output: string; asked: Approval[]; status: string | undefined }> {
+    const { id } = await user.api.call(API.createConversation, {
+      body: { agentId: options.agentId },
+    });
+    this.model.reply(callTool(tool, args), 'Fatto.');
+    const { last, runId } = await this.say(user, options.text ?? `Usa ${tool}`, id);
+    const asked = last.type === 'run.approval_required' ? last.approvals : [];
+    if (asked.length > 0 && !options.approve) {
+      this.model.reset();
+      return { output: '', asked, status: 'waiting' };
+    }
+    for (const approval of asked) {
+      await user.api.call(API.decideApproval, {
+        params: { id: approval.id },
+        body: { decision: 'approve' },
+      });
+    }
+    await this.idle();
+    const events: RunEvent[] = [];
+    await user.api.stream(API.watchRun, (event) => events.push(event), { params: { id: runId } });
+    const message = answerOf(events.at(-1) as RunEvent);
+    return {
+      output: textIn(this.model.agentRequests.at(-1)),
+      asked,
+      status: message.activities[0]?.status,
+    };
   }
 }
 

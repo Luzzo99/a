@@ -266,7 +266,8 @@ create table voice_sessions (
   max_seconds integer not null,
   -- Seconds charged to the user, known once the session is over.
   seconds integer,
-  -- Lets the server end the call at the provider.
+  -- Null until the call is opened. The id lets the server end it at the provider.
+  connected_at timestamptz(3),
   provider_call_id text,
   -- What the tools have read so far: every call is judged on the whole session.
   untrusted_sources text[] not null default '{}',
@@ -335,6 +336,8 @@ create table approvals (
   conversation_id uuid references conversations (id) on delete cascade,
   agent_id text not null,
   call_id text not null,
+  -- Order of the actions inside the same answer.
+  position smallint not null,
   tool text not null,
   tool_title text not null,
   risk text not null,

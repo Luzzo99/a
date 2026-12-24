@@ -49,7 +49,6 @@ export class ApnsSender implements PushSender {
     private readonly config: NonNullable<Config['apns']>,
     private readonly clock: Clock,
     private readonly hosts: Record<PushTarget['environment'], string> = APNS_HOSTS,
-    private readonly ca?: string,
   ) {}
 
   private async authorization(): Promise<string> {
@@ -69,7 +68,7 @@ export class ApnsSender implements PushSender {
   private session(host: string): ClientHttp2Session {
     const open = this.sessions.get(host);
     if (open && !open.closed && !open.destroyed) return open;
-    const session = connect(host, this.ca ? { ca: this.ca } : undefined);
+    const session = connect(host);
     const forget = () => {
       if (this.sessions.get(host) === session) this.sessions.delete(host);
     };

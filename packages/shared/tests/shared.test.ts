@@ -137,6 +137,10 @@ describe('secret redaction', () => {
     ['JWT', 'token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlMTIz'],
     ['carta di credito', 'la mia carta è 4111 1111 1111 1111'],
     ['password in italiano', 'la password è Gatto!2024'],
+    ['password di un servizio', 'La password della banca è Cavallo!2024'],
+    ['password fatta di lettere', 'La password di Netflix è gattino.'],
+    ['PIN', 'Il PIN del bancomat è 4821'],
+    ['CVV', 'cvv 123'],
     ['header', 'Authorization: Bearer abcdefghijklmnopqrstuvwxyz'],
   ])('removes %s', (_label, text) => {
     expect(containsSecret(text)).toBe(true);
@@ -148,6 +152,8 @@ describe('secret redaction', () => {
     'Codice ordine 1234567890123',
     'Preferisco il caffè senza zucchero',
     'Ho dimenticato la password del computer',
+    'La password del wifi è scritta sul frigorifero',
+    'Ha messo un pin sulla mappa vicino a via Roma 12',
   ])('leaves ordinary text alone: %s', (text) => {
     expect(redactSecrets(text)).toBe(text);
   });

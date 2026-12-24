@@ -110,8 +110,8 @@ export class OpenAiSpeech implements SpeechProvider {
 }
 
 /**
- * Issues short-lived client secrets for the Realtime API. Instructions and tools are fixed here, so
- * the app connects directly to the provider without ever seeing the server key.
+ * Live calls over WebRTC. Instructions and tools are fixed in a short-lived secret, which is the
+ * only credential used to open the call.
  */
 export class OpenAiRealtime implements RealtimeProvider {
   constructor(
@@ -156,9 +156,35 @@ export class OpenAiRealtime implements RealtimeProvider {
         clientSecret: secret.value,
         expiresAt: new Date(secret.expires_at * 1000),
         model: this.models.realtime,
-        callsUrl: `${this.client.baseURL.replace(/\/$/, '')}/realtime/calls`,
       };
     } catch (error) {
+      throw mapOpenAiError(error);
+    }
+  }
+
+  async connect(clientSecret: string, offer: string, signal?: AbortSignal) {
+    try {
+      const response = await this.client
+        .withOptions({ apiKey: clientSecret })
+        .post('/realtime/calls', {
+          body: offer,
+          headers: { 'content-type': 'application/sdp', accept: 'application/sdp' },
+          signal,
+        })
+        .asResponse();
+      const answer = await response.text();
+      const callId = response.headers.get('location')?.split('/').at(-1);
+      // Without its id the call could not be ended: better not to begin it.
+      if (!callId || !answer.startsWith('v=')) {
+        throw new AppError('ai_invalid_output', 'Il servizio vocale ha risposto in modo inatteso');
+      }
+      return { answer, callId };
+    } catch (error) {
+      if (error instanceof OpenAI.BadRequestError) {
+        throw new AppError('validation_error', 'La richiesta di connessione non è valida', {
+          cause: error,
+        });
+      }
       throw mapOpenAiError(error);
     }
   }

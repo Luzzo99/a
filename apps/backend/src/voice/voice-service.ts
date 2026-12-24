@@ -1,6 +1,6 @@
 import { createRunState } from '@jarvis/agent-sdk';
 import type { RealtimeProvider, SpeechProvider } from '@jarvis/ai-engine';
-import { AppError, extractUrls, truncate, type Clock, type Logger } from '@jarvis/shared';
+import { AppError, extractUrls, truncate, type Clock } from '@jarvis/shared';
 import type {
   Message,
   ToolActivity,
@@ -12,6 +12,7 @@ import type {
 } from '@jarvis/types';
 import type { AgentService } from '../agents/agent-service';
 import { DEFAULT_AGENT_ID } from '../agents/builtin';
+import type { JobQueue } from '../core/jobs';
 import type { KeyValueStore } from '../core/kv';
 import type { Database } from '../database/client';
 import { toMessage, type ConversationRepository, type MessageRow } from '../database/conversations';
@@ -20,13 +21,15 @@ import type { RunContextBuilder } from '../orchestrator/run-context';
 import type { RunExecutor } from '../orchestrator/run-executor';
 import type { RunRepository } from '../orchestrator/run-repository';
 import type { AuditLog } from '../security/audit';
-import { userReference } from '../security/crypto';
+import { hashToken, randomToken, userReference, type SecretBox } from '../security/crypto';
 import type { UsageService } from '../security/usage-service';
 
 /** The provider closes a call after one hour. */
 const MAX_SESSION_SECONDS = 3_600;
 const MIN_SECONDS = 10;
-const SECRET_TTL_SECONDS = 60;
+/** Time to open a call after asking for it. The provider gives a little more. */
+const TOKEN_TTL_SECONDS = 60;
+const SECRET_TTL_SECONDS = 90;
 /** The app reports every 20 seconds. */
 const SILENCE_LIMIT_MS = 75_000;
 /** A client that reconnects slowly is charged for this long after its last sign of life. */
@@ -45,6 +48,7 @@ interface VoiceSessionRow {
   user_id: string;
   conversation_id: string;
   max_seconds: number;
+  connected_at: Date | null;
   provider_call_id: string | null;
   untrusted_sources: string[];
   seen_urls: string[];
@@ -64,16 +68,18 @@ export interface VoiceServiceOptions {
   agents: AgentService;
   usage: UsageService;
   audit: AuditLog;
+  jobs: JobQueue;
+  box: SecretBox;
   realtime: RealtimeProvider | null;
   speech: SpeechProvider | null;
   clock: Clock;
-  logger: Logger;
   secret: Uint8Array;
 }
 
 /**
- * Live voice conversations. Audio goes straight from the phone to the provider with a temporary
- * credential; tools, permissions, limits and transcripts stay on this server.
+ * Live voice conversations. Audio goes straight from the phone to the provider, but it is this
+ * server that opens each call, with a temporary credential, and that can end it: otherwise a modified
+ * app could ignore the limits. Tools, permissions and transcripts stay here too.
  */
 export class VoiceService {
   constructor(private readonly options: VoiceServiceOptions) {}
@@ -82,14 +88,9 @@ export class VoiceService {
     user: UserRow,
     input: { conversationId: string | null; voice?: VoiceName },
   ): Promise<VoiceSession> {
-    const { db, conversations, agents, context, usage, audit, realtime, secret } = this.options;
-    if (!realtime) {
-      throw new AppError(
-        'ai_not_configured',
-        'La conversazione in tempo reale richiede una chiave OpenAI configurata sul server',
-      );
-    }
-    await this.closeOpenSessions(user.id);
+    const { db, kv, box, conversations, agents, context, usage, audit, secret } = this.options;
+    const realtime = this.requireRealtime();
+    await this.endAll(user.id);
     const left = await usage.voiceSecondsLeft(user);
     if (left < MIN_SECONDS) {
       throw new AppError(
@@ -152,15 +153,52 @@ export class VoiceService {
       target: id,
       metadata: { model: session.model, maxSeconds },
     });
+    const token = randomToken();
+    await kv.set(connectKey(id, token), box.encrypt(session.clientSecret, id), TOKEN_TTL_SECONDS);
     return {
       id,
       conversationId: conversation.id,
-      clientSecret: session.clientSecret,
-      clientSecretExpiresAt: session.expiresAt.toISOString(),
-      callsUrl: session.callsUrl,
-      model: session.model,
+      token,
+      tokenExpiresAt: new Date(now.getTime() + TOKEN_TTL_SECONDS * 1000).toISOString(),
       maxDurationSeconds: maxSeconds,
     };
+  }
+
+  private requireRealtime(): RealtimeProvider {
+    if (this.options.realtime) return this.options.realtime;
+    throw new AppError(
+      'ai_not_configured',
+      'La conversazione in tempo reale richiede una chiave OpenAI configurata sul server',
+    );
+  }
+
+  /** Opens the call with the connection offer of the phone. The time starts here. */
+  async connect(
+    userId: string,
+    sessionId: string,
+    input: { token: string; offer: string },
+    signal: AbortSignal,
+  ): Promise<string> {
+    const { db, kv, box, clock } = this.options;
+    await this.find(userId, sessionId);
+    const realtime = this.requireRealtime();
+    const stored = await kv.take(connectKey(sessionId, input.token));
+    if (!stored) throw new AppError('forbidden', 'Il permesso di aprire la chiamata è scaduto');
+    const { answer, callId } = await realtime.connect(
+      box.decrypt(stored, sessionId),
+      input.offer,
+      signal,
+    );
+    const { rowCount } = await db.query(
+      `update voice_sessions set connected_at = $2, last_seen_at = $2, provider_call_id = $3
+       where id = $1 and ended_at is null`,
+      [sessionId, clock(), callId],
+    );
+    if (rowCount === 0) {
+      await realtime.hangUp(callId);
+      throw new AppError('conflict', 'La sessione vocale è terminata');
+    }
+    return answer;
   }
 
   private async find(userId: string, sessionId: string): Promise<VoiceSessionRow> {
@@ -173,23 +211,18 @@ export class VoiceService {
   }
 
   /** A sign of life from the app. Returns the seconds left and ends the call when there are none. */
-  async heartbeat(
-    userId: string,
-    sessionId: string,
-    providerCallId: string | null = null,
-  ): Promise<number> {
+  async heartbeat(userId: string, sessionId: string): Promise<number> {
     const session = await this.find(userId, sessionId);
     if (session.ended_at) return 0;
     const now = this.options.clock();
-    const left = session.max_seconds - elapsed(session.created_at, now);
+    const left = session.max_seconds - duration(session, now);
     if (left <= 0) {
       await this.close(sessionId);
       return 0;
     }
     await this.options.db.query(
-      `update voice_sessions set last_seen_at = $2, provider_call_id = coalesce(provider_call_id, $3)
-       where id = $1 and ended_at is null`,
-      [sessionId, now, providerCallId],
+      'update voice_sessions set last_seen_at = $2 where id = $1 and ended_at is null',
+      [sessionId, now],
     );
     return left;
   }
@@ -204,9 +237,10 @@ export class VoiceService {
     call: VoiceToolCallRequest,
     signal: AbortSignal,
   ): Promise<VoiceToolCallResponse> {
-    const { db, kv, conversations, runs, executor, agents } = this.options;
+    const { db, kv, conversations, runs, executor, agents, usage } = this.options;
     const left = await this.heartbeat(user.id, sessionId);
     if (left <= 0) throw new AppError('conflict', 'La sessione vocale è terminata');
+    await usage.assertTokens(user);
     const session = await this.find(user.id, sessionId);
     const conversation = await conversations.get(user.id, session.conversation_id);
     const agent = await agents.find(user.id, conversation.agent_id);
@@ -298,10 +332,12 @@ export class VoiceService {
     await this.close(sessionId);
   }
 
-  private async closeOpenSessions(userId: string): Promise<void> {
+  /** Ends the calls of the user, or only those of one conversation. */
+  async endAll(userId: string, conversationId: string | null = null): Promise<void> {
     const { rows } = await this.options.db.query<{ id: string }>(
-      'select id from voice_sessions where user_id = $1 and ended_at is null',
-      [userId],
+      `select id from voice_sessions
+       where user_id = $1 and ended_at is null and ($2::uuid is null or conversation_id = $2)`,
+      [userId, conversationId],
     );
     for (const { id } of rows) await this.close(id);
   }
@@ -312,7 +348,7 @@ export class VoiceService {
     const { rows } = await this.options.db.query<{ id: string }>(
       `select id from voice_sessions
        where ended_at is null
-         and (last_seen_at < $1 or created_at + max_seconds * interval '1 second' < $2)
+         and (last_seen_at < $1 or connected_at + max_seconds * interval '1 second' < $2)
        limit 100`,
       [new Date(now.getTime() - SILENCE_LIMIT_MS), now],
     );
@@ -322,28 +358,27 @@ export class VoiceService {
 
   /** Charges the time used, drops what was waiting for a confirmation and ends the call. */
   private async close(sessionId: string): Promise<void> {
-    const { db, usage, audit, runs, executor, realtime, clock, logger } = this.options;
+    const { db, usage, audit, jobs, runs, executor, clock } = this.options;
     const now = clock();
-    const closed = await db.transaction(async (tx) => {
+    await db.transaction(async (tx) => {
       const { rows } = await tx.query<VoiceSessionRow>(
         'select * from voice_sessions where id = $1 and ended_at is null for update',
         [sessionId],
       );
       const session = rows[0];
-      if (!session) return null;
+      if (!session) return;
       const silent = now.getTime() - session.last_seen_at.getTime() > SILENCE_LIMIT_MS;
       const seconds = Math.min(
         session.max_seconds,
-        silent
-          ? elapsed(session.created_at, session.last_seen_at) + TAIL_SECONDS
-          : elapsed(session.created_at, now),
+        silent && session.connected_at
+          ? duration(session, session.last_seen_at) + TAIL_SECONDS
+          : duration(session, now),
       );
       await tx.query('update voice_sessions set ended_at = $2, seconds = $3 where id = $1', [
         sessionId,
         now,
         seconds,
       ]);
-      await usage.recordVoice(session.user_id, seconds, tx);
       const waiting = await tx.query<{ id: string }>(
         `select id from agent_runs where voice_session_id = $1 and status = 'awaiting_approval'
          order by id for update`,
@@ -361,13 +396,12 @@ export class VoiceService {
         },
         tx,
       );
-      return session;
+      // Repeated until it works: a call nobody ended would go on, and cost, for an hour.
+      if (session.provider_call_id) {
+        await jobs.enqueue(tx, 'voice.hang_up', { callId: session.provider_call_id });
+      }
+      await usage.recordVoice(session.user_id, seconds, tx);
     });
-    if (closed?.provider_call_id && realtime) {
-      await realtime
-        .hangUp(closed.provider_call_id)
-        .catch((error: unknown) => logger.warn({ err: error, sessionId }, 'call not ended'));
-    }
   }
 
   // Dictation and reading aloud ----------------------------------------------------------------------
@@ -426,9 +460,14 @@ export class VoiceService {
   }
 }
 
-function elapsed(from: Date, to: Date): number {
-  return Math.max(0, Math.ceil((to.getTime() - from.getTime()) / 1000));
+/** Seconds of the call until a certain moment. A session without a call costs nothing. */
+function duration(session: Pick<VoiceSessionRow, 'connected_at'>, until: Date): number {
+  if (!session.connected_at) return 0;
+  return Math.max(0, Math.ceil((until.getTime() - session.connected_at.getTime()) / 1000));
 }
+
+const connectKey = (sessionId: string, token: string) =>
+  `voice-connect:${sessionId}:${hashToken(token)}`;
 
 /** The realtime model starts with no history: the last messages go in its instructions. */
 function describeHistory(messages: readonly MessageRow[]): string {

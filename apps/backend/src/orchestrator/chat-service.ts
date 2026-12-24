@@ -19,6 +19,7 @@ import {
 import { getSettings, type UserRow } from '../database/users';
 import type { WorkRepository } from '../database/work';
 import type { UsageService } from '../security/usage-service';
+import type { VoiceService } from '../voice/voice-service';
 import type { RunExecutor } from './run-executor';
 import { toApproval, type RunRepository, type RunRow } from './run-repository';
 import type { RunStreams } from './run-stream';
@@ -33,6 +34,7 @@ export interface ChatServiceOptions {
   work: WorkRepository;
   usage: UsageService;
   jobs: JobQueue;
+  voice: VoiceService;
 }
 
 /** Conversations from the point of view of the app: send, watch, stop, try again. */
@@ -56,13 +58,18 @@ export class ChatService {
     );
   }
 
-  /** An answer still being written is stopped first, so that whoever is reading it is told. */
+  /** An answer still being written is stopped first. */
   async deleteConversation(userId: string, conversationId: string): Promise<void> {
-    const { conversations, runs } = this.options;
+    const { conversations, runs, streams, executor, voice } = this.options;
     await conversations.get(userId, conversationId);
     const active = await runs.findActive(conversationId);
     if (active) await this.cancel(userId, active.id);
+    // Without its session a call would go on, and nobody would pay for it.
+    await voice.endAll(userId, conversationId);
     await conversations.delete(userId, conversationId);
+    if (!active) return;
+    await streams.close(active.id);
+    executor.announce(active, 'cancelled');
   }
 
   /** Stores the message and queues the answer. Sending the same message again finds the same run. */
@@ -83,12 +90,13 @@ export class ChatService {
     const waiting = await runs.findActive(conversationId);
     if (waiting?.status === 'awaiting_approval') await this.cancel(user.id, waiting.id);
 
+    const agentId = await this.agentOf(user.id, conversation.agent_id);
     const created = await db.transaction(async (tx) => {
       const run = await runs.create(
         {
           userId: user.id,
           kind: 'chat',
-          agentId: await this.agentOf(user.id, conversation.agent_id),
+          agentId,
           mode: autonomyMode,
           conversationId,
         },
@@ -147,6 +155,7 @@ export class ChatService {
     }
     await usage.assertTokens(user);
     const { autonomyMode } = await getSettings(db, user.id);
+    const agentId = await this.agentOf(user.id, previous.agent_id);
     const run = await db.transaction(async (tx) => {
       const newer = await tx.query(
         'select 1 from agent_runs where conversation_id = $1 and created_at > $2 and id <> $3',
@@ -157,7 +166,7 @@ export class ChatService {
         {
           userId: user.id,
           kind: 'chat',
-          agentId: await this.agentOf(user.id, previous.agent_id),
+          agentId,
           mode: autonomyMode,
           conversationId: previous.conversation_id,
         },

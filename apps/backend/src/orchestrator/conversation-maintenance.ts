@@ -21,7 +21,7 @@ import { userReference } from '../security/crypto';
 import type { UsageService } from '../security/usage-service';
 
 const WINDOW_TOKENS = 12_000;
-const MIN_WINDOW_MESSAGES = 8;
+const MIN_WINDOW_MESSAGES = 4;
 const BATCH = 200;
 
 const TitleSchema = z.object({

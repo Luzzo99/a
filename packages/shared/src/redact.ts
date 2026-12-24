@@ -37,6 +37,18 @@ const PATTERNS: SecretPattern[] = [
     label: 'PASSWORD',
     pattern: /\b(?:password|passwd|pwd|passcode|pin)\b\s*(?:[:=]|è|e'|is)\s*["']?[^\s"',;]{4,}/gi,
   },
+  {
+    // "La password della banca è Gatto!2024". Without digits or symbols it must end the sentence:
+    // "la password del wifi è scritta sul frigo" is not a secret.
+    label: 'PASSWORD',
+    pattern:
+      /\b(?:password|passcode)(?:\s+[\p{L}\p{N}'’.-]{1,30}){1,5}?\s*(?:[:=]|\s(?:è|e'|is)\s)\s*["'“]?(?:(?=[^\s"',;]*[\d!@#$%^&*_+=-])[^\s"',;]{4,}|[^\s"',;.!?]{4,}(?=\s*(?:$|[.,;!?\n])))/giu,
+  },
+  {
+    label: 'CODE',
+    pattern:
+      /\b(?:pin|puk|cvv|cvc|codice (?:segreto|di sicurezza|di accesso))\b(?:\s+[\p{L}'’.-]{1,30}){0,5}?\s*(?:[:=]|è|e'|is)?\s*\d{3,8}\b/giu,
+  },
 ];
 
 /** Replaces credentials and card numbers so they do not reach logs or long-term memory. */

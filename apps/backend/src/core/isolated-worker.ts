@@ -73,6 +73,8 @@ const BLOCKS = new Set([
   'ul',
 ]);
 
+const HEAD_ELEMENTS = new Set(['title', 'base', 'link', 'meta']);
+
 function isHidden(attributes: Record<string, string>): boolean {
   return (
     'hidden' in attributes ||
@@ -111,8 +113,9 @@ async function htmlToText(html: string, baseUrl?: string): Promise<ExtractedText
           skipDepth += 1;
           return;
         }
-        if (name === 'head') inHead = true;
-        else if (name === 'title' && inHead) inTitle = true;
+        // The tags of head and body can be left out: any other element means that the head is over.
+        inHead = name === 'head' || (inHead && HEAD_ELEMENTS.has(name));
+        if (name === 'title' && !title) inTitle = true;
         else if (name === 'br') out.push('\n');
         else if (/^h[1-6]$/.test(name)) out.push('\n\n', '#'.repeat(Number(name[1])), ' ');
         else if (name === 'li') out.push('\n- ');

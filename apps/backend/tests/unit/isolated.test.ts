@@ -30,6 +30,13 @@ describe('text extraction', () => {
     }
   });
 
+  it('reads pages that leave out the optional tags', async () => {
+    const page = await html('<!doctype html><title>Orari</title><p>Aperto dalle 9.');
+    expect(page).toEqual({ title: 'Orari', text: 'Aperto dalle 9.' });
+    const open = await html('<html><head><meta charset=utf-8><title>A</title><body>Testo');
+    expect(open).toEqual({ title: 'A', text: 'Testo' });
+  });
+
   it('reads Word documents and PDFs', async () => {
     const word = await isolated.extractText('docx', docx(['Contratto di affitto', 'Canone 800']));
     expect(word.text).toBe('Contratto di affitto\n\nCanone 800');

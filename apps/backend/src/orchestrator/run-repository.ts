@@ -10,7 +10,7 @@ import type {
   ToolActivity,
   ToolRisk,
 } from '@jarvis/types';
-import { isUniqueViolation, type Database, type Queryable } from '../database/client';
+import type { Database, Queryable } from '../database/client';
 
 export type RunKind = 'chat' | 'step' | 'voice';
 
@@ -95,29 +95,24 @@ export class RunRepository {
 
   /** Returns null when the conversation is already being answered or the voice call is known. */
   async create(run: NewRun, db: Queryable = this.db): Promise<RunRow | null> {
-    try {
-      const { rows } = await db.query<RunRow>(
-        `insert into agent_runs (user_id, kind, agent_id, mode, conversation_id, goal_id,
-           goal_step_id, voice_session_id, voice_call_id, state)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning *`,
-        [
-          run.userId,
-          run.kind,
-          run.agentId,
-          run.mode,
-          run.conversationId ?? null,
-          run.goalId ?? null,
-          run.goalStepId ?? null,
-          run.voiceSessionId ?? null,
-          run.voiceCallId ?? null,
-          run.state ? JSON.stringify(run.state) : null,
-        ],
-      );
-      return rows[0] ?? null;
-    } catch (error) {
-      if (isUniqueViolation(error)) return null;
-      throw error;
-    }
+    const { rows } = await db.query<RunRow>(
+      `insert into agent_runs (user_id, kind, agent_id, mode, conversation_id, goal_id,
+         goal_step_id, voice_session_id, voice_call_id, state)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict do nothing returning *`,
+      [
+        run.userId,
+        run.kind,
+        run.agentId,
+        run.mode,
+        run.conversationId ?? null,
+        run.goalId ?? null,
+        run.goalStepId ?? null,
+        run.voiceSessionId ?? null,
+        run.voiceCallId ?? null,
+        run.state ? JSON.stringify(run.state) : null,
+      ],
+    );
+    return rows[0] ?? null;
   }
 
   async find(userId: string, runId: string, db: Queryable = this.db): Promise<RunRow | null> {
@@ -314,11 +309,11 @@ export class RunRepository {
     expiresAt: Date,
   ): Promise<ApprovalRow[]> {
     const created: ApprovalRow[] = [];
-    for (const need of needs) {
+    for (const [position, need] of needs.entries()) {
       const { rows } = await db.query<ApprovalRow>(
-        `insert into approvals (user_id, run_id, goal_id, conversation_id, agent_id, call_id, tool,
-           tool_title, risk, reason, summary, args, grant_scopes, expires_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        `insert into approvals (user_id, run_id, goal_id, conversation_id, agent_id, call_id,
+           position, tool, tool_title, risk, reason, summary, args, grant_scopes, expires_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
          on conflict (run_id, call_id) do nothing returning *`,
         [
           run.user_id,
@@ -327,6 +322,7 @@ export class RunRepository {
           run.conversation_id,
           run.agent_id,
           need.callId,
+          position,
           need.tool,
           need.toolTitle,
           need.risk,
@@ -349,7 +345,7 @@ export class RunRepository {
   ): Promise<ApprovalRow[]> {
     const { rows } = await db.query<ApprovalRow>(
       `select * from approvals where run_id = $1 and ($2::text is null or status = $2)
-       order by created_at, id`,
+       order by created_at, position`,
       [runId, status],
     );
     return rows;

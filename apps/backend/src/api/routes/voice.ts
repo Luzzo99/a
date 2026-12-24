@@ -8,8 +8,11 @@ export function voiceRoutes(router: Router, { voice }: Container): void {
   router.on(API.createVoiceSession, ({ user, body }) => voice.createSession(user, body), {
     limit: { limit: 20, windowSeconds: 600 },
   });
-  router.on(API.sendVoiceHeartbeat, async ({ user, params, body }) => ({
-    remainingSeconds: await voice.heartbeat(user.id, params.id, body.providerCallId),
+  router.on(API.connectVoiceSession, async ({ user, params, body, signal }) => ({
+    answer: await voice.connect(user.id, params.id, body, signal),
+  }));
+  router.on(API.sendVoiceHeartbeat, async ({ user, params }) => ({
+    remainingSeconds: await voice.heartbeat(user.id, params.id),
   }));
   router.on(
     API.callVoiceTool,

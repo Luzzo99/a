@@ -266,6 +266,12 @@ export class DocumentService {
     );
 
     await db.transaction(async (tx) => {
+      // It may have been deleted in the meantime.
+      const { rowCount } = await tx.query(
+        `select 1 from documents where id = $1 and status = 'processing' for update`,
+        [documentId],
+      );
+      if (rowCount === 0) return;
       await tx.query('delete from document_chunks where document_id = $1', [documentId]);
       await tx.query(
         `insert into document_chunks (document_id, user_id, embedding_model, position, content, embedding)
