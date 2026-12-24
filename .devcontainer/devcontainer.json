@@ -1,0 +1,16 @@
+{
+  "name": "JARVIS",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postAttachCommand": { "jarvis": "npm start" },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "JARVIS", "onAutoForward": "openBrowser" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "secrets": {
+    "OPENAI_API_KEY": {
+      "description": "La chiave OpenAI. Senza, JARVIS parte in modalità demo.",
+      "documentationUrl": "https://platform.openai.com/api-keys"
+    }
+  }
+}

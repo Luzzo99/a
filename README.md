@@ -10,24 +10,37 @@ Serve una **chiave OpenAI** ([platform.openai.com](https://platform.openai.com/a
 Senza chiave JARVIS parte in modalità demo: puoi girare l'app e usarne le funzioni, ma la voce è spenta
 e le risposte non sono generate da un'intelligenza artificiale. L'app lo dichiara.
 
-La chiave va soltanto nella configurazione del server. Non scriverla mai in una chat o nel codice.
+La chiave va soltanto dove indicato qui sotto. Non scriverla mai in una chat o nel codice.
+
+### Dal browser, con il tuo account GitHub
+
+Va bene anche dal telefono e non serve installare nulla. GitHub Codespaces avvia il progetto su un suo
+computer; gli account personali hanno
+[un certo numero di ore gratuite al mese](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces).
+
+1. Apri [codespaces.new/Luzzo99/a](https://codespaces.new/Luzzo99/a/tree/claude/fervent-johnson-sb79s5).
+2. Incolla la chiave in `OPENAI_API_KEY`, oppure lascia vuoto per la modalità demo, e crea il codespace.
+3. Aspetta qualche minuto, finché nel terminale compare «JARVIS è pronto».
+4. Apri l'indirizzo indicato, oppure **Open in Browser** nell'avviso che compare.
+
+L'indirizzo funziona solo nel browser in cui hai fatto l'accesso a GitHub. Il codespace si ferma da solo
+quando non lo usi: per riprendere, riaprilo da [github.com/codespaces](https://github.com/codespaces).
 
 ### Sul computer, con un comando
 
-Servono [Node.js](https://nodejs.org) 22.18 o successivo e [pnpm](https://pnpm.io/installation).
+Serve [Node.js](https://nodejs.org) 22.18 o successivo. Scarica il progetto, apri il terminale nella sua
+cartella e scrivi:
 
 ```bash
-git clone https://github.com/Luzzo99/a.git jarvis
-cd jarvis
-pnpm start
+npm start
 ```
 
 Poi apri <http://localhost:3000>. La prima volta scarica le librerie e prepara l'app, in qualche minuto.
 Per usare la chiave crea il file `apps/backend/.env` con una riga: `OPENAI_API_KEY=la-tua-chiave`.
 
-Dal telefono, sulla stessa rete Wi-Fi, apri l'indirizzo che compare nel terminale. I browser però
-concedono il microfono solo agli indirizzi `https`: per parlare con JARVIS dal telefono serve la
-versione online, o l'app installata.
+Dal telefono, sulla stessa rete Wi-Fi, apri l'altro indirizzo che compare nel terminale. I browser però
+concedono il microfono solo agli indirizzi `https`: per parlare con JARVIS dal telefono scegli uno degli
+altri modi, o l'app installata.
 
 ### Sul computer, con Docker
 
@@ -38,7 +51,7 @@ docker compose up --build
 
 Poi apri <http://localhost:3000>.
 
-### Online, anche solo dal telefono
+### Sempre online
 
 [`render.yaml`](render.yaml) descrive il server per [Render](https://render.com), un servizio di hosting
 con un piano gratuito.
