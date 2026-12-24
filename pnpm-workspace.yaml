@@ -13,6 +13,10 @@ minimumReleaseAge: 1440
 onlyBuiltDependencies:
   - esbuild
 
+# react-native-svg asks for a version with known problems. Only its "css" part, not in the app, uses it.
+overrides:
+  'react-native-svg>css-select': ^7.0.0
+
 catalog:
   '@eslint/js': ^9.39.5
   '@types/node': ^22.19.0
