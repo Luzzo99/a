@@ -86,12 +86,15 @@ jobs:
           export PATH="$tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           sudo chmod 666 /dev/kvm
+          # Otherwise each tool may look for the phone in a folder of its own.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/phones"
+          mkdir -p "$ANDROID_AVD_HOME"
           df -h /
           image='system-images;android-34;google_apis;x86_64'
           (yes || true) | sdkmanager --install emulator platform-tools "$image" > /dev/null
           echo no | avdmanager create avd --name phone --package "$image" --device pixel_6
           # One app needs little: the space of a new phone would not fit here.
-          echo 'disk.dataPartition.size=3G' >> ~/.android/avd/phone.avd/config.ini
+          echo 'disk.dataPartition.size=3G' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           nohup emulator -avd phone -no-window -no-audio -no-snapshot -no-boot-anim \
             -gpu swiftshader_indirect -camera-back none -change-locale it-IT -timezone Europe/Rome \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
@@ -105,7 +108,8 @@ jobs:
 
       - name: Messages of the app
         if: failure()
-        run: adb logcat -d -v brief '*:E' ReactNativeJS:V | tail -150
+        # Without a phone it would wait for one until the end of the day.
+        run: timeout 30 adb logcat -d -v brief '*:E' ReactNativeJS:V | tail -150
 
       - uses: ./.github/actions/pictures
         if: always()
