@@ -1,14 +1,16 @@
 // Checks that `npm start` works from nothing, as for who downloads the project for the first time.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+const windows = process.platform === 'win32';
 const port = process.env.PORT || '3000';
 const started = Date.now();
 const program = spawn('npm', ['start'], {
   cwd: fileURLToPath(new URL('..', import.meta.url)),
   env: { ...process.env, PORT: port },
   stdio: ['ignore', 'pipe', 'inherit'],
-  detached: true,
+  detached: !windows,
+  shell: windows,
 });
 
 let output = '';
@@ -19,7 +21,7 @@ const ready = new Promise((resolve, reject) => {
     if (output.includes('JARVIS è pronto')) resolve();
   });
   program.once('exit', (code) => reject(new Error(`npm start è terminato con il codice ${code}`)));
-  setTimeout(() => reject(new Error('npm start non è pronto dopo 10 minuti')), 600_000).unref();
+  setTimeout(() => reject(new Error('npm start non è pronto dopo 20 minuti')), 1_200_000).unref();
 });
 
 let status = 0;
@@ -42,4 +44,5 @@ setTimeout(() => {
   process.stderr.write('Il server non si è fermato\n');
   process.exit(1);
 }, 20_000).unref();
-process.kill(-program.pid, 'SIGINT');
+if (windows) spawnSync('taskkill', ['/pid', String(program.pid), '/t', '/f']);
+else process.kill(-program.pid, 'SIGINT');

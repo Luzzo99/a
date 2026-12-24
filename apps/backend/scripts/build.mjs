@@ -1,10 +1,11 @@
 // Compiles the server into dist/. The packages of this repository are included in the bundle, the
 // others stay in node_modules: some of them load files next to their own code.
 import { cp, rm } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const root = new URL('..', import.meta.url);
-const path = (relative) => new URL(relative, root).pathname;
+const path = (relative) => fileURLToPath(new URL(relative, root));
 
 await rm(path('dist'), { recursive: true, force: true });
 await build({

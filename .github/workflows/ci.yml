@@ -61,7 +61,7 @@ jobs:
     if: *outside
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    services:
+    services: &services
       postgres:
         image: pgvector/pgvector:1.0.0-pg18
         env:
@@ -72,13 +72,26 @@ jobs:
         image: redis:8.12.2-alpine
         ports: ['6379:6379']
         options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 30
-    env:
+    env: &service-addresses
       TEST_DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/postgres
       TEST_REDIS_URL: redis://127.0.0.1:6379
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
       - run: pnpm test:backend
+
+  performance:
+    name: Prove di carico
+    if: *outside
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services: *services
+    env: *service-addresses
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @jarvis/backend build
+      - run: pnpm test:perf
 
   browser:
     name: App nel browser
@@ -110,11 +123,28 @@ jobs:
 
   start:
     # What happens in a new Codespace.
-    name: Avvio con un solo comando
+    name: Avvio con un solo comando (${{ matrix.computer }})
     if: *outside
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    container: mcr.microsoft.com/devcontainers/javascript-node:22
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - computer: Codespaces
+            runner: ubuntu-24.04
+            image: mcr.microsoft.com/devcontainers/javascript-node:22
+          # With the version of Node.js that nodejs.org gives today.
+          - { computer: Windows, runner: windows-2025, node: 26 }
+          - { computer: Mac, runner: macos-26, node: 26 }
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
-      - run: node scripts/check-start.mjs
+        with:
+          # Spaces and accents are common in the names of the folders of a person.
+          path: Le mie attività/jarvis
+      - uses: actions/setup-node@v6
+        if: matrix.node
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node "Le mie attività/jarvis/scripts/check-start.mjs"

@@ -13,14 +13,18 @@ const EXTRACT_TIMEOUT_MS = 60_000;
 const SCRIPT_TIMEOUT_MS = 5_000;
 /** Time to start the thread and load the engine, on top of the time given to the code. */
 const START_MS = 10_000;
+/**
+ * Memory of one thread. Measured: a file of 10 MB, the largest accepted, is read with 160 MB. With
+ * few threads at a time, files made on purpose to take memory cannot take that of the server.
+ */
+const HEAP_MB: Record<IsolatedTask['type'], number> = { extract: 192, javascript: 64 };
 
 /** Runs risky work away from the server's thread, a few tasks at a time. */
 export class IsolatedRunner {
-  private readonly slots: Semaphore;
-
-  constructor(concurrency = 4) {
-    this.slots = new Semaphore(concurrency);
-  }
+  private readonly slots: Record<IsolatedTask['type'], Semaphore> = {
+    extract: new Semaphore(2),
+    javascript: new Semaphore(4),
+  };
 
   async extractText(
     format: TextFormat,
@@ -56,14 +60,17 @@ export class IsolatedRunner {
     timeoutMs: number,
     signal: AbortSignal | undefined,
   ): Promise<IsolatedReply | null> {
-    return this.slots.run(async () => {
+    return this.slots[task.type].run(async () => {
       const worker = new Worker(WORKER_URL, {
         workerData: task,
         env: {},
         execArgv: [],
         stdout: true,
         stderr: true,
-        resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 48 },
+        resourceLimits: {
+          maxOldGenerationSizeMb: HEAP_MB[task.type],
+          maxYoungGenerationSizeMb: 32,
+        },
       });
       try {
         return await withTimeout(

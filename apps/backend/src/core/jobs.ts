@@ -19,8 +19,14 @@ export interface JobPayloads {
 }
 export type JobType = keyof JobPayloads;
 
-/** Someone is waiting for `interactive` jobs, so background work must never delay them. */
-export type QueueName = 'interactive' | 'background';
+/**
+ * Someone is waiting for `interactive` jobs, so other work must never delay them. `documents` are
+ * apart because reading one takes memory and processor, while the rest mostly waits for the AI.
+ */
+export type QueueName = 'interactive' | 'background' | 'documents';
+
+/** How many jobs of each queue one process carries on together. */
+const CONCURRENCY: Record<QueueName, number> = { interactive: 200, background: 24, documents: 2 };
 
 const QUEUE_OF: Record<JobType, QueueName> = {
   'run.execute': 'interactive',
@@ -30,7 +36,7 @@ const QUEUE_OF: Record<JobType, QueueName> = {
   'goal.finish': 'background',
   'automation.fire': 'interactive',
   'conversation.maintain': 'background',
-  'document.process': 'background',
+  'document.process': 'documents',
   'push.send': 'interactive',
   'voice.hang_up': 'interactive',
 };
@@ -95,9 +101,10 @@ export class JobQueue {
   private started = false;
   private polling = false;
   private pollAgain = false;
+  private lastPoll: Promise<void> = Promise.resolve();
 
   constructor(private readonly options: JobQueueOptions) {
-    this.concurrency = options.concurrency ?? { interactive: 24, background: 6 };
+    this.concurrency = options.concurrency ?? CONCURRENCY;
     this.pollMs = options.pollMs ?? 1_000;
     this.leaseMs = options.leaseMs ?? 60_000;
     this.retryBaseMs = options.retryBaseMs ?? 2_000;
@@ -143,7 +150,7 @@ export class JobQueue {
   wake(): void {
     if (!this.started) return;
     if (this.polling) this.pollAgain = true;
-    else void this.poll();
+    else this.lastPoll = this.poll();
   }
 
   start(): void {
@@ -165,7 +172,7 @@ export class JobQueue {
     try {
       do {
         this.pollAgain = false;
-        for (const queue of ['interactive', 'background'] as const) {
+        for (const queue of Object.keys(CONCURRENCY) as QueueName[]) {
           const busy = [...this.running.values()].filter((job) => job.queue === queue).length;
           const free = this.concurrency[queue] - busy;
           if (free <= 0) continue;
@@ -299,23 +306,20 @@ export class JobQueue {
       `select queue, count(*) as count from jobs
        where state = 'queued' and run_at <= now() group by queue`,
     );
-    const counts: Record<QueueName, number> = { interactive: 0, background: 0 };
+    const counts: Record<QueueName, number> = { interactive: 0, background: 0, documents: 0 };
     for (const row of rows) counts[row.queue] = row.count;
     return counts;
   }
 
-  /** Resolves when no job is running or ready to run. For tests. */
+  /** Resolves when no job is running, ready to run or about to be repeated. For tests. */
   async idle(timeoutMs = 10_000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
-      const waiting = await this.countWaiting();
-      if (
-        this.running.size === 0 &&
-        !this.polling &&
-        waiting.interactive + waiting.background === 0
-      ) {
-        return;
-      }
+      const { rows } = await this.options.db.query<{ count: number }>(
+        `select count(*) as count from jobs where state = 'queued'
+           and (run_at <= now() or attempts > 0 and run_at <= now() + interval '1 second')`,
+      );
+      if (this.running.size === 0 && !this.polling && rows[0]?.count === 0) return;
       if (Date.now() > deadline) throw new Error('Jobs still running');
       this.wake();
       await new Promise((resolve) => setTimeout(resolve, 5));
@@ -327,6 +331,8 @@ export class JobQueue {
     this.started = false;
     for (const timer of this.timers) clearInterval(timer);
     this.unsubscribe?.then((unsubscribe) => unsubscribe()).catch(() => undefined);
+    // It may be about to receive jobs that already belong to this worker.
+    await this.lastPoll;
     const all = () => Promise.allSettled([...this.running.values()].map((job) => job.done));
     let timer: NodeJS.Timeout | undefined;
     await Promise.race([

@@ -24,7 +24,7 @@ x-server: &server
     db: { condition: service_healthy }
     redis: { condition: service_healthy }
   networks: [public, private]
-  mem_limit: 1g
+  mem_limit: 1536m
   restart: unless-stopped
   logging: *logging
 

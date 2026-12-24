@@ -41,11 +41,23 @@ export function onRefresh({ path }: Endpoint, listener: () => void): void {
 
 /** Marks as out of date everything that was read from these endpoints. */
 export function refresh(...endpoints: Endpoint[]): void {
+  refreshAfter(null, endpoints);
+}
+
+/** The page of what was just deleted stays open for a moment: it must not ask for it again. */
+function refreshAfter(deletedId: string | null, endpoints: Endpoint[]): void {
   for (const { path } of endpoints) {
-    void queryClient.invalidateQueries({ queryKey: [path] });
+    void queryClient.invalidateQueries({ queryKey: [path], refetchType: 'none' });
+    void queryClient.refetchQueries({
+      queryKey: [path],
+      type: 'active',
+      predicate: ({ queryKey }) => !deletedId || idOf(queryKey[1]) !== deletedId,
+    });
     watchers.get(path)?.();
   }
 }
+
+const idOf = (input: unknown) => (input as { params?: { id?: string } } | undefined)?.params?.id;
 
 export function useApi<E extends Endpoint>(
   endpoint: E,
@@ -106,7 +118,7 @@ export function useAction<E extends Endpoint>(
   return useMutation<EndpointResponse<E>, unknown, EndpointRequest<E>>({
     mutationFn: (input) => call(endpoint, input),
     onSuccess: (result, input) => {
-      refresh(...refreshes);
+      refreshAfter((endpoint.method === 'DELETE' && idOf(input)) || null, refreshes);
       onSuccess?.(result, input);
     },
     onError: silent ? undefined : showError,

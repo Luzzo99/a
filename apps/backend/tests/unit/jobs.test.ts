@@ -188,7 +188,7 @@ describe('job queue', () => {
   });
 
   it('limits what runs together and never lets background work delay the user', async () => {
-    const queue = newQueue({ concurrency: { interactive: 2, background: 2 } });
+    const queue = newQueue({ concurrency: { interactive: 2, background: 2, documents: 2 } });
     const gate = Promise.withResolvers<void>();
     let working = 0;
     let peak = 0;
@@ -287,6 +287,32 @@ describe('job queue', () => {
     expect(runs).toBe(0);
   });
 
+  it('forgets no job that it was taking while the server stops', async () => {
+    // The answer of the database arrives late, when the queue has already been told to stop.
+    const slow: Database = {
+      ...db,
+      transaction: db.transaction.bind(db),
+      query: async (sql, params) => {
+        const result = await db.query(sql, params);
+        if (sql.startsWith("update jobs set state = 'running'")) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        return result as never;
+      },
+    };
+    const queue = newQueue({ db: slow });
+    const seen: string[] = [];
+    queue.register('push.send', {
+      run: async ({ notificationId }) => void seen.push(notificationId),
+    });
+    await queue.enqueue(db, 'push.send', { notificationId: 'a' });
+    queue.start();
+    await eventually(async () => expect((await rows())[0]?.state).toBe('running'));
+    await queue.stop();
+    expect(seen).toEqual(['a']);
+    expect(await rows()).toEqual([]);
+  });
+
   it('hands the unfinished work over when the server stops', async () => {
     const queue = newQueue();
     let interrupted = false;
@@ -322,6 +348,6 @@ describe('job queue', () => {
     await queue.enqueue(db, 'run.execute', { runId: 'a' });
     await queue.enqueue(db, 'document.process', { documentId: 'b' });
     await queue.enqueue(db, 'document.process', { documentId: 'c' });
-    expect(await queue.countWaiting()).toEqual({ interactive: 1, background: 2 });
+    expect(await queue.countWaiting()).toEqual({ interactive: 1, background: 0, documents: 2 });
   });
 });

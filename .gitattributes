@@ -1,0 +1,5 @@
+# The same line endings everywhere: scripts written on Windows must also run inside the containers.
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.wav binary
