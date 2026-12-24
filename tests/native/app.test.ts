@@ -4,7 +4,7 @@
  */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { API } from '@jarvis/types';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Harness, PASSWORD, type TestUser } from '../../apps/backend/tests/support/harness';
 import { callTool } from '../../apps/backend/tests/support/model';
 import { answered, asks, FakeProvider, said } from '../support/provider';
@@ -15,6 +15,8 @@ const provider = new FakeProvider();
 const EMAIL = 'giulia@example.com';
 let server: Harness;
 let user: TestUser;
+/** What the page of the registration sent. */
+let typed: { displayName: string; email: string; password: string } | undefined;
 
 beforeAll(async () => {
   await provider.start();
@@ -48,6 +50,7 @@ const allowNotifications: Step[] = [
 
 describe('the app on the phone', () => {
   it('finds the server at home, creates the account and keeps it', async () => {
+    const register = vi.spyOn(server.container.auth, 'register');
     await device.use('1-account', [
       { launchApp: { clearState: true, clearKeychain: true } },
       see('Accedi', 60_000),
@@ -66,6 +69,7 @@ describe('the app on the phone', () => {
       { inputText: EMAIL },
       { pressKey: 'Enter' },
       { inputText: PASSWORD },
+      { tapOn: 'Mostra la password' },
       picture('2-account'),
       { pressKey: 'Enter' },
       see('Buon.*, Giulia'),
@@ -73,10 +77,11 @@ describe('the app on the phone', () => {
       'launchApp',
       see('Buon.*, Giulia', 60_000),
     ]);
+    typed = register.mock.calls[0]?.[0];
     const other = { name: 'Computer', platform: 'web' } as const;
     user = server.asUser(
       await server.client().call(API.login, {
-        body: { email: EMAIL, password: PASSWORD, device: other },
+        body: { email: EMAIL, password: typed?.password ?? '', device: other },
       }),
     );
     const { items } = await user.api.call(API.listSessions);
@@ -158,5 +163,10 @@ describe('the app on the phone', () => {
       see('Promemoria'),
       picture('10-aperto'),
     ]);
+  });
+
+  // The last one, so that a keyboard that writes something else does not hide all the rest.
+  it('sends exactly what was typed', () => {
+    expect(typed).toMatchObject({ displayName: 'Giulia', email: EMAIL, password: PASSWORD });
   });
 });
