@@ -34,7 +34,8 @@ export function Field({
   const [visible, setVisible] = useState(false);
   return (
     <View style={styles.field}>
-      <Text variant="label" tone="muted">
+      {/* The box already says its name to who does not see the screen. */}
+      <Text variant="label" tone="muted" aria-hidden>
         {label}
       </Text>
       <View style={[styles.box, focused && styles.focused, error ? styles.wrong : null]}>

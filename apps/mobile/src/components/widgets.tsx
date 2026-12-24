@@ -11,6 +11,7 @@ import { AgentIcon } from './agent-icon';
 import { ApprovalCard } from './approval-card';
 import { Choice } from './button';
 import { Figure, Figures } from './figure';
+import { PushStatus } from './push-status';
 import { Card, Divider, ProgressBar, Row, Section } from './surface';
 import { Text } from './text';
 
@@ -135,24 +136,30 @@ function Goals({ data }: { data: Dashboard }) {
 function Reminders({ data }: { data: Dashboard }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const empty = data.reminders.length === 0;
   return (
-    <Frame
-      id="reminders"
-      href="/activity?view=automations"
-      empty={data.reminders.length === 0 && t('widgets.noReminders')}
-    >
-      {withDividers(
-        data.reminders.map((item) => (
-          <Row
-            key={item.id}
-            icon={Bell}
-            title={item.name}
-            subtitle={item.nextRunAt && formatMoment(item.nextRunAt)}
-            onPress={() => router.push({ pathname: '/automations/[id]', params: { id: item.id } })}
-          />
-        )),
-      )}
-    </Frame>
+    <>
+      <Frame
+        id="reminders"
+        href="/activity?view=automations"
+        empty={empty && t('widgets.noReminders')}
+      >
+        {withDividers(
+          data.reminders.map((item) => (
+            <Row
+              key={item.id}
+              icon={Bell}
+              title={item.name}
+              subtitle={item.nextRunAt && formatMoment(item.nextRunAt)}
+              onPress={() =>
+                router.push({ pathname: '/automations/[id]', params: { id: item.id } })
+              }
+            />
+          )),
+        )}
+      </Frame>
+      {!empty && <PushStatus forReminders />}
+    </>
   );
 }
 

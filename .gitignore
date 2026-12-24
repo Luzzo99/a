@@ -5,6 +5,7 @@ node_modules/
 dist/
 coverage/
 tests/failures/
+tests/results/
 *.tsbuildinfo
 
 # environment and credentials

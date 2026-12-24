@@ -507,6 +507,7 @@ export const it = {
     from: 'Dalle',
     to: 'Alle',
     turnOn: 'Attiva le notifiche',
+    silent: 'I promemoria non suoneranno.',
     approximate: 'Android può farli suonare con qualche minuto di ritardo.',
     makeExact: 'Suona all’ora esatta',
     push: {

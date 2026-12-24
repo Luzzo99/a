@@ -508,6 +508,7 @@ export const en: Dictionary = {
     from: 'From',
     to: 'To',
     turnOn: 'Turn notifications on',
+    silent: 'Your reminders will not ring.',
     approximate: 'Android may ring a few minutes late.',
     makeExact: 'Ring at the exact time',
     push: {

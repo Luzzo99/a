@@ -12,14 +12,19 @@ import { Text } from './text';
 
 const read = async () => ({ state: await pushState(), exact: await areExact() });
 
-/** Whether this phone receives the notifications, and how to turn them on. */
-export function PushStatus() {
+/**
+ * Whether this phone receives the notifications, and how to turn them on.
+ * Next to the reminders it appears only when they would not ring.
+ */
+export function PushStatus({ forReminders = false }: { forReminders?: boolean }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const { data } = useQuery({ queryKey: ['push'], queryFn: read, staleTime: 0 });
   if (!data || data.state === 'on') return null;
   const { state, exact } = data;
+  const silent = state === 'off' || state === 'blocked';
+  if (forReminders && !silent) return null;
   const approximate = state === 'reminders' && !exact;
   const change = async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -37,6 +42,7 @@ export function PushStatus() {
     <Card>
       <Text variant="callout" tone="muted">
         {t(`notificationSettings.push.${state}`)}
+        {forReminders && ` ${t('notificationSettings.silent')}`}
       </Text>
       {approximate && (
         <Text variant="callout" tone="muted">

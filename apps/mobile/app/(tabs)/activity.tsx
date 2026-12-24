@@ -14,6 +14,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, IconButton } from '@/components/button';
 import { Empty, Loaded } from '@/components/feedback';
 import { Segmented, Switch } from '@/components/form';
+import { PushStatus } from '@/components/push-status';
 import { Header, Screen } from '@/components/screen';
 import { Card, Chip, Divider, ProgressBar, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
@@ -146,47 +147,52 @@ function Automations({ onAdd }: { onAdd: () => void }) {
             action={<Button kind="primary" label={t('automations.new')} onPress={onAdd} />}
           />
         ) : (
-          <Section>
-            {items.map((item, index) => {
-              const changing = update.isPending && update.variables.params.id === item.id;
-              const enabled = changing
-                ? (update.variables.body.enabled ?? item.enabled)
-                : item.enabled;
-              return (
-                <View key={item.id}>
-                  {index > 0 && <Divider />}
-                  <Row
-                    icon={
-                      item.trigger.type === 'webhook'
-                        ? Webhook
-                        : item.action.type === 'reminder'
-                          ? Bell
-                          : Target
-                    }
-                    title={item.name}
-                    subtitle={
-                      item.enabled && item.nextRunAt && item.trigger.type === 'cron'
-                        ? `${describeTrigger(item.trigger)}\n${t('automations.next', { when: formatMoment(item.nextRunAt) })}`
-                        : describeTrigger(item.trigger)
-                    }
-                    lines={3}
-                    control={
-                      <Switch
-                        label={t('automations.enabled', { name: item.name })}
-                        value={enabled}
-                        onChange={(next) =>
-                          update.mutate({ params: { id: item.id }, body: { enabled: next } })
-                        }
-                      />
-                    }
-                    onPress={() =>
-                      router.push({ pathname: '/automations/[id]', params: { id: item.id } })
-                    }
-                  />
-                </View>
-              );
-            })}
-          </Section>
+          <>
+            {items.some((item) => item.enabled && item.action.type === 'reminder') && (
+              <PushStatus forReminders />
+            )}
+            <Section>
+              {items.map((item, index) => {
+                const changing = update.isPending && update.variables.params.id === item.id;
+                const enabled = changing
+                  ? (update.variables.body.enabled ?? item.enabled)
+                  : item.enabled;
+                return (
+                  <View key={item.id}>
+                    {index > 0 && <Divider />}
+                    <Row
+                      icon={
+                        item.trigger.type === 'webhook'
+                          ? Webhook
+                          : item.action.type === 'reminder'
+                            ? Bell
+                            : Target
+                      }
+                      title={item.name}
+                      subtitle={
+                        item.enabled && item.nextRunAt && item.trigger.type === 'cron'
+                          ? `${describeTrigger(item.trigger)}\n${t('automations.next', { when: formatMoment(item.nextRunAt) })}`
+                          : describeTrigger(item.trigger)
+                      }
+                      lines={3}
+                      control={
+                        <Switch
+                          label={t('automations.enabled', { name: item.name })}
+                          value={enabled}
+                          onChange={(next) =>
+                            update.mutate({ params: { id: item.id }, body: { enabled: next } })
+                          }
+                        />
+                      }
+                      onPress={() =>
+                        router.push({ pathname: '/automations/[id]', params: { id: item.id } })
+                      }
+                    />
+                  </View>
+                );
+              })}
+            </Section>
+          </>
         )
       }
     </Loaded>

@@ -8,6 +8,7 @@
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
     "test:e2e": "vitest run e2e",
+    "test:native": "vitest run native --test-timeout 420000 --bail 1",
     "test:deployment": "vitest run deployment"
   },
   "devDependencies": {
