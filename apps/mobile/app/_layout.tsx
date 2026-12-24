@@ -20,6 +20,7 @@ import { PRIVATE_SCREENS } from '@/services/screens';
 import { queryClient } from '@/services/query';
 import { server } from '@/services/server';
 import { restoreSession, useSession } from '@/services/session';
+import '@/services/visible-area';
 import { colors } from '@/theme';
 import { TriangleAlert } from '@/components/icons';
 

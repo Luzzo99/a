@@ -3,6 +3,7 @@ import {
   AppError,
   backoffDelay,
   canonicalJson,
+  collapseWhitespace,
   containsSecret,
   estimateTokens,
   extractUrls,
@@ -164,6 +165,40 @@ describe('plain text', () => {
     for (const piece of ['**a', '[', '![a](', '|---', '_a ', '`', '- - ', '# '])
       plainText(piece.repeat(2_000));
     expect(performance.now() - started).toBeLessThan(500);
+  });
+});
+
+describe('hostile texts', () => {
+  // The server prepares texts of this length between a request and the next: a slow one stops everybody.
+  const pieces = [
+    '-',
+    '|',
+    ' ',
+    '`',
+    '*a',
+    '[a](',
+    'http://a.',
+    'http://a)',
+    '>',
+    'password ',
+    'eyJ',
+  ];
+  const endings = ['', 'x', '!', '\n', ')'];
+  it.each([
+    ['plainText', plainText, 5_000],
+    ['collapseWhitespace', collapseWhitespace, 50_000],
+    ['extractUrls', extractUrls, 50_000],
+    ['redactSecrets', redactSecrets, 50_000],
+  ])('are read quickly by %s', (_name, read, length) => {
+    for (const piece of pieces) {
+      for (const ending of endings) {
+        const text = piece.repeat(length / piece.length) + ending;
+        const started = performance.now();
+        read(text);
+        const took = performance.now() - started;
+        expect(took, `${piece} … ${JSON.stringify(ending)}`).toBeLessThan(400);
+      }
+    }
   });
 });
 

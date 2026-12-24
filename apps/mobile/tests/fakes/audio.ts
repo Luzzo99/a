@@ -1,11 +1,11 @@
-type Listener = (status: { didJustFinish: boolean }) => void;
+type Listener = (status: { didJustFinish: boolean; error: string | null }) => void;
 
 /** The players created by the app, the last one at the end. */
 export const players: {
   uri: string;
   playing: boolean;
   removed: boolean;
-  finish: () => void;
+  finish: (error?: string) => void;
 }[] = [];
 
 export function createAudioPlayer({ uri }: { uri: string }) {
@@ -14,7 +14,7 @@ export function createAudioPlayer({ uri }: { uri: string }) {
     uri,
     playing: false,
     removed: false,
-    finish: () => listener({ didJustFinish: true }),
+    finish: (error?: string) => listener({ didJustFinish: !error, error: error ?? null }),
   };
   players.push(player);
   return {

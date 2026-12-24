@@ -9,13 +9,14 @@ import { hrefOf } from '@/services/links';
 import { onNotificationTap, setBadge } from '@/services/push';
 import { useApi } from '@/services/query';
 import { syncReminders } from '@/services/reminders';
+import { prepareSoundAtFirstPress } from '@/services/sound';
 import { showToast } from '@/stores/feedback';
 
 /** What runs, without showing anything, for as long as somebody is signed in. */
 export function SignedIn() {
   const router = useRouter();
   const unread = useApi(API.getDashboard).data?.unreadNotifications;
-  useApi(API.getSettings);
+  const speakReplies = useApi(API.getSettings).data?.voice.speakReplies ?? false;
   useEffect(() => followUserEvents(), []);
   useEffect(
     () =>
@@ -49,6 +50,7 @@ export function SignedIn() {
     });
     return () => subscription.remove();
   }, []);
+  useEffect(() => (speakReplies ? prepareSoundAtFirstPress() : undefined), [speakReplies]);
   useEffect(() => {
     if (unread !== undefined) setBadge(unread);
   }, [unread]);

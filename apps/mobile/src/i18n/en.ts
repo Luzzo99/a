@@ -151,6 +151,7 @@ export const en: Dictionary = {
     voiceCall: 'Talk instead',
     listen: 'Listen',
     stopListening: 'Stop reading',
+    notRead: 'This answer could not be read aloud',
     failed: 'The answer was interrupted',
     notSent: 'Message not sent',
     rename: 'Rename',

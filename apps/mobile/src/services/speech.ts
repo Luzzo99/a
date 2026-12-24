@@ -1,12 +1,13 @@
 import { API, type VoiceName } from '@jarvis/types';
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { setAudioModeAsync } from 'expo-audio';
 import * as SystemSpeech from 'expo-speech';
 import { marked, type Token } from 'marked';
 import { create } from 'zustand';
-import { i18n } from '@/i18n';
+import { i18n, t } from '@/i18n';
 import { showError } from '@/stores/feedback';
-import { keepAudio } from './files';
+import { UserError } from './errors';
 import { api, onSessionEnd } from './session';
+import { playSound, prepareSound } from './sound';
 
 /** Longest text the server reads aloud. */
 const MAX_LENGTH = 4_000;
@@ -14,15 +15,12 @@ const MAX_LENGTH = 4_000;
 /** The message being read, if there is one. */
 export const useSpeech = create<{ messageId: string | null }>(() => ({ messageId: null }));
 
-let player: AudioPlayer | null = null;
-let dispose: (() => void) | null = null;
+let stopSound: (() => void) | null = null;
 
 export function stopSpeaking(): void {
   useSpeech.setState({ messageId: null });
-  player?.remove();
-  player = null;
-  dispose?.();
-  dispose = null;
+  stopSound?.();
+  stopSound = null;
   void SystemSpeech.stop();
 }
 onSessionEnd(stopSpeaking);
@@ -71,6 +69,7 @@ export async function speak(
   stopSpeaking();
   const text = spokenText(markdown).slice(0, MAX_LENGTH);
   if (!text) return;
+  prepareSound();
   useSpeech.setState({ messageId });
   const isCurrent = () => useSpeech.getState().messageId === messageId;
   const finish = () => {
@@ -90,15 +89,13 @@ export async function speak(
     const { data, mimeType } = await api.download(API.speak, {
       body: { text, ...(voice ? { voice } : {}) },
     });
-    if (!isCurrent()) return;
     await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
-    const audio = keepAudio(data, mimeType);
-    dispose = audio.dispose;
-    player = createAudioPlayer({ uri: audio.uri });
-    player.addListener('playbackStatusUpdate', ({ didJustFinish }) => {
-      if (didJustFinish) finish();
+    if (!isCurrent()) return;
+    stopSound = playSound(data, mimeType, (error) => {
+      if (!isCurrent()) return;
+      stopSpeaking();
+      if (error) showError(new UserError(t('chat.notRead')));
     });
-    player.play();
   } catch (error) {
     finish();
     showError(error);

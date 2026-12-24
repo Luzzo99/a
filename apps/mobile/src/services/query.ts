@@ -11,8 +11,13 @@ import { showError } from '@/stores/feedback';
 import { api, onSessionEnd } from './session';
 
 export const queryClient = new QueryClient({
+  // Requests start even when the device believes to be offline: the server may be on the same
+  // computer, and an error says more than a wait without end.
   defaultOptions: {
+    mutations: { networkMode: 'always' },
     queries: {
+      networkMode: 'always',
+      refetchOnReconnect: true,
       staleTime: 30_000,
       retry: (count, error) =>
         count < 2 &&

@@ -1,14 +1,5 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { newId } from './id';
-
-/** Something the audio player can open. `dispose` frees the space it takes. */
-export function keepAudio(data: ArrayBuffer, _mimeType: string) {
-  const file = new File(Paths.cache, `voce-${newId()}.mp3`);
-  file.create();
-  file.write(new Uint8Array(data));
-  return { uri: file.uri, dispose: () => file.delete() };
-}
 
 /** A form with one file of the phone in it. */
 export async function formWithFile(uri: string, _name: string): Promise<FormData> {

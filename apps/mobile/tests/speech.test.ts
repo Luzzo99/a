@@ -9,11 +9,16 @@ import { signIn } from './support';
 
 jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn() }));
 const mockFiles = new Set<string>();
-jest.mock('@/services/files', () => ({
-  keepAudio: () => {
-    const uri = `file:///voce-${mockFiles.size}.mp3`;
-    mockFiles.add(uri);
-    return { uri, dispose: () => mockFiles.delete(uri) };
+jest.mock('expo-file-system', () => ({
+  Paths: { cache: 'file:///cache' },
+  File: class {
+    readonly uri: string;
+    constructor(folder: string, name: string) {
+      this.uri = `${folder}/${name}`;
+    }
+    create = () => mockFiles.add(this.uri);
+    write = () => undefined;
+    delete = () => mockFiles.delete(this.uri);
   },
 }));
 
@@ -41,6 +46,16 @@ describe('reading an answer aloud', () => {
     players[0]?.finish();
     expect(reading()).toBeNull();
     expect(mockFiles.size).toBe(0);
+  });
+
+  it('says it when the phone cannot play the voice', async () => {
+    await speak('one', 'Buongiorno', withServer);
+    players[0]?.finish('Formato non riconosciuto');
+    expect(reading()).toBeNull();
+    expect(mockFiles.size).toBe(0);
+    expect(useFeedback.getState().toast?.text).toBe(
+      'Non riesco a leggere questa risposta ad alta voce',
+    );
   });
 
   it('reads one message at a time', async () => {

@@ -1,5 +1,6 @@
 interface SecretPattern {
   label: string;
+  /** Its group, when there is one, is what comes before the secret. */
   pattern: RegExp;
   accept?: (match: string) => boolean;
 }
@@ -25,7 +26,7 @@ const PATTERNS: SecretPattern[] = [
     pattern:
       /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|(?![\s\S]))/g,
   },
-  { label: 'JWT', pattern: /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}\b/g },
+  { label: 'JWT', pattern: /(^|[^\w-])eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}\b/g },
   { label: 'API_KEY', pattern: /\b(?:sk|pk|rk)[-_](?:[A-Za-z0-9]+[-_])*[A-Za-z0-9_-]{16,}\b/g },
   { label: 'API_KEY', pattern: /\bAKIA[0-9A-Z]{16}\b/g },
   { label: 'API_KEY', pattern: /\bAIza[\w-]{35}\b/g },
@@ -47,7 +48,7 @@ const PATTERNS: SecretPattern[] = [
   {
     label: 'CODE',
     pattern:
-      /\b(?:pin|puk|cvv|cvc|codice (?:segreto|di sicurezza|di accesso))\b(?:\s+[\p{L}'’.-]{1,30}){0,5}?\s*(?:[:=]|è|e'|is)?\s*\d{3,8}\b/giu,
+      /\b(?:pin|puk|cvv|cvc|codice (?:segreto|di sicurezza|di accesso))\b(?:\s+[\p{L}'’.-]{1,30}){0,5}?\s*(?:(?:[:=]|è|e'|is)\s*)?\d{3,8}\b/giu,
   },
 ];
 
@@ -55,8 +56,10 @@ const PATTERNS: SecretPattern[] = [
 export function redactSecrets(text: string): string {
   let result = text;
   for (const { label, pattern, accept } of PATTERNS) {
-    result = result.replace(pattern, (match) =>
-      accept && !accept(match) ? match : `[${label} RIMOSSO]`,
+    result = result.replace(pattern, (match, before: unknown) =>
+      accept && !accept(match)
+        ? match
+        : `${typeof before === 'string' ? before : ''}[${label} RIMOSSO]`,
     );
   }
   return result;

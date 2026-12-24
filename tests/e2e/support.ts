@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
+import { chromium, webkit, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 import { afterEach, expect } from 'vitest';
 import {
   Harness,
@@ -14,6 +14,9 @@ export { PASSWORD, type TestUser } from '../../apps/backend/tests/support/harnes
 const WEB_DIR = fileURLToPath(new URL('../../apps/mobile/dist', import.meta.url));
 /** What the pages of the failed tests looked like. */
 const PICTURES = fileURLToPath(new URL('../failures', import.meta.url));
+
+/** WebKit is what every browser of an iPhone is made of. */
+export const SAFARI = process.env.BROWSER === 'webkit';
 
 export const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 export const DESKTOP = { viewport: { width: 1280, height: 800 } };
@@ -34,14 +37,16 @@ export class App {
     }
     const [server, browser] = await Promise.all([
       Harness.start({ env: { WEB_DIR, ...env }, ...options }),
-      chromium.launch({
-        args: [
-          '--use-angle=swiftshader',
-          '--enable-unsafe-swiftshader',
-          '--use-fake-device-for-media-stream',
-          '--use-fake-ui-for-media-stream',
-        ],
-      }),
+      SAFARI
+        ? webkit.launch()
+        : chromium.launch({
+            args: [
+              '--use-angle=swiftshader',
+              '--enable-unsafe-swiftshader',
+              '--use-fake-device-for-media-stream',
+              '--use-fake-ui-for-media-stream',
+            ],
+          }),
     ]);
     return new App(server, browser);
   }
@@ -58,7 +63,7 @@ export class App {
       ...PHONE,
       locale: 'it-IT',
       timezoneId: 'Europe/Rome',
-      permissions: ['microphone'],
+      ...(!SAFARI && { permissions: ['microphone'] }),
       ...options,
       storageState: {
         cookies: [],
@@ -71,7 +76,10 @@ export class App {
     const report = (problem: string) => this.problems.push(`${page.url()}: ${problem}`);
     page.on('pageerror', (error) => report(String(error.stack)));
     page.on('console', (message) => {
-      if (message.type() === 'error') report(message.text());
+      const text = message.text();
+      // Safari says so of every property of the page that only other browsers have.
+      if (text.includes('"interactive-widget" not recognized')) return;
+      if (message.type() === 'error') report(text);
     });
     await page.goto(this.server.url + path);
     return page;

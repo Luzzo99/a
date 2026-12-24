@@ -59,6 +59,24 @@ export class OpenAiEmbeddingModel implements EmbeddingModel {
   }
 }
 
+/** What a recording is made of is recognised from the end of its name, not from its type. */
+const EXTENSIONS: Record<string, string> = {
+  'audio/m4a': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/mp4': 'm4a',
+  'video/mp4': 'mp4',
+  'audio/mpeg': 'mp3',
+  'audio/ogg': 'ogg',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/webm': 'webm',
+  'video/webm': 'webm',
+};
+function recordingName(mimeType: string, fileName: string): string {
+  const extension = EXTENSIONS[mimeType.replace(/;.*/s, '').trim().toLowerCase()];
+  return extension ? `voce.${extension}` : fileName;
+}
+
 export class OpenAiSpeech implements SpeechProvider {
   constructor(
     private readonly client: OpenAI,
@@ -67,7 +85,8 @@ export class OpenAiSpeech implements SpeechProvider {
 
   async transcribe(input: Parameters<SpeechProvider['transcribe']>[0]): Promise<string> {
     try {
-      const file = await toFile(input.audio, input.fileName, { type: input.mimeType });
+      const name = recordingName(input.mimeType, input.fileName);
+      const file = await toFile(input.audio, name, { type: input.mimeType });
       const result = await this.client.audio.transcriptions.create(
         {
           file,

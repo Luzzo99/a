@@ -1,5 +1,5 @@
 import { API, type Memory } from '@jarvis/types';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { Pressable, Text } from 'react-native';
 import { queryClient, useAction, useApi } from '@/services/query';
@@ -65,6 +65,14 @@ it('reads again what a change has made old', async () => {
   await userEvent.press(screen.getByRole('button', { name: 'Salva' }));
   await waitFor(() => expect(server.received(API.listMemories)).toHaveLength(2));
   expect(server.received(API.getMemory)).toHaveLength(2);
+});
+
+it('tries even when the device believes to be offline', async () => {
+  onlineManager.setOnline(false);
+  await userEvent.press(screen.getByRole('button', { name: 'Salva' }));
+  await waitFor(() => expect(server.received(API.updateMemory)).toHaveLength(1));
+  await waitFor(() => expect(server.received(API.listMemories)).toHaveLength(2));
+  onlineManager.setOnline(true);
 });
 
 it('does not ask for what was just deleted, even if its page is still open', async () => {

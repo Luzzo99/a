@@ -8,18 +8,25 @@ export function collapseWhitespace(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
-/** The words of a formatted text on one line, for the places that cannot show Markdown. */
+/**
+ * The words of a formatted text on one line, for the places that cannot show Markdown.
+ *
+ * Like every function that examines the texts of others, it must take a time proportional to their
+ * length: a pattern that tries again and again would let one message stop the server.
+ */
 export function plainText(markdown: string): string {
   return collapseWhitespace(
     markdown
       .replace(/^ {0,3}(?:```|~~~).*$/gm, '')
-      .replace(/^[ \t]*\|?(?:[ \t]*:?-{3,}:?[ \t]*\|?)+[ \t]*$/gm, '')
+      // Lines between two parts of the text, or under the titles of a table.
+      .replace(/^[ \t|:-]+$/gm, (line) => (line.includes('---') ? '' : line))
       .replace(/^[ \t]{0,12}(?:#{1,6}|>|[-*+]|\d{1,3}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?/gm, '')
       .replace(
         /!?\[([^\]\n]{0,300})\]\((?:[^()\s]|\([^()\s]{0,500}\)){0,2000}(?:\s+"[^"\n]{0,300}")?\)/g,
         '$1',
       )
-      .replace(/(\*\*|__|~~|`+)(?=\S)(.{1,500}?)\1/g, '$2')
+      .replace(/(^|[^`])(`{1,3})(?=[^\s`])(.{1,500}?)\2/gm, '$1$3')
+      .replace(/(\*\*|__|~~)(?=\S)(.{1,500}?)\1/g, '$2')
       .replace(/(^|[\s(])([*_])(?=[^\s*_])([^*_\n]{1,300}?)\2(?![\p{L}\p{N}])/gu, '$1$3'),
   );
 }
@@ -49,10 +56,12 @@ const URL_PATTERN = /https?:\/\/[^\s<>"'`\\^{}|[\]]+/gi;
 /** Extracts the URLs written in a text, without trailing punctuation. */
 export function extractUrls(text: string): string[] {
   const urls = new Set<string>();
-  for (const match of text.matchAll(URL_PATTERN)) {
-    let url = match[0].replace(/[.,;:!?]+$/, '');
-    while (url.endsWith(')') && !url.includes('(')) url = url.slice(0, -1);
-    urls.add(url);
+  for (const [match] of text.matchAll(URL_PATTERN)) {
+    const ending = match.includes('(') ? '' : ')';
+    let end = match.length;
+    while ('.,;:!?'.includes(match.charAt(end - 1))) end -= 1;
+    while (match.charAt(end - 1) === ending) end -= 1;
+    urls.add(match.slice(0, end));
   }
   return [...urls];
 }

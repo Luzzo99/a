@@ -1,14 +1,13 @@
 import { API } from '@jarvis/types';
-import type { Page } from 'playwright';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { answered, asks, FakeProvider, said } from '../support/provider';
-import { App, checkPages, type TestUser } from './support';
+import { App, checkPages, SAFARI, type TestUser } from './support';
 
 const provider = new FakeProvider();
 let app: App;
 let user: TestUser;
 beforeAll(async () => {
-  await provider.start();
+  if (!SAFARI) await provider.start();
   app = await App.start({ overrides: { realtime: provider } });
 });
 beforeEach(async () => {
@@ -19,12 +18,13 @@ beforeEach(async () => {
 checkPages(() => app);
 afterAll(async () => {
   await app.close();
-  await provider.close();
+  if (!SAFARI) await provider.close();
 });
 
 const typesOf = async () => (await provider.received()).map(({ type }) => type);
 
-describe('a spoken conversation', () => {
+// Only Chromium can pretend to have a microphone.
+describe.skipIf(SAFARI)('a spoken conversation', () => {
   it('connects, listens, answers and leaves its transcript', async () => {
     const page = await app.open('/', user);
     await page.getByRole('button', { name: 'Parla con JARVIS' }).first().click();
@@ -97,26 +97,25 @@ describe('a spoken conversation', () => {
     const { items } = await user.api.call(API.listTodos, { query: {} });
     expect(items.map(({ title }) => title)).toEqual(['Comprare il latte']);
   });
+});
 
-  it('explains why it cannot begin', async () => {
-    const refuse = (page: Page, name: string) =>
-      page.addInitScript((error) => {
-        navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('No', error));
-      }, name);
-    const page = await app.open('/', user);
-    await refuse(page, 'NotAllowedError');
-    await page.goto(`${app.server.url}/voice`);
-    await page.getByText('Senza microfono non posso ascoltarti').waitFor();
-    await refuse(page, 'NotFoundError');
-    await page.reload();
-    await page.getByText('Non trovo un microfono').waitFor();
-    await page.addInitScript(() =>
-      Object.defineProperty(window, 'isSecureContext', { value: false }),
-    );
-    await page.reload();
-    await page.getByText('solo agli indirizzi https').waitFor();
-    expect(provider.sessions).toHaveLength(2);
-    const { voiceSeconds } = await user.api.call(API.getUsage);
-    expect(voiceSeconds.used).toBe(0);
+it('explains why a spoken conversation cannot begin', async () => {
+  const page = await app.open('/', user);
+  await page.addInitScript(() => {
+    const reason = sessionStorage.getItem('reason') ?? '';
+    if (reason === 'http') Object.defineProperty(window, 'isSecureContext', { value: false });
+    MediaDevices.prototype.getUserMedia = () => Promise.reject(new DOMException('No', reason));
   });
+  for (const [reason, explanation] of [
+    ['NotAllowedError', 'Senza microfono non posso ascoltarti'],
+    ['NotFoundError', 'Non trovo un microfono'],
+    ['http', 'solo agli indirizzi https'],
+  ] as const) {
+    await page.evaluate((value) => sessionStorage.setItem('reason', value), reason);
+    await page.goto(`${app.server.url}/voice`);
+    await page.getByText(explanation).waitFor();
+  }
+  expect(provider.sessions).toHaveLength(2);
+  const { voiceSeconds } = await user.api.call(API.getUsage);
+  expect(voiceSeconds.used).toBe(0);
 });

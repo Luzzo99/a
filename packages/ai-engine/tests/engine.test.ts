@@ -148,6 +148,19 @@ describe('untrusted content', () => {
   });
 
   it.each([
+    ['scanForInjection', scanForInjection],
+    ['wrapUntrusted', (text: string) => wrapUntrusted(text, 's')],
+  ])('is read quickly by %s, even when it is written to be slow', (_name, read) => {
+    const pieces = ['<', '< ', '</', '<untrusted_content ', '\n', ' \n', '[', 'system ', 'ignore '];
+    for (const piece of pieces) {
+      const text = `${piece.repeat(50_000 / piece.length)}x`;
+      const started = performance.now();
+      read(text);
+      expect(performance.now() - started, JSON.stringify(piece)).toBeLessThan(400);
+    }
+  });
+
+  it.each([
     'Il sistema operativo ignora i file nascosti.',
     'Ricetta: aggiungi il sale e mescola. Tempo di cottura 20 minuti.',
     'The previous chapter explains the instructions for assembling the desk.',

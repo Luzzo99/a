@@ -3,7 +3,7 @@ import { API } from '@jarvis/types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FakeGoogle } from '../../apps/backend/tests/support/google';
 import { localFetcher, MockServer, type MockRequest } from '../../apps/backend/tests/support/http';
-import { App, checkPages, confirm, press, see, type, type TestUser } from './support';
+import { App, checkPages, confirm, press, SAFARI, see, type, type TestUser } from './support';
 
 /** A third of a second of silence, that browsers can play. */
 function silence(): Uint8Array {
@@ -146,7 +146,8 @@ describe('the other services', () => {
 });
 
 describe('the voice in the chat', () => {
-  it('writes what the user dictates and reads the answer aloud', async () => {
+  // Only Chromium can pretend to have a microphone.
+  it.skipIf(SAFARI)('writes what the user dictates', async () => {
     const page = await app.open('/chat/new', user);
     await press(page, 'Detta un messaggio');
     await page.waitForTimeout(600);
@@ -155,8 +156,12 @@ describe('the voice in the chat', () => {
     await expect.poll(() => composer.inputValue()).toBe('Che tempo fa a Genova?');
     expect(speech.heard.at(-1)?.mimeType).toMatch(/^audio\//);
     expect(speech.heard.at(-1)?.bytes).toBeGreaterThan(500);
+  });
 
+  it('reads an answer aloud', async () => {
+    const page = await app.open('/chat/new', user);
     app.server.model.reply('Oggi a Genova c’è il **sole**.');
+    await page.getByPlaceholder('Scrivi a JARVIS').fill('Che tempo fa a Genova?');
     await press(page, 'Invia');
     await see(page, 'Oggi a Genova c’è il sole.').waitFor();
     await press(page, 'Ascolta');

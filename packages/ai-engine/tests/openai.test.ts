@@ -282,6 +282,24 @@ describe('other OpenAI services', () => {
     expect(model.id).toBe('openai:embed:2');
   });
 
+  it.each([
+    // Safari records in the format of the iPhone, whatever the name given to the file.
+    ['audio/mp4;codecs=mp4a.40.2', 'voce.webm', 'voce.m4a'],
+    ['audio/webm', 'registrazione', 'voce.webm'],
+    ['audio/x-m4a', 'recording-1.m4a', 'voce.m4a'],
+    ['application/octet-stream', 'recording-1.m4a', 'recording-1.m4a'],
+  ])('sends a recording of type %s with the right name', async (mimeType, fileName, name) => {
+    replies.push({ json: { text: ' Accendi la luce ' } });
+    const speech = new OpenAiSpeech(client(), { transcription: 'stt-model', speech: 'tts-model' });
+    const audio = new TextEncoder().encode('registrazione');
+    await expect(speech.transcribe({ audio, fileName, mimeType, language: 'it' })).resolves.toBe(
+      'Accendi la luce',
+    );
+    expect(requests[0]?.path).toBe('/v1/audio/transcriptions');
+    for (const part of [`filename="${name}"`, 'stt-model', 'name="language"\r\n\r\nit'])
+      expect(requests[0]?.body).toContain(part);
+  });
+
   it('creates an ephemeral realtime secret with tools and transcription', async () => {
     replies.push({ json: { value: 'ek_123', expires_at: 1_800_000_000, session: {} } });
     const session = await new OpenAiRealtime(client(), {

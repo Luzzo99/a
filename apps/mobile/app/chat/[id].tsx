@@ -4,7 +4,7 @@ import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { AudioLines, ChevronDown, CircleAlert, Ellipsis } from '@/components/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AgentIcon } from '@/components/agent-icon';
@@ -99,7 +99,7 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
         />
       }
     >
-      <View style={styles.welcome}>
+      <ScrollView contentContainerStyle={styles.welcome} keyboardShouldPersistTaps="handled">
         <Pressable
           accessibilityRole="button"
           onPress={() => void chooseAgent()}
@@ -132,7 +132,7 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
             ))}
           </View>
         )}
-      </View>
+      </ScrollView>
     </Page>
   );
 }
@@ -393,7 +393,7 @@ const styles = StyleSheet.create({
   },
   failureActions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
   welcome: {
-    flex: 1,
+    flexGrow: 1,
     width: '100%',
     maxWidth: MAX_WIDTH,
     alignSelf: 'center',

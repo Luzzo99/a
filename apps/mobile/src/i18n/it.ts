@@ -149,6 +149,7 @@ export const it = {
     voiceCall: 'Parla a voce',
     listen: 'Ascolta',
     stopListening: 'Ferma la lettura',
+    notRead: 'Non riesco a leggere questa risposta ad alta voce',
     failed: 'La risposta si è interrotta',
     notSent: 'Messaggio non inviato',
     rename: 'Rinomina',

@@ -56,7 +56,8 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   input: {
-    ...typography.callout,
+    // With smaller letters the browser of the iPhone enlarges the page.
+    ...typography.body,
     lineHeight: undefined,
     flex: 1,
     minWidth: 0,
