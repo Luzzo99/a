@@ -1,29 +1,36 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
-import { BellRing } from '@/components/icons';
 import { useState } from 'react';
+import { BellRing } from '@/components/icons';
 import { useTranslation } from '@/i18n';
 import { pushState, registerPush } from '@/services/push';
+import { areExact, makeExact, syncReminders } from '@/services/reminders';
 import { showError } from '@/stores/feedback';
 import { Button } from './button';
 import { Card } from './surface';
 import { Text } from './text';
+
+const read = async () => ({ state: await pushState(), exact: await areExact() });
 
 /** Whether this phone receives the notifications, and how to turn them on. */
 export function PushStatus() {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const { data: state } = useQuery({ queryKey: ['push'], queryFn: pushState, staleTime: 0 });
-  if (!state || state === 'on') return null;
-  const turnOn = async () => {
+  const { data } = useQuery({ queryKey: ['push'], queryFn: read, staleTime: 0 });
+  if (!data || data.state === 'on') return null;
+  const { state, exact } = data;
+  const approximate = state === 'reminders' && !exact;
+  const change = async (action: () => Promise<unknown>) => {
     setBusy(true);
     try {
-      client.setQueryData(['push'], await registerPush({ ask: true }));
+      await action();
+      await syncReminders();
     } catch (error) {
       showError(error);
     } finally {
       setBusy(false);
+      void client.invalidateQueries({ queryKey: ['push'] });
     }
   };
   return (
@@ -31,6 +38,11 @@ export function PushStatus() {
       <Text variant="callout" tone="muted">
         {t(`notificationSettings.push.${state}`)}
       </Text>
+      {approximate && (
+        <Text variant="callout" tone="muted">
+          {t('notificationSettings.approximate')}
+        </Text>
+      )}
       {state === 'off' && (
         <Button
           small
@@ -38,7 +50,16 @@ export function PushStatus() {
           icon={BellRing}
           label={t('notificationSettings.turnOn')}
           busy={busy}
-          onPress={() => void turnOn()}
+          onPress={() => void change(() => registerPush({ ask: true }))}
+        />
+      )}
+      {approximate && (
+        <Button
+          small
+          icon={BellRing}
+          label={t('notificationSettings.makeExact')}
+          busy={busy}
+          onPress={() => void change(makeExact)}
         />
       )}
       {state === 'blocked' && (

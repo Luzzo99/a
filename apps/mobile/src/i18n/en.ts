@@ -508,8 +508,12 @@ export const en: Dictionary = {
     from: 'From',
     to: 'To',
     turnOn: 'Turn notifications on',
+    approximate: 'Android may ring a few minutes late.',
+    makeExact: 'Ring at the exact time',
     push: {
       on: 'Notifications are on for this phone.',
+      reminders:
+        'This phone rings for the reminders even when JARVIS is closed. The other notifications arrive only while JARVIS is open.',
       off: 'Notifications are off for this phone.',
       blocked: 'Notifications are blocked in the settings of the phone.',
       unavailable: 'Here notifications arrive only while JARVIS is open.',

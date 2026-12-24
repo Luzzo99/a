@@ -37,6 +37,14 @@ const config: ExpoConfig = {
       monochromeImage: './assets/adaptive-monochrome.png',
       backgroundColor: '#050914',
     },
+    // Everything lives on the server: there is nothing to copy to the cloud of the phone.
+    allowBackup: false,
+    permissions: [
+      // Reminders that ring at the exact minute. The user can refuse it.
+      'android.permission.SCHEDULE_EXACT_ALARM',
+      // Wireless earphones during a call.
+      'android.permission.BLUETOOTH_CONNECT',
+    ],
     // Asked for by libraries, never used by the app.
     blockedPermissions: [
       'android.permission.CAMERA',
@@ -69,6 +77,8 @@ const config: ExpoConfig = {
       'expo-audio',
       {
         microphonePermission: 'JARVIS usa il microfono quando parli con lui o detti un messaggio.',
+        // Voices are heard only while the app is on the screen.
+        enableBackgroundPlayback: false,
       },
     ],
     [

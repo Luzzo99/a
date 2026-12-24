@@ -67,6 +67,11 @@ const signIn = async () =>
   );
 
 describe('a notification', () => {
+  it('are possible on the phones that the server says it can reach', async () => {
+    const { push } = await user.api.call(API.getCapabilities);
+    expect(push).toEqual({ ios: true, android: true });
+  });
+
   it('reaches every phone of the user and waits in the app', async () => {
     const other = await signIn();
     await server.idle();

@@ -430,7 +430,12 @@ export class VoiceService {
     signal: AbortSignal,
   ): Promise<string> {
     const speech = this.requireSpeech();
-    if (!/^(audio|video)\//.test(file.mimeType)) {
+    // Some phones do not say the type of what they have just recorded: it arrives as a generic one.
+    const generic = ['application/octet-stream', 'text/plain'].includes(file.mimeType);
+    const isAudio = generic
+      ? /\.(m4a|mp4|webm)$/i.test(file.name)
+      : /^(audio|video)\//.test(file.mimeType);
+    if (!isAudio) {
       throw new AppError('unsupported_media_type', 'Il file non è una registrazione audio');
     }
     await this.charge(user, file.data.length / AUDIO_BYTES_PER_SECOND);

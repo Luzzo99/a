@@ -5,7 +5,7 @@ import { makeMutable, withTiming } from 'react-native-reanimated';
 import { create } from 'zustand';
 import { t } from '@/i18n';
 import { UserError, describeError } from '../errors';
-import { onUserEvent } from '../events';
+import { onUserEvent, refreshAfterWork } from '../events';
 import { refresh } from '../query';
 import { api, onSessionEnd } from '../session';
 import { stopSpeaking } from '../speech';
@@ -238,6 +238,7 @@ async function runTools(
       });
     }),
   );
+  refreshAfterWork();
   if (call.ended) return;
   call.answerAgain = true;
   answerAgain(call);

@@ -1,0 +1,59 @@
+import { ErrorCodeSchema } from '@jarvis/types';
+import { en } from '@/i18n/en';
+import { it as italian } from '@/i18n/it';
+import { newId } from '@/services/id';
+import { spokenText } from '@/services/speech';
+
+type Texts = { [key: string]: string | Texts };
+const flat = (texts: Texts, prefix = ''): [string, string][] =>
+  Object.entries(texts).flatMap(([key, value]) =>
+    typeof value === 'string' ? [[prefix + key, value]] : flat(value, `${prefix}${key}.`),
+  );
+const variables = (text: string) => [...text.matchAll(/\{\{(\w+)/g)].map(([, name]) => name).sort();
+
+describe('the texts', () => {
+  const english = new Map(flat(en as Texts));
+  const all = flat(italian as unknown as Texts);
+
+  it('exist in every language, with the same variables', () => {
+    expect([...english.keys()].sort()).toEqual(all.map(([key]) => key).sort());
+    const different = all.filter(
+      ([key, text]) =>
+        // In the singular the number can be a word.
+        !key.endsWith('_one') &&
+        variables(text).join() !== variables(english.get(key) ?? '').join(),
+    );
+    expect(different).toEqual([]);
+    expect(all.filter(([key, text]) => !text.trim() || !english.get(key)?.trim())).toEqual([]);
+  });
+
+  it('explain every error of the server', () => {
+    expect(Object.keys(italian.errors.codes).sort()).toEqual([...ErrorCodeSchema.options].sort());
+  });
+});
+
+describe('an answer read aloud', () => {
+  it('keeps the words and leaves out the signs', () => {
+    expect(
+      spokenText(
+        '## Il programma\n\nEcco **tre** cose, come [scritto qui](https://example.com):\n\n- la `prima`\n- la *seconda*\n\n> Fine',
+      ),
+    ).toBe('Il programma\nEcco tre cose, come scritto qui:\nla prima\nla seconda\nFine');
+  });
+
+  it('skips what makes no sense by voice', () => {
+    expect(
+      spokenText(
+        'Ecco:\n\n```js\nlet a = 1;\n```\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n---\n\nFatto.',
+      ),
+    ).toBe('Ecco:\nFatto.');
+  });
+});
+
+it('identifiers are random and in the form the server accepts', () => {
+  const ids = Array.from({ length: 200 }, newId);
+  expect(new Set(ids).size).toBe(200);
+  for (const id of ids) {
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  }
+});

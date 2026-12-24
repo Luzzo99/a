@@ -89,6 +89,7 @@ import {
   ProjectSchema,
   TodoSchema,
   TransactionSchema,
+  UpcomingReminderSchema,
   UpdateAutomationRequestSchema,
   UpdateProjectRequestSchema,
   UpdateTodoRequestSchema,
@@ -477,6 +478,12 @@ export const API = {
     path: '/v1/automations',
     response: itemsOf(AutomationSchema),
   }),
+  /** For the phones that the server cannot reach, which ring by themselves. */
+  listUpcomingReminders: endpoint({
+    method: 'GET',
+    path: '/v1/reminders/upcoming',
+    response: itemsOf(UpcomingReminderSchema),
+  }),
   createAutomation: endpoint({
     method: 'POST',
     path: '/v1/automations',
@@ -594,7 +601,11 @@ export const API = {
   uploadDocument: endpoint({
     method: 'POST',
     path: '/v1/documents',
-    query: z.object({ projectId: IdSchema.optional() }),
+    query: z.object({
+      projectId: IdSchema.optional(),
+      /** The name the user knows, when the one inside the form is not the original. */
+      name: z.string().trim().min(1).max(255).optional(),
+    }),
     upload: true,
     response: DocumentSchema,
   }),

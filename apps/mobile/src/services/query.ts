@@ -33,9 +33,18 @@ export const call = api.call.bind(api) as Call;
 export const keyOf = <E extends Endpoint>(endpoint: E, input?: EndpointRequest<E>) =>
   input === undefined ? [endpoint.path] : [endpoint.path, input];
 
+const watchers = new Map<string, () => void>();
+/** Tells when what an endpoint returned is out of date, even if no screen shows it. */
+export function onRefresh({ path }: Endpoint, listener: () => void): void {
+  watchers.set(path, listener);
+}
+
 /** Marks as out of date everything that was read from these endpoints. */
 export function refresh(...endpoints: Endpoint[]): void {
-  for (const { path } of endpoints) void queryClient.invalidateQueries({ queryKey: [path] });
+  for (const { path } of endpoints) {
+    void queryClient.invalidateQueries({ queryKey: [path] });
+    watchers.get(path)?.();
+  }
 }
 
 export function useApi<E extends Endpoint>(

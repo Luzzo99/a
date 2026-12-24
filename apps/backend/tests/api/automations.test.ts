@@ -123,6 +123,52 @@ describe('a reminder', () => {
   });
 });
 
+describe('the reminders of the next days', () => {
+  const upcoming = async () => (await user.api.call(API.listUpcomingReminders)).items;
+  const DAY = 24 * 60 * MINUTE;
+
+  it('are listed one by one, for the phones that ring by themselves', async () => {
+    const { automation: daily } = await create(cron('30 8 * * *'));
+    const { automation: single } = await create(once(2 * DAY + MINUTE));
+    await create(once(20 * DAY));
+    await create(once(DAY), goal);
+    const { automation: paused } = await create(once(DAY));
+    await user.api.call(API.updateAutomation, {
+      params: { id: paused.id },
+      body: { enabled: false },
+    });
+
+    const items = await upcoming();
+    expect(items).toHaveLength(15);
+    expect(items.filter((item) => item.automationId === daily.id)).toHaveLength(14);
+    expect(items.find((item) => item.automationId === single.id)).toEqual({
+      automationId: single.id,
+      title: 'Mattina',
+      message: 'Prendi le chiavi',
+      at: single.nextRunAt,
+    });
+    expect(items.map((item) => item.at)).toEqual(items.map((item) => item.at).toSorted());
+    expect(items[0]?.at).toBe(daily.nextRunAt);
+  });
+
+  it('are as many as a phone can keep', async () => {
+    await create(cron('0 * * * *'));
+    await create(cron('30 * * * *'));
+    const items = await upcoming();
+    expect(items).toHaveLength(50);
+    expect(Date.parse(items[49]?.at ?? '') - Date.parse(items[0]?.at ?? '')).toBe(49 * 30 * MINUTE);
+  });
+
+  it('are none when the user does not want to be told', async () => {
+    await create(once(DAY));
+    const { notifications } = await user.api.call(API.getSettings);
+    await user.api.call(API.updateSettings, {
+      body: { notifications: { ...notifications, reminders: false } },
+    });
+    expect(await upcoming()).toEqual([]);
+  });
+});
+
 describe('the limits', () => {
   it.each([
     ['ogni minuto', '* * * * *'],

@@ -212,6 +212,15 @@ export const AutomationRunSchema = z.object({
 });
 export type AutomationRun = z.infer<typeof AutomationRunSchema>;
 
+/** One of the next times a reminder rings. */
+export const UpcomingReminderSchema = z.object({
+  automationId: IdSchema,
+  title: z.string(),
+  message: z.string(),
+  at: TimestampSchema,
+});
+export type UpcomingReminder = z.infer<typeof UpcomingReminderSchema>;
+
 // --- Finance ledger ----------------------------------------------------------
 
 export const TransactionSchema = z.object({

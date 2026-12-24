@@ -1,5 +1,5 @@
 import { requestRecordingPermissionsAsync } from 'expo-audio';
-import { Linking } from 'react-native';
+import { Linking, PermissionsAndroid, Platform } from 'react-native';
 import InCallManager from 'react-native-incall-manager';
 import { RTCPeerConnection as NativeConnection, mediaDevices } from 'react-native-webrtc';
 import { t } from '@/i18n';
@@ -21,18 +21,26 @@ export async function allowMicrophone(): Promise<boolean> {
   return false;
 }
 
-export const openMicrophone = () =>
-  mediaDevices.getUserMedia({ audio: true }) as unknown as Promise<MediaStream>;
+export async function openMicrophone(): Promise<MediaStream> {
+  await allowEarphones();
+  return mediaDevices.getUserMedia({ audio: true }) as unknown as Promise<MediaStream>;
+}
+
+/** Recent versions of Android ask before a call can use wireless earphones. A no is fine too. */
+async function allowEarphones(): Promise<void> {
+  if (Platform.OS !== 'android' || Platform.Version < 31) return;
+  await PermissionsAndroid.request('android.permission.BLUETOOTH_CONNECT').catch(() => undefined);
+}
 
 /** The library plays what it receives by itself. */
 export const playRemote = (_stream: MediaStream): void => undefined;
 
-/** Echo cancellation and loudspeaker, as in a phone call. */
-export function startAudio(): void {
-  InCallManager.start({ media: 'audio' });
-  setSpeaker(true);
-}
+/** Echo cancellation and loudspeaker, unless earphones are connected: as in a video call. */
+export const startAudio = (): void => InCallManager.start({ media: 'video' });
 export const stopAudio = (): void => InCallManager.stop();
 
 export const canChooseSpeaker: boolean = true;
-export const setSpeaker = (on: boolean): void => InCallManager.setForceSpeakerphoneOn(on);
+/** Off means at the ear. On is never forced: the voice must not leave the earphones. */
+export const setSpeaker = (on: boolean): void =>
+  // The types of the library leave out its third choice, the route of the system.
+  InCallManager.setForceSpeakerphoneOn(on ? (undefined as never) : false);

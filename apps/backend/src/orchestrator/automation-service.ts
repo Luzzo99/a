@@ -9,13 +9,14 @@ import type {
   CreateAutomationRequest,
   Page,
   PageQuery,
+  UpcomingReminder,
   UpdateAutomationRequest,
 } from '@jarvis/types';
 import { Cron } from 'croner';
 import type { JobContext, JobQueue } from '../core/jobs';
 import { buildUpdate, type Database, type Queryable, type Transaction } from '../database/client';
 import { decodeCursor, toPage } from '../database/pagination';
-import { getUser } from '../database/users';
+import { getSettings, getUser } from '../database/users';
 import type { NotificationService } from '../notifications/notification-service';
 import type { AuditLog } from '../security/audit';
 import { hashToken, randomToken } from '../security/crypto';
@@ -24,6 +25,9 @@ import type { GoalService } from './goal-service';
 const MAX_AUTOMATIONS = 100;
 const MIN_INTERVAL_MS = 15 * 60_000;
 const MAX_WEBHOOK_CHARS = 20_000;
+/** iOS keeps at most 64 notifications waiting for their time. */
+const MAX_REMINDERS_AHEAD = 50;
+const REMINDERS_AHEAD_MS = 14 * 86_400_000;
 
 interface AutomationRow {
   id: string;
@@ -102,6 +106,16 @@ export function nextOccurrence(trigger: AutomationTrigger, now: Date): Date | nu
   }
 }
 
+function occurrences(trigger: AutomationTrigger, now: Date, until: Date): Date[] {
+  if (trigger.type === 'cron') {
+    return parseCron(trigger.expression, trigger.timezone)
+      .nextRuns(MAX_REMINDERS_AHEAD, now)
+      .filter((at) => at <= until);
+  }
+  const at = nextOccurrence(trigger, now);
+  return at && at <= until ? [at] : [];
+}
+
 function assertTrigger(trigger: AutomationTrigger, now: Date): void {
   if (trigger.type === 'webhook') return;
   if (nextOccurrence(trigger, now) === null) {
@@ -151,6 +165,31 @@ export class AutomationService {
       [userId, limit],
     );
     return rows.map(toAutomation);
+  }
+
+  /** Every time a reminder rings in the next days, soonest first. */
+  async upcomingReminders(userId: string): Promise<UpcomingReminder[]> {
+    const { db, clock } = this.options;
+    const { notifications } = await getSettings(db, userId);
+    if (!notifications.reminders) return [];
+    const now = clock();
+    const until = new Date(now.getTime() + REMINDERS_AHEAD_MS);
+    const { rows } = await db.query<AutomationRow>(
+      `select * from automations
+       where user_id = $1 and enabled and next_run_at <= $2 and action->>'type' = 'reminder'`,
+      [userId, until],
+    );
+    return rows
+      .flatMap(({ id, name, trigger, action }) =>
+        occurrences(trigger, now, until).map((at) => ({
+          automationId: id,
+          title: name,
+          message: action.type === 'reminder' ? action.message : '',
+          at: at.toISOString(),
+        })),
+      )
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .slice(0, MAX_REMINDERS_AHEAD);
   }
 
   async create(

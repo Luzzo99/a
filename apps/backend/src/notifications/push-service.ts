@@ -55,7 +55,13 @@ export function isQuietTime(
 }
 
 export class PushService {
-  constructor(private readonly options: PushServiceOptions) {}
+  /** The phones it can reach. */
+  readonly platforms: { ios: boolean; android: boolean };
+
+  constructor(private readonly options: PushServiceOptions) {
+    const { apns, fcm } = options.senders;
+    this.platforms = { ios: apns !== undefined, android: fcm !== undefined };
+  }
 
   async register(
     userId: string,

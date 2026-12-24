@@ -16,8 +16,9 @@ export async function uploadDocument(projectId: string | null): Promise<boolean>
   const picked = await DocumentPicker.getDocumentAsync({ type: TYPES, base64: false });
   const file = picked.canceled ? undefined : picked.assets[0];
   if (!file) return false;
+  // On the phone the file is a copy, whose name is not the one the user knows.
   await api.upload(API.uploadDocument, await formWithFile(file.uri, file.name), {
-    query: projectId ? { projectId } : {},
+    query: { name: file.name.slice(0, 255), ...(projectId ? { projectId } : {}) },
   });
   refresh(API.listDocuments, API.listProjects);
   return true;

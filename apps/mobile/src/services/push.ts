@@ -1,43 +1,62 @@
 import { API } from '@jarvis/types';
+import { onlineManager } from '@tanstack/react-query';
 import * as Application from 'expo-application';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { t } from '@/i18n';
-import { api } from './session';
+import { api, onSessionEnd, publicApi } from './session';
 
-export type PushState = 'on' | 'off' | 'blocked' | 'unavailable';
+/** `reminders`: the server cannot reach this phone, which rings by itself for the reminders. */
+export type PushState = 'on' | 'reminders' | 'off' | 'blocked' | 'unavailable';
 
 Notifications.setNotificationHandler({
-  // With the app open the same notification is shown inside it, by the event of the server.
-  handleNotification: async () => ({
-    shouldShowBanner: false,
-    shouldShowList: true,
-    shouldPlaySound: false,
-    shouldSetBadge: true,
-  }),
+  // With the app open the same notification is shown inside it, by the event of the server. Only
+  // without a network is this phone the one that must say it.
+  handleNotification: async ({ request }) => {
+    const alone = request.content.data?.onPhone === 'true' && !onlineManager.isOnline();
+    return {
+      shouldShowBanner: alone,
+      shouldShowList: true,
+      shouldPlaySound: alone,
+      shouldSetBadge: true,
+    };
+  },
 });
 
+/** Whether the server has the address of this phone. */
+let reachable = false;
+
 export async function pushState(): Promise<PushState> {
-  if (!Device.isDevice) return 'unavailable';
   const { granted, canAskAgain } = await Notifications.getPermissionsAsync();
-  return granted ? 'on' : canAskAgain ? 'off' : 'blocked';
+  if (granted) return reachable ? 'on' : 'reminders';
+  return canAskAgain ? 'off' : 'blocked';
+}
+
+export async function registerPush({ ask }: { ask: boolean }): Promise<PushState> {
+  if (Platform.OS === 'android') {
+    // Android shows the request, and the notifications, only when a channel exists.
+    await Notifications.setNotificationChannelAsync('default', {
+      name: t('notifications.title'),
+      importance: Notifications.AndroidImportance.HIGH,
+    });
+  }
+  let state = await pushState();
+  if (state === 'off' && ask) {
+    await Notifications.requestPermissionsAsync();
+    state = await pushState();
+  }
+  if (state !== 'on' && state !== 'reminders') return state;
+  // An app built without the files of Apple or Google has no address to give.
+  reachable = await sendAddress().catch(() => false);
+  return pushState();
 }
 
 /** Gives the server the address of this phone, which can change at every start. */
-export async function registerPush({ ask }: { ask: boolean }): Promise<PushState> {
-  let state = await pushState();
-  if (state === 'off' && ask) {
-    if (Platform.OS === 'android') {
-      // Android shows the request only when a channel exists.
-      await Notifications.setNotificationChannelAsync('default', {
-        name: t('notifications.title'),
-        importance: Notifications.AndroidImportance.HIGH,
-      });
-    }
-    state = (await Notifications.requestPermissionsAsync()).granted ? 'on' : await pushState();
-  }
-  if (state !== 'on') return state;
+async function sendAddress(): Promise<boolean> {
+  if (!Device.isDevice) return false;
+  const { push } = await publicApi.call(API.getCapabilities);
+  if (!push[Platform.OS === 'ios' ? 'ios' : 'android']) return false;
   const { data } = await Notifications.getDevicePushTokenAsync();
   if (Platform.OS === 'ios') {
     const environment = await Application.getIosPushNotificationServiceEnvironmentAsync();
@@ -47,7 +66,7 @@ export async function registerPush({ ask }: { ask: boolean }): Promise<PushState
   } else {
     await api.call(API.registerPushDevice, { body: { provider: 'fcm', token: String(data) } });
   }
-  return 'on';
+  return true;
 }
 
 /** Tells which notification the user has touched, including the one that opened the app. */
@@ -65,3 +84,10 @@ export function onNotificationTap(open: (data: Record<string, string>) => void):
 
 export const setBadge = (count: number): void =>
   void Notifications.setBadgeCountAsync(count).catch(() => undefined);
+
+// What is still shown on the phone belongs to who has just left.
+onSessionEnd(() => {
+  reachable = false;
+  setBadge(0);
+  void Notifications.dismissAllNotificationsAsync().catch(() => undefined);
+});

@@ -151,3 +151,18 @@ describe('a conversation', () => {
     expect(asked.filter((url) => url.includes('esempio.test'))).toEqual([]);
   });
 });
+
+it('shows what JARVIS has just done in the lists that were already open', async () => {
+  const user = await app.server.signUp();
+  const page = await app.open('/activity?view=todos', user);
+  await see(page, 'Niente in sospeso').waitFor();
+  app.server.model.reply(callTool('todo_create', { title: 'Comprare il latte' }), 'Fatto.');
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  await press(page, 'Nuova chat');
+  await page.getByPlaceholder('Scrivi a JARVIS').fill('Ricordati il latte');
+  await press(page, 'Invia');
+  await see(page, 'Fatto.').waitFor();
+  await press(page, 'Indietro');
+  await page.getByRole('tab', { name: 'Attività' }).click();
+  await see(page, 'Comprare il latte').waitFor();
+});

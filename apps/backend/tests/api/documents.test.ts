@@ -39,6 +39,12 @@ async function add(name: string, data: Buffer | string, type?: string, query?: o
 }
 
 describe('an uploaded file', () => {
+  it('keeps the name the user knows when the phone sends a copy of it', async () => {
+    const name = 'Contratto d’affitto 2026.txt';
+    const uploaded = await upload('0f8fad5b-d9cb.txt', 'Canone: 700 euro', 'text/plain', { name });
+    expect(uploaded.name).toBe(name);
+  });
+
   it.each([
     ['nota.txt', Buffer.from('La caldaia va controllata ogni anno.'), 'text/plain'],
     [

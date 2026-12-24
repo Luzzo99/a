@@ -112,8 +112,9 @@ function addresses(): { private: string[]; public: string[] } {
     .filter((file) => file.endsWith('.tsx'));
   const files = all
     .map((file) => file.replace(/\.tsx$/, ''))
-    // This one only receives the answer of Google and leaves.
-    .filter((file) => !/(^|\/)_layout$|^oauth\//.test(file) && !file.endsWith('+not-found'));
+    // The page of Google only receives an answer and leaves.
+    .filter((file) => !/(^|\/)_layout$|^oauth\//.test(file))
+    .map((file) => (file === '+not-found' ? 'nothing/here' : file));
   const pages = files.flatMap((file) => {
     const path = file.replace(/(^|\/)index$/, '');
     if (!path.includes('[')) return [path];

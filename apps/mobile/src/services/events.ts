@@ -69,6 +69,19 @@ export function followUserEvents(): () => void {
   };
 }
 
+/** JARVIS can change anything while it works: what is on the screen is read again. */
+export const refreshAfterWork = () =>
+  refresh(
+    API.getDashboard,
+    API.listAutomations,
+    API.listDocuments,
+    API.listMemories,
+    API.listProjects,
+    API.listTodos,
+    API.listTransactions,
+    API.getFinanceSummary,
+  );
+
 // Lists and details follow what happens on the server.
 onUserEvent((event) => {
   switch (event.type) {
@@ -77,9 +90,13 @@ onUserEvent((event) => {
       refresh(API.listApprovals, API.getDashboard, API.getGoal, API.listPermissions);
       break;
     case 'goal.updated':
-      refresh(API.listGoals, API.getGoal, API.getDashboard);
+      refresh(API.listGoals, API.getGoal);
+      refreshAfterWork();
       break;
     case 'run.updated':
+      refresh(API.listConversations);
+      if (event.status !== 'running') refreshAfterWork();
+      break;
     case 'message.created':
       refresh(API.listConversations, API.getDashboard);
       break;

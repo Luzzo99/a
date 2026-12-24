@@ -16,6 +16,7 @@ import { Button } from '@/components/button';
 import { DialogHost, Empty, ToastHost } from '@/components/feedback';
 import { SignedIn } from '@/components/signed-in';
 import { i18n, t } from '@/i18n';
+import { PRIVATE_SCREENS } from '@/services/screens';
 import { queryClient } from '@/services/query';
 import { server } from '@/services/server';
 import { restoreSession, useSession } from '@/services/session';
@@ -23,40 +24,6 @@ import { colors } from '@/theme';
 import { TriangleAlert } from '@/components/icons';
 
 void SplashScreen.preventAutoHideAsync();
-
-/** Screens that need an account. A screen missing from this list would be open to everybody. */
-export const PRIVATE_SCREENS = [
-  '(tabs)',
-  'agents/[id]',
-  'agents/index',
-  'approvals/index',
-  'automations/[id]',
-  'chat/[id]',
-  'documents/[id]',
-  'documents/index',
-  'finance/index',
-  'finance/new',
-  'goals/[id]',
-  'memory/[id]',
-  'memory/index',
-  'notifications/index',
-  'oauth/google',
-  'profile/index',
-  'projects/[id]',
-  'projects/index',
-  'settings/audit',
-  'settings/autonomy',
-  'settings/dashboard',
-  'settings/integrations/[provider]',
-  'settings/integrations/index',
-  'settings/notifications',
-  'settings/password',
-  'settings/privacy',
-  'settings/security',
-  'settings/tools',
-  'settings/voice',
-  'todos/[id]',
-] as const;
 
 const theme = {
   ...DarkTheme,

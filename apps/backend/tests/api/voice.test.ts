@@ -430,9 +430,9 @@ describe('the transcript', () => {
 });
 
 describe('dictation and reading aloud', () => {
-  const recording = (type = 'audio/m4a', bytes = 16_000) => {
+  const recording = (type = 'audio/m4a', bytes = 16_000, name = 'voce.m4a') => {
     const form = new FormData();
-    form.append('file', new Blob([Buffer.alloc(bytes, 1)], { type }), 'voce.m4a');
+    form.append('file', new Blob([Buffer.alloc(bytes, 1)], { type }), name);
     return form;
   };
 
@@ -453,9 +453,14 @@ describe('dictation and reading aloud', () => {
   });
 
   it('accept only audio, within the minutes of the day', async () => {
-    expect(await codeOf(user.api.upload(API.transcribe, recording('image/png')))).toBe(
-      'unsupported_media_type',
-    );
+    for (const wrong of [
+      recording('image/png'),
+      recording('application/octet-stream', 100, 'foto.png'),
+    ]) {
+      expect(await codeOf(user.api.upload(API.transcribe, wrong))).toBe('unsupported_media_type');
+    }
+    // Some phones do not know the type of the file.
+    await user.api.upload(API.transcribe, recording('application/octet-stream', 100));
     await user.api.upload(API.transcribe, recording('audio/m4a', 8_000 * 300));
     expect(await codeOf(user.api.upload(API.transcribe, recording()))).toBe('quota_exceeded');
     const speak = user.api.download(API.speak, { body: { text: 'Ciao' } });

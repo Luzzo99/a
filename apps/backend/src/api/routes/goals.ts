@@ -26,6 +26,9 @@ export function goalRoutes(router: Router, { goals, automations, usage }: Contai
   });
 
   router.on(API.listAutomations, async ({ user }) => ({ items: await automations.list(user.id) }));
+  router.on(API.listUpcomingReminders, async ({ user }) => ({
+    items: await automations.upcomingReminders(user.id),
+  }));
   router.on(API.createAutomation, ({ user, body }) => automations.create(user.id, body));
   router.on(API.updateAutomation, ({ user, params, body }) =>
     automations.update(user.id, params.id, body),

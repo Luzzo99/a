@@ -9,8 +9,12 @@ export function documentRoutes(router: Router, { documents }: Container): void {
   router.on(API.listDocuments, ({ user, query }) => documents.list(user.id, query));
   router.on(
     API.uploadDocument,
-    async ({ user, query, file }) =>
-      documents.upload(user.id, { ...(await file(MAX_UPLOAD_BYTES)), projectId: query.projectId }),
+    async ({ user, query: { projectId, name }, file }) =>
+      documents.upload(user.id, {
+        ...(await file(MAX_UPLOAD_BYTES)),
+        ...(name ? { name } : {}),
+        projectId,
+      }),
     { limit: { limit: 60, windowSeconds: 3_600 } },
   );
   router.on(

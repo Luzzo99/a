@@ -507,8 +507,12 @@ export const it = {
     from: 'Dalle',
     to: 'Alle',
     turnOn: 'Attiva le notifiche',
+    approximate: 'Android può farli suonare con qualche minuto di ritardo.',
+    makeExact: 'Suona all’ora esatta',
     push: {
       on: 'Le notifiche sono attive su questo telefono.',
+      reminders:
+        'Questo telefono suona per i promemoria anche con JARVIS chiuso. Le altre notifiche arrivano solo con JARVIS aperto.',
       off: 'Su questo telefono le notifiche non sono attive.',
       blocked: 'Le notifiche sono bloccate nelle impostazioni del telefono.',
       unavailable: 'Qui le notifiche arrivano solo con JARVIS aperto.',

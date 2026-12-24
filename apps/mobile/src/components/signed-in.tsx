@@ -2,11 +2,13 @@ import { API } from '@jarvis/types';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
+import { startBackgroundRefresh } from '@/services/background';
 import { runDeviceCommands } from '@/services/device-bridge';
 import { followUserEvents, onUserEvent } from '@/services/events';
 import { hrefOf } from '@/services/links';
-import { onNotificationTap, registerPush, setBadge } from '@/services/push';
+import { onNotificationTap, setBadge } from '@/services/push';
 import { useApi } from '@/services/query';
+import { syncReminders } from '@/services/reminders';
 import { showToast } from '@/stores/feedback';
 
 /** What runs, without showing anything, for as long as somebody is signed in. */
@@ -36,10 +38,14 @@ export function SignedIn() {
     [router],
   );
   useEffect(() => {
-    void registerPush({ ask: false }).catch(() => undefined);
-    void runDeviceCommands();
+    const wake = () => {
+      void runDeviceCommands();
+      void syncReminders().catch(() => undefined);
+    };
+    wake();
+    void startBackgroundRefresh().catch(() => undefined);
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void runDeviceCommands();
+      if (state === 'active') wake();
     });
     return () => subscription.remove();
   }, []);

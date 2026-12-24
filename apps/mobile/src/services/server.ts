@@ -40,14 +40,12 @@ const PRIVATE_HOST =
 
 /** Cleans what the user typed. Null when the password would travel in clear on the Internet. */
 export function parseServerUrl(input: string): string | null {
-  const text = input.trim().replace(/\/+$/, '');
-  const local = PRIVATE_HOST.test(text.replace(/^https?:\/\//i, '').split(/[:/]/)[0] ?? '');
+  const [, scheme, rest = ''] = /^(?:([a-z][a-z\d+.-]*):\/\/)?(.*)$/i.exec(input.trim()) ?? [];
+  const local = PRIVATE_HOST.test(rest.split(/[:/]/)[0] ?? '');
+  const protocol = scheme?.toLowerCase() ?? (local ? 'http' : 'https');
+  if (protocol !== 'https' && !(protocol === 'http' && local)) return null;
   try {
-    const url = new URL(
-      /^https?:\/\//i.test(text) ? text : `${local ? 'http' : 'https'}://${text}`,
-    );
-    if (url.protocol === 'http:' && !local) return null;
-    return url.origin === 'null' ? `${url.protocol}//${url.host}` : url.origin;
+    return new URL(`${protocol}://${rest}`).origin;
   } catch {
     return null;
   }
