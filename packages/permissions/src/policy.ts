@@ -4,6 +4,8 @@ export interface ToolPolicyInput {
   risk: ToolRisk;
   /** Permissions the user must have granted before the tool can run. */
   scopes: readonly Scope[];
+  /** Writes text that later runs will trust as the user's own: memories, automations, goals. */
+  trustedWrite?: boolean;
 }
 
 export interface PolicyContext {
@@ -52,8 +54,11 @@ export function evaluatePolicy(tool: ToolPolicyInput, context: PolicyContext): P
   if (tool.risk === 'sensitive') return ask('sensitive_action');
   if (missing.length > 0) return ask('scope_grant_required');
 
-  // Third-party text may be steering the model: it must not reach the outside world unattended.
-  if (context.tainted && tool.risk === 'write_external') return ask('untrusted_context');
+  // Third-party text may be steering the model: it must not reach the outside world, nor plant
+  // instructions for later, unattended.
+  if (context.tainted && (tool.risk === 'write_external' || tool.trustedWrite)) {
+    return ask('untrusted_context');
+  }
   // A URL the model composed after reading third-party text can carry private data in its query.
   if (context.tainted && context.unverifiedUrl) return ask('unverified_url');
 

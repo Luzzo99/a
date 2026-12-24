@@ -1,0 +1,195 @@
+import { AppError, retry, type Clock } from '@jarvis/shared';
+import type { Database } from '../database/client';
+import { getSettings, toUser, type UserRow } from '../database/users';
+import type { IntegrationService } from '../tools/integrations/integration-service';
+import type { AuditLog } from './audit';
+import type { AuthService } from './auth-service';
+
+interface ExportSection {
+  /** Also the name of the table, unless `from` says otherwise. */
+  name: string;
+  columns: string;
+  order: string;
+  pageSize?: number;
+}
+
+/** What belongs to the user, without the technical data that only makes sense inside the server. */
+const SECTIONS: ExportSection[] = [
+  {
+    name: 'sessions',
+    columns: 'device_name, platform, app_version, ip, created_at, last_seen_at, revoked_at',
+    order: 'created_at, id',
+  },
+  {
+    name: 'projects',
+    columns: 'id, name, description, status, created_at',
+    order: 'created_at, id',
+  },
+  {
+    name: 'todos',
+    columns: 'id, project_id, title, notes, priority, due_at, completed_at, created_at',
+    order: 'created_at, id',
+  },
+  {
+    name: 'custom_agents',
+    columns: 'id, name, description, instructions, tools, created_at',
+    order: 'created_at, id',
+  },
+  {
+    name: 'conversations',
+    columns: 'id, project_id, agent_id, title, summary, archived, created_at',
+    order: 'created_at, id',
+  },
+  {
+    name: 'messages',
+    columns: 'conversation_id, role, content, agent_id, source, activities, created_at',
+    order: 'seq',
+  },
+  {
+    name: 'memories',
+    columns: 'id, kind, content, importance, pinned, project_id, source, created_at, updated_at',
+    order: 'created_at, id',
+  },
+  {
+    name: 'goals',
+    columns:
+      'id, conversation_id, automation_id, objective, input, mode, status, result, error, created_at, finished_at',
+    order: 'created_at, id',
+  },
+  {
+    name: 'goal_steps',
+    columns: 'goal_id, position, title, agent_id, instructions, status, output, error, finished_at',
+    order: 'goal_id, position',
+  },
+  {
+    name: 'automations',
+    columns: 'id, name, trigger, action, enabled, next_run_at, last_run_at, run_count, created_at',
+    order: 'created_at, id',
+  },
+  {
+    name: 'automation_runs',
+    columns: 'automation_id, scheduled_for, status, input, error, created_at',
+    order: 'created_at, id',
+  },
+  {
+    name: 'approvals',
+    columns: 'tool, summary, args, status, note, created_at, decided_at',
+    order: 'created_at, id',
+  },
+  {
+    name: 'tool_executions',
+    columns: 'tool, status, summary, created_at',
+    order: 'created_at, run_id, call_id',
+  },
+  {
+    name: 'voice_sessions',
+    columns: 'conversation_id, seconds, created_at, ended_at',
+    order: 'created_at, id',
+  },
+  { name: 'permission_grants', columns: 'scope, granted_at', order: 'scope' },
+  { name: 'tool_rules', columns: 'tool, rule', order: 'tool' },
+  {
+    name: 'integrations',
+    columns: 'provider, status, account_label, connected_at',
+    order: 'provider',
+  },
+  {
+    name: 'documents',
+    columns: 'id, project_id, name, mime_type, size, content, created_at',
+    order: 'created_at, id',
+    pageSize: 5,
+  },
+  {
+    name: 'transactions',
+    columns: 'kind, amount_cents, currency, category, description, occurred_on, created_at',
+    order: 'occurred_on, id',
+  },
+  {
+    name: 'notifications',
+    columns: 'kind, title, body, read_at, created_at',
+    order: 'created_at, id',
+  },
+  { name: 'usage_daily', columns: 'day, tokens, voice_seconds', order: 'day' },
+  {
+    name: 'audit_log',
+    columns: 'actor, action, target, outcome, metadata, ip, created_at',
+    order: 'id',
+  },
+];
+
+/** Tables with user data left out of the export on purpose, and why. A test checks the list. */
+export const NOT_EXPORTED: Record<string, string> = {
+  user_settings: 'exported as "settings"',
+  password_resets: 'one-time secrets',
+  agent_runs: 'temporary state of the server; the results are in messages and goal_steps',
+  document_chunks: 'copies of parts of documents',
+  untrusted_items: 'technical marks',
+  push_devices: 'device credentials',
+  device_commands: 'deleted after one day',
+};
+export const EXPORTED_TABLES = SECTIONS.map((section) => section.name);
+
+const PAGE_SIZE = 500;
+const DEADLOCK = '40P01';
+
+/** Everything the server knows about a person, to read it all or to delete it all. */
+export class AccountService {
+  constructor(
+    private readonly options: {
+      db: Database;
+      auth: AuthService;
+      integrations: IntegrationService;
+      audit: AuditLog;
+      clock: Clock;
+    },
+  ) {}
+
+  /** A JSON document produced one page at a time, so that its size does not matter. */
+  async *export(user: UserRow): AsyncGenerator<string> {
+    const { db, clock } = this.options;
+    const head = {
+      exportedAt: clock().toISOString(),
+      profile: toUser(user),
+      settings: await getSettings(db, user.id),
+    };
+    yield JSON.stringify(head, null, 1).replace(/\n\}$/, '');
+    for (const section of SECTIONS) {
+      yield `,\n "${section.name}": [`;
+      const pageSize = section.pageSize ?? PAGE_SIZE;
+      for (let offset = 0; ; offset += pageSize) {
+        const { rows } = await db.query(
+          `select ${section.columns} from ${section.name} where user_id = $1
+           order by ${section.order} limit $2 offset $3`,
+          [user.id, pageSize, offset],
+        );
+        const text = rows.map((row) => `\n  ${JSON.stringify(row)}`).join(',');
+        yield offset > 0 && text ? `,${text}` : text;
+        if (rows.length < pageSize) break;
+      }
+      yield ']';
+    }
+    yield '\n}\n';
+  }
+
+  /** Deletes the account and, through the foreign keys, everything that refers to it. */
+  async delete(user: UserRow, password: string): Promise<void> {
+    const { db, auth, integrations, audit } = this.options;
+    await auth.confirmPassword(user, password);
+    await integrations.revokeAll(user.id);
+    // Agents may be writing at this very moment: in that case the database picks a loser.
+    await retry(
+      () =>
+        db.transaction(async (tx) => {
+          const { rowCount } = await tx.query('delete from users where id = $1', [user.id]);
+          if (rowCount === 0) throw new AppError('not_found', 'Utente non trovato');
+          // Nothing here identifies the person: it only proves that the deletion took place.
+          await audit.record({ userId: null, actor: 'user', action: 'account.deleted' }, tx);
+        }),
+      {
+        attempts: 5,
+        baseDelayMs: 100,
+        shouldRetry: (error) => (error as { code?: string }).code === DEADLOCK,
+      },
+    );
+  }
+}

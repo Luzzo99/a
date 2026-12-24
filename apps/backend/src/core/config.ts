@@ -1,0 +1,319 @@
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { z } from 'zod';
+
+const flag = (fallback: boolean) =>
+  z
+    .enum(['true', 'false', '1', '0'])
+    .default(fallback ? 'true' : 'false')
+    .transform((value) => value === 'true' || value === '1');
+
+const integer = (fallback: number, min = 0) => z.coerce.number().int().min(min).default(fallback);
+
+/** Empty strings come from `KEY=` lines in .env files and mean "not set". */
+const optional = z
+  .string()
+  .trim()
+  .transform((value) => value || undefined)
+  .optional();
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  HOST: z.string().default('0.0.0.0'),
+  PORT: integer(3000, 0),
+  /** Address of this server as seen by phones and by OAuth providers. */
+  PUBLIC_URL: z.url().default('http://localhost:3000'),
+  /** `api` serves requests, `worker` runs jobs, `all` does both. */
+  ROLE: z.enum(['all', 'api', 'worker']).default('all'),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
+  /**
+   * Addresses or networks of the reverse proxies in front of the server, separated by commas. Only
+   * they may say who the client is. `uniquelocal` stands for the private networks.
+   */
+  TRUSTED_PROXIES: optional,
+  CORS_ORIGINS: optional,
+  APP_SCHEME: z
+    .string()
+    .regex(/^[a-z][a-z0-9+.-]*$/)
+    .default('jarvis'),
+
+  DATABASE_URL: optional,
+  DATABASE_POOL: integer(15, 1),
+  REDIS_URL: optional,
+  DATA_DIR: z.string().default('.data'),
+
+  JWT_SECRET: optional,
+  /** `id:base64key[,id:base64key]`. The first key encrypts, the others only decrypt. */
+  ENCRYPTION_KEYS: optional,
+
+  AI_PROVIDER: z.enum(['openai', 'demo']).optional(),
+  OPENAI_API_KEY: optional,
+  OPENAI_BASE_URL: optional,
+  OPENAI_MODEL_SMART: z.string().default('gpt-6.2-sol'),
+  OPENAI_MODEL_FAST: z.string().default('gpt-6-luna'),
+  OPENAI_REASONING: flag(true),
+  OPENAI_MODEL_EMBEDDING: z.string().default('text-embedding-3-small'),
+  OPENAI_MODEL_REALTIME: z.string().default('gpt-realtime-2.1'),
+  OPENAI_MODEL_TRANSCRIPTION: z.string().default('gpt-4o-mini-transcribe'),
+  OPENAI_MODEL_SPEECH: z.string().default('gpt-4o-mini-tts'),
+
+  FREE_DAILY_TOKENS: integer(300_000),
+  FREE_DAILY_VOICE_SECONDS: integer(600),
+  PRO_DAILY_TOKENS: integer(5_000_000),
+  PRO_DAILY_VOICE_SECONDS: integer(7_200),
+  /** Requests per minute allowed to one user or, before login, to one address. */
+  RATE_LIMIT_PER_MINUTE: integer(240, 1),
+
+  GOOGLE_CLIENT_ID: optional,
+  GOOGLE_CLIENT_SECRET: optional,
+  /** Lets integrations reach private addresses. Only for a server installed at home. */
+  ALLOW_PRIVATE_INTEGRATIONS: flag(false),
+
+  SMTP_URL: optional,
+  MAIL_FROM: z.string().default('JARVIS <no-reply@localhost>'),
+
+  APNS_KEY: optional,
+  APNS_KEY_ID: optional,
+  APNS_TEAM_ID: optional,
+  APNS_BUNDLE_ID: optional,
+  /** Service account JSON, plain or base64. */
+  FCM_SERVICE_ACCOUNT: optional,
+
+  METRICS_TOKEN: optional,
+});
+
+type Env = z.output<typeof EnvSchema>;
+
+export interface PlanLimits {
+  tokens: number;
+  voiceSeconds: number;
+}
+
+export interface Config {
+  env: Env['NODE_ENV'];
+  version: string;
+  host: string;
+  port: number;
+  publicUrl: string;
+  role: Env['ROLE'];
+  logLevel: Env['LOG_LEVEL'];
+  trustedProxies: string[];
+  corsOrigins: string[];
+  appScheme: string;
+  database: { kind: 'postgres'; url: string; pool: number } | { kind: 'pglite'; dir: string };
+  redisUrl: string | null;
+  jwtSecret: Uint8Array;
+  encryptionKeys: { id: string; key: Buffer }[];
+  ai:
+    | { provider: 'demo' }
+    | {
+        provider: 'openai';
+        apiKey: string;
+        baseUrl: string | undefined;
+        reasoning: boolean;
+        models: {
+          smart: string;
+          fast: string;
+          embedding: string;
+          realtime: string;
+          transcription: string;
+          speech: string;
+        };
+      };
+  limits: { free: PlanLimits; pro: PlanLimits };
+  rateLimitPerMinute: number;
+  google: { clientId: string; clientSecret: string } | null;
+  allowPrivateIntegrations: boolean;
+  mail: { smtpUrl: string; from: string } | null;
+  apns: { key: string; keyId: string; teamId: string; bundleId: string } | null;
+  fcm: { projectId: string; clientEmail: string; privateKey: string } | null;
+  metricsToken: string | null;
+}
+
+export class ConfigError extends Error {}
+
+const ServiceAccountSchema = z.object({
+  project_id: z.string(),
+  client_email: z.string(),
+  private_key: z.string(),
+});
+
+function decodeMaybeBase64(value: string, marker: string): string {
+  return value.includes(marker)
+    ? value.replaceAll('\\n', '\n')
+    : Buffer.from(value, 'base64').toString('utf8');
+}
+
+function parseEncryptionKeys(value: string): Config['encryptionKeys'] {
+  return value.split(',').map((entry) => {
+    const [id, encoded] = entry.trim().split(':');
+    const key = Buffer.from(encoded ?? '', 'base64');
+    if (!id || !/^[\w-]{1,16}$/.test(id) || key.length !== 32) {
+      throw new ConfigError(
+        'ENCRYPTION_KEYS deve avere la forma id:chiave, con chiavi di 32 byte in base64',
+      );
+    }
+    return { id, key };
+  });
+}
+
+/**
+ * Keys generated once for local development, so that sessions and connected accounts survive a
+ * restart. Production refuses to start without explicit keys.
+ */
+function developmentSecrets(dataDir: string): { jwtSecret: string; encryptionKeys: string } {
+  const file = resolve(dataDir, 'dev-secrets.json');
+  if (existsSync(file)) {
+    return JSON.parse(readFileSync(file, 'utf8')) as ReturnType<typeof developmentSecrets>;
+  }
+  const secrets = {
+    jwtSecret: randomBytes(48).toString('base64'),
+    encryptionKeys: `dev:${randomBytes(32).toString('base64')}`,
+  };
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(secrets, null, 2), { mode: 0o600 });
+  return secrets;
+}
+
+function list(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function allOrNothing<K extends string>(
+  name: string,
+  values: Record<K, string | undefined>,
+): Record<K, string> | null {
+  const entries = Object.entries<string | undefined>(values);
+  const missing = entries.filter(([, value]) => !value).map(([key]) => key);
+  if (missing.length === entries.length) return null;
+  if (missing.length > 0) {
+    throw new ConfigError(`Configurazione ${name} incompleta: manca ${missing.join(', ')}`);
+  }
+  return values as Record<K, string>;
+}
+
+export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config {
+  const parsed = EnvSchema.safeParse(source);
+  if (!parsed.success) {
+    throw new ConfigError(`Configurazione non valida\n${z.prettifyError(parsed.error)}`);
+  }
+  const env = parsed.data;
+  const production = env.NODE_ENV === 'production';
+
+  if (production) {
+    const missing = (['DATABASE_URL', 'JWT_SECRET', 'ENCRYPTION_KEYS'] as const).filter(
+      (key) => !env[key],
+    );
+    if (missing.length > 0) {
+      throw new ConfigError(`In produzione mancano: ${missing.join(', ')}`);
+    }
+    if (!env.PUBLIC_URL.startsWith('https://')) {
+      throw new ConfigError('In produzione PUBLIC_URL deve usare https');
+    }
+  }
+
+  const provider = env.AI_PROVIDER ?? (env.OPENAI_API_KEY ? 'openai' : 'demo');
+  if (provider === 'openai' && !env.OPENAI_API_KEY) {
+    throw new ConfigError('AI_PROVIDER=openai richiede OPENAI_API_KEY');
+  }
+  if (provider === 'demo' && production) {
+    throw new ConfigError('In produzione serve OPENAI_API_KEY: la modalità demo non è ammessa');
+  }
+
+  const development =
+    env.JWT_SECRET && env.ENCRYPTION_KEYS ? null : developmentSecrets(env.DATA_DIR);
+  const jwtSecret = env.JWT_SECRET ?? development?.jwtSecret ?? '';
+  if (jwtSecret.length < 32) {
+    throw new ConfigError('JWT_SECRET deve avere almeno 32 caratteri');
+  }
+
+  const google = allOrNothing('Google', {
+    GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET,
+  });
+  const apns = allOrNothing('APNs', {
+    APNS_KEY: env.APNS_KEY,
+    APNS_KEY_ID: env.APNS_KEY_ID,
+    APNS_TEAM_ID: env.APNS_TEAM_ID,
+    APNS_BUNDLE_ID: env.APNS_BUNDLE_ID,
+  });
+  let fcm: Config['fcm'] = null;
+  if (env.FCM_SERVICE_ACCOUNT) {
+    try {
+      const account = ServiceAccountSchema.parse(
+        JSON.parse(
+          env.FCM_SERVICE_ACCOUNT.startsWith('{')
+            ? env.FCM_SERVICE_ACCOUNT
+            : Buffer.from(env.FCM_SERVICE_ACCOUNT, 'base64').toString('utf8'),
+        ),
+      );
+      fcm = {
+        projectId: account.project_id,
+        clientEmail: account.client_email,
+        privateKey: account.private_key,
+      };
+    } catch {
+      // The parser's message would quote the private key.
+      throw new ConfigError('FCM_SERVICE_ACCOUNT non è un account di servizio valido');
+    }
+  }
+
+  return {
+    env: env.NODE_ENV,
+    version,
+    host: env.HOST,
+    port: env.PORT,
+    publicUrl: env.PUBLIC_URL.replace(/\/+$/, ''),
+    role: env.ROLE,
+    logLevel: env.LOG_LEVEL,
+    trustedProxies: list(env.TRUSTED_PROXIES),
+    corsOrigins: list(env.CORS_ORIGINS),
+    appScheme: env.APP_SCHEME,
+    database: env.DATABASE_URL
+      ? { kind: 'postgres', url: env.DATABASE_URL, pool: env.DATABASE_POOL }
+      : { kind: 'pglite', dir: resolve(env.DATA_DIR, 'pglite') },
+    redisUrl: env.REDIS_URL ?? null,
+    jwtSecret: new TextEncoder().encode(jwtSecret),
+    encryptionKeys: parseEncryptionKeys(env.ENCRYPTION_KEYS ?? development?.encryptionKeys ?? ''),
+    ai:
+      provider === 'demo'
+        ? { provider: 'demo' }
+        : {
+            provider: 'openai',
+            apiKey: env.OPENAI_API_KEY as string,
+            baseUrl: env.OPENAI_BASE_URL,
+            reasoning: env.OPENAI_REASONING,
+            models: {
+              smart: env.OPENAI_MODEL_SMART,
+              fast: env.OPENAI_MODEL_FAST,
+              embedding: env.OPENAI_MODEL_EMBEDDING,
+              realtime: env.OPENAI_MODEL_REALTIME,
+              transcription: env.OPENAI_MODEL_TRANSCRIPTION,
+              speech: env.OPENAI_MODEL_SPEECH,
+            },
+          },
+    limits: {
+      free: { tokens: env.FREE_DAILY_TOKENS, voiceSeconds: env.FREE_DAILY_VOICE_SECONDS },
+      pro: { tokens: env.PRO_DAILY_TOKENS, voiceSeconds: env.PRO_DAILY_VOICE_SECONDS },
+    },
+    rateLimitPerMinute: env.RATE_LIMIT_PER_MINUTE,
+    google: google && {
+      clientId: google.GOOGLE_CLIENT_ID,
+      clientSecret: google.GOOGLE_CLIENT_SECRET,
+    },
+    allowPrivateIntegrations: env.ALLOW_PRIVATE_INTEGRATIONS,
+    mail: env.SMTP_URL ? { smtpUrl: env.SMTP_URL, from: env.MAIL_FROM } : null,
+    apns: apns && {
+      key: decodeMaybeBase64(apns.APNS_KEY, 'BEGIN'),
+      keyId: apns.APNS_KEY_ID,
+      teamId: apns.APNS_TEAM_ID,
+      bundleId: apns.APNS_BUNDLE_ID,
+    },
+    fcm,
+    metricsToken: env.METRICS_TOKEN ?? null,
+  };
+}

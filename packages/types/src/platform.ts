@@ -1,10 +1,9 @@
 import { z } from 'zod';
-import { RunStatusSchema } from './chat';
+import { ConversationSchema, MessageSchema, RunStatusSchema } from './chat';
 import { IdSchema, TimestampSchema } from './common';
-import { ApprovalSchema, PermissionGrantSchema } from './permissions';
+import { ApprovalSchema, PermissionGrantSchema, ScopeSchema } from './permissions';
 import { VoiceNameSchema } from './settings';
 import { GoalSchema, TodoSchema, AutomationSchema, FinanceSummarySchema } from './work';
-import { ConversationSchema } from './chat';
 import { MemorySchema } from './memory';
 
 // --- Agents ------------------------------------------------------------------
@@ -67,7 +66,24 @@ export const ConnectHttpApiRequestSchema = z.object({
 });
 export type ConnectHttpApiRequest = z.input<typeof ConnectHttpApiRequestSchema>;
 
-export const OAuthStartResponseSchema = z.object({ authorizeUrl: z.string() });
+export const StartOAuthRequestSchema = z.object({
+  scopes: z.array(ScopeSchema).min(1),
+  /** Where the browser goes at the end: the app's own scheme or an allowed web origin. */
+  returnUrl: z.string().min(1).max(300),
+});
+export type StartOAuthRequest = z.infer<typeof StartOAuthRequestSchema>;
+export const StartOAuthResponseSchema = z.object({ authorizeUrl: z.string() });
+
+/** Sent by the signed-in app, so that nobody can link an account to somebody else's profile. */
+export const CompleteOAuthRequestSchema = z.object({
+  state: z.string().min(20).max(200),
+  code: z.string().min(1).max(2_000),
+});
+
+export const ConnectDeviceRequestSchema = z.object({
+  /** Only what the operating system has already allowed. */
+  scopes: z.array(ScopeSchema).min(1),
+});
 
 // --- Documents -------------------------------------------------------------------
 
@@ -138,9 +154,16 @@ export const VoiceTranscriptRequestSchema = z.object({
 });
 export type VoiceTranscriptRequest = z.infer<typeof VoiceTranscriptRequestSchema>;
 
-export const EndVoiceSessionRequestSchema = z.object({
-  seconds: z.number().int().min(0).max(7_200),
+/** Sent while the call is open. Without it the server considers the call over. */
+export const VoiceHeartbeatRequestSchema = z.object({
+  /** Id the provider gave to the call, when the client can read it: lets the server end it. */
+  providerCallId: z
+    .string()
+    .regex(/^[\w-]{1,200}$/)
+    .nullable()
+    .default(null),
 });
+export const VoiceHeartbeatResponseSchema = z.object({ remainingSeconds: z.number().int() });
 
 export const TranscriptionResponseSchema = z.object({ text: z.string() });
 export const SpeakRequestSchema = z.object({
@@ -184,6 +207,54 @@ export const DeviceCommandKindSchema = z.enum([
   'contacts.search',
 ]);
 export type DeviceCommandKind = z.infer<typeof DeviceCommandKindSchema>;
+
+const DeviceEventSchema = z.object({
+  title: z.string(),
+  start: TimestampSchema,
+  end: TimestampSchema,
+  allDay: z.boolean(),
+  location: z.string(),
+  calendar: z.string(),
+});
+
+/** Arguments and results of each command: the contract between the server and the app. */
+export const DEVICE_COMMANDS = {
+  'calendar.list_events': {
+    args: z.object({ from: TimestampSchema, to: TimestampSchema }),
+    result: z.object({ events: z.array(DeviceEventSchema).max(200) }),
+  },
+  'calendar.create_event': {
+    args: z.object({
+      title: z.string(),
+      start: TimestampSchema,
+      end: TimestampSchema,
+      allDay: z.boolean(),
+      location: z.string(),
+      notes: z.string(),
+    }),
+    result: z.object({ calendar: z.string() }),
+  },
+  'contacts.search': {
+    args: z.object({ query: z.string() }),
+    result: z.object({
+      contacts: z
+        .array(
+          z.object({
+            name: z.string(),
+            phones: z.array(z.string()).max(20),
+            emails: z.array(z.string()).max(20),
+          }),
+        )
+        .max(50),
+    }),
+  },
+} as const;
+export type DeviceCommandArgs<K extends DeviceCommandKind> = z.infer<
+  (typeof DEVICE_COMMANDS)[K]['args']
+>;
+export type DeviceCommandResult<K extends DeviceCommandKind> = z.infer<
+  (typeof DEVICE_COMMANDS)[K]['result']
+>;
 
 /** Work only the phone can do. It runs while the app is open, as iOS and Android require. */
 export const DeviceCommandSchema = z.object({
@@ -252,6 +323,8 @@ export const UserEventSchema = z.discriminatedUnion('type', [
     status: RunStatusSchema,
   }),
   z.object({ type: z.literal('goal.updated'), goal: GoalSchema }),
+  /** Written outside a run the app can follow, such as the result of a goal. */
+  z.object({ type: z.literal('message.created'), message: MessageSchema }),
   z.object({ type: z.literal('notification.created'), notification: NotificationSchema }),
   z.object({ type: z.literal('device.command'), command: DeviceCommandSchema }),
   z.object({ type: z.literal('document.updated'), document: DocumentSchema }),
@@ -264,6 +337,7 @@ export const ServerCapabilitiesSchema = z.object({
   voiceRealtime: z.boolean(),
   speech: z.boolean(),
   webSearch: z.boolean(),
+  passwordReset: z.boolean(),
   integrations: z.array(IntegrationProviderSchema),
 });
 export type ServerCapabilities = z.infer<typeof ServerCapabilitiesSchema>;

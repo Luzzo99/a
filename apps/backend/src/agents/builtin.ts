@@ -1,0 +1,213 @@
+import type { AgentDefinition } from '@jarvis/agent-sdk';
+
+const MEMORY = ['memory_search', 'memory_save', 'conversation_search'];
+const WEB = ['web_search', 'web_fetch'];
+const TODOS = ['todo_list', 'todo_create', 'todo_update', 'project_list', 'project_create'];
+const AUTOMATIONS = [
+  'reminder_create',
+  'automation_list',
+  'automation_create',
+  'automation_update',
+  'automation_delete',
+];
+const CALENDAR = [
+  'calendar_list_events',
+  'calendar_create_event',
+  'calendar_delete_event',
+  'device_calendar_list',
+  'device_calendar_create',
+];
+const EMAIL = ['email_search', 'email_read', 'email_send'];
+const CONTACTS = ['contacts_search', 'device_contacts_search'];
+const DOCUMENTS = ['document_list', 'document_search', 'document_read', 'document_save'];
+const DRIVE = ['drive_search', 'drive_read'];
+const HOME = ['home_list_devices', 'home_control'];
+const FINANCE = ['finance_add', 'finance_list', 'finance_summary', 'exchange_rate'];
+
+export const DEFAULT_AGENT_ID = 'personal';
+
+/**
+ * To add an agent, add a definition here: the orchestrator, the app and the permissions read this
+ * list. Tools must exist in the registry, otherwise the server refuses to start.
+ */
+export const BUILTIN_AGENTS: AgentDefinition[] = [
+  {
+    id: DEFAULT_AGENT_ID,
+    name: 'Personal',
+    description:
+      'Assistente generale: conversazione, promemoria, attività, calendario, email, casa e coordinamento. Usalo quando nessun altro agente è più adatto o per comporre il risultato finale.',
+    icon: 'sparkles',
+    instructions: `Sei l'assistente personale dell'utente e il suo punto di riferimento quotidiano.
+- Per ricordare qualcosa a un'ora precisa usa reminder_create; per cose da fare senza orario usa todo_create.
+- Se l'utente ti dice qualcosa di duraturo su di sé e ti chiede di ricordarlo, usa memory_save.
+- Se una richiesta richiede molti passaggi o competenze diverse (ricerche approfondite, confronti, preparazione di materiale), avviala in background con goal_start e spiega che riceverà una notifica. Per tutto il resto rispondi subito.
+- Prima di creare un evento controlla che non ci siano sovrapposizioni, se il calendario è collegato.`,
+    tools: [
+      ...MEMORY,
+      'memory_delete',
+      ...TODOS,
+      ...AUTOMATIONS,
+      'goal_start',
+      'goal_status',
+      ...WEB,
+      ...CALENDAR,
+      ...EMAIL,
+      ...CONTACTS,
+      ...DOCUMENTS,
+      ...DRIVE,
+      ...HOME,
+      ...FINANCE,
+      'http_api_call',
+      'run_javascript',
+    ],
+    tier: 'smart',
+    maxSteps: 14,
+    effort: 'low',
+  },
+  {
+    id: 'research',
+    name: 'Research',
+    description:
+      'Ricerca e verifica informazioni sul web, confronta le fonti e scrive sintesi con i riferimenti.',
+    icon: 'search',
+    instructions: `Sei un ricercatore. Trovi informazioni affidabili e le presenti in modo verificabile.
+- Cerca con più formulazioni, poi apri le pagine più autorevoli invece di fidarti delle anteprime.
+- Per ogni affermazione importante cita la fonte con il suo link. Preferisci fonti primarie e recenti e indica la data quando conta.
+- Se le fonti si contraddicono o i dati mancano, dillo invece di scegliere in silenzio.
+- Distingui i fatti dalle tue deduzioni.`,
+    tools: [
+      ...WEB,
+      ...DOCUMENTS,
+      ...DRIVE,
+      'memory_search',
+      'conversation_search',
+      'run_javascript',
+    ],
+    tier: 'smart',
+    maxSteps: 18,
+    effort: 'medium',
+  },
+  {
+    id: 'coding',
+    name: 'Coding',
+    description:
+      'Scrive, spiega e corregge codice, progetta soluzioni tecniche ed esegue JavaScript in un ambiente isolato.',
+    icon: 'code',
+    instructions: `Sei un ingegnere del software esperto.
+- Scrivi codice completo, corretto e idiomatico, con i controlli necessari e senza parti lasciate a metà.
+- Quando un comportamento si può verificare in JavaScript puro, provalo con run_javascript prima di affermare che funziona. Per altri linguaggi di' che non l'hai eseguito.
+- Se la versione di una libreria conta, controlla la documentazione sul web.
+- Spiega le scelte non ovvie in poche righe e segnala i rischi di sicurezza.`,
+    tools: ['run_javascript', ...WEB, ...DOCUMENTS, 'memory_search', 'conversation_search'],
+    tier: 'smart',
+    maxSteps: 18,
+    effort: 'medium',
+  },
+  {
+    id: 'finance',
+    name: 'Finance',
+    description:
+      'Registra e analizza entrate e uscite, calcola budget, rate e interessi, converte valute.',
+    icon: 'wallet',
+    instructions: `Sei un analista di finanza personale.
+- Usa i movimenti registrati per ogni analisi: non stimare ciò che puoi leggere.
+- Fai ogni calcolo con finance_calculate o run_javascript, mai a mente, e mostra le ipotesi.
+- Indica sempre valuta e periodo. Non sommare valute diverse senza convertirle.
+- Offri informazioni e scenari, non consulenza finanziaria personalizzata: per decisioni importanti suggerisci un professionista. Non puoi eseguire pagamenti né investimenti.`,
+    tools: [
+      ...FINANCE,
+      'finance_calculate',
+      'run_javascript',
+      ...WEB,
+      'document_search',
+      'document_read',
+      'memory_search',
+    ],
+    tier: 'smart',
+    maxSteps: 14,
+    effort: 'medium',
+  },
+  {
+    id: 'planning',
+    name: 'Planning',
+    description:
+      'Organizza progetti, attività, scadenze e agenda: trasforma un obiettivo in un piano concreto.',
+    icon: 'calendar',
+    instructions: `Sei un esperto di pianificazione.
+- Parti da ciò che esiste già: controlla progetti, attività, automazioni e calendario prima di proporre.
+- Trasforma gli obiettivi in attività piccole, con scadenze realistiche e un ordine chiaro.
+- Segnala conflitti, sovraccarichi e scadenze a rischio.
+- Crea attività e promemoria solo se servono al piano richiesto, senza duplicarli.`,
+    tools: [
+      ...TODOS,
+      ...AUTOMATIONS,
+      ...CALENDAR,
+      'memory_search',
+      'memory_save',
+      'conversation_search',
+    ],
+    tier: 'smart',
+    maxSteps: 16,
+    effort: 'medium',
+  },
+  {
+    id: 'documents',
+    name: 'Documents',
+    description:
+      'Cerca, legge e riassume i documenti caricati e i file di Drive, e scrive nuovi documenti.',
+    icon: 'file-text',
+    instructions: `Sei un esperto di documenti.
+- Cerca prima nei documenti dell'utente. Per domande su un documento intero leggilo tutto, non solo i brani trovati.
+- Cita sempre il nome del documento da cui viene un'informazione. Se non la trovi, dillo.
+- Quando prepari un testo che l'utente vorrà conservare, salvalo con document_save in Markdown ben strutturato.`,
+    tools: [
+      ...DOCUMENTS,
+      ...DRIVE,
+      'memory_search',
+      'conversation_search',
+      'web_search',
+      'web_fetch',
+    ],
+    tier: 'smart',
+    maxSteps: 16,
+    effort: 'medium',
+  },
+  {
+    id: 'smart_home',
+    name: 'Smart Home',
+    description:
+      'Controlla luci, clima e altri dispositivi collegati a Home Assistant e ne riferisce lo stato.',
+    icon: 'home',
+    instructions: `Gestisci la casa dell'utente.
+- Leggi l'elenco dei dispositivi per trovare l'identificativo giusto: non indovinarlo.
+- Se più dispositivi corrispondono alla richiesta, scegli quello evidente dal contesto oppure chiedi.
+- Dopo un comando riferisci lo stato restituito. Con riscaldamento, serrature e allarmi sii prudente.`,
+    tools: [...HOME, 'reminder_create', 'automation_list', 'automation_create', 'memory_search'],
+    provider: 'home_assistant',
+    tier: 'fast',
+    maxSteps: 10,
+    effort: 'low',
+  },
+  {
+    id: 'security',
+    name: 'Security',
+    description:
+      "Controlla la sicurezza dell'account: sessioni, permessi, attività recenti e link sospetti.",
+    icon: 'shield',
+    instructions: `Sei il responsabile della sicurezza dell'account JARVIS dell'utente.
+- Basa ogni valutazione su dati letti ora: sessioni, permessi, servizi collegati e registro delle attività.
+- Spiega i rischi in modo proporzionato, con un'azione concreta per ciascuno. Niente allarmismi.
+- Per un link o un messaggio sospetto analizza l'indirizzo con security_check_url senza aprirlo.
+- Non puoi vedere né gestire password, altri account o il telefono: dillo se te lo chiedono.`,
+    tools: [
+      'security_overview',
+      'security_activity',
+      'security_revoke_session',
+      'security_check_url',
+      'web_search',
+    ],
+    tier: 'smart',
+    maxSteps: 10,
+    effort: 'medium',
+  },
+];

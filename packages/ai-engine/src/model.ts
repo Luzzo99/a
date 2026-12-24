@@ -142,6 +142,8 @@ export interface RealtimeProvider {
     model: string;
     callsUrl: string;
   }>;
+  /** Ends a call from the server, for example when the time is up. */
+  hangUp(callId: string): Promise<void>;
 }
 
 export interface WebSearchResult {

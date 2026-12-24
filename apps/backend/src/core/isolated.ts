@@ -1,0 +1,84 @@
+import { Worker } from 'node:worker_threads';
+import { AppError, Semaphore, withTimeout } from '@jarvis/shared';
+import type { ExtractedText, IsolatedReply, IsolatedTask, ScriptResult } from './isolated-worker';
+
+export type { ExtractedText, ScriptResult } from './isolated-worker';
+export type TextFormat = Extract<IsolatedTask, { type: 'extract' }>['format'];
+
+const WORKER_URL = new URL(
+  import.meta.url.endsWith('.ts') ? './isolated-worker.ts' : './isolated-worker.js',
+  import.meta.url,
+);
+const EXTRACT_TIMEOUT_MS = 60_000;
+const SCRIPT_TIMEOUT_MS = 5_000;
+/** Time to start the thread and load the engine, on top of the time given to the code. */
+const START_MS = 10_000;
+
+/** Runs risky work away from the server's thread, a few tasks at a time. */
+export class IsolatedRunner {
+  private readonly slots: Semaphore;
+
+  constructor(concurrency = 4) {
+    this.slots = new Semaphore(concurrency);
+  }
+
+  async extractText(
+    format: TextFormat,
+    data: Uint8Array,
+    options: { baseUrl?: string; signal?: AbortSignal } = {},
+  ): Promise<ExtractedText> {
+    const reply = await this.run(
+      { type: 'extract', format, data, baseUrl: options.baseUrl },
+      EXTRACT_TIMEOUT_MS,
+      options.signal,
+    );
+    if (reply?.ok) return reply.value as ExtractedText;
+    throw new AppError(
+      'validation_error',
+      'Il file è danneggiato, protetto da password o troppo complesso da leggere',
+      { cause: reply && new Error(reply.message) },
+    );
+  }
+
+  async runJavaScript(code: string, signal?: AbortSignal): Promise<ScriptResult> {
+    const reply = await this.run(
+      { type: 'javascript', code, timeoutMs: SCRIPT_TIMEOUT_MS },
+      SCRIPT_TIMEOUT_MS + START_MS,
+      signal,
+    );
+    if (reply?.ok) return reply.value as ScriptResult;
+    return { ok: false, value: null, error: 'Il programma ha esaurito la memoria', logs: [] };
+  }
+
+  /** Returns null when the thread dies, for example because it used too much memory. */
+  private run(
+    task: IsolatedTask,
+    timeoutMs: number,
+    signal: AbortSignal | undefined,
+  ): Promise<IsolatedReply | null> {
+    return this.slots.run(async () => {
+      const worker = new Worker(WORKER_URL, {
+        workerData: task,
+        env: {},
+        execArgv: [],
+        stdout: true,
+        stderr: true,
+        resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 48 },
+      });
+      try {
+        return await withTimeout(
+          timeoutMs,
+          () =>
+            new Promise<IsolatedReply | null>((resolve) => {
+              worker.once('message', (reply: IsolatedReply) => resolve(reply));
+              worker.once('error', () => resolve(null));
+              worker.once('exit', () => resolve(null));
+            }),
+          signal,
+        );
+      } finally {
+        await worker.terminate();
+      }
+    });
+  }
+}

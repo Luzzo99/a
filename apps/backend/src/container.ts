@@ -1,0 +1,474 @@
+import { AgentRegistry } from '@jarvis/agent-sdk';
+import {
+  createOpenAiClient,
+  DemoChatModel,
+  HashEmbeddingModel,
+  OpenAiChatModel,
+  OpenAiEmbeddingModel,
+  OpenAiRealtime,
+  OpenAiSpeech,
+  OpenAiWebSearch,
+  type ChatModel,
+  type EmbeddingModel,
+  type RealtimeProvider,
+  type SpeechProvider,
+  type WebSearchProvider,
+} from '@jarvis/ai-engine';
+import { MemoryEngine } from '@jarvis/memory-engine';
+import { systemClock, type Clock } from '@jarvis/shared';
+import { Redis } from 'ioredis';
+import { AgentService } from './agents/agent-service';
+import { BUILTIN_AGENTS } from './agents/builtin';
+import { MemoryEventBus, RedisEventBus, type EventBus } from './core/bus';
+import type { Config } from './core/config';
+import { UserEvents } from './core/events';
+import { IsolatedRunner } from './core/isolated';
+import { JobQueue, type JobQueueOptions } from './core/jobs';
+import { MemoryKeyValueStore, RedisKeyValueStore, type KeyValueStore } from './core/kv';
+import { createLogger, type AppLogger } from './core/logger';
+import { createMetrics } from './core/metrics';
+import { openDatabase, type Database } from './database/client';
+import { ConversationRepository } from './database/conversations';
+import { FinanceRepository } from './database/finance';
+import { getSettings, getUser } from './database/users';
+import { WorkRepository } from './database/work';
+import { DocumentService } from './memory/document-service';
+import { PgMemoryStore } from './memory/pg-memory-store';
+import { createMailer, type Mailer } from './notifications/mailer';
+import { NotificationService } from './notifications/notification-service';
+import { ApnsSender, FcmSender } from './notifications/push';
+import { PushService, type PushServiceOptions } from './notifications/push-service';
+import { ApprovalService } from './orchestrator/approval-service';
+import { AutomationService } from './orchestrator/automation-service';
+import { ChatService } from './orchestrator/chat-service';
+import { ConversationMaintenance } from './orchestrator/conversation-maintenance';
+import { GoalService } from './orchestrator/goal-service';
+import { cleanUp, refreshEmbeddings } from './orchestrator/housekeeping';
+import { RunContextBuilder } from './orchestrator/run-context';
+import { RunExecutor } from './orchestrator/run-executor';
+import { RunRepository } from './orchestrator/run-repository';
+import { RunStreams } from './orchestrator/run-stream';
+import { Scheduler } from './orchestrator/scheduler';
+import { AccessTokens } from './security/access-tokens';
+import { AccountService } from './security/account-service';
+import { AuditLog } from './security/audit';
+import { AuthService } from './security/auth-service';
+import { SecretBox } from './security/crypto';
+import { PasswordHasher, type ScryptCost } from './security/passwords';
+import { PermissionService } from './security/permission-service';
+import { RateLimiter } from './security/rate-limiter';
+import { SafeFetcher } from './security/safe-fetch';
+import { UsageService } from './security/usage-service';
+import { createToolRegistry, TOOL_NAMES } from './tools';
+import { DeviceBridge } from './tools/device-bridge';
+import { ExchangeRates } from './tools/exchange-rates';
+import { GOOGLE_URLS, GoogleOAuth, type GoogleUrls } from './tools/integrations/google';
+import { IntegrationService } from './tools/integrations/integration-service';
+import { Provenance } from './tools/provenance';
+import type { ToolServices } from './tools/services';
+import { VoiceService } from './voice/voice-service';
+
+const EMBEDDING_DIMENSIONS = 1536;
+/** A conversation is summarised once it has been quiet for this long. */
+const MAINTENANCE_DELAY_MS = 90_000;
+
+interface Ai {
+  model: ChatModel;
+  embeddings: EmbeddingModel;
+  realtime: RealtimeProvider | null;
+  speech: SpeechProvider | null;
+  webSearch: WebSearchProvider | null;
+}
+
+/** Replacements used by the tests: everything else is the code that runs in production. */
+export interface ContainerOverrides extends Partial<Ai> {
+  logger?: AppLogger;
+  clock?: Clock;
+  db?: Database;
+  mailer?: Mailer;
+  pushSenders?: PushServiceOptions['senders'];
+  passwordCost?: ScryptCost;
+  fetcher?: SafeFetcher;
+  googleUrls?: GoogleUrls;
+  exchangeRatesUrl?: string;
+  jobs?: Pick<JobQueueOptions, 'concurrency' | 'pollMs' | 'leaseMs' | 'retryBaseMs'>;
+  deviceWait?: { waitMs: number; notifyAfterMs: number };
+  maintenanceDelayMs?: number;
+}
+
+function createAi(config: Config['ai']): Ai {
+  if (config.provider === 'demo') {
+    return {
+      model: new DemoChatModel(),
+      embeddings: new HashEmbeddingModel(EMBEDDING_DIMENSIONS),
+      realtime: null,
+      speech: null,
+      webSearch: null,
+    };
+  }
+  const client = createOpenAiClient({ apiKey: config.apiKey, baseUrl: config.baseUrl });
+  const { models } = config;
+  return {
+    model: new OpenAiChatModel({
+      client,
+      models: { smart: models.smart, fast: models.fast },
+      reasoning: config.reasoning,
+    }),
+    embeddings: new OpenAiEmbeddingModel(client, models.embedding, EMBEDDING_DIMENSIONS),
+    realtime: new OpenAiRealtime(client, {
+      realtime: models.realtime,
+      transcription: models.transcription,
+    }),
+    speech: new OpenAiSpeech(client, {
+      transcription: models.transcription,
+      speech: models.speech,
+    }),
+    webSearch: new OpenAiWebSearch(client, models.fast),
+  };
+}
+
+function connectRedis(url: string, logger: AppLogger): Redis {
+  const redis = new Redis(url, { maxRetriesPerRequest: 3, connectTimeout: 10_000 });
+  // Without a listener a lost connection would crash the process. The client reconnects alone.
+  redis.on('error', (error: Error) => logger.warn({ err: error }, 'redis connection problem'));
+  return redis;
+}
+
+export type Container = Awaited<ReturnType<typeof createContainer>>;
+
+/** Builds every service of the server and connects them. */
+export async function createContainer(config: Config, overrides: ContainerOverrides = {}) {
+  const logger = overrides.logger ?? createLogger(config);
+  const clock = overrides.clock ?? systemClock;
+  const metrics = createMetrics();
+  const { model, embeddings, realtime, speech, webSearch } = {
+    ...createAi(config.ai),
+    ...overrides,
+  };
+
+  // Infrastructure
+  const db = overrides.db ?? (await openDatabase(config.database, logger));
+  let kv: KeyValueStore;
+  let bus: EventBus;
+  if (config.redisUrl) {
+    const redis = connectRedis(config.redisUrl, logger);
+    kv = new RedisKeyValueStore(redis);
+    bus = new RedisEventBus(redis, connectRedis(config.redisUrl, logger), logger);
+  } else {
+    kv = new MemoryKeyValueStore(() => clock().getTime());
+    bus = new MemoryEventBus(logger);
+  }
+  const events = new UserEvents(bus, logger);
+  const jobs = new JobQueue({ db, logger, metrics, ...overrides.jobs });
+  const isolated = new IsolatedRunner();
+  const box = new SecretBox(config.encryptionKeys);
+
+  // Security
+  const audit = new AuditLog(db);
+  const limiter = new RateLimiter(kv);
+  const permissions = new PermissionService(db);
+  const usage = new UsageService(db, config.limits, metrics, clock);
+  const notifications = new NotificationService(db, jobs, events);
+  const mailer = overrides.mailer ?? createMailer(config, logger);
+  const auth = new AuthService({
+    db,
+    hasher: new PasswordHasher(overrides.passwordCost),
+    accessTokens: new AccessTokens(config.jwtSecret, clock),
+    limiter,
+    audit,
+    notifications,
+    mailer,
+    publicUrl: config.publicUrl,
+    clock,
+    logger,
+  });
+  const push = new PushService({
+    db,
+    box,
+    senders: overrides.pushSenders ?? {
+      ...(config.apns ? { apns: new ApnsSender(config.apns, clock) } : {}),
+      ...(config.fcm ? { fcm: new FcmSender(config.fcm, clock) } : {}),
+    },
+    metrics,
+    clock,
+    logger,
+  });
+
+  // Data
+  const conversations = new ConversationRepository(db);
+  const work = new WorkRepository(db);
+  const finance = new FinanceRepository(db);
+  const memoryStore = new PgMemoryStore(db);
+  const memory = new MemoryEngine({ store: memoryStore, embeddings, model, clock });
+  const documents = new DocumentService({ db, jobs, events, embeddings, isolated, work });
+
+  // Integrations
+  const fetcher = overrides.fetcher ?? new SafeFetcher();
+  const integrations = new IntegrationService({
+    db,
+    kv,
+    box,
+    permissions,
+    audit,
+    fetcher,
+    google:
+      config.google &&
+      new GoogleOAuth(
+        config.google,
+        `${config.publicUrl}/v1/integrations/google/callback`,
+        overrides.googleUrls ?? GOOGLE_URLS,
+        clock,
+      ),
+    allowPrivate: config.allowPrivateIntegrations,
+    appScheme: config.appScheme,
+    webOrigins: config.corsOrigins,
+    clock,
+    logger,
+  });
+  const device = new DeviceBridge({
+    db,
+    bus,
+    events,
+    notifications,
+    clock,
+    ...overrides.deviceWait,
+  });
+
+  // Agents. The executor, the goals and the tools need each other: functions break the circle.
+  const registry = createToolRegistry({ webSearch: webSearch !== null });
+  const agents = new AgentService(
+    db,
+    new AgentRegistry(TOOL_NAMES).register(...BUILTIN_AGENTS),
+    registry,
+  );
+  const runs = new RunRepository(db);
+  const streams = new RunStreams(bus, kv, logger);
+  const context = new RunContextBuilder({
+    agents,
+    registry,
+    permissions,
+    integrations,
+    work,
+    memory,
+    clock,
+    logger,
+  });
+  const executor: RunExecutor = new RunExecutor({
+    db,
+    runs,
+    conversations,
+    context,
+    registry,
+    services: () => toolServices,
+    steps: () => goals,
+    permissions,
+    usage,
+    notifications,
+    streams,
+    events,
+    audit,
+    jobs,
+    model,
+    metrics,
+    clock,
+    logger,
+    secret: config.jwtSecret,
+    maintenanceDelayMs: overrides.maintenanceDelayMs ?? MAINTENANCE_DELAY_MS,
+  });
+  const goals: GoalService = new GoalService({
+    db,
+    runs,
+    conversations,
+    agents,
+    registry,
+    permissions,
+    memory,
+    usage,
+    notifications,
+    audit,
+    events,
+    streams,
+    jobs,
+    model,
+    clock,
+    logger,
+    secret: config.jwtSecret,
+  });
+  const automations = new AutomationService({
+    db,
+    jobs,
+    goals: () => goals,
+    notifications,
+    audit,
+    publicUrl: config.publicUrl,
+    clock,
+  });
+  const approvals = new ApprovalService({
+    db,
+    runs,
+    jobs,
+    events,
+    audit,
+    permissions,
+    goals: () => goals,
+    clock,
+  });
+  const chat = new ChatService({
+    db,
+    conversations,
+    runs,
+    executor,
+    streams,
+    agents,
+    work,
+    usage,
+    jobs,
+  });
+  const voice = new VoiceService({
+    db,
+    kv,
+    conversations,
+    runs,
+    executor,
+    context,
+    agents,
+    usage,
+    audit,
+    realtime,
+    speech,
+    clock,
+    logger,
+    secret: config.jwtSecret,
+  });
+  const maintenance = new ConversationMaintenance({
+    db,
+    conversations,
+    memory,
+    model,
+    usage,
+    secret: config.jwtSecret,
+  });
+  const account = new AccountService({ db, auth, integrations, audit, clock });
+  const toolServices: ToolServices = {
+    users: { get: (id) => getUser(db, id), settings: (id) => getSettings(db, id) },
+    memory,
+    memoryStore,
+    conversations,
+    work,
+    finance,
+    rates: new ExchangeRates(clock, overrides.exchangeRatesUrl),
+    documents,
+    automations,
+    goals,
+    integrations,
+    device,
+    webSearch,
+    fetcher,
+    isolated,
+    provenance: new Provenance(db),
+    auth,
+    audit,
+    permissions,
+    usage,
+  };
+
+  jobs.register('run.execute', {
+    run: ({ runId }, job) => executor.execute(runId, job),
+    onDead: ({ runId }, error) => executor.abandon(runId, error),
+  });
+  jobs.register('goal.plan', {
+    run: ({ goalId }, job) => goals.plan(goalId, job),
+    onDead: ({ goalId }, error) => goals.abandon(goalId, error),
+  });
+  jobs.register('goal.advance', {
+    run: ({ goalId }) => goals.advance(goalId),
+    onDead: ({ goalId }, error) => goals.abandon(goalId, error),
+  });
+  jobs.register('goal.verify', {
+    run: ({ stepId, runId }, job) => goals.verify(stepId, runId, job),
+    onDead: ({ stepId }) => goals.acceptUnverified(stepId),
+  });
+  jobs.register('goal.finish', {
+    run: ({ goalId }, job) => goals.finish(goalId, job),
+    onDead: ({ goalId }, error) => goals.abandon(goalId, error),
+  });
+  jobs.register('automation.fire', {
+    run: ({ automationRunId }, job) => automations.fire(automationRunId, job),
+    onDead: ({ automationRunId }, error) => automations.abandon(automationRunId, error),
+  });
+  jobs.register('conversation.maintain', {
+    run: ({ conversationId }, job) => maintenance.run(conversationId, job),
+  });
+  jobs.register('document.process', {
+    run: ({ documentId }, job) => documents.process(documentId, job),
+    onDead: ({ documentId }, error) => documents.abandon(documentId, error),
+  });
+  jobs.register('push.send', { run: ({ notificationId }) => push.deliver(notificationId) });
+
+  const scheduler = new Scheduler(
+    [
+      { name: 'automations', everyMs: 15_000, run: () => automations.fireDue() },
+      { name: 'approvals', everyMs: 15_000, run: () => approvals.expire() },
+      { name: 'voice-sessions', everyMs: 15_000, run: () => voice.closeAbandoned() },
+      { name: 'device-commands', everyMs: 60_000, run: () => device.expire() },
+      { name: 'embeddings', everyMs: 60_000, run: () => refreshEmbeddings(db, embeddings) },
+      { name: 'clean-up', everyMs: 3_600_000, run: () => cleanUp(db, audit) },
+    ],
+    logger,
+  );
+
+  return {
+    config,
+    logger,
+    clock,
+    metrics,
+    db,
+    kv,
+    events,
+    jobs,
+    scheduler,
+    realtime,
+    speech,
+    webSearch,
+    mailer,
+    limiter,
+    audit,
+    auth,
+    account,
+    permissions,
+    usage,
+    notifications,
+    push,
+    conversations,
+    work,
+    finance,
+    memory,
+    memoryStore,
+    documents,
+    integrations,
+    device,
+    agents,
+    registry,
+    runs,
+    executor,
+    goals,
+    automations,
+    approvals,
+    chat,
+    voice,
+    toolServices,
+    startWorkers(): void {
+      jobs.start();
+      scheduler.start();
+    },
+    /** Finishes the work in progress, then closes the connections. */
+    async close(graceMs?: number): Promise<void> {
+      await scheduler.stop();
+      await jobs.stop(graceMs);
+      await push.close();
+      await bus.close();
+      await kv.close();
+      await db.close();
+    },
+  };
+}

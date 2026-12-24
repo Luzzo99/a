@@ -1,4 +1,5 @@
 import type { ModelTier } from '@jarvis/ai-engine';
+import type { IntegrationProvider } from '@jarvis/types';
 import type { Tool } from './tool';
 
 export interface AgentDefinition {
@@ -9,6 +10,8 @@ export interface AgentDefinition {
   icon: string;
   instructions: string;
   tools: string[];
+  /** Service the agent is useless without: until it is connected, no work is assigned to it. */
+  provider?: IntegrationProvider;
   tier: ModelTier;
   /** Model calls allowed in one run before the agent has to answer with what it has. */
   maxSteps: number;

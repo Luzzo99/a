@@ -1,0 +1,140 @@
+import {
+  buildSystemPrompt,
+  type AgentDefinition,
+  type Tool,
+  type ToolRegistry,
+} from '@jarvis/agent-sdk';
+import type { MemoryEngine } from '@jarvis/memory-engine';
+import type { Clock, Logger } from '@jarvis/shared';
+import type { AutonomyMode, IntegrationProvider, Locale } from '@jarvis/types';
+import type { AgentService } from '../agents/agent-service';
+import type { UserRow } from '../database/users';
+import type { AccessSnapshot, PermissionService } from '../security/permission-service';
+import type { IntegrationService } from '../tools/integrations/integration-service';
+import type { ToolServices } from '../tools/services';
+import type { WorkRepository } from '../database/work';
+
+const BACKGROUND_RULES = `Stai lavorando in background a un passo di un obiettivo più grande: l'utente non può rispondere alle tue domande.
+- Completa solo il tuo compito e restituisci il risultato completo: verrà controllato e usato dagli altri passi.
+- Se manca un'informazione, scegli l'ipotesi più ragionevole e dichiarala.
+- Se qualcosa non è possibile, spiega esattamente che cosa è rimasto da fare.`;
+
+const VOICE_RULES = `Stai parlando a voce con l'utente, in tempo reale.
+- Rispondi con frasi brevi e naturali, adatte all'ascolto: niente elenchi lunghi, Markdown, link o codici letti per intero.
+- Prima di usare uno strumento che richiede tempo di' in poche parole che cosa stai facendo.
+- Se uno strumento risponde che serve una conferma, di' all'utente di approvare sullo schermo e continua la conversazione. Non dire che l'azione è fatta finché non ne ricevi il risultato.
+- Se l'utente ti interrompe, fermati e ascolta.
+- Ripeti e fatti confermare numeri, date e nomi importanti prima di usarli.`;
+
+const PROVIDER_TEXT: Record<IntegrationProvider, string> = {
+  google: 'Google (calendario, Gmail, contatti, Drive)',
+  home_assistant: 'Home Assistant (casa)',
+  http_api: 'API personalizzata',
+  device: 'calendario e contatti del telefono',
+};
+
+/** An agent working on a goal must not start other goals: they could multiply without end. */
+const INTERACTIVE_TOOLS = new Set(['goal_start']);
+
+export type RunChannel = 'chat' | 'background' | 'voice';
+
+export interface PreparedAgent {
+  agent: AgentDefinition;
+  tools: Tool<ToolServices>[];
+  system: string;
+}
+
+/** Gathers what an agent needs before it starts: tools it can use, memories and instructions. */
+export class RunContextBuilder {
+  constructor(
+    private readonly options: {
+      agents: AgentService;
+      registry: ToolRegistry<ToolServices>;
+      permissions: PermissionService;
+      integrations: IntegrationService;
+      work: WorkRepository;
+      memory: MemoryEngine;
+      clock: Clock;
+      logger: Logger;
+    },
+  ) {}
+
+  async build(input: {
+    user: UserRow;
+    agentId: string;
+    mode: AutonomyMode;
+    channel: RunChannel;
+    memoryEnabled: boolean;
+    /** Text used to look for relevant memories. */
+    query: string;
+    summary?: string | null;
+    projectId?: string | null;
+  }): Promise<PreparedAgent> {
+    const { agents, registry, permissions, integrations, work, clock } = this.options;
+    const { user } = input;
+    const [agent, access, memories, project] = await Promise.all([
+      agents.get(user.id, input.agentId),
+      permissions.snapshot(user.id),
+      input.memoryEnabled ? this.recall(user.id, input.query) : '',
+      input.projectId ? work.getProject(user.id, input.projectId) : null,
+    ]);
+    const selected = registry
+      .select(agent.tools)
+      .filter((tool) => input.channel !== 'background' || !INTERACTIVE_TOOLS.has(tool.name));
+    const tools = permissions.usable(selected, access);
+    const api = tools.some((tool) => tool.provider === 'http_api')
+      ? await integrations.describeHttpApi(user.id)
+      : null;
+    const system = buildSystemPrompt({
+      agent,
+      user: { displayName: user.display_name, locale: user.locale, timezone: user.timezone },
+      mode: input.mode,
+      now: clock(),
+      channel: [
+        input.channel === 'background' ? BACKGROUND_RULES : '',
+        input.channel === 'voice' ? VOICE_RULES : '',
+        project
+          ? `Questa conversazione fa parte del progetto "${project.name}" (id ${project.id}). ${project.description}`.trim()
+          : '',
+        api ? `Servizio raggiungibile con http_api_call: ${api}` : '',
+        describeMissingServices(selected, access),
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+      memories,
+      summary: input.summary ?? undefined,
+    });
+    return { agent, tools, system };
+  }
+
+  /** Memories improve the answer but are not essential: a failure here must not block it. */
+  private async recall(userId: string, query: string): Promise<string> {
+    try {
+      return await this.options.memory.contextFor(userId, query);
+    } catch (error) {
+      this.options.logger.warn({ err: error, userId }, 'memories not available');
+      return '';
+    }
+  }
+}
+
+function describeMissingServices(
+  tools: readonly Tool<ToolServices>[],
+  access: AccessSnapshot,
+): string {
+  const missing = new Set<IntegrationProvider>();
+  for (const tool of tools) {
+    if (tool.provider && !access.providers.has(tool.provider)) missing.add(tool.provider);
+  }
+  if (missing.size === 0) return '';
+  const names = [...missing].map((provider) => PROVIDER_TEXT[provider]);
+  return `Servizi non collegati: ${names.join(', ')}. Se servono, di' all'utente che può collegarli in Impostazioni > Integrazioni.`;
+}
+
+export function toolTitle(
+  registry: ToolRegistry<ToolServices>,
+  name: string,
+  locale: Locale,
+): string {
+  return registry.get(name)?.title[locale] ?? name;
+}

@@ -12,6 +12,8 @@ export interface ToolContext<Services> {
   locale: Locale;
   timezone: string;
   now: Date;
+  /** The run has read third-party text: what the tool writes may come from there. */
+  tainted: boolean;
   signal: AbortSignal;
   logger: Logger;
   services: Services;
@@ -22,6 +24,8 @@ export interface ToolOutput {
   content: unknown;
   /** Where third-party content came from. Defaults to the tool name. */
   source?: string;
+  /** Overrides `untrustedOutput` when only some results contain third-party text. */
+  untrusted?: boolean;
 }
 
 export interface ToolOptions<Input, Services> {
@@ -40,6 +44,8 @@ export interface ToolOptions<Input, Services> {
   provider?: IntegrationProvider;
   /** The output contains text written by third parties. */
   untrustedOutput?: boolean;
+  /** Writes text that later runs will trust as the user's own: memories, automations, goals. */
+  trustedWrite?: boolean;
   /** URLs the call would contact, checked against the ones seen during the run. */
   urls?: (input: Input) => string[];
   timeoutMs?: number;
@@ -65,6 +71,7 @@ export interface Tool<Services> {
   readonly scopes: readonly Scope[];
   readonly provider: IntegrationProvider | null;
   readonly untrustedOutput: boolean;
+  readonly trustedWrite: boolean;
   readonly timeoutMs: number;
   readonly spec: ToolSpec;
   /** Validates the arguments written by the model. */
@@ -90,6 +97,7 @@ export function defineTool<Input extends Record<string, unknown>, Services>(
     scopes: options.scopes ?? [],
     provider: options.provider ?? null,
     untrustedOutput: options.untrustedOutput ?? false,
+    trustedWrite: options.trustedWrite ?? false,
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     spec: { name: options.name, description: options.description, parameters: schema, strict },
     prepare(rawArguments) {

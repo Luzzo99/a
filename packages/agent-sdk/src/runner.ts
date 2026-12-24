@@ -92,7 +92,7 @@ export interface RunnerOptions<Services> {
   tools: readonly Tool<Services>[];
   state: RunState;
   hooks: RunnerHooks<Services>;
-  context: Omit<ToolContext<Services>, 'callId' | 'signal' | 'now' | 'agentId'>;
+  context: Omit<ToolContext<Services>, 'callId' | 'signal' | 'now' | 'agentId' | 'tainted'>;
   signal: AbortSignal;
   now: () => Date;
   /** Answers of the user, by tool call id. */
@@ -277,6 +277,7 @@ export async function resolvePendingCalls<Services>(
             callId: call.id,
             signal: toolSignal,
             now: options.now(),
+            tainted,
           }),
         signal,
       );
@@ -290,7 +291,7 @@ export async function resolvePendingCalls<Services>(
           : JSON.stringify(result.content ?? null),
         MAX_TOOL_OUTPUT_CHARS,
       );
-      if (tool.untrustedOutput) {
+      if (result.untrusted ?? tool.untrustedOutput) {
         output = await quarantine(output, result.source ?? tool.name, tool.name);
       }
     } catch (error) {

@@ -1,4 +1,4 @@
-import { estimateTokens, sleep } from '@jarvis/shared';
+import { estimateTokens, sleep, truncate } from '@jarvis/shared';
 import type {
   ChatModel,
   EmbeddingModel,
@@ -107,6 +107,10 @@ export class DemoChatModel implements ChatModel {
           importance: 0.7,
         }));
         return JSON.stringify({ operations: operations.slice(0, 5) });
+      }
+      case 'conversation_title': {
+        const first = /^utente: (.+)$/im.exec(prompt)?.[1] ?? 'Conversazione';
+        return JSON.stringify({ title: truncate(first.trim(), 50) });
       }
       default:
         return '{}';

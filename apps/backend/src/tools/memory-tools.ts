@@ -1,0 +1,128 @@
+import { AppError, collapseWhitespace, truncate } from '@jarvis/shared';
+import { MEMORY_MAX_LENGTH, MemoryKindSchema } from '@jarvis/types';
+import { z } from 'zod';
+import { say, tool } from './define';
+import type { ToolServices } from './services';
+
+async function assertMemoryEnabled(services: ToolServices, userId: string): Promise<void> {
+  if ((await services.users.settings(userId)).memoryEnabled) return;
+  throw new AppError(
+    'forbidden',
+    "L'utente ha disattivato la memoria: può riattivarla in Impostazioni > Memoria",
+  );
+}
+
+export const memoryTools = [
+  tool({
+    name: 'memory_search',
+    title: { it: 'Cerca nei ricordi', en: 'Search memories' },
+    description:
+      "Cerca nei ricordi permanenti dell'utente: preferenze, fatti personali, progetti. Usalo quando la richiesta dipende da qualcosa che l'utente potrebbe aver detto in passato e che non è già nel contesto.",
+    input: z.object({
+      query: z.string().min(2).max(300).describe('Che cosa cercare, in linguaggio naturale'),
+      limit: z.number().int().min(1).max(20).default(8),
+    }),
+    risk: 'read_internal',
+    summarize: ({ query }, locale) =>
+      say(locale, `Cerco "${query}" nei ricordi`, `Searching memories for "${query}"`),
+    execute: async ({ query, limit }, { services, userId }) => {
+      await assertMemoryEnabled(services, userId);
+      const found = await services.memory.recall(userId, query, { limit });
+      return {
+        content: found.map(({ memory }) => ({
+          id: memory.id,
+          kind: memory.kind,
+          content: memory.content,
+          savedOn: memory.createdAt.toISOString().slice(0, 10),
+        })),
+      };
+    },
+  }),
+
+  tool({
+    name: 'memory_save',
+    title: { it: 'Salva un ricordo', en: 'Save a memory' },
+    description:
+      "Salva un'informazione duratura sull'utente quando chiede di ricordarla. Una frase autonoma in terza persona, con date assolute. Mai password, codici o numeri di carta.",
+    input: z.object({
+      content: z.string().min(3).max(MEMORY_MAX_LENGTH),
+      kind: MemoryKindSchema.describe(
+        'fact: fatto; preference: gusto o abitudine; project: progetto in corso; episode: evento con una data',
+      ),
+      importance: z.number().min(0).max(1).default(0.7),
+    }),
+    risk: 'write_internal',
+    trustedWrite: true,
+    summarize: ({ content }, locale) =>
+      say(locale, `Ricordare: ${content}`, `Remember: ${content}`),
+    execute: async (input, { services, userId, conversationId }) => {
+      await assertMemoryEnabled(services, userId);
+      const { memory, created } = await services.memory.remember({
+        userId,
+        kind: input.kind,
+        content: input.content,
+        importance: input.importance,
+        pinned: false,
+        projectId: null,
+        source: 'agent',
+        conversationId,
+      });
+      return { content: { id: memory.id, saved: memory.content, updatedExisting: !created } };
+    },
+  }),
+
+  tool({
+    name: 'memory_delete',
+    title: { it: 'Elimina un ricordo', en: 'Delete a memory' },
+    description:
+      "Elimina per sempre un ricordo quando l'utente chiede di dimenticarlo. Trova prima id e testo con memory_search.",
+    input: z.object({
+      id: z.uuid(),
+      content: z.string().min(1).max(MEMORY_MAX_LENGTH).describe('Testo esatto del ricordo'),
+    }),
+    risk: 'sensitive',
+    summarize: ({ content }, locale) =>
+      say(locale, `Eliminare per sempre il ricordo: ${content}`, `Permanently delete: ${content}`),
+    execute: async ({ id, content }, { services, userId }) => {
+      const memory = await services.memoryStore.get(userId, id);
+      // The user approved the text they were shown, so it must be the one that gets deleted.
+      if (!memory || memory.content !== collapseWhitespace(content)) {
+        throw new AppError('not_found', 'Nessun ricordo ha questo id e questo testo');
+      }
+      await services.memoryStore.delete(userId, id);
+      return { content: { deleted: memory.content } };
+    },
+  }),
+
+  tool({
+    name: 'conversation_search',
+    title: { it: 'Cerca nelle conversazioni', en: 'Search conversations' },
+    description:
+      "Cerca parole nelle altre conversazioni dell'utente con JARVIS. Usalo quando fa riferimento a qualcosa di cui avete già parlato.",
+    input: z.object({
+      query: z.string().min(2).max(200).describe('Parole da cercare'),
+      limit: z.number().int().min(1).max(20).default(8),
+    }),
+    risk: 'read_internal',
+    summarize: ({ query }, locale) =>
+      say(locale, `Cerco "${query}" nelle conversazioni`, `Searching conversations for "${query}"`),
+    execute: async ({ query, limit }, { services, userId, conversationId }) => {
+      const { results, tainted } = await services.conversations.search(
+        userId,
+        query,
+        limit,
+        conversationId,
+      );
+      return {
+        content: results.map((result) => ({
+          conversation: result.conversationTitle,
+          date: result.createdAt.slice(0, 10),
+          from: result.role === 'user' ? 'utente' : 'jarvis',
+          text: truncate(result.snippet, 500),
+        })),
+        source: 'conversazioni precedenti',
+        untrusted: tainted,
+      };
+    },
+  }),
+];

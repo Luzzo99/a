@@ -1,0 +1,73 @@
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { Logger } from '@jarvis/shared';
+import type { Database } from './client';
+
+/** Any constant works, as long as every instance uses the same one. */
+const LOCK_ID = 7_212_025;
+
+const MIGRATIONS_DIR = fileURLToPath(new URL('./migrations/', import.meta.url));
+
+interface Migration {
+  name: string;
+  sql: string;
+  checksum: string;
+}
+
+export function readMigrations(dir = MIGRATIONS_DIR): Migration[] {
+  return readdirSync(dir)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .map((name) => {
+      const sql = readFileSync(`${dir}/${name}`, 'utf8');
+      return { name, sql, checksum: createHash('sha256').update(sql).digest('hex') };
+    });
+}
+
+/**
+ * Applies the missing migrations, each in its own transaction. The lock makes it safe to start
+ * several instances at once, and checksums reveal files changed after being applied.
+ */
+export async function migrate(
+  db: Database,
+  logger: Logger,
+  migrations = readMigrations(),
+): Promise<string[]> {
+  await db.query(`create table if not exists schema_migrations (
+    name text primary key,
+    checksum text not null,
+    applied_at timestamptz not null default now()
+  )`);
+
+  const applied: string[] = [];
+  for (const migration of migrations) {
+    const ran = await db.transaction(async (tx) => {
+      await tx.query('select pg_advisory_xact_lock($1)', [LOCK_ID]);
+      const { rows } = await tx.query<{ checksum: string }>(
+        'select checksum from schema_migrations where name = $1',
+        [migration.name],
+      );
+      const known = rows[0];
+      if (known) {
+        if (known.checksum !== migration.checksum) {
+          throw new Error(
+            `La migrazione ${migration.name} è stata modificata dopo essere stata applicata`,
+          );
+        }
+        return false;
+      }
+      await tx.script(migration.sql);
+      await tx.query('insert into schema_migrations (name, checksum) values ($1, $2)', [
+        migration.name,
+        migration.checksum,
+      ]);
+      return true;
+    });
+    if (ran) {
+      applied.push(migration.name);
+      logger.info({ migration: migration.name }, 'migration applied');
+    }
+  }
+  return applied;
+}

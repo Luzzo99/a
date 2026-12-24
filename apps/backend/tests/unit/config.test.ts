@@ -1,0 +1,86 @@
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { ConfigError, loadConfig } from '../../src/core/config';
+
+const KEY = Buffer.alloc(32, 1).toString('base64');
+const PRODUCTION = {
+  NODE_ENV: 'production',
+  PUBLIC_URL: 'https://jarvis.example.com/',
+  DATABASE_URL: 'postgres://db/jarvis',
+  JWT_SECRET: 'x'.repeat(32),
+  ENCRYPTION_KEYS: `k2:${KEY},k1:${Buffer.alloc(32, 2).toString('base64')}`,
+  OPENAI_API_KEY: 'sk-prova',
+};
+
+describe('loadConfig', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'jarvis-config-'));
+  afterAll(() => rmSync(dir, { recursive: true }));
+
+  it('reads a complete production configuration', () => {
+    const config = loadConfig({
+      ...PRODUCTION,
+      TRUSTED_PROXIES: '10.0.0.2, uniquelocal',
+      CORS_ORIGINS: 'https://app.example.com',
+      REDIS_URL: '',
+    });
+    expect(config).toMatchObject({
+      publicUrl: 'https://jarvis.example.com',
+      trustedProxies: ['10.0.0.2', 'uniquelocal'],
+      corsOrigins: ['https://app.example.com'],
+      redisUrl: null,
+      ai: { provider: 'openai', apiKey: 'sk-prova' },
+    });
+    expect(config.encryptionKeys.map(({ id }) => id)).toEqual(['k2', 'k1']);
+  });
+
+  it.each([
+    ['DATABASE_URL', undefined, /DATABASE_URL/],
+    ['JWT_SECRET', undefined, /JWT_SECRET/],
+    ['JWT_SECRET', 'corto', /32 caratteri/],
+    ['ENCRYPTION_KEYS', undefined, /ENCRYPTION_KEYS/],
+    ['ENCRYPTION_KEYS', 'k1:troppocorta', /32 byte/],
+    ['PUBLIC_URL', 'http://jarvis.example.com', /https/],
+    ['OPENAI_API_KEY', undefined, /demo/],
+    ['PORT', 'tremila', /PORT/],
+    ['APNS_KEY_ID', 'ABC', /APNs incompleta/],
+    ['GOOGLE_CLIENT_ID', 'id', /GOOGLE_CLIENT_SECRET/],
+  ])('refuses to start in production when %s is %s', (name, value, message) => {
+    expect(() => loadConfig({ ...PRODUCTION, [name]: value })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...PRODUCTION, [name]: value })).toThrow(message);
+  });
+
+  it('never quotes a private key in an error', () => {
+    const run = () =>
+      loadConfig({ ...PRODUCTION, FCM_SERVICE_ACCOUNT: '{"private_key":"segretissima"' });
+    expect(run).toThrow(/FCM_SERVICE_ACCOUNT/);
+    expect(run).not.toThrow(/segretissima/);
+  });
+
+  it('reads the service account also in base64', () => {
+    const account = JSON.stringify({
+      project_id: 'progetto',
+      client_email: 'a@b.c',
+      private_key: 'chiave',
+    });
+    for (const value of [account, Buffer.from(account).toString('base64')]) {
+      expect(loadConfig({ ...PRODUCTION, FCM_SERVICE_ACCOUNT: value }).fcm).toEqual({
+        projectId: 'progetto',
+        clientEmail: 'a@b.c',
+        privateKey: 'chiave',
+      });
+    }
+  });
+
+  it('creates development keys once and keeps them private', () => {
+    const first = loadConfig({ DATA_DIR: dir });
+    const second = loadConfig({ DATA_DIR: dir });
+    expect(second.jwtSecret).toEqual(first.jwtSecret);
+    expect(second.encryptionKeys).toEqual(first.encryptionKeys);
+    expect(first.ai.provider).toBe('demo');
+    const file = join(dir, 'dev-secrets.json');
+    expect(readFileSync(file, 'utf8')).toContain('jwtSecret');
+    expect(statSync(file).mode & 0o077).toBe(0);
+  });
+});

@@ -1,0 +1,125 @@
+import type { Tool, AuthorizeInput } from '@jarvis/agent-sdk';
+import {
+  evaluatePolicy,
+  scopeDefinition,
+  scopesOf,
+  type PolicyDecision,
+} from '@jarvis/permissions';
+import type {
+  AutonomyMode,
+  IntegrationProvider,
+  Locale,
+  PermissionGrant,
+  Scope,
+  ToolRule,
+} from '@jarvis/types';
+import type { Database, Queryable } from '../database/client';
+
+export interface AccessSnapshot {
+  scopes: Map<Scope, Date>;
+  rules: Map<string, ToolRule>;
+  providers: Set<IntegrationProvider>;
+}
+
+/** What each user allows: permissions, rules about single tools and connected services. */
+export class PermissionService {
+  constructor(private readonly db: Database) {}
+
+  async snapshot(userId: string): Promise<AccessSnapshot> {
+    const { rows } = await this.db.query<{ type: string; name: string; value: string }>(
+      `select 'scope' as type, scope as name, (extract(epoch from granted_at) * 1000)::bigint::text as value
+         from permission_grants where user_id = $1
+       union all select 'rule', tool, rule from tool_rules where user_id = $1
+       union all select 'provider', provider, status from integrations where user_id = $1`,
+      [userId],
+    );
+    const snapshot: AccessSnapshot = { scopes: new Map(), rules: new Map(), providers: new Set() };
+    for (const { type, name, value } of rows) {
+      if (type === 'scope') snapshot.scopes.set(name as Scope, new Date(Number(value)));
+      if (type === 'rule') snapshot.rules.set(name, value as ToolRule);
+      if (type === 'provider' && value === 'connected') {
+        snapshot.providers.add(name as IntegrationProvider);
+      }
+    }
+    return snapshot;
+  }
+
+  /** Reads the permissions at every call: revoking one stops a run that is already going. */
+  async authorize<Services>(
+    userId: string,
+    mode: AutonomyMode,
+    { tool, risk, tainted, unverifiedUrl }: AuthorizeInput<Services>,
+  ): Promise<PolicyDecision> {
+    const access = await this.snapshot(userId);
+    return evaluatePolicy(
+      { risk, scopes: tool.scopes, trustedWrite: tool.trustedWrite },
+      {
+        mode,
+        grantedScopes: new Set(access.scopes.keys()),
+        integrationConnected: tool.provider === null || access.providers.has(tool.provider),
+        rule: access.rules.get(tool.name) ?? null,
+        tainted,
+        unverifiedUrl,
+      },
+    );
+  }
+
+  async grant(userId: string, scopes: readonly Scope[], db: Queryable = this.db): Promise<void> {
+    if (scopes.length === 0) return;
+    await db.query(
+      `insert into permission_grants (user_id, scope)
+       select $1, unnest($2::text[]) on conflict do nothing`,
+      [userId, [...scopes]],
+    );
+  }
+
+  async revoke(userId: string, scopes: readonly Scope[], db: Queryable = this.db): Promise<void> {
+    await db.query('delete from permission_grants where user_id = $1 and scope = any($2::text[])', [
+      userId,
+      [...scopes],
+    ]);
+  }
+
+  async setRule(
+    userId: string,
+    tool: string,
+    rule: ToolRule | null,
+    db: Queryable = this.db,
+  ): Promise<void> {
+    if (rule === null) {
+      await db.query('delete from tool_rules where user_id = $1 and tool = $2', [userId, tool]);
+      return;
+    }
+    await db.query(
+      `insert into tool_rules (user_id, tool, rule) values ($1, $2, $3)
+       on conflict (user_id, tool) do update set rule = excluded.rule`,
+      [userId, tool, rule],
+    );
+  }
+
+  describe(
+    provider: IntegrationProvider | null,
+    access: AccessSnapshot,
+    locale: Locale,
+  ): PermissionGrant[] {
+    return scopesOf(provider).map(({ scope, text }) => ({
+      scope,
+      ...text[locale],
+      granted: access.scopes.has(scope),
+      grantedAt: access.scopes.get(scope)?.toISOString() ?? null,
+    }));
+  }
+
+  /** Tools the user can really use now: those of services not connected would only waste context. */
+  usable<Services>(tools: readonly Tool<Services>[], access: AccessSnapshot): Tool<Services>[] {
+    return tools.filter(
+      (tool) =>
+        (tool.provider === null || access.providers.has(tool.provider)) &&
+        access.rules.get(tool.name) !== 'never',
+    );
+  }
+
+  isProviderScope(scope: Scope, provider: IntegrationProvider): boolean {
+    return scopeDefinition(scope).provider === provider;
+  }
+}

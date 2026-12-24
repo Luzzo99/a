@@ -1,0 +1,497 @@
+import { AppError, type Clock, type Logger } from '@jarvis/shared';
+import type {
+  AuthResponse,
+  DeviceInfo,
+  RegisterRequestSchema,
+  LoginRequestSchema,
+  Session,
+  TokenPair,
+} from '@jarvis/types';
+import type { z } from 'zod';
+import type { Database, Queryable } from '../database/client';
+import { findUserByEmail, insertUser, toUser, type UserRow } from '../database/users';
+import type { Mailer } from '../notifications/mailer';
+import type { NotificationService } from '../notifications/notification-service';
+import type { AccessTokens } from './access-tokens';
+import type { AuditLog } from './audit';
+import { hashToken, randomToken } from './crypto';
+import type { PasswordHasher } from './passwords';
+import type { RateLimiter } from './rate-limiter';
+
+const DAY_MS = 86_400_000;
+const REFRESH_TOKEN_DAYS = 60;
+const RESET_TOKEN_MINUTES = 30;
+/** A phone that loses the answer to a refresh retries with the same token. */
+const REUSE_GRACE_MS = 30_000;
+const LAST_SEEN_INTERVAL_MS = 5 * 60_000;
+
+const QUARTER_HOUR = 15 * 60;
+const HOUR = 60 * 60;
+
+const COMMON_PASSWORDS = new Set([
+  '1234567890',
+  '0123456789',
+  '0987654321',
+  'password123',
+  'password1234',
+  'password12345',
+  'passwordpassword',
+  'qwertyuiop',
+  'qwerty1234',
+  'qwerty12345',
+  'qwerty123456',
+  'abcdefghij',
+  'abcd123456',
+  'iloveyou123',
+  'administrator',
+  'juventus1897',
+  'forzanapoli',
+  'ciaociaociao',
+  'jarvisjarvis',
+]);
+
+export interface AuthContext {
+  user: UserRow;
+  sessionId: string;
+}
+
+interface Origin {
+  ip: string | null;
+}
+
+export interface AuthServiceOptions {
+  db: Database;
+  hasher: PasswordHasher;
+  accessTokens: AccessTokens;
+  limiter: RateLimiter;
+  audit: AuditLog;
+  notifications: NotificationService;
+  mailer: Mailer;
+  publicUrl: string;
+  clock: Clock;
+  logger: Logger;
+}
+
+export class AuthService {
+  constructor(private readonly options: AuthServiceOptions) {}
+
+  async register(
+    input: z.output<typeof RegisterRequestSchema>,
+    { ip }: Origin,
+  ): Promise<AuthResponse> {
+    const { db, hasher, limiter, audit } = this.options;
+    await limiter.consume('register', ip ?? 'unknown', { limit: 10, windowSeconds: HOUR });
+    assertStrongPassword(input.password, input.email);
+    const passwordHash = await hasher.hash(input.password);
+    return db.transaction(async (tx) => {
+      const user = await insertUser(tx, { ...input, passwordHash });
+      const { tokens, sessionId } = await this.openSession(tx, user.id, input.device, ip);
+      await audit.record(
+        { userId: user.id, actor: 'user', action: 'auth.register', target: sessionId, ip },
+        tx,
+      );
+      return { user: toUser(user), tokens };
+    });
+  }
+
+  async login(input: z.output<typeof LoginRequestSchema>, { ip }: Origin): Promise<AuthResponse> {
+    const { db, hasher, limiter, audit, notifications } = this.options;
+    const origin = ip ?? 'unknown';
+    // The strict limit includes the address, so nobody can lock out somebody else's account.
+    const attempt = `${input.email}:${origin}`;
+    await limiter.consume('login', attempt, { limit: 10, windowSeconds: QUARTER_HOUR });
+    await limiter.consume('login-ip', origin, { limit: 100, windowSeconds: QUARTER_HOUR });
+    await limiter.consume('login-email', input.email, { limit: 100, windowSeconds: QUARTER_HOUR });
+
+    const user = await findUserByEmail(db, input.email);
+    if (!user) {
+      await hasher.verifyDecoy(input.password);
+      throw wrongCredentials();
+    }
+    const { valid, outdated } = await hasher.verify(input.password, user.password_hash);
+    if (!valid) {
+      await audit.record({
+        userId: user.id,
+        actor: 'user',
+        action: 'auth.login',
+        outcome: 'failure',
+        ip,
+      });
+      throw wrongCredentials();
+    }
+    await limiter.reset('login', attempt);
+    const upgraded = outdated ? await hasher.hash(input.password) : null;
+
+    return db.transaction(async (tx) => {
+      if (upgraded) {
+        await tx.query('update users set password_hash = $2 where id = $1', [user.id, upgraded]);
+      }
+      const { tokens, sessionId } = await this.openSession(tx, user.id, input.device, ip);
+      await audit.record(
+        {
+          userId: user.id,
+          actor: 'user',
+          action: 'auth.login',
+          target: sessionId,
+          metadata: { device: input.device.name, platform: input.device.platform },
+          ip,
+        },
+        tx,
+      );
+      await notifications.notify(
+        user.id,
+        {
+          kind: 'security',
+          title: 'Nuovo accesso',
+          body: `Accesso da ${input.device.name}. Se non sei stato tu, disconnetti il dispositivo e cambia password.`,
+          data: { screen: 'sessions' },
+          dedupeKey: `login:${sessionId}`,
+        },
+        tx,
+      );
+      return { user: toUser(user), tokens };
+    });
+  }
+
+  /** Exchanges a refresh token for new tokens. Each one works once: a second use closes the session. */
+  async refresh(refreshToken: string, { ip }: Origin): Promise<AuthResponse> {
+    const { db, limiter, clock, audit, notifications } = this.options;
+    await limiter.consume('refresh', ip ?? 'unknown', { limit: 120, windowSeconds: 60 });
+    const tokenHash = hashToken(refreshToken);
+    const now = clock();
+
+    // Revoking must survive, so the failure is returned and thrown after the transaction.
+    const result = await db.transaction(async (tx): Promise<AuthResponse | AppError> => {
+      const { rows } = await tx.query<
+        UserRow & {
+          session_id: string;
+          expires_at: Date;
+          used_at: Date | null;
+          revoked_at: Date | null;
+          device_name: string;
+        }
+      >(
+        `select t.session_id, t.expires_at, t.used_at, s.revoked_at, s.device_name, u.*
+         from refresh_tokens t
+         join sessions s on s.id = t.session_id
+         join users u on u.id = s.user_id
+         where t.token_hash = $1 for update of t`,
+        [tokenHash],
+      );
+      const row = rows[0];
+      if (!row || row.expires_at <= now) {
+        return new AppError('unauthenticated', 'La sessione è scaduta: accedi di nuovo');
+      }
+      if (row.revoked_at) return sessionRevoked();
+      if (row.used_at && now.getTime() - row.used_at.getTime() > REUSE_GRACE_MS) {
+        await this.closeSessions(tx, row.id, { only: row.session_id });
+        await audit.record(
+          {
+            userId: row.id,
+            actor: 'system',
+            action: 'auth.refresh_reuse',
+            target: row.session_id,
+            outcome: 'denied',
+            ip,
+          },
+          tx,
+        );
+        await notifications.notify(
+          row.id,
+          {
+            kind: 'security',
+            title: 'Sessione chiusa per sicurezza',
+            body: `Una credenziale di ${row.device_name} è stata usata due volte. Accedi di nuovo da quel dispositivo.`,
+            data: { screen: 'sessions' },
+            dedupeKey: `reuse:${row.session_id}`,
+          },
+          tx,
+        );
+        return sessionRevoked();
+      }
+      await tx.query(
+        'update refresh_tokens set used_at = coalesce(used_at, $2) where token_hash = $1',
+        [tokenHash, now],
+      );
+      const tokens = await this.issueTokens(tx, row.id, row.session_id);
+      await tx.query('update sessions set last_seen_at = $2, ip = $3 where id = $1', [
+        row.session_id,
+        now,
+        ip,
+      ]);
+      return { user: toUser(row), tokens };
+    });
+    if (result instanceof AppError) throw result;
+    return result;
+  }
+
+  /** Checks the token and the session, so that closing a session takes effect immediately. */
+  async authenticate(accessToken: string): Promise<AuthContext> {
+    const { db, accessTokens, clock } = this.options;
+    const { userId, sessionId } = await accessTokens.verify(accessToken);
+    const { rows } = await db.query<
+      UserRow & { session_revoked_at: Date | null; session_seen_at: Date }
+    >(
+      `select u.*, s.revoked_at as session_revoked_at, s.last_seen_at as session_seen_at
+       from sessions s join users u on u.id = s.user_id where s.id = $1 and s.user_id = $2`,
+      [sessionId, userId],
+    );
+    const row = rows[0];
+    if (!row || row.session_revoked_at) throw sessionRevoked();
+    const now = clock();
+    if (now.getTime() - row.session_seen_at.getTime() > LAST_SEEN_INTERVAL_MS) {
+      await db.query('update sessions set last_seen_at = $2 where id = $1', [sessionId, now]);
+    }
+    return { user: row, sessionId };
+  }
+
+  async listSessions(userId: string, currentSessionId: string): Promise<Session[]> {
+    const { rows } = await this.options.db.query<{
+      id: string;
+      device_name: string;
+      platform: Session['platform'];
+      app_version: string | null;
+      ip: string | null;
+      created_at: Date;
+      last_seen_at: Date;
+    }>(
+      `select s.* from sessions s
+       where s.user_id = $1 and s.revoked_at is null
+         and exists (select 1 from refresh_tokens t where t.session_id = s.id and t.expires_at > $2)
+       order by s.last_seen_at desc`,
+      [userId, this.options.clock()],
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      deviceName: row.device_name,
+      platform: row.platform,
+      appVersion: row.app_version,
+      ip: row.ip,
+      createdAt: row.created_at.toISOString(),
+      lastSeenAt: row.last_seen_at.toISOString(),
+      current: row.id === currentSessionId,
+    }));
+  }
+
+  async revokeSession(
+    userId: string,
+    sessionId: string,
+    { ip }: Origin,
+    actor: 'user' | 'agent' = 'user',
+  ): Promise<void> {
+    const { db, audit } = this.options;
+    await db.transaction(async (tx) => {
+      const closed = await this.closeSessions(tx, userId, { only: sessionId });
+      if (closed === 0) throw new AppError('not_found', 'Sessione non trovata');
+      await audit.record(
+        { userId, actor, action: 'auth.session_revoked', target: sessionId, ip },
+        tx,
+      );
+    });
+  }
+
+  async revokeOtherSessions(auth: AuthContext, { ip }: Origin): Promise<number> {
+    const { db, audit } = this.options;
+    return db.transaction(async (tx) => {
+      const count = await this.closeSessions(tx, auth.user.id, { except: auth.sessionId });
+      await audit.record(
+        {
+          userId: auth.user.id,
+          actor: 'user',
+          action: 'auth.other_sessions_revoked',
+          metadata: { count },
+          ip,
+        },
+        tx,
+      );
+      return count;
+    });
+  }
+
+  async changePassword(
+    auth: AuthContext,
+    currentPassword: string,
+    newPassword: string,
+    { ip }: Origin,
+  ): Promise<void> {
+    const { db, hasher, audit } = this.options;
+    await this.confirmPassword(auth.user, currentPassword);
+    assertStrongPassword(newPassword, auth.user.email);
+    const passwordHash = await hasher.hash(newPassword);
+    await db.transaction(async (tx) => {
+      await tx.query('update users set password_hash = $2, updated_at = now() where id = $1', [
+        auth.user.id,
+        passwordHash,
+      ]);
+      await this.closeSessions(tx, auth.user.id, { except: auth.sessionId });
+      await audit.record(
+        { userId: auth.user.id, actor: 'user', action: 'auth.password_changed', ip },
+        tx,
+      );
+    });
+  }
+
+  /** Asks for the password again before an operation that cannot be undone. */
+  async confirmPassword(user: UserRow, password: string): Promise<void> {
+    const { limiter, hasher } = this.options;
+    await limiter.consume('confirm', user.id, { limit: 10, windowSeconds: QUARTER_HOUR });
+    const { valid } = await hasher.verify(password, user.password_hash);
+    if (!valid) throw new AppError('invalid_credentials', 'La password non è corretta');
+    await limiter.reset('confirm', user.id);
+  }
+
+  /** Never reveals whether the address is registered. */
+  async requestPasswordReset(email: string, { ip }: Origin): Promise<void> {
+    const { db, limiter, mailer, audit, clock, publicUrl, logger } = this.options;
+    if (!mailer.available) {
+      throw new AppError(
+        'integration_not_configured',
+        "Il recupero della password non è attivo su questo server: contatta l'amministratore",
+      );
+    }
+    await limiter.consume('forgot-ip', ip ?? 'unknown', { limit: 20, windowSeconds: HOUR });
+    await limiter.consume('forgot', email, { limit: 3, windowSeconds: HOUR });
+    const user = await findUserByEmail(db, email);
+    if (!user) return;
+
+    const token = randomToken();
+    await db.query(
+      'insert into password_resets (token_hash, user_id, expires_at) values ($1, $2, $3)',
+      [hashToken(token), user.id, new Date(clock().getTime() + RESET_TOKEN_MINUTES * 60_000)],
+    );
+    await audit.record({
+      userId: user.id,
+      actor: 'user',
+      action: 'auth.password_reset_requested',
+      ip,
+    });
+    // After "#" the token stays in the browser: it never appears in the logs of a server.
+    const link = `${publicUrl}/reset-password#token=${token}`;
+    // Sent in the background: waiting for it would reveal that the account exists.
+    mailer
+      .send({
+        to: user.email,
+        subject: 'Reimposta la password di JARVIS',
+        text: `Ciao ${user.display_name},\n\nper scegliere una nuova password apri questo link dal telefono:\n${link}\n\nIl link vale ${RESET_TOKEN_MINUTES} minuti. Se non l'hai chiesto tu, ignora questa email.`,
+        html: `<p>Ciao ${escapeHtml(user.display_name)},</p><p>per scegliere una nuova password apri questo link dal telefono:</p><p><a href="${link}">Reimposta la password</a></p><p>Il link vale ${RESET_TOKEN_MINUTES} minuti. Se non l'hai chiesto tu, ignora questa email.</p>`,
+      })
+      .catch((error: unknown) => logger.error({ err: error }, 'password reset email not sent'));
+  }
+
+  async resetPassword(token: string, password: string, { ip }: Origin): Promise<void> {
+    const { db, hasher, limiter, audit, notifications, clock } = this.options;
+    await limiter.consume('reset', ip ?? 'unknown', { limit: 20, windowSeconds: HOUR });
+    const passwordHash = await hasher.hash(password);
+    await db.transaction(async (tx) => {
+      const { rows } = await tx.query<{ user_id: string; email: string }>(
+        `update password_resets r set used_at = $2 from users u
+         where r.token_hash = $1 and r.used_at is null and r.expires_at > $2 and u.id = r.user_id
+         returning r.user_id, u.email`,
+        [hashToken(token), clock()],
+      );
+      const row = rows[0];
+      if (!row) throw new AppError('unauthenticated', 'Il link è scaduto o è già stato usato');
+      assertStrongPassword(password, row.email);
+      await tx.query('update users set password_hash = $2, updated_at = now() where id = $1', [
+        row.user_id,
+        passwordHash,
+      ]);
+      await tx.query('delete from password_resets where user_id = $1 and used_at is null', [
+        row.user_id,
+      ]);
+      await this.closeSessions(tx, row.user_id, {});
+      await audit.record(
+        { userId: row.user_id, actor: 'user', action: 'auth.password_reset', ip },
+        tx,
+      );
+      await notifications.notify(
+        row.user_id,
+        {
+          kind: 'security',
+          title: 'Password reimpostata',
+          body: 'Tutte le sessioni sono state chiuse.',
+          dedupeKey: `reset:${hashToken(token)}`,
+        },
+        tx,
+      );
+    });
+  }
+
+  private async openSession(db: Queryable, userId: string, device: DeviceInfo, ip: string | null) {
+    const now = this.options.clock();
+    const { rows } = await db.query<{ id: string }>(
+      `insert into sessions (user_id, device_name, platform, app_version, ip, created_at, last_seen_at)
+       values ($1, $2, $3, $4, $5, $6, $6) returning id`,
+      [userId, device.name, device.platform, device.appVersion ?? null, ip, now],
+    );
+    const sessionId = (rows[0] as { id: string }).id;
+    return { sessionId, tokens: await this.issueTokens(db, userId, sessionId) };
+  }
+
+  private async issueTokens(db: Queryable, userId: string, sessionId: string): Promise<TokenPair> {
+    const { accessTokens, clock } = this.options;
+    const access = await accessTokens.issue(userId, sessionId);
+    const refreshToken = randomToken();
+    const refreshExpiresAt = new Date(clock().getTime() + REFRESH_TOKEN_DAYS * DAY_MS);
+    await db.query(
+      `insert into refresh_tokens (token_hash, session_id, expires_at, created_at)
+       values ($1, $2, $3, $4)`,
+      [hashToken(refreshToken), sessionId, refreshExpiresAt, clock()],
+    );
+    return {
+      accessToken: access.token,
+      accessTokenExpiresAt: access.expiresAt.toISOString(),
+      refreshToken,
+      refreshTokenExpiresAt: refreshExpiresAt.toISOString(),
+    };
+  }
+
+  /** Closes sessions and forgets their push tokens, so a lost phone stops receiving anything. */
+  private async closeSessions(
+    db: Queryable,
+    userId: string,
+    filter: { only?: string; except?: string },
+  ): Promise<number> {
+    const { rows } = await db.query<{ id: string }>(
+      `update sessions set revoked_at = $2
+       where user_id = $1 and revoked_at is null
+         and ($3::uuid is null or id = $3) and ($4::uuid is null or id <> $4)
+       returning id`,
+      [userId, this.options.clock(), filter.only ?? null, filter.except ?? null],
+    );
+    if (rows.length > 0) {
+      const ids = rows.map((row) => row.id);
+      await db.query('delete from push_devices where session_id = any($1::uuid[])', [ids]);
+      await db.query('delete from refresh_tokens where session_id = any($1::uuid[])', [ids]);
+    }
+    return rows.length;
+  }
+}
+
+function wrongCredentials(): AppError {
+  return new AppError('invalid_credentials', 'Email o password non corretti');
+}
+
+function sessionRevoked(): AppError {
+  return new AppError('session_revoked', 'Questa sessione è stata chiusa: accedi di nuovo');
+}
+
+function assertStrongPassword(password: string, email: string): void {
+  const lower = password.toLowerCase();
+  const name = email.split('@')[0] ?? '';
+  if (
+    COMMON_PASSWORDS.has(lower) ||
+    new Set(lower).size < 5 ||
+    (name.length >= 4 && lower.includes(name))
+  ) {
+    throw new AppError(
+      'validation_error',
+      'Password troppo facile da indovinare: evita sequenze, parole comuni e la tua email',
+      { details: { field: 'password' } },
+    );
+  }
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+}

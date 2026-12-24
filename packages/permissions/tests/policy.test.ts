@@ -70,6 +70,17 @@ describe('safety rules', () => {
     expect(decision).toMatchObject({ effect: 'ask', reason: 'untrusted_context' });
   });
 
+  it('asks before third-party text can write something later runs will trust', () => {
+    const save = { risk: 'write_internal' as const, scopes: [], trustedWrite: true };
+    expect(evaluatePolicy(save, context()).effect).toBe('allow');
+    expect(evaluatePolicy(save, context({ tainted: true, rule: 'always_allow' }))).toMatchObject({
+      effect: 'ask',
+      reason: 'untrusted_context',
+    });
+    const reminder = { risk: 'write_internal' as const, scopes: [] };
+    expect(evaluatePolicy(reminder, context({ tainted: true })).effect).toBe('allow');
+  });
+
   it('stops a URL composed by the model after reading untrusted content', () => {
     const tool = { risk: 'read_external' as const, scopes: [] };
     expect(evaluatePolicy(tool, context({ tainted: true, unverifiedUrl: true }))).toMatchObject({

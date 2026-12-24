@@ -162,6 +162,16 @@ export class OpenAiRealtime implements RealtimeProvider {
       throw mapOpenAiError(error);
     }
   }
+
+  async hangUp(callId: string): Promise<void> {
+    try {
+      await this.client.realtime.calls.hangup(callId);
+    } catch (error) {
+      // A call that is already over is what we wanted.
+      if (error instanceof OpenAI.NotFoundError) return;
+      throw mapOpenAiError(error);
+    }
+  }
 }
 
 /** Web search through the provider's hosted tool: returns an answer and the pages it cites. */

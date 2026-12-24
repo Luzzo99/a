@@ -1,0 +1,709 @@
+import { z } from 'zod';
+import {
+  AuthResponseSchema,
+  ChangePasswordRequestSchema,
+  DeleteAccountRequestSchema,
+  ForgotPasswordRequestSchema,
+  LoginRequestSchema,
+  RefreshRequestSchema,
+  RegisterRequestSchema,
+  ResetPasswordRequestSchema,
+  SessionSchema,
+  UpdateProfileRequestSchema,
+  UserSchema,
+} from './auth';
+import {
+  ConversationSchema,
+  CreateConversationRequestSchema,
+  MessageSchema,
+  MessageSearchResultSchema,
+  RunEventSchema,
+  RunStatusSchema,
+  SendMessageRequestSchema,
+  UpdateConversationRequestSchema,
+} from './chat';
+import { DateSchema, IdSchema, PageQuerySchema, pageOf } from './common';
+import {
+  CreateMemoryRequestSchema,
+  MemoryKindSchema,
+  MemorySchema,
+  MemorySearchResultSchema,
+  UpdateMemoryRequestSchema,
+} from './memory';
+import {
+  ApprovalDecisionRequestSchema,
+  ApprovalSchema,
+  ApprovalStatusSchema,
+  PermissionGrantSchema,
+  ScopeSchema,
+  SetToolRuleRequestSchema,
+  ToolInfoSchema,
+} from './permissions';
+import {
+  AgentInfoSchema,
+  AuditEntrySchema,
+  CompleteOAuthRequestSchema,
+  ConnectDeviceRequestSchema,
+  ConnectHomeAssistantRequestSchema,
+  ConnectHttpApiRequestSchema,
+  CreateVoiceSessionRequestSchema,
+  DashboardSchema,
+  DeviceCommandResultRequestSchema,
+  DeviceCommandSchema,
+  DocumentSchema,
+  DocumentSearchResultSchema,
+  IntegrationInfoSchema,
+  IntegrationProviderSchema,
+  NotificationSchema,
+  RegisterPushDeviceRequestSchema,
+  SaveCustomAgentRequestSchema,
+  ServerCapabilitiesSchema,
+  SpeakRequestSchema,
+  StartOAuthRequestSchema,
+  StartOAuthResponseSchema,
+  TranscriptionResponseSchema,
+  UsageSchema,
+  UserEventSchema,
+  VoiceHeartbeatRequestSchema,
+  VoiceHeartbeatResponseSchema,
+  VoiceSessionSchema,
+  VoiceToolCallRequestSchema,
+  VoiceToolCallResponseSchema,
+  VoiceTranscriptRequestSchema,
+} from './platform';
+import { UpdateSettingsRequestSchema, UserSettingsSchema } from './settings';
+import {
+  AutomationCreatedSchema,
+  AutomationRunSchema,
+  AutomationSchema,
+  CreateAutomationRequestSchema,
+  CreateGoalRequestSchema,
+  CreateProjectRequestSchema,
+  CreateTodoRequestSchema,
+  CreateTransactionRequestSchema,
+  FinanceSummarySchema,
+  GoalDetailSchema,
+  GoalSchema,
+  PlanDecisionRequestSchema,
+  ProjectSchema,
+  TodoSchema,
+  TransactionSchema,
+  UpdateAutomationRequestSchema,
+  UpdateProjectRequestSchema,
+  UpdateTodoRequestSchema,
+} from './work';
+
+/** One operation of the HTTP API. The server and the app are both built from this description. */
+export interface Endpoint {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** Path with `:name` parameters. */
+  path: string;
+  /** Works without signing in. */
+  public?: boolean;
+  params?: z.ZodType;
+  query?: z.ZodType;
+  body?: z.ZodType;
+  /** `multipart/form-data` with a single file. */
+  upload?: boolean;
+  /** JSON answer. When this, `events` and `binary` are missing the answer is 204. */
+  response?: z.ZodType;
+  /** The answer is a stream of Server-Sent Events. */
+  events?: z.ZodType;
+  /** The answer is a file. */
+  binary?: boolean;
+}
+
+type Part<
+  E extends Endpoint,
+  K extends 'params' | 'query' | 'body' | 'response' | 'events',
+> = E[K] extends z.ZodType ? E[K] : never;
+
+/** What the caller passes and what the server receives after validation. */
+export type EndpointInput<E extends Endpoint, K extends 'params' | 'query' | 'body'> = [
+  Part<E, K>,
+] extends [never]
+  ? undefined
+  : z.input<Part<E, K>>;
+export type EndpointOutput<E extends Endpoint, K extends 'params' | 'query' | 'body'> = [
+  Part<E, K>,
+] extends [never]
+  ? undefined
+  : z.output<Part<E, K>>;
+export type EndpointResponse<E extends Endpoint> = [Part<E, 'response'>] extends [never]
+  ? undefined
+  : z.output<Part<E, 'response'>>;
+export type EndpointEvent<E extends Endpoint> = [Part<E, 'events'>] extends [never]
+  ? never
+  : z.output<Part<E, 'events'>>;
+
+const endpoint = <const E extends Endpoint>(definition: E): E => definition;
+
+const ById = z.object({ id: IdSchema });
+const itemsOf = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item) });
+/** Booleans travel as text in a query string. */
+const QueryBoolean = z.union([z.boolean(), z.stringbool()]);
+const SearchQuery = z.object({
+  q: z.string().trim().min(1).max(300),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const ActiveRunSchema = z.object({
+  run: z.object({ id: IdSchema, status: RunStatusSchema }).nullable(),
+});
+export const DocumentContentSchema = z.object({
+  document: DocumentSchema,
+  text: z.string(),
+  /** Where the next part starts. Null at the end of the document. */
+  nextOffset: z.number().int().nullable(),
+});
+/** Deleting everything asks for the word to be typed. */
+export const DeleteAllRequestSchema = z.object({ confirm: z.literal('ELIMINA') });
+
+export const API = {
+  // Access ----------------------------------------------------------------------------------------
+  register: endpoint({
+    method: 'POST',
+    path: '/v1/auth/register',
+    public: true,
+    body: RegisterRequestSchema,
+    response: AuthResponseSchema,
+  }),
+  login: endpoint({
+    method: 'POST',
+    path: '/v1/auth/login',
+    public: true,
+    body: LoginRequestSchema,
+    response: AuthResponseSchema,
+  }),
+  refresh: endpoint({
+    method: 'POST',
+    path: '/v1/auth/refresh',
+    public: true,
+    body: RefreshRequestSchema,
+    response: AuthResponseSchema,
+  }),
+  forgotPassword: endpoint({
+    method: 'POST',
+    path: '/v1/auth/forgot-password',
+    public: true,
+    body: ForgotPasswordRequestSchema,
+  }),
+  resetPassword: endpoint({
+    method: 'POST',
+    path: '/v1/auth/reset-password',
+    public: true,
+    body: ResetPasswordRequestSchema,
+  }),
+  logout: endpoint({ method: 'POST', path: '/v1/auth/logout' }),
+  changePassword: endpoint({
+    method: 'POST',
+    path: '/v1/auth/change-password',
+    body: ChangePasswordRequestSchema,
+  }),
+  listSessions: endpoint({
+    method: 'GET',
+    path: '/v1/sessions',
+    response: itemsOf(SessionSchema),
+  }),
+  revokeSession: endpoint({ method: 'DELETE', path: '/v1/sessions/:id', params: ById }),
+  revokeOtherSessions: endpoint({
+    method: 'POST',
+    path: '/v1/sessions/revoke-others',
+    response: z.object({ count: z.number().int() }),
+  }),
+
+  // Account -----------------------------------------------------------------------------------------
+  getMe: endpoint({ method: 'GET', path: '/v1/me', response: UserSchema }),
+  updateMe: endpoint({
+    method: 'PATCH',
+    path: '/v1/me',
+    body: UpdateProfileRequestSchema,
+    response: UserSchema,
+  }),
+  getSettings: endpoint({ method: 'GET', path: '/v1/me/settings', response: UserSettingsSchema }),
+  updateSettings: endpoint({
+    method: 'PATCH',
+    path: '/v1/me/settings',
+    body: UpdateSettingsRequestSchema,
+    response: UserSettingsSchema,
+  }),
+  getUsage: endpoint({ method: 'GET', path: '/v1/me/usage', response: UsageSchema }),
+  exportData: endpoint({ method: 'GET', path: '/v1/me/export', binary: true }),
+  deleteAccount: endpoint({
+    method: 'POST',
+    path: '/v1/me/delete',
+    body: DeleteAccountRequestSchema,
+  }),
+
+  // General -------------------------------------------------------------------------------------------
+  getCapabilities: endpoint({
+    method: 'GET',
+    path: '/v1/capabilities',
+    public: true,
+    response: ServerCapabilitiesSchema,
+  }),
+  getDashboard: endpoint({ method: 'GET', path: '/v1/dashboard', response: DashboardSchema }),
+  watchEvents: endpoint({ method: 'GET', path: '/v1/events', events: UserEventSchema }),
+  listAudit: endpoint({
+    method: 'GET',
+    path: '/v1/audit',
+    query: PageQuerySchema.extend({
+      /** First part of the action name, for example `auth` or `tool`. */
+      area: z
+        .string()
+        .regex(/^[a-z_]{1,40}$/)
+        .optional(),
+    }),
+    response: pageOf(AuditEntrySchema),
+  }),
+
+  // Conversations ---------------------------------------------------------------------------------------
+  listConversations: endpoint({
+    method: 'GET',
+    path: '/v1/conversations',
+    query: PageQuerySchema.extend({
+      archived: QueryBoolean.default(false),
+      projectId: IdSchema.optional(),
+    }),
+    response: pageOf(ConversationSchema),
+  }),
+  createConversation: endpoint({
+    method: 'POST',
+    path: '/v1/conversations',
+    body: CreateConversationRequestSchema,
+    response: ConversationSchema,
+  }),
+  getConversation: endpoint({
+    method: 'GET',
+    path: '/v1/conversations/:id',
+    params: ById,
+    response: ConversationSchema,
+  }),
+  updateConversation: endpoint({
+    method: 'PATCH',
+    path: '/v1/conversations/:id',
+    params: ById,
+    body: UpdateConversationRequestSchema,
+    response: ConversationSchema,
+  }),
+  deleteConversation: endpoint({
+    method: 'DELETE',
+    path: '/v1/conversations/:id',
+    params: ById,
+  }),
+  listMessages: endpoint({
+    method: 'GET',
+    path: '/v1/conversations/:id/messages',
+    params: ById,
+    query: PageQuerySchema,
+    response: pageOf(MessageSchema),
+  }),
+  sendMessage: endpoint({
+    method: 'POST',
+    path: '/v1/conversations/:id/messages',
+    params: ById,
+    body: SendMessageRequestSchema,
+    events: RunEventSchema,
+  }),
+  getActiveRun: endpoint({
+    method: 'GET',
+    path: '/v1/conversations/:id/run',
+    params: ById,
+    response: ActiveRunSchema,
+  }),
+  searchMessages: endpoint({
+    method: 'GET',
+    path: '/v1/messages/search',
+    query: SearchQuery,
+    response: itemsOf(MessageSearchResultSchema),
+  }),
+  watchRun: endpoint({
+    method: 'GET',
+    path: '/v1/runs/:id/events',
+    params: ById,
+    events: RunEventSchema,
+  }),
+  retryRun: endpoint({
+    method: 'POST',
+    path: '/v1/runs/:id/retry',
+    params: ById,
+    events: RunEventSchema,
+  }),
+  cancelRun: endpoint({ method: 'POST', path: '/v1/runs/:id/cancel', params: ById }),
+
+  // Approvals ---------------------------------------------------------------------------------------------
+  listApprovals: endpoint({
+    method: 'GET',
+    path: '/v1/approvals',
+    query: PageQuerySchema.extend({ status: ApprovalStatusSchema.optional() }),
+    response: pageOf(ApprovalSchema),
+  }),
+  decideApproval: endpoint({
+    method: 'POST',
+    path: '/v1/approvals/:id/decision',
+    params: ById,
+    body: ApprovalDecisionRequestSchema,
+    response: ApprovalSchema,
+  }),
+
+  // Memory ------------------------------------------------------------------------------------------------
+  listMemories: endpoint({
+    method: 'GET',
+    path: '/v1/memories',
+    query: PageQuerySchema.extend({
+      kind: MemoryKindSchema.optional(),
+      projectId: IdSchema.optional(),
+    }),
+    response: pageOf(MemorySchema).extend({ total: z.number().int() }),
+  }),
+  searchMemories: endpoint({
+    method: 'GET',
+    path: '/v1/memories/search',
+    query: SearchQuery,
+    response: itemsOf(MemorySearchResultSchema),
+  }),
+  createMemory: endpoint({
+    method: 'POST',
+    path: '/v1/memories',
+    body: CreateMemoryRequestSchema,
+    response: MemorySchema,
+  }),
+  updateMemory: endpoint({
+    method: 'PATCH',
+    path: '/v1/memories/:id',
+    params: ById,
+    body: UpdateMemoryRequestSchema,
+    response: MemorySchema,
+  }),
+  deleteMemory: endpoint({ method: 'DELETE', path: '/v1/memories/:id', params: ById }),
+  deleteAllMemories: endpoint({
+    method: 'POST',
+    path: '/v1/memories/delete-all',
+    body: DeleteAllRequestSchema,
+    response: z.object({ count: z.number().int() }),
+  }),
+
+  // Projects and to-dos --------------------------------------------------------------------------------------
+  listProjects: endpoint({
+    method: 'GET',
+    path: '/v1/projects',
+    response: itemsOf(ProjectSchema),
+  }),
+  createProject: endpoint({
+    method: 'POST',
+    path: '/v1/projects',
+    body: CreateProjectRequestSchema,
+    response: ProjectSchema,
+  }),
+  updateProject: endpoint({
+    method: 'PATCH',
+    path: '/v1/projects/:id',
+    params: ById,
+    body: UpdateProjectRequestSchema,
+    response: ProjectSchema,
+  }),
+  deleteProject: endpoint({ method: 'DELETE', path: '/v1/projects/:id', params: ById }),
+  listTodos: endpoint({
+    method: 'GET',
+    path: '/v1/todos',
+    query: PageQuerySchema.extend({
+      status: z.enum(['open', 'done']).default('open'),
+      projectId: IdSchema.optional(),
+    }),
+    response: pageOf(TodoSchema),
+  }),
+  createTodo: endpoint({
+    method: 'POST',
+    path: '/v1/todos',
+    body: CreateTodoRequestSchema,
+    response: TodoSchema,
+  }),
+  updateTodo: endpoint({
+    method: 'PATCH',
+    path: '/v1/todos/:id',
+    params: ById,
+    body: UpdateTodoRequestSchema,
+    response: TodoSchema,
+  }),
+  deleteTodo: endpoint({ method: 'DELETE', path: '/v1/todos/:id', params: ById }),
+
+  // Goals and automations ----------------------------------------------------------------------------------------
+  listGoals: endpoint({
+    method: 'GET',
+    path: '/v1/goals',
+    query: PageQuerySchema.extend({ active: QueryBoolean.optional() }),
+    response: pageOf(GoalSchema),
+  }),
+  createGoal: endpoint({
+    method: 'POST',
+    path: '/v1/goals',
+    body: CreateGoalRequestSchema,
+    response: GoalSchema,
+  }),
+  getGoal: endpoint({
+    method: 'GET',
+    path: '/v1/goals/:id',
+    params: ById,
+    response: GoalDetailSchema,
+  }),
+  decidePlan: endpoint({
+    method: 'POST',
+    path: '/v1/goals/:id/plan',
+    params: ById,
+    body: PlanDecisionRequestSchema,
+    response: GoalDetailSchema,
+  }),
+  cancelGoal: endpoint({
+    method: 'POST',
+    path: '/v1/goals/:id/cancel',
+    params: ById,
+    response: GoalDetailSchema,
+  }),
+  listAutomations: endpoint({
+    method: 'GET',
+    path: '/v1/automations',
+    response: itemsOf(AutomationSchema),
+  }),
+  createAutomation: endpoint({
+    method: 'POST',
+    path: '/v1/automations',
+    body: CreateAutomationRequestSchema,
+    response: AutomationCreatedSchema,
+  }),
+  updateAutomation: endpoint({
+    method: 'PATCH',
+    path: '/v1/automations/:id',
+    params: ById,
+    body: UpdateAutomationRequestSchema,
+    response: AutomationCreatedSchema,
+  }),
+  deleteAutomation: endpoint({ method: 'DELETE', path: '/v1/automations/:id', params: ById }),
+  listAutomationRuns: endpoint({
+    method: 'GET',
+    path: '/v1/automations/:id/runs',
+    params: ById,
+    query: PageQuerySchema,
+    response: pageOf(AutomationRunSchema),
+  }),
+  runAutomation: endpoint({
+    method: 'POST',
+    path: '/v1/automations/:id/run',
+    params: ById,
+    response: AutomationRunSchema,
+  }),
+  rotateWebhook: endpoint({
+    method: 'POST',
+    path: '/v1/automations/:id/webhook',
+    params: ById,
+    response: AutomationCreatedSchema,
+  }),
+
+  // Agents, tools and permissions ------------------------------------------------------------------------------------
+  listAgents: endpoint({ method: 'GET', path: '/v1/agents', response: itemsOf(AgentInfoSchema) }),
+  createAgent: endpoint({
+    method: 'POST',
+    path: '/v1/agents',
+    body: SaveCustomAgentRequestSchema,
+    response: AgentInfoSchema,
+  }),
+  updateAgent: endpoint({
+    method: 'PUT',
+    path: '/v1/agents/:id',
+    params: ById,
+    body: SaveCustomAgentRequestSchema,
+    response: AgentInfoSchema,
+  }),
+  deleteAgent: endpoint({ method: 'DELETE', path: '/v1/agents/:id', params: ById }),
+  listTools: endpoint({ method: 'GET', path: '/v1/tools', response: itemsOf(ToolInfoSchema) }),
+  setToolRule: endpoint({
+    method: 'PUT',
+    path: '/v1/tools/:name/rule',
+    params: z.object({ name: z.string().regex(/^[a-z_]{1,64}$/) }),
+    body: SetToolRuleRequestSchema,
+  }),
+  listPermissions: endpoint({
+    method: 'GET',
+    path: '/v1/permissions',
+    response: itemsOf(PermissionGrantSchema),
+  }),
+  setPermission: endpoint({
+    method: 'PUT',
+    path: '/v1/permissions/:scope',
+    params: z.object({ scope: ScopeSchema }),
+    body: z.object({ granted: z.boolean() }),
+  }),
+
+  // Integrations ----------------------------------------------------------------------------------------------------------
+  listIntegrations: endpoint({
+    method: 'GET',
+    path: '/v1/integrations',
+    response: itemsOf(IntegrationInfoSchema),
+  }),
+  startGoogle: endpoint({
+    method: 'POST',
+    path: '/v1/integrations/google/start',
+    body: StartOAuthRequestSchema,
+    response: StartOAuthResponseSchema,
+  }),
+  completeGoogle: endpoint({
+    method: 'POST',
+    path: '/v1/integrations/google/complete',
+    body: CompleteOAuthRequestSchema,
+  }),
+  connectHomeAssistant: endpoint({
+    method: 'PUT',
+    path: '/v1/integrations/home_assistant',
+    body: ConnectHomeAssistantRequestSchema,
+  }),
+  connectHttpApi: endpoint({
+    method: 'PUT',
+    path: '/v1/integrations/http_api',
+    body: ConnectHttpApiRequestSchema,
+  }),
+  connectDevice: endpoint({
+    method: 'PUT',
+    path: '/v1/integrations/device',
+    body: ConnectDeviceRequestSchema,
+  }),
+  disconnectIntegration: endpoint({
+    method: 'DELETE',
+    path: '/v1/integrations/:provider',
+    params: z.object({ provider: IntegrationProviderSchema }),
+  }),
+
+  // Documents ---------------------------------------------------------------------------------------------------------------
+  listDocuments: endpoint({
+    method: 'GET',
+    path: '/v1/documents',
+    query: PageQuerySchema.extend({ projectId: IdSchema.optional() }),
+    response: pageOf(DocumentSchema),
+  }),
+  uploadDocument: endpoint({
+    method: 'POST',
+    path: '/v1/documents',
+    query: z.object({ projectId: IdSchema.optional() }),
+    upload: true,
+    response: DocumentSchema,
+  }),
+  searchDocuments: endpoint({
+    method: 'GET',
+    path: '/v1/documents/search',
+    query: SearchQuery,
+    response: itemsOf(DocumentSearchResultSchema),
+  }),
+  readDocument: endpoint({
+    method: 'GET',
+    path: '/v1/documents/:id/content',
+    params: ById,
+    query: z.object({ offset: z.coerce.number().int().min(0).default(0) }),
+    response: DocumentContentSchema,
+  }),
+  deleteDocument: endpoint({ method: 'DELETE', path: '/v1/documents/:id', params: ById }),
+
+  // Finance -------------------------------------------------------------------------------------------------------------------
+  listTransactions: endpoint({
+    method: 'GET',
+    path: '/v1/finance/transactions',
+    query: PageQuerySchema.extend({
+      from: DateSchema.optional(),
+      to: DateSchema.optional(),
+      category: z.string().trim().max(60).optional(),
+    }),
+    response: pageOf(TransactionSchema),
+  }),
+  createTransaction: endpoint({
+    method: 'POST',
+    path: '/v1/finance/transactions',
+    body: CreateTransactionRequestSchema,
+    response: TransactionSchema,
+  }),
+  deleteTransaction: endpoint({
+    method: 'DELETE',
+    path: '/v1/finance/transactions/:id',
+    params: ById,
+  }),
+  getFinanceSummary: endpoint({
+    method: 'GET',
+    path: '/v1/finance/summary',
+    query: z.object({ from: DateSchema, to: DateSchema }),
+    /** One entry for each currency. */
+    response: itemsOf(FinanceSummarySchema),
+  }),
+
+  // Voice ---------------------------------------------------------------------------------------------------------------------
+  createVoiceSession: endpoint({
+    method: 'POST',
+    path: '/v1/voice/sessions',
+    body: CreateVoiceSessionRequestSchema,
+    response: VoiceSessionSchema,
+  }),
+  sendVoiceHeartbeat: endpoint({
+    method: 'POST',
+    path: '/v1/voice/sessions/:id/heartbeat',
+    params: ById,
+    body: VoiceHeartbeatRequestSchema,
+    response: VoiceHeartbeatResponseSchema,
+  }),
+  callVoiceTool: endpoint({
+    method: 'POST',
+    path: '/v1/voice/sessions/:id/tool-calls',
+    params: ById,
+    body: VoiceToolCallRequestSchema,
+    response: VoiceToolCallResponseSchema,
+  }),
+  addVoiceTranscript: endpoint({
+    method: 'POST',
+    path: '/v1/voice/sessions/:id/transcripts',
+    params: ById,
+    body: VoiceTranscriptRequestSchema,
+    response: MessageSchema,
+  }),
+  endVoiceSession: endpoint({
+    method: 'POST',
+    path: '/v1/voice/sessions/:id/end',
+    params: ById,
+  }),
+  transcribe: endpoint({
+    method: 'POST',
+    path: '/v1/voice/transcriptions',
+    upload: true,
+    response: TranscriptionResponseSchema,
+  }),
+  speak: endpoint({
+    method: 'POST',
+    path: '/v1/voice/speech',
+    body: SpeakRequestSchema,
+    binary: true,
+  }),
+
+  // Notifications and phone -----------------------------------------------------------------------------------------------------
+  listNotifications: endpoint({
+    method: 'GET',
+    path: '/v1/notifications',
+    query: PageQuerySchema,
+    response: pageOf(NotificationSchema).extend({ unread: z.number().int() }),
+  }),
+  readNotifications: endpoint({
+    method: 'POST',
+    path: '/v1/notifications/read',
+    /** Null marks all of them. */
+    body: z.object({ id: IdSchema.nullable() }),
+  }),
+  registerPushDevice: endpoint({
+    method: 'PUT',
+    path: '/v1/push-device',
+    body: RegisterPushDeviceRequestSchema,
+  }),
+  unregisterPushDevice: endpoint({ method: 'DELETE', path: '/v1/push-device' }),
+  listDeviceCommands: endpoint({
+    method: 'GET',
+    path: '/v1/device-commands',
+    response: itemsOf(DeviceCommandSchema),
+  }),
+  completeDeviceCommand: endpoint({
+    method: 'POST',
+    path: '/v1/device-commands/:id/result',
+    params: ById,
+    body: DeviceCommandResultRequestSchema,
+  }),
+};

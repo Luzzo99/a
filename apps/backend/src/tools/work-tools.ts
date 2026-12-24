@@ -1,0 +1,471 @@
+import { AppError } from '@jarvis/shared';
+import { TodoPrioritySchema, type Automation, type AutomationTrigger } from '@jarvis/types';
+import { z } from 'zod';
+import { formatLocal, parseUserTime } from '../core/time';
+import { say, showTime, tool } from './define';
+
+const TimeField = z
+  .string()
+  .max(40)
+  .describe("Data e ora locali dell'utente, AAAA-MM-GGThh:mm, per esempio 2026-03-29T09:30");
+const CronField = z
+  .string()
+  .max(100)
+  .describe(
+    "Espressione cron a cinque campi nell'ora locale dell'utente: minuto ora giorno mese giorno-settimana. Per esempio '0 9 * * 1-5' ogni giorno feriale alle 9",
+  );
+
+/** Exactly one of the two: `at` for a single time, `repeat` for a schedule. */
+function triggerOf(
+  input: { at?: string; repeat?: string },
+  timezone: string,
+): AutomationTrigger | null {
+  if (input.at && input.repeat) {
+    throw new AppError('validation_error', 'Indica "at" oppure "repeat", non entrambi');
+  }
+  if (input.at) return { type: 'once', at: parseUserTime(input.at, timezone).toISOString() };
+  if (input.repeat) return { type: 'cron', expression: input.repeat, timezone };
+  return null;
+}
+
+function requireTrigger(input: { at?: string; repeat?: string }, timezone: string) {
+  const trigger = triggerOf(input, timezone);
+  if (!trigger) throw new AppError('validation_error', 'Manca l\'orario: indica "at" o "repeat"');
+  return trigger;
+}
+
+function when(input: { at?: string; repeat?: string }): string {
+  return input.at ? showTime(input.at) : `cron ${input.repeat ?? ''}`;
+}
+
+function describeAutomation(automation: Automation, timezone: string) {
+  const { trigger, action } = automation;
+  return {
+    id: automation.id,
+    name: automation.name,
+    when:
+      trigger.type === 'once'
+        ? formatLocal(new Date(trigger.at), timezone)
+        : trigger.type === 'cron'
+          ? `cron ${trigger.expression} (${trigger.timezone})`
+          : 'webhook',
+    ...(action.type === 'reminder'
+      ? { reminder: action.message }
+      : { objective: action.objective }),
+    enabled: automation.enabled,
+    nextRun: automation.nextRunAt && formatLocal(new Date(automation.nextRunAt), timezone),
+  };
+}
+
+export const workTools = [
+  tool({
+    name: 'todo_list',
+    title: { it: 'Leggi le attività', en: 'Read to-dos' },
+    description: "Elenca le attività dell'utente, quelle aperte in ordine di scadenza.",
+    input: z.object({
+      status: z.enum(['open', 'done']).default('open'),
+      projectId: z.uuid().optional().describe('Solo le attività di un progetto'),
+    }),
+    risk: 'read_internal',
+    summarize: ({ status }, locale) =>
+      status === 'open'
+        ? say(locale, 'Leggo le attività aperte', 'Reading open to-dos')
+        : say(locale, 'Leggo le attività completate', 'Reading completed to-dos'),
+    execute: async (input, { services, userId, timezone }) => {
+      const { items } = await services.work.listTodos(userId, { ...input, limit: 50 });
+      const visible = items.slice(0, 100);
+      return {
+        content: {
+          total: items.length,
+          todos: visible.map((todo) => ({
+            id: todo.id,
+            title: todo.title,
+            notes: todo.notes || undefined,
+            priority: todo.priority,
+            due: todo.dueAt && formatLocal(new Date(todo.dueAt), timezone),
+            completed: todo.completedAt && formatLocal(new Date(todo.completedAt), timezone),
+            projectId: todo.projectId,
+          })),
+        },
+        source: 'attività create da contenuti esterni',
+        untrusted: await services.provenance.anyUntrusted(userId, visible),
+      };
+    },
+  }),
+
+  tool({
+    name: 'todo_create',
+    title: { it: "Aggiungi un'attività", en: 'Add a to-do' },
+    description:
+      "Aggiunge un'attività all'elenco dell'utente. Non invia notifiche: per avvisarlo a un'ora precisa usa reminder_create.",
+    input: z.object({
+      title: z.string().min(1).max(200),
+      notes: z.string().max(4_000).default(''),
+      priority: TodoPrioritySchema.default('normal'),
+      due: TimeField.optional(),
+      projectId: z.uuid().optional(),
+    }),
+    risk: 'write_internal',
+    summarize: ({ title, due }, locale) =>
+      due
+        ? say(
+            locale,
+            `Aggiungere l'attività "${title}" entro ${showTime(due)}`,
+            `Add the to-do "${title}" due ${showTime(due)}`,
+          )
+        : say(locale, `Aggiungere l'attività "${title}"`, `Add the to-do "${title}"`),
+    execute: async (input, { services, userId, timezone, tainted }) => {
+      const todo = await services.work.createTodo(userId, {
+        title: input.title,
+        notes: input.notes,
+        priority: input.priority,
+        dueAt: input.due ? parseUserTime(input.due, timezone).toISOString() : null,
+        projectId: input.projectId ?? null,
+      });
+      if (tainted) await services.provenance.mark(userId, todo.id);
+      return { content: { id: todo.id, title: todo.title, due: input.due ?? null } };
+    },
+  }),
+
+  tool({
+    name: 'todo_update',
+    title: { it: "Aggiorna un'attività", en: 'Update a to-do' },
+    description: "Modifica, completa o riapre un'attività. L'id viene da todo_list.",
+    input: z.object({
+      id: z.uuid(),
+      title: z.string().min(1).max(200).optional(),
+      notes: z.string().max(4_000).optional(),
+      priority: TodoPrioritySchema.optional(),
+      due: TimeField.optional(),
+      removeDue: z.boolean().optional().describe('true per togliere la scadenza'),
+      projectId: z.uuid().optional(),
+      completed: z.boolean().optional(),
+    }),
+    risk: 'write_internal',
+    summarize: ({ title, completed }, locale) =>
+      completed === true
+        ? say(locale, `Completare l'attività${label(title)}`, `Complete the to-do${label(title)}`)
+        : completed === false
+          ? say(locale, `Riaprire l'attività${label(title)}`, `Reopen the to-do${label(title)}`)
+          : say(locale, `Modificare l'attività${label(title)}`, `Edit the to-do${label(title)}`),
+    execute: async (input, { services, userId, timezone, tainted }) => {
+      const todo = await services.work.updateTodo(userId, input.id, {
+        title: input.title,
+        notes: input.notes,
+        priority: input.priority,
+        dueAt: input.removeDue
+          ? null
+          : input.due && parseUserTime(input.due, timezone).toISOString(),
+        projectId: input.projectId,
+        completed: input.completed,
+      });
+      if (tainted) await services.provenance.mark(userId, todo.id);
+      return {
+        content: {
+          id: todo.id,
+          title: todo.title,
+          due: todo.dueAt && formatLocal(new Date(todo.dueAt), timezone),
+          completed: todo.completedAt !== null,
+        },
+      };
+    },
+  }),
+
+  tool({
+    name: 'project_list',
+    title: { it: 'Leggi i progetti', en: 'Read projects' },
+    description: "Elenca i progetti dell'utente con il numero di attività aperte.",
+    input: z.object({}),
+    risk: 'read_internal',
+    summarize: (_input, locale) => say(locale, 'Leggo i progetti', 'Reading projects'),
+    execute: async (_input, { services, userId }) => {
+      const projects = await services.work.listProjects(userId);
+      return {
+        content: projects.map(({ id, name, description, status, openTodos }) => ({
+          id,
+          name,
+          description,
+          status,
+          openTodos,
+        })),
+        source: 'progetti creati da contenuti esterni',
+        untrusted: await services.provenance.anyUntrusted(userId, projects),
+      };
+    },
+  }),
+
+  tool({
+    name: 'project_create',
+    title: { it: 'Crea un progetto', en: 'Create a project' },
+    description: 'Crea un progetto che raggruppa attività, conversazioni, documenti e ricordi.',
+    input: z.object({
+      name: z.string().min(1).max(120),
+      description: z.string().max(2_000).default(''),
+    }),
+    risk: 'write_internal',
+    summarize: ({ name }, locale) =>
+      say(locale, `Creare il progetto "${name}"`, `Create the project "${name}"`),
+    execute: async (input, { services, userId, tainted }) => {
+      const project = await services.work.createProject(userId, input);
+      if (tainted) await services.provenance.mark(userId, project.id);
+      return { content: { id: project.id, name: project.name } };
+    },
+  }),
+
+  tool({
+    name: 'reminder_create',
+    title: { it: 'Crea un promemoria', en: 'Create a reminder' },
+    description:
+      "Avvisa l'utente con una notifica a un'ora precisa (at) o a intervalli regolari (repeat, almeno 15 minuti). Indica solo uno dei due.",
+    input: z.object({
+      title: z.string().min(1).max(120),
+      message: z.string().min(1).max(500).describe('Testo della notifica'),
+      at: TimeField.optional(),
+      repeat: CronField.optional(),
+    }),
+    risk: 'write_internal',
+    summarize: (input, locale) =>
+      say(
+        locale,
+        `Creare il promemoria "${input.title}": ${when(input)}`,
+        `Create the reminder "${input.title}": ${when(input)}`,
+      ),
+    execute: async (input, { services, userId, timezone, tainted }) => {
+      const { automation } = await services.automations.create(
+        userId,
+        {
+          name: input.title,
+          trigger: requireTrigger(input, timezone),
+          action: { type: 'reminder', message: input.message },
+        },
+        'agent',
+      );
+      if (tainted) await services.provenance.mark(userId, automation.id);
+      return { content: describeAutomation(automation, timezone) };
+    },
+  }),
+
+  tool({
+    name: 'automation_list',
+    title: { it: 'Leggi promemoria e automazioni', en: 'Read reminders and automations' },
+    description: "Elenca promemoria e automazioni dell'utente con la prossima esecuzione.",
+    input: z.object({}),
+    risk: 'read_internal',
+    summarize: (_input, locale) =>
+      say(locale, 'Leggo promemoria e automazioni', 'Reading reminders and automations'),
+    execute: async (_input, { services, userId, timezone }) => {
+      const automations = (await services.automations.list(userId)).slice(0, 100);
+      return {
+        content: automations.map((automation) => describeAutomation(automation, timezone)),
+        source: 'promemoria creati da contenuti esterni',
+        untrusted: await services.provenance.anyUntrusted(userId, automations),
+      };
+    },
+  }),
+
+  tool({
+    name: 'automation_create',
+    title: { it: "Crea un'automazione", en: 'Create an automation' },
+    description:
+      "Programma un compito che JARVIS svolgerà da solo a un'ora precisa (at) o a intervalli regolari (repeat, almeno 15 minuti), per esempio preparare un riassunto ogni mattina. Per un semplice avviso usa reminder_create.",
+    input: z.object({
+      name: z.string().min(1).max(120),
+      objective: z
+        .string()
+        .min(5)
+        .max(4_000)
+        .describe('Compito completo e autonomo, comprensibile senza questa conversazione'),
+      at: TimeField.optional(),
+      repeat: CronField.optional(),
+    }),
+    risk: 'write_internal',
+    trustedWrite: true,
+    summarize: (input, locale) =>
+      say(
+        locale,
+        `Creare l'automazione "${input.name}" (${when(input)}): ${input.objective}`,
+        `Create the automation "${input.name}" (${when(input)}): ${input.objective}`,
+      ),
+    execute: async (input, { services, userId, timezone }) => {
+      const { automation } = await services.automations.create(
+        userId,
+        {
+          name: input.name,
+          trigger: requireTrigger(input, timezone),
+          action: { type: 'goal', objective: input.objective },
+        },
+        'agent',
+      );
+      return { content: describeAutomation(automation, timezone) };
+    },
+  }),
+
+  tool({
+    name: 'automation_update',
+    title: { it: "Modifica un'automazione", en: 'Edit an automation' },
+    description:
+      "Modifica un promemoria o un'automazione, oppure li sospende e riattiva. L'id viene da automation_list. Indica solo ciò che cambia.",
+    input: z.object({
+      id: z.uuid(),
+      name: z.string().min(1).max(120).optional(),
+      message: z.string().min(1).max(500).optional().describe('Nuovo testo di un promemoria'),
+      objective: z
+        .string()
+        .min(5)
+        .max(4_000)
+        .optional()
+        .describe("Nuovo compito di un'automazione"),
+      at: TimeField.optional(),
+      repeat: CronField.optional(),
+      enabled: z.boolean().optional(),
+    }),
+    risk: 'write_internal',
+    trustedWrite: true,
+    summarize: (input, locale) => {
+      const changes = [
+        input.name && `"${input.name}"`,
+        (input.at ?? input.repeat) && when(input),
+        input.message ?? input.objective,
+        input.enabled === false && say(locale, 'sospesa', 'paused'),
+        input.enabled === true && say(locale, 'attiva', 'active'),
+      ].filter(Boolean);
+      return say(
+        locale,
+        `Modificare un'automazione: ${changes.join(', ')}`,
+        `Edit an automation: ${changes.join(', ')}`,
+      );
+    },
+    execute: async (input, { services, userId, timezone }) => {
+      const current = (await services.automations.list(userId)).find(({ id }) => id === input.id);
+      if (!current) throw new AppError('not_found', 'Automazione non trovata');
+      const isReminder = current.action.type === 'reminder';
+      if ((isReminder ? input.objective : input.message) !== undefined) {
+        throw new AppError(
+          'validation_error',
+          isReminder
+            ? 'È un promemoria: per cambiarne il testo usa "message"'
+            : 'È un\'automazione: per cambiarne il compito usa "objective"',
+        );
+      }
+      const { automation } = await services.automations.update(
+        userId,
+        input.id,
+        {
+          name: input.name,
+          trigger: triggerOf(input, timezone) ?? undefined,
+          action: input.message
+            ? { type: 'reminder', message: input.message }
+            : input.objective
+              ? { type: 'goal', objective: input.objective }
+              : undefined,
+          enabled: input.enabled,
+        },
+        'agent',
+      );
+      return { content: describeAutomation(automation, timezone) };
+    },
+  }),
+
+  tool({
+    name: 'automation_delete',
+    title: { it: "Elimina un'automazione", en: 'Delete an automation' },
+    description:
+      "Elimina un promemoria o un'automazione. Id e nome vengono da automation_list. Per una pausa temporanea usa automation_update con enabled=false.",
+    input: z.object({
+      id: z.uuid(),
+      name: z.string().min(1).max(120).describe("Nome esatto dell'automazione"),
+    }),
+    risk: 'write_internal',
+    trustedWrite: true,
+    summarize: ({ name }, locale) =>
+      say(locale, `Eliminare l'automazione "${name}"`, `Delete the automation "${name}"`),
+    execute: async ({ id, name }, { services, userId }) => {
+      const automations = await services.automations.list(userId);
+      if (!automations.some((automation) => automation.id === id && automation.name === name)) {
+        throw new AppError('not_found', 'Nessuna automazione ha questo id e questo nome');
+      }
+      await services.automations.delete(userId, id, 'agent');
+      return { content: { deleted: name } };
+    },
+  }),
+
+  tool({
+    name: 'goal_start',
+    title: { it: 'Avvia un obiettivo', en: 'Start a goal' },
+    description:
+      'Affida un compito complesso agli agenti in background: verrà pianificato, svolto, controllato e consegnato con una notifica. Usalo per lavori con molti passaggi, non per ciò che puoi fare subito.',
+    input: z.object({
+      objective: z
+        .string()
+        .min(10)
+        .max(4_000)
+        .describe(
+          'Obiettivo completo: che cosa serve, vincoli e forma del risultato, comprensibile senza questa conversazione',
+        ),
+    }),
+    risk: 'write_internal',
+    trustedWrite: true,
+    summarize: ({ objective }, locale) =>
+      say(locale, `Avviare in background: ${objective}`, `Start in the background: ${objective}`),
+    execute: async ({ objective }, { services, userId, conversationId }) => {
+      const user = await services.users.get(userId);
+      const goal = await services.goals.create(user, { objective, conversationId });
+      return {
+        content: {
+          id: goal.id,
+          status: goal.status,
+          note:
+            goal.mode === 'manual'
+              ? "In modalità manuale l'utente dovrà approvare il piano prima che parta."
+              : "L'utente riceverà una notifica alla fine e può seguire i progressi nella sezione Obiettivi.",
+        },
+      };
+    },
+  }),
+
+  tool({
+    name: 'goal_status',
+    title: { it: 'Controlla gli obiettivi', en: 'Check goals' },
+    description:
+      "Riferisce lo stato degli obiettivi in background. Senza id elenca i più recenti, con l'id dà passaggi e risultato.",
+    input: z.object({ id: z.uuid().optional() }),
+    risk: 'read_internal',
+    summarize: (_input, locale) => say(locale, 'Controllo gli obiettivi', 'Checking goals'),
+    execute: async ({ id }, { services, userId }) => {
+      if (!id) {
+        const { items } = await services.goals.list(userId, { limit: 10 });
+        return {
+          content: items.map((goal) => ({
+            id: goal.id,
+            objective: goal.objective,
+            status: goal.status,
+            progress: `${Math.round(goal.progress * 100)}%`,
+          })),
+        };
+      }
+      const goal = await services.goals.get(userId, id);
+      return {
+        content: {
+          objective: goal.objective,
+          status: goal.status,
+          steps: goal.steps.map((step) => ({
+            title: step.title,
+            agent: step.agentId,
+            status: step.status,
+            error: step.error ?? undefined,
+          })),
+          waitingFor: goal.approvals.map((approval) => approval.summary),
+          result: goal.result,
+          error: goal.error,
+        },
+        source: 'risultato di un obiettivo',
+        // What the agents found on the web or in the mail may be quoted in here.
+        untrusted: goal.steps.some((step) => step.error !== null) || goal.result !== null,
+      };
+    },
+  }),
+];
+
+function label(title: string | undefined): string {
+  return title ? ` "${title}"` : '';
+}

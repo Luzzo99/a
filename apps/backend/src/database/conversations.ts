@@ -1,0 +1,293 @@
+import { AppError, collapseWhitespace, truncate } from '@jarvis/shared';
+import type {
+  Conversation,
+  Message,
+  MessageSearchResult,
+  Page,
+  PageQuery,
+  ToolActivity,
+  UpdateConversationRequest,
+} from '@jarvis/types';
+import { buildUpdate, type Database, type Queryable } from './client';
+import { decodeCursor, toPage } from './pagination';
+import { HEADLINE_OPTIONS, searchWords } from './search';
+
+export interface ConversationRow {
+  id: string;
+  user_id: string;
+  project_id: string | null;
+  agent_id: string;
+  title: string | null;
+  title_locked: boolean;
+  archived: boolean;
+  summary: string | null;
+  summarized_seq: number;
+  learned_seq: number;
+  last_message_at: Date | null;
+  last_message_preview: string | null;
+  created_at: Date;
+}
+
+export interface MessageRow {
+  id: string;
+  seq: number;
+  conversation_id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  agent_id: string | null;
+  run_id: string | null;
+  source: Message['source'];
+  activities: ToolActivity[];
+  untrusted_sources: string[];
+  created_at: Date;
+}
+
+const MESSAGE_COLUMNS = `id, seq, conversation_id, role, content, agent_id, run_id, source, activities,
+  untrusted_sources, created_at`;
+
+export function toConversation(row: ConversationRow): Conversation {
+  return {
+    id: row.id,
+    title: row.title,
+    agentId: row.agent_id,
+    projectId: row.project_id,
+    archived: row.archived,
+    lastMessagePreview: row.last_message_preview,
+    lastMessageAt: row.last_message_at?.toISOString() ?? null,
+    createdAt: row.created_at.toISOString(),
+  };
+}
+
+export function toMessage(row: MessageRow): Message {
+  return {
+    id: row.id,
+    conversationId: row.conversation_id,
+    role: row.role,
+    content: row.content,
+    agentId: row.agent_id,
+    runId: row.run_id,
+    source: row.source,
+    activities: row.activities,
+    createdAt: row.created_at.toISOString(),
+  };
+}
+
+export interface NewMessage {
+  conversationId: string;
+  userId: string;
+  role: 'user' | 'assistant';
+  content: string;
+  agentId?: string | null;
+  runId?: string | null;
+  source?: Message['source'];
+  activities?: ToolActivity[];
+  untrustedSources?: string[];
+  externalId?: string | null;
+}
+
+export class ConversationRepository {
+  constructor(private readonly db: Database) {}
+
+  async create(
+    userId: string,
+    input: { agentId: string; projectId: string | null; title?: string },
+    db: Queryable = this.db,
+  ): Promise<ConversationRow> {
+    const { rows } = await db.query<ConversationRow>(
+      `insert into conversations (user_id, agent_id, project_id, title, title_locked)
+       values ($1, $2, $3, $4, $5) returning *`,
+      [userId, input.agentId, input.projectId, input.title ?? null, input.title !== undefined],
+    );
+    return rows[0] as ConversationRow;
+  }
+
+  async find(userId: string, id: string, db: Queryable = this.db): Promise<ConversationRow | null> {
+    const { rows } = await db.query<ConversationRow>(
+      'select * from conversations where user_id = $1 and id = $2',
+      [userId, id],
+    );
+    return rows[0] ?? null;
+  }
+
+  async get(userId: string, id: string, db: Queryable = this.db): Promise<ConversationRow> {
+    const row = await this.find(userId, id, db);
+    if (!row) throw new AppError('not_found', 'Conversazione non trovata');
+    return row;
+  }
+
+  async list(
+    userId: string,
+    query: PageQuery & { archived?: boolean; projectId?: string },
+  ): Promise<Page<Conversation>> {
+    const cursor = decodeCursor(query.cursor);
+    const { rows } = await this.db.query<ConversationRow>(
+      `select * from conversations
+       where user_id = $1 and archived = $2 and ($3::uuid is null or project_id = $3)
+         and ($4::timestamptz is null or (coalesce(last_message_at, created_at), id) < ($4, $5::uuid))
+       order by coalesce(last_message_at, created_at) desc, id desc limit $6`,
+      [
+        userId,
+        query.archived ?? false,
+        query.projectId ?? null,
+        cursor?.at ?? null,
+        cursor?.id ?? null,
+        query.limit + 1,
+      ],
+    );
+    return toPage(rows, query.limit, toConversation, (row) => ({
+      at: row.last_message_at ?? row.created_at,
+      id: row.id,
+    }));
+  }
+
+  async update(
+    userId: string,
+    id: string,
+    patch: UpdateConversationRequest,
+  ): Promise<ConversationRow> {
+    const update = buildUpdate(
+      {
+        title: patch.title,
+        title_locked: patch.title === undefined ? undefined : true,
+        archived: patch.archived,
+        project_id: patch.projectId,
+      },
+      3,
+    );
+    if (!update) return this.get(userId, id);
+    const { rows } = await this.db.query<ConversationRow>(
+      `update conversations set ${update.sql} where user_id = $1 and id = $2 returning *`,
+      [userId, id, ...update.params],
+    );
+    if (!rows[0]) throw new AppError('not_found', 'Conversazione non trovata');
+    return rows[0];
+  }
+
+  async delete(userId: string, id: string): Promise<void> {
+    const { rowCount } = await this.db.query(
+      'delete from conversations where user_id = $1 and id = $2',
+      [userId, id],
+    );
+    if (rowCount === 0) throw new AppError('not_found', 'Conversazione non trovata');
+  }
+
+  /** Returns null when a message with the same external id is already stored. */
+  async addMessage(message: NewMessage, db: Queryable = this.db): Promise<MessageRow | null> {
+    const { rows } = await db.query<MessageRow>(
+      `insert into messages (conversation_id, user_id, role, content, agent_id, run_id, source,
+         activities, untrusted_sources, external_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       on conflict (conversation_id, external_id) do nothing returning ${MESSAGE_COLUMNS}`,
+      [
+        message.conversationId,
+        message.userId,
+        message.role,
+        message.content,
+        message.agentId ?? null,
+        message.runId ?? null,
+        message.source ?? 'text',
+        JSON.stringify(message.activities ?? []),
+        message.untrustedSources ?? [],
+        message.externalId ?? null,
+      ],
+    );
+    const row = rows[0];
+    if (!row) return null;
+    const preview = truncate(collapseWhitespace(message.content), 140);
+    await db.query(
+      `update conversations set last_message_at = $2, last_message_preview = $3,
+         title = case when title is null and $4 = 'user' then $5 else title end
+       where id = $1`,
+      [
+        message.conversationId,
+        row.created_at,
+        preview,
+        message.role,
+        truncate(collapseWhitespace(message.content), 60),
+      ],
+    );
+    return row;
+  }
+
+  async findByExternalId(conversationId: string, externalId: string, db: Queryable = this.db) {
+    const { rows } = await db.query<MessageRow>(
+      `select ${MESSAGE_COLUMNS} from messages where conversation_id = $1 and external_id = $2`,
+      [conversationId, externalId],
+    );
+    return rows[0] ?? null;
+  }
+
+  /** Newest messages first, one page at a time. */
+  async listMessages(
+    userId: string,
+    conversationId: string,
+    query: PageQuery,
+  ): Promise<Page<Message>> {
+    await this.get(userId, conversationId);
+    const before = query.cursor && /^\d{1,15}$/.test(query.cursor) ? Number(query.cursor) : null;
+    const { rows } = await this.db.query<MessageRow>(
+      `select ${MESSAGE_COLUMNS} from messages
+       where conversation_id = $1 and ($2::bigint is null or seq < $2)
+       order by seq desc limit $3`,
+      [conversationId, before, query.limit + 1],
+    );
+    const visible = rows.slice(0, query.limit);
+    return {
+      items: visible.map(toMessage),
+      nextCursor: rows.length > query.limit ? String(visible.at(-1)?.seq) : null,
+    };
+  }
+
+  /** Messages after a position, oldest first. When there are too many, keeps the most recent. */
+  async messagesAfter(
+    conversationId: string,
+    seq: number,
+    limit: number,
+    db: Queryable = this.db,
+  ): Promise<MessageRow[]> {
+    const { rows } = await db.query<MessageRow>(
+      `select * from (
+         select ${MESSAGE_COLUMNS} from messages
+         where conversation_id = $1 and seq > $2 order by seq desc limit $3
+       ) recent order by seq`,
+      [conversationId, seq, limit],
+    );
+    return rows;
+  }
+
+  async search(
+    userId: string,
+    text: string,
+    limit: number,
+    excludeConversationId: string | null = null,
+  ): Promise<{ results: MessageSearchResult[]; tainted: boolean }> {
+    const { rows } = await this.db.query<{
+      id: string;
+      conversation_id: string;
+      title: string | null;
+      role: 'user' | 'assistant';
+      snippet: string;
+      untrusted_sources: string[];
+      created_at: Date;
+    }>(
+      `select m.id, m.conversation_id, c.title, m.role, m.untrusted_sources, m.created_at,
+         ts_headline('italian', left(m.content, 20000), query, $4) as snippet
+       from messages m join conversations c on c.id = m.conversation_id,
+         typed_query($2::text[]) as query
+       where m.user_id = $1 and m.search @@ query and ($5::uuid is null or m.conversation_id <> $5)
+       order by ts_rank(m.search, query) desc, m.seq desc limit $3`,
+      [userId, searchWords(text), limit, HEADLINE_OPTIONS, excludeConversationId],
+    );
+    return {
+      results: rows.map((row) => ({
+        messageId: row.id,
+        conversationId: row.conversation_id,
+        conversationTitle: row.title,
+        role: row.role,
+        snippet: collapseWhitespace(row.snippet),
+        createdAt: row.created_at.toISOString(),
+      })),
+      tainted: rows.some((row) => row.untrusted_sources.length > 0),
+    };
+  }
+}

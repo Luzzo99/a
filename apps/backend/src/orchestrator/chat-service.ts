@@ -1,0 +1,303 @@
+import { AppError } from '@jarvis/shared';
+import {
+  RUN_STOP_EVENTS,
+  type CreateConversationRequest,
+  type Conversation,
+  type Message,
+  type RunEvent,
+} from '@jarvis/types';
+import type { AgentService } from '../agents/agent-service';
+import { DEFAULT_AGENT_ID } from '../agents/builtin';
+import type { JobQueue } from '../core/jobs';
+import type { Database } from '../database/client';
+import {
+  toConversation,
+  toMessage,
+  type ConversationRepository,
+  type MessageRow,
+} from '../database/conversations';
+import { getSettings, type UserRow } from '../database/users';
+import type { WorkRepository } from '../database/work';
+import type { UsageService } from '../security/usage-service';
+import type { RunExecutor } from './run-executor';
+import { toApproval, type RunRepository, type RunRow } from './run-repository';
+import type { RunStreams } from './run-stream';
+
+export interface ChatServiceOptions {
+  db: Database;
+  conversations: ConversationRepository;
+  runs: RunRepository;
+  executor: RunExecutor;
+  streams: RunStreams;
+  agents: AgentService;
+  work: WorkRepository;
+  usage: UsageService;
+  jobs: JobQueue;
+}
+
+/** Conversations from the point of view of the app: send, watch, stop, try again. */
+export class ChatService {
+  constructor(private readonly options: ChatServiceOptions) {}
+
+  async createConversation(
+    userId: string,
+    input: CreateConversationRequest,
+  ): Promise<Conversation> {
+    const { agents, conversations, work } = this.options;
+    const agentId = input.agentId ?? DEFAULT_AGENT_ID;
+    await agents.get(userId, agentId);
+    await work.assertProject(userId, input.projectId);
+    return toConversation(
+      await conversations.create(userId, {
+        agentId,
+        projectId: input.projectId ?? null,
+        title: input.title,
+      }),
+    );
+  }
+
+  /** An answer still being written is stopped first, so that whoever is reading it is told. */
+  async deleteConversation(userId: string, conversationId: string): Promise<void> {
+    const { conversations, runs } = this.options;
+    await conversations.get(userId, conversationId);
+    const active = await runs.findActive(conversationId);
+    if (active) await this.cancel(userId, active.id);
+    await conversations.delete(userId, conversationId);
+  }
+
+  /** Stores the message and queues the answer. Sending the same message again finds the same run. */
+  async send(
+    user: UserRow,
+    conversationId: string,
+    input: { content: string; clientMessageId?: string },
+  ): Promise<{ run: RunRow; userMessage: Message }> {
+    const { db, conversations, runs, usage, jobs } = this.options;
+    const conversation = await conversations.get(user.id, conversationId);
+    if (input.clientMessageId) {
+      const existing = await this.findSent(conversationId, input.clientMessageId);
+      if (existing) return existing;
+    }
+    await usage.assertTokens(user);
+    const { autonomyMode } = await getSettings(db, user.id);
+    // Writing something new means giving up on what was waiting for a confirmation.
+    const waiting = await runs.findActive(conversationId);
+    if (waiting?.status === 'awaiting_approval') await this.cancel(user.id, waiting.id);
+
+    const created = await db.transaction(async (tx) => {
+      const run = await runs.create(
+        {
+          userId: user.id,
+          kind: 'chat',
+          agentId: await this.agentOf(user.id, conversation.agent_id),
+          mode: autonomyMode,
+          conversationId,
+        },
+        tx,
+      );
+      if (!run) return null;
+      const message = await conversations.addMessage(
+        {
+          conversationId,
+          userId: user.id,
+          role: 'user',
+          content: input.content,
+          runId: run.id,
+          externalId: input.clientMessageId ?? null,
+        },
+        tx,
+      );
+      if (!message) return null;
+      await tx.query('update conversations set archived = false where id = $1', [conversationId]);
+      await jobs.enqueue(tx, 'run.execute', { runId: run.id });
+      return { run, userMessage: toMessage(message) };
+    });
+    if (created) return created;
+
+    const duplicate = input.clientMessageId
+      ? await this.findSent(conversationId, input.clientMessageId)
+      : null;
+    if (duplicate) return duplicate;
+    throw new AppError(
+      'conflict',
+      'JARVIS sta ancora rispondendo: attendi o interrompi la risposta',
+    );
+  }
+
+  private async findSent(conversationId: string, clientMessageId: string) {
+    const { conversations, db } = this.options;
+    const message = await conversations.findByExternalId(conversationId, clientMessageId);
+    if (!message?.run_id) return null;
+    const { rows } = await db.query<RunRow>('select * from agent_runs where id = $1', [
+      message.run_id,
+    ]);
+    return rows[0] ? { run: rows[0], userMessage: toMessage(message) } : null;
+  }
+
+  /** A custom agent may have been deleted after the conversation began. */
+  private async agentOf(userId: string, agentId: string): Promise<string> {
+    return (await this.options.agents.find(userId, agentId)) ? agentId : DEFAULT_AGENT_ID;
+  }
+
+  /** Answers again after a failure or an interruption, without repeating the question. */
+  async retry(user: UserRow, runId: string): Promise<RunRow> {
+    const { db, runs, usage, jobs } = this.options;
+    const previous = await this.getRun(user.id, runId);
+    if (previous.kind !== 'chat' || !['failed', 'cancelled'].includes(previous.status)) {
+      throw new AppError('conflict', 'Questa risposta non si può ripetere');
+    }
+    await usage.assertTokens(user);
+    const { autonomyMode } = await getSettings(db, user.id);
+    const run = await db.transaction(async (tx) => {
+      const newer = await tx.query(
+        'select 1 from agent_runs where conversation_id = $1 and created_at > $2 and id <> $3',
+        [previous.conversation_id, previous.created_at, previous.id],
+      );
+      if (newer.rowCount > 0) return null;
+      const created = await runs.create(
+        {
+          userId: user.id,
+          kind: 'chat',
+          agentId: await this.agentOf(user.id, previous.agent_id),
+          mode: autonomyMode,
+          conversationId: previous.conversation_id,
+        },
+        tx,
+      );
+      if (created) await jobs.enqueue(tx, 'run.execute', { runId: created.id });
+      return created;
+    });
+    if (!run) throw new AppError('conflict', 'La conversazione è già andata avanti');
+    return run;
+  }
+
+  async getRun(userId: string, runId: string): Promise<RunRow> {
+    const run = await this.options.runs.find(userId, runId);
+    if (!run) throw new AppError('not_found', 'Esecuzione non trovata');
+    return run;
+  }
+
+  async cancel(userId: string, runId: string): Promise<void> {
+    const { db, runs, executor, streams } = this.options;
+    const run = await this.getRun(userId, runId);
+    if (await runs.requestCancel(db, runId)) {
+      await streams.requestCancel(runId);
+      return;
+    }
+    const cancelled = await db.transaction(async (tx) => {
+      const current = await runs.lock(tx, run);
+      if (!current || !(await runs.finish(tx, runId, 'cancelled'))) return false;
+      if (current.kind === 'chat') {
+        await executor.savePartial(tx, current, current.state, current.activities);
+      }
+      return true;
+    });
+    if (cancelled) {
+      await streams.publish({ type: 'run.cancelled', runId });
+      executor.announce(run, 'cancelled');
+      return;
+    }
+    // A worker took the run between the two attempts.
+    if (await runs.requestCancel(db, runId)) await streams.requestCancel(runId);
+  }
+
+  /**
+   * Sends the current state of a run and then its live events, until it stops. Works at any moment:
+   * right after sending, after a lost connection or once the run is over.
+   */
+  async watch(
+    userId: string,
+    runId: string,
+    send: (event: RunEvent) => void,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const { streams } = this.options;
+    const queue: RunEvent[] = [];
+    let wake: () => void = () => undefined;
+    const unsubscribe = await streams.subscribe(runId, (event) => {
+      queue.push(event);
+      wake();
+    });
+    const onAbort = () => wake();
+    signal.addEventListener('abort', onAbort, { once: true });
+
+    try {
+      const run = await this.getRun(userId, runId);
+      const live = ['queued', 'running'].includes(run.status) ? await streams.live(runId) : null;
+      const text = live?.text ?? run.state?.text ?? '';
+      let length = text.length;
+      send({
+        type: 'run.snapshot',
+        runId,
+        status: run.status,
+        text,
+        activities: live?.activities ?? run.activities,
+      });
+      const ending = await this.endingOf(run);
+      if (ending) {
+        send(ending);
+        return;
+      }
+
+      while (!signal.aborted) {
+        const event = queue.shift();
+        if (!event) {
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+            if (queue.length > 0 || signal.aborted) resolve();
+          });
+          continue;
+        }
+        if (event.type === 'run.snapshot') length = event.text.length;
+        if (event.type === 'run.delta') {
+          // Published between the subscription and the snapshot: already in the text just sent.
+          if (event.offset + event.text.length <= length) continue;
+          const fresh = event.text.slice(Math.max(0, length - event.offset));
+          send({ ...event, offset: length, text: fresh });
+          length += fresh.length;
+          continue;
+        }
+        send(event);
+        if (RUN_STOP_EVENTS.has(event.type)) return;
+      }
+    } finally {
+      unsubscribe();
+      signal.removeEventListener('abort', onAbort);
+    }
+  }
+
+  /** The event that closed the run, rebuilt from the database. Null while it is still working. */
+  private async endingOf(run: RunRow): Promise<RunEvent | null> {
+    switch (run.status) {
+      case 'completed': {
+        const { rows } = await this.options.db.query<MessageRow>(
+          `select * from messages where conversation_id = $1 and run_id = $2 and role = 'assistant'`,
+          [run.conversation_id, run.id],
+        );
+        return {
+          type: 'run.completed',
+          runId: run.id,
+          message: rows[0] ? toMessage(rows[0]) : null,
+        };
+      }
+      case 'failed':
+        return {
+          type: 'run.failed',
+          runId: run.id,
+          error: {
+            code: (run.error_code ?? 'internal_error') as 'internal_error',
+            message: run.error_message ?? 'Si è verificato un errore interno',
+          },
+        };
+      case 'cancelled':
+        return { type: 'run.cancelled', runId: run.id };
+      case 'awaiting_approval':
+        return {
+          type: 'run.approval_required',
+          runId: run.id,
+          approvals: (await this.options.runs.approvalsOf(run.id, 'pending')).map(toApproval),
+        };
+      default:
+        return null;
+    }
+  }
+}
