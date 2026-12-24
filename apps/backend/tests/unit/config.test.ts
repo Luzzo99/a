@@ -2,7 +2,8 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig } from '../../src/core/config';
+import { parseEnv } from 'node:util';
+import { ConfigError, ENV_NAMES, loadConfig } from '../../src/core/config';
 
 const KEY = Buffer.alloc(32, 1).toString('base64');
 const PRODUCTION = {
@@ -33,6 +34,15 @@ describe('loadConfig', () => {
       ai: { provider: 'openai', apiKey: 'sk-prova' },
     });
     expect(config.encryptionKeys.map(({ id }) => id)).toEqual(['k2', 'k1']);
+  });
+
+  it('is described completely by the example file, which works as it is', () => {
+    const example = parseEnv(readFileSync(new URL('../../.env.example', import.meta.url), 'utf8'));
+    expect(Object.keys(example).sort()).toEqual([...ENV_NAMES].sort());
+    const [described, defaults] = [{ ...example, DATA_DIR: dir }, { DATA_DIR: dir }].map((env) =>
+      loadConfig(env),
+    );
+    expect(described).toEqual(defaults);
   });
 
   it.each([

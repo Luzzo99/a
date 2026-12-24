@@ -47,7 +47,7 @@ const EnvSchema = z.object({
   /** `id:base64key[,id:base64key]`. The first key encrypts, the others only decrypt. */
   ENCRYPTION_KEYS: optional,
 
-  AI_PROVIDER: z.enum(['openai', 'demo']).optional(),
+  AI_PROVIDER: optional.pipe(z.enum(['openai', 'demo']).optional()),
   OPENAI_API_KEY: optional,
   OPENAI_BASE_URL: optional,
   OPENAI_MODEL_SMART: z.string().default('gpt-6.2-sol'),
@@ -84,6 +84,7 @@ const EnvSchema = z.object({
 });
 
 type Env = z.output<typeof EnvSchema>;
+export const ENV_NAMES = Object.keys(EnvSchema.shape);
 
 export interface PlanLimits {
   tokens: number;

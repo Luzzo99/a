@@ -137,6 +137,8 @@ export interface HarnessOptions {
   overrides?: ContainerOverrides;
   /** Starts the job queue. Default true. */
   workers?: boolean;
+  /** Uses the AI provider of the configuration instead of the scripted model. */
+  configuredAi?: boolean;
 }
 
 /** The whole server with a scripted model, listening on a local port. */
@@ -151,7 +153,12 @@ export class Harness {
   url = '';
   private dropDatabase: () => Promise<void> = async () => undefined;
 
-  static async start({ env, overrides, workers = true }: HarnessOptions = {}): Promise<Harness> {
+  static async start({
+    env,
+    overrides,
+    workers = true,
+    configuredAi = false,
+  }: HarnessOptions = {}): Promise<Harness> {
     const harness = new Harness();
     const { db, drop } = await createTestDatabase();
     harness.dropDatabase = drop;
@@ -160,8 +167,7 @@ export class Harness {
       db,
       logger: pino({ level: 'error' }, { write: (line) => void harness.errors.push(line) }),
       clock: harness.clock.now,
-      model: harness.model,
-      embeddings: new HashEmbeddingModel(1536),
+      ...(configuredAi ? {} : { model: harness.model, embeddings: new HashEmbeddingModel(1536) }),
       mailer: harness.mailer,
       passwordCost: { logN: 10, r: 8, p: 1 },
       jobs: { pollMs: 50, retryBaseMs: 1 },
