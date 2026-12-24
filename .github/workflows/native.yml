@@ -96,11 +96,25 @@ jobs:
           # One app needs little: the space of a new phone would not fit here.
           echo 'disk.dataPartition.size=3G' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           nohup emulator -avd phone -no-window -no-audio -no-snapshot -no-boot-anim \
-            -gpu swiftshader_indirect -camera-back none -change-locale it-IT -timezone Europe/Rome \
+            -gpu swiftshader_indirect -camera-back none -timezone Europe/Rome \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 420 adb wait-for-device shell \
-            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' ||
-            { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          ready() {
+            timeout 420 adb wait-for-device shell \
+              'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' ||
+              { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          }
+          ready
+          # A new language needs the system to start again. The emulator would do it by itself
+          # (-change-locale), but in the middle of the installation.
+          adb shell "su 0 sh -c '
+            settings put system system_locales it-IT
+            setprop persist.sys.locale it-IT
+            sleep 3
+            setprop sys.boot_completed 0
+            stop
+            start'"
+          ready
+          adb shell am get-config | head -1
           adb install app-release.apk
 
       - uses: ./.github/actions/phone-tools
