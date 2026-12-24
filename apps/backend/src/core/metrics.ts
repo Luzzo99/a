@@ -31,6 +31,11 @@ export function createMetrics() {
       labelNames: ['queue'] as const,
       registers,
     }),
+    lastBackup: new Gauge({
+      name: 'jarvis_last_backup_timestamp_seconds',
+      help: 'Time of the last good copy of the database, 0 when there is none',
+      registers,
+    }),
     runs: new Counter({
       name: 'jarvis_agent_runs_total',
       help: 'Agent runs by outcome',

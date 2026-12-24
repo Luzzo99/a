@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: jarvis
+    type: file
+    # The file on the disk wins: save your changes there, exporting the dashboard as JSON.
+    allowUiUpdates: false
+    options: { path: /etc/grafana/provisioning/dashboards }

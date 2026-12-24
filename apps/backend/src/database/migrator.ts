@@ -34,11 +34,15 @@ export async function migrate(
   logger: Logger,
   migrations = readMigrations(),
 ): Promise<string[]> {
-  await db.query(`create table if not exists schema_migrations (
-    name text primary key,
-    checksum text not null,
-    applied_at timestamptz not null default now()
-  )`);
+  await db.transaction(async (tx) => {
+    // Without the lock, two servers starting together on an empty database can both try to create it.
+    await tx.query('select pg_advisory_xact_lock($1)', [LOCK_ID]);
+    await tx.query(`create table if not exists schema_migrations (
+      name text primary key,
+      checksum text not null,
+      applied_at timestamptz not null default now()
+    )`);
+  });
 
   const applied: string[] = [];
   for (const migration of migrations) {

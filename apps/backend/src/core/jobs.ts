@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AppError, backoffDelay, isAppError, truncate, type Logger } from '@jarvis/shared';
 import type { Database, Queryable, Transaction } from '../database/client';
+import type { EventBus } from './bus';
 import type { Metrics } from './metrics';
 
 /** Every kind of background work and its payload. */
@@ -34,6 +35,9 @@ const QUEUE_OF: Record<JobType, QueueName> = {
   'voice.hang_up': 'interactive',
 };
 
+/** Where the processes tell each other that there is new work. */
+const CHANNEL = 'jobs';
+
 export interface EnqueueOptions {
   runAt?: Date;
   /** Skips the job when another one with the same key is still waiting to start. */
@@ -63,6 +67,7 @@ interface JobRow {
 
 export interface JobQueueOptions {
   db: Database;
+  bus: EventBus;
   logger: Logger;
   metrics: Metrics;
   concurrency?: Record<QueueName, number>;
@@ -86,6 +91,7 @@ export class JobQueue {
   private readonly leaseMs: number;
   private readonly retryBaseMs: number;
   private timers: NodeJS.Timeout[] = [];
+  private unsubscribe: Promise<() => void> | undefined;
   private started = false;
   private polling = false;
   private pollAgain = false;
@@ -121,8 +127,16 @@ export class JobQueue {
       ],
     );
     if (options.runAt) return;
-    if ('afterCommit' in db) db.afterCommit(() => this.wake());
-    else this.wake();
+    if ('afterCommit' in db) db.afterCommit(() => this.announce());
+    else this.announce();
+  }
+
+  /** The worker may be another process. If it misses the message, it finds the job at its next poll. */
+  private announce(): void {
+    this.options.bus.publish(CHANNEL, '').catch((error: unknown) => {
+      this.options.logger.warn({ err: error }, 'new work could not be announced');
+      this.wake();
+    });
   }
 
   /** Starts looking for work now instead of at the next poll. */
@@ -139,6 +153,10 @@ export class JobQueue {
       setInterval(() => this.wake(), this.pollMs),
       setInterval(() => void this.renewLeases(), this.leaseMs / 3),
     ];
+    this.unsubscribe = this.options.bus.subscribe(CHANNEL, () => this.wake());
+    this.unsubscribe.catch((error: unknown) => {
+      this.options.logger.warn({ err: error }, 'new work will be found only by polling');
+    });
     this.wake();
   }
 
@@ -308,6 +326,7 @@ export class JobQueue {
   async stop(graceMs = 20_000): Promise<void> {
     this.started = false;
     for (const timer of this.timers) clearInterval(timer);
+    this.unsubscribe?.then((unsubscribe) => unsubscribe()).catch(() => undefined);
     const all = () => Promise.allSettled([...this.running.values()].map((job) => job.done));
     let timer: NodeJS.Timeout | undefined;
     await Promise.race([

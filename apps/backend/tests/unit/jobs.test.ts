@@ -1,5 +1,6 @@
 import { AppError, silentLogger } from '@jarvis/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { MemoryEventBus } from '../../src/core/bus';
 import { JobQueue, type JobQueueOptions } from '../../src/core/jobs';
 import { createMetrics } from '../../src/core/metrics';
 import type { Database } from '../../src/database/client';
@@ -30,6 +31,7 @@ afterEach(async () => {
 function newQueue(options: Partial<JobQueueOptions> = {}): JobQueue {
   const queue = new JobQueue({
     db,
+    bus: new MemoryEventBus(silentLogger),
     logger: silentLogger,
     metrics: createMetrics(),
     pollMs: 20,
@@ -48,6 +50,25 @@ const rows = async () =>
   ).rows;
 
 describe('job queue', () => {
+  it('starts at once the work that another process has asked for', async () => {
+    const bus = new MemoryEventBus(silentLogger);
+    const [api, worker] = [newQueue({ bus }), newQueue({ bus, pollMs: 60_000 })];
+    const seen: string[] = [];
+    worker.register('push.send', {
+      run: async ({ notificationId }) => void seen.push(notificationId),
+    });
+    worker.start();
+    await worker.idle();
+    await api.enqueue(db, 'push.send', { notificationId: 'a' });
+    await eventually(() => expect(seen).toEqual(['a']));
+    // And inside a transaction, only when it is confirmed.
+    await db.transaction(async (tx) => {
+      await api.enqueue(tx, 'push.send', { notificationId: 'b' });
+      expect(seen).toEqual(['a']);
+    });
+    await eventually(() => expect(seen).toEqual(['a', 'b']));
+  });
+
   it('runs a job once and forgets it', async () => {
     const queue = newQueue();
     const seen: string[] = [];

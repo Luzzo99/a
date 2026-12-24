@@ -1,0 +1,110 @@
+# promtool test rules alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+
+tests:
+  - name: everything works
+    interval: 1m
+    input_series:
+      - { series: 'up{job="api"}', values: '1x60' }
+      - { series: 'up{job="worker"}', values: '1x60' }
+      - series: 'jarvis_http_request_duration_seconds_count{method="GET",status="200"}'
+        values: '0+60x60'
+      - series: 'jarvis_http_request_duration_seconds_count{method="GET",status="500"}'
+        values: '0+1x60'
+      - { series: 'jarvis_jobs_waiting{queue="background"}', values: '3x60' }
+      - { series: 'jarvis_agent_runs_total{outcome="completed"}', values: '0+5x60' }
+      - { series: 'jarvis_agent_runs_total{outcome="failed"}', values: '0+0x60' }
+      - { series: 'jarvis_last_backup_timestamp_seconds', values: '0x60' }
+      - { series: 'process_resident_memory_bytes{job="api"}', values: '300000000x60' }
+    promql_expr_test:
+      - expr: count(ALERTS) or vector(0)
+        eval_time: 1h
+        exp_samples: [{ labels: '{}', value: 0 }]
+
+  - name: a server that stops, and one that has never started
+    interval: 1m
+    input_series:
+      - { series: 'up{job="api"}', values: '1x10 0x20' }
+    alert_rule_test:
+      - alertname: ServerNonRisponde
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: { job: worker }
+            exp_annotations:
+              summary: 'JARVIS non risponde (worker)'
+              description: 'Guarda i log: docker compose logs --tail 100 worker'
+      - alertname: ServerNonRisponde
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels: { job: api }
+            exp_annotations:
+              summary: 'JARVIS non risponde (api)'
+              description: 'Guarda i log: docker compose logs --tail 100 api'
+          - exp_labels: { job: worker }
+            exp_annotations:
+              summary: 'JARVIS non risponde (worker)'
+              description: 'Guarda i log: docker compose logs --tail 100 worker'
+
+  - name: one request in five fails
+    interval: 1m
+    input_series:
+      - series: 'jarvis_http_request_duration_seconds_count{method="GET",status="200"}'
+        values: '0+8x30'
+      - series: 'jarvis_http_request_duration_seconds_count{method="GET",status="503"}'
+        values: '0+2x30'
+    alert_rule_test:
+      - alertname: MoltiErrori
+        eval_time: 20m
+        exp_alerts:
+          - exp_annotations:
+              summary: '20% delle richieste non riesce'
+              description: 'Se il codice è 503 o 502, controlla prima lo stato di OpenAI e la tua chiave.'
+
+  - name: slow reads
+    interval: 1m
+    input_series:
+      - series: 'jarvis_http_request_duration_seconds_bucket{method="GET",le="1"}'
+        values: '0+0x40'
+      - series: 'jarvis_http_request_duration_seconds_bucket{method="GET",le="2.5"}'
+        values: '0+100x40'
+      - series: 'jarvis_http_request_duration_seconds_bucket{method="GET",le="+Inf"}'
+        values: '0+100x40'
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="RisposteLente",alertstate="firing"})
+        eval_time: 30m
+        exp_samples: [{ labels: '{}', value: 1 }]
+
+  - name: work that piles up, and agents that fail
+    interval: 1m
+    input_series:
+      - { series: 'jarvis_jobs_waiting{queue="background",job="api"}', values: '80x40' }
+      - { series: 'jarvis_jobs_waiting{queue="background",job="worker"}', values: '80x40' }
+      - { series: 'jarvis_agent_runs_total{outcome="completed"}', values: '0+1x40' }
+      - { series: 'jarvis_agent_runs_total{outcome="failed"}', values: '0+1x40' }
+      - { series: 'jarvis_prompt_injections_total{tool="web_fetch"}', values: '0+1x40' }
+      - { series: 'process_resident_memory_bytes{job="worker"}', values: '900000000x40' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing",alertname!="ServerNonRisponde"})
+        eval_time: 40m
+        exp_samples:
+          - { labels: '{alertname="LavoriInRitardo"}', value: 1 }
+          - { labels: '{alertname="MolteAttivitaFallite"}', value: 1 }
+          - { labels: '{alertname="ContenutiSospetti"}', value: 1 }
+          - { labels: '{alertname="MemoriaInCrescita"}', value: 1 }
+
+  - name: no copy of the database since yesterday
+    interval: 1m
+    input_series:
+      - { series: 'jarvis_last_backup_timestamp_seconds{job="api"}', values: '0x2400' }
+      - { series: 'jarvis_last_backup_timestamp_seconds{job="worker"}', values: '0x2400' }
+    alert_rule_test:
+      - alertname: CopiaDiSicurezzaVecchia
+        eval_time: 29h
+        exp_alerts: []
+      - alertname: CopiaDiSicurezzaVecchia
+        eval_time: 32h
+        exp_alerts:
+          - exp_annotations:
+              summary: 'Nessuna copia di sicurezza riuscita da oltre 30 ore'
+              description: 'Guarda i log: docker compose logs --tail 50 backup'

@@ -1,0 +1,226 @@
+# JARVIS in produzione, su un server con Docker e un dominio. Istruzioni: docs/DEPLOYMENT.md
+#   ./prepare.sh jarvis.example.com
+#   docker compose up -d --build
+#   docker compose --profile monitoring up -d      (metriche, avvisi e grafici)
+name: jarvis-production
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: '5' }
+
+x-server: &server
+  image: jarvis:${VERSION:-latest}
+  build:
+    context: ../..
+    dockerfile: infrastructure/docker/Dockerfile
+  env_file: ${ENV_FILE:-.env}
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  init: true
+  stop_grace_period: 30s
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  networks: [public, private]
+  mem_limit: 1g
+  restart: unless-stopped
+  logging: *logging
+
+x-server-environment: &server-environment
+  NODE_ENV: production
+  PUBLIC_URL: https://${DOMAIN:?Prima esegui ./prepare.sh con il tuo dominio}
+  DATABASE_URL: postgres://jarvis:${POSTGRES_PASSWORD:?}@db:5432/jarvis
+  REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
+  # Only the containers of this file: Caddy is the one that knows the address of the client.
+  TRUSTED_PROXIES: uniquelocal
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+      - '${HTTPS_PORT:-443}:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [public]
+    restart: unless-stopped
+    logging: *logging
+
+  # Answers the app. More copies: docker compose up -d --scale api=3
+  api:
+    <<: *server
+    environment: { <<: *server-environment, ROLE: api }
+
+  # Goals, automations, memory, notifications: what goes on while nobody is looking.
+  worker:
+    <<: *server
+    environment: { <<: *server-environment, ROLE: worker }
+
+  db:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_USER: jarvis
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: jarvis
+    # Vector indexes are built in memory.
+    command: [postgres, -c, shared_buffers=256MB, -c, maintenance_work_mem=256MB]
+    shm_size: 256m
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'jarvis', '-d', 'jarvis']
+      interval: 5s
+      retries: 20
+    stop_grace_period: 1m
+    networks: [private]
+    restart: unless-stopped
+    logging: *logging
+
+  # Counters, one-time codes and messages between processes. Nothing here needs a backup.
+  redis:
+    image: redis:8.12.2-alpine
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?}
+      - --save
+      - ''
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - volatile-ttl
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 20
+    networks: [private]
+    restart: unless-stopped
+    logging: *logging
+
+  # An encrypted copy of the database every night, kept in the folder BACKUP_DIR.
+  backup:
+    image: pgvector/pgvector:1.0.0-pg18
+    entrypoint: [bash, /scripts/backup.sh, --every-night]
+    environment:
+      PGHOST: db
+      PGUSER: jarvis
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: jarvis
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?}
+      BACKUP_DAYS: ${BACKUP_DAYS:-14}
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+    volumes:
+      - ../database:/scripts:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    healthcheck:
+      # Unhealthy when the last good copy is older than a day and a bit.
+      test: ['CMD', 'bash', '/scripts/backup.sh', '--check']
+      interval: 10m
+      start_period: 5m
+    init: true
+    # The first copy needs the tables, which the server creates.
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [private]
+    restart: unless-stopped
+    logging: *logging
+
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=5GB
+    volumes:
+      - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+    secrets: [metrics_token]
+    networks: [public]
+    restart: unless-stopped
+    logging: *logging
+
+  # Sends the alerts by e-mail.
+  alertmanager:
+    profiles: [monitoring]
+    image: prom/alertmanager:v0.35.1
+    # The settings are the ones at the end of this file. Here they make a change restart the service.
+    environment:
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
+      ALERT_SMTP: ${ALERT_SMTP_HOST:-} ${ALERT_SMTP_USER:-} ${ALERT_SMTP_PASSWORD:-}
+    configs:
+      - source: alertmanager
+        target: /etc/alertmanager/alertmanager.yml
+    networks: [public]
+    restart: unless-stopped
+    logging: *logging
+
+  # Only for who has access to the server: ssh -L 3001:localhost:3001 your-server, then localhost:3001
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_USERS_DEFAULT_LANGUAGE: detect
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+    ports:
+      - '127.0.0.1:${GRAFANA_PORT:-3001}:3000'
+    volumes:
+      - ../monitoring/grafana:/etc/grafana/provisioning:ro
+      - grafana:/var/lib/grafana
+    networks: [public]
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  public:
+  # Database and Redis: no way in and no way out.
+  private:
+    internal: true
+
+volumes:
+  database:
+  certificates:
+  caddy:
+  prometheus:
+  grafana:
+
+secrets:
+  metrics_token:
+    environment: METRICS_TOKEN
+
+configs:
+  alertmanager:
+    content: |
+      global:
+        smtp_smarthost: '${ALERT_SMTP_HOST:-localhost:25}'
+        smtp_from: '${ALERT_SMTP_USER:-jarvis@localhost}'
+        smtp_auth_username: '${ALERT_SMTP_USER:-}'
+        smtp_auth_password: '${ALERT_SMTP_PASSWORD:-}'
+      route:
+        receiver: email
+        group_by: [alertname]
+        repeat_interval: 12h
+      receivers:
+        - name: email
+          email_configs:
+            - to: '${ALERT_EMAIL:-root@localhost}'
+              send_resolved: true

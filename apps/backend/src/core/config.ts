@@ -232,6 +232,11 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
       throw new ConfigError('In produzione PUBLIC_URL deve usare https');
     }
   }
+  if (env.ROLE !== 'all' && !(env.REDIS_URL && env.DATABASE_URL)) {
+    throw new ConfigError(
+      `ROLE=${env.ROLE} divide il lavoro fra più processi: servono DATABASE_URL e REDIS_URL`,
+    );
+  }
 
   // "demo" in place of the key helps who can fill only that field of a form.
   const demo = env.AI_PROVIDER === 'demo' || env.OPENAI_API_KEY === 'demo';

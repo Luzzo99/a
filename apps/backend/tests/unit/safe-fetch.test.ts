@@ -50,7 +50,7 @@ describe('SafeFetcher', () => {
     'http://0x7f.1/',
     'http://169.254.169.254/latest/meta-data',
     'http://8.8.8.8:22/',
-    'http://utente:password@example.com/',
+    'http://utente:password@example.com/', // secret-scan: allow
     'file:///etc/passwd',
     'gopher://example.com/',
     'non un indirizzo',

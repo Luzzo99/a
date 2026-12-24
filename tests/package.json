@@ -7,7 +7,8 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
-    "test:e2e": "vitest run e2e"
+    "test:e2e": "vitest run e2e",
+    "test:deployment": "vitest run deployment"
   },
   "devDependencies": {
     "@jarvis/ai-engine": "workspace:*",

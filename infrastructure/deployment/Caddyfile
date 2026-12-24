@@ -1,0 +1,16 @@
+# Caddy gets and renews the certificate by itself, as soon as the domain points to this server.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Metrics are only for Prometheus, which reads them from inside.
+	@metrics path /metrics
+	respond @metrics 404
+
+	# Asks again who answers to "api": there may be several copies. Live answers are never buffered.
+	reverse_proxy {
+		dynamic a api 3000 {
+			refresh 10s
+		}
+		lb_try_duration 10s
+	}
+}

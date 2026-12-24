@@ -169,7 +169,7 @@ describe('plain text', () => {
 
 describe('secret redaction', () => {
   it.each([
-    ['chiave OpenAI', 'usa sk-proj-abcDEF1234567890abcDEF1234567890'],
+    ['chiave OpenAI', 'usa sk-proj-abcDEF1234567890abcDEF1234567890'], // secret-scan: allow
     ['JWT', 'token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlMTIz'],
     ['carta di credito', 'la mia carta è 4111 1111 1111 1111'],
     ['password in italiano', 'la password è Gatto!2024'],

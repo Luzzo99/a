@@ -1,0 +1,17 @@
+name: Prepara il progetto
+description: Node, pnpm e le dipendenze del progetto
+runs:
+  using: composite
+  steps:
+    # The same version as the Docker image and the app builds.
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 22.24.0
+        package-manager-cache: false
+    - name: Install the dependencies
+      shell: bash
+      env:
+        COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+      run: |
+        corepack enable
+        pnpm install --frozen-lockfile

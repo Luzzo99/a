@@ -74,6 +74,7 @@ describe('loadConfig', () => {
     ['ENCRYPTION_KEYS', 'soltantoparole', /32 byte/],
     ['MAX_ACCOUNTS', '0', /MAX_ACCOUNTS/],
     ['PORT', 'tremila', /PORT/],
+    ['ROLE', 'worker', /REDIS_URL/],
     ['WEB_DIR', '/cartella/che/non/esiste', /WEB_DIR/],
     ['APNS_KEY_ID', 'ABC', /APNs incompleta/],
     ['GOOGLE_CLIENT_ID', 'id', /GOOGLE_CLIENT_SECRET/],

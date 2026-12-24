@@ -125,6 +125,10 @@ export function publicPages(container: Container): FastifyPluginAsync {
       for (const [queue, count] of Object.entries(await jobs.countWaiting())) {
         metrics.jobsWaiting.set({ queue }, count);
       }
+      const { rows } = await db.query<{ last: number }>(
+        `select coalesce(extract(epoch from max(created_at)), 0)::float8 as last from backups`,
+      );
+      metrics.lastBackup.set(rows[0]?.last ?? 0);
       return reply.type(metrics.registry.contentType).send(await metrics.registry.metrics());
     });
 

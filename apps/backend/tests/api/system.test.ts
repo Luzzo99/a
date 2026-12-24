@@ -45,12 +45,19 @@ describe('monitoring', () => {
     await server.idle();
     expect((await get('/metrics')).status).toBe(404);
     expect((await get('/metrics', { authorization: 'Bearer sbagliato' })).status).toBe(404);
-    const answer = await get('/metrics', { authorization: 'Bearer gettone-delle-metriche' });
-    const text = await answer.text();
+    const read = async () =>
+      (await get('/metrics', { authorization: 'Bearer gettone-delle-metriche' })).text();
+    const text = await read();
     expect(text).toContain('jarvis_agent_runs_total{kind="chat",agent="personal"');
     expect(text).toContain('route="/v1/conversations"');
     expect(text).toContain('jarvis_jobs_waiting{queue="interactive"} 0');
     expect(text).not.toContain(conversationId);
+
+    // As infrastructure/database/backup.sh does after a good copy.
+    expect(text).toContain('jarvis_last_backup_timestamp_seconds 0');
+    await server.container.db.query('insert into backups (bytes) values (1200)');
+    const last = /jarvis_last_backup_timestamp_seconds (\d+)/.exec(await read())?.[1];
+    expect(Date.now() / 1000 - Number(last)).toBeLessThan(60);
   });
 });
 

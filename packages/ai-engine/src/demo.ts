@@ -18,6 +18,8 @@ function textOf(message: ModelMessage | undefined): string {
   return message.content.map((part) => (part.type === 'text' ? part.text : '[immagine]')).join(' ');
 }
 
+const MAX_WRITING_MS = 1_500;
+
 /**
  * Deterministic stand-in used without an API key and in end-to-end tests. It exercises the whole
  * pipeline (streaming, tools, approvals, plans) and always says that it is not a real model.
@@ -27,6 +29,7 @@ function textOf(message: ModelMessage | undefined): string {
 export class DemoChatModel implements ChatModel {
   readonly provider = 'demo';
 
+  /** `delayMs` is the pause between words, as when somebody is writing. */
   constructor(private readonly options: { delayMs?: number } = {}) {}
 
   async generate(request: GenerateRequest): Promise<GenerateResult> {
@@ -63,9 +66,11 @@ export class DemoChatModel implements ChatModel {
 
   async *stream(request: GenerateRequest): AsyncGenerator<ModelEvent> {
     const result = await this.generate(request);
-    for (const chunk of result.text.match(/\S+\s*|\s+/g) ?? []) {
-      if (this.options.delayMs) await sleep(this.options.delayMs, request.signal);
-      yield { type: 'text_delta', text: chunk };
+    const words = result.text.match(/\S+\s*|\s+/g) ?? [];
+    const pause = Math.min(this.options.delayMs ?? 0, MAX_WRITING_MS / words.length);
+    for (const text of words) {
+      if (pause) await sleep(pause, request.signal);
+      yield { type: 'text_delta', text };
     }
     yield { type: 'completed', result };
   }

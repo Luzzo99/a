@@ -96,10 +96,10 @@ export interface ContainerOverrides extends Partial<Ai> {
   maintenanceDelayMs?: number;
 }
 
-function createAi(config: Config['ai']): Ai {
+function createAi({ ai: config, env }: Config): Ai {
   if (config.provider === 'demo') {
     return {
-      model: new DemoChatModel(),
+      model: new DemoChatModel({ delayMs: env === 'test' ? 0 : 25 }),
       embeddings: new HashEmbeddingModel(EMBEDDING_DIMENSIONS),
       realtime: null,
       speech: null,
@@ -142,7 +142,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const clock = overrides.clock ?? systemClock;
   const metrics = createMetrics();
   const { model, embeddings, realtime, speech, webSearch } = {
-    ...createAi(config.ai),
+    ...createAi(config),
     ...overrides,
   };
 
@@ -159,7 +159,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     bus = new MemoryEventBus(logger);
   }
   const events = new UserEvents(bus, logger);
-  const jobs = new JobQueue({ db, logger, metrics, ...overrides.jobs });
+  const jobs = new JobQueue({ db, bus, logger, metrics, ...overrides.jobs });
   const isolated = new IsolatedRunner();
   const box = new SecretBox(config.encryptionKeys);
 

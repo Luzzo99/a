@@ -1,0 +1,70 @@
+# What deserves an e-mail. Tested by alerts.test.yml:
+#   docker run --rm -v "$PWD:/etc/prometheus" --entrypoint promtool prom/prometheus \
+#     test rules /etc/prometheus/alerts.test.yml
+groups:
+  - name: jarvis
+    rules:
+      - alert: ServerNonRisponde
+        # A server that has never started leaves no "up" at all.
+        expr: up == 0 or absent(up{job="api"}) or absent(up{job="worker"})
+        for: 2m
+        annotations:
+          summary: 'JARVIS non risponde ({{ $labels.job }})'
+          description: 'Guarda i log: docker compose logs --tail 100 {{ $labels.job }}'
+
+      - alert: MoltiErrori
+        expr: |
+          sum(rate(jarvis_http_request_duration_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(jarvis_http_request_duration_seconds_count[5m])) > 0.05
+          and sum(increase(jarvis_http_request_duration_seconds_count{status=~"5.."}[5m])) > 5
+        for: 5m
+        annotations:
+          summary: '{{ $value | humanizePercentage }} delle richieste non riesce'
+          description: 'Se il codice è 503 o 502, controlla prima lo stato di OpenAI e la tua chiave.'
+
+      - alert: RisposteLente
+        # Requests that wait for the provider of the intelligence are slow by nature.
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(
+            jarvis_http_request_duration_seconds_bucket{method="GET"}[10m]))) > 1
+        for: 10m
+        annotations:
+          summary: 'Le letture impiegano {{ $value | humanizeDuration }} (95° percentile)'
+          description: 'Di solito è il database: spazio su disco, memoria, tabelle molto cresciute.'
+
+      - alert: LavoriInRitardo
+        expr: max by (queue) (jarvis_jobs_waiting) > 50
+        for: 10m
+        annotations:
+          summary: '{{ $value }} lavori in attesa nella coda {{ $labels.queue }}'
+          description: 'Aggiungi un processo: docker compose up -d --scale worker=2'
+
+      - alert: MolteAttivitaFallite
+        expr: |
+          sum(increase(jarvis_agent_runs_total{outcome="failed"}[30m])) > 10
+          and sum(increase(jarvis_agent_runs_total{outcome="failed"}[30m]))
+            / sum(increase(jarvis_agent_runs_total[30m])) > 0.2
+        annotations:
+          summary: '{{ $value | humanize }} attività degli agenti fallite in mezz’ora'
+          description: 'Controlla la chiave OpenAI, il credito rimasto e lo stato del servizio.'
+
+      - alert: ContenutiSospetti
+        expr: sum(increase(jarvis_prompt_injections_total[1h])) > 20
+        annotations:
+          summary: '{{ $value | humanize }} contenuti esterni sospetti in un’ora'
+          description: 'Pagine, email o documenti che cercano di dare ordini a JARVIS. Vedi docs/SECURITY.md'
+
+      - alert: CopiaDiSicurezzaVecchia
+        expr: time() - max(jarvis_last_backup_timestamp_seconds) > 30 * 3600
+        for: 10m
+        annotations:
+          summary: 'Nessuna copia di sicurezza riuscita da oltre 30 ore'
+          description: 'Guarda i log: docker compose logs --tail 50 backup'
+
+      - alert: MemoriaInCrescita
+        # The limit in compose.yaml is 1 GB: beyond it the process is stopped.
+        expr: process_resident_memory_bytes{job=~"api|worker"} > 850e6
+        for: 15m
+        annotations:
+          summary: 'Il processo {{ $labels.job }} usa {{ $value | humanize1024 }}B di memoria'
+          description: 'Riavvialo con: docker compose restart {{ $labels.job }}'

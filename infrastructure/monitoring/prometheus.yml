@@ -1,0 +1,22 @@
+# Read by the service "prometheus" of infrastructure/deployment/compose.yaml
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files: [alerts.yml]
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+  # One job for each role of the server. Docker answers with the addresses of all the copies.
+  - job_name: api
+    authorization: { credentials_file: /run/secrets/metrics_token }
+    dns_sd_configs:
+      - { names: [api], type: A, port: 3000, refresh_interval: 10s }
+  - job_name: worker
+    authorization: { credentials_file: /run/secrets/metrics_token }
+    dns_sd_configs:
+      - { names: [worker], type: A, port: 3000, refresh_interval: 10s }

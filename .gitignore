@@ -31,3 +31,6 @@ web-build/
 .data/
 *.log
 .DS_Store
+
+# copies of the database made by infrastructure/deployment
+backups/
