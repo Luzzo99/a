@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AppError, backoffDelay, isAppError, truncate, type Logger } from '@jarvis/shared';
-import type { Database, Queryable, Transaction } from '../database/client';
+import { toJson, type Database, type Queryable, type Transaction } from '../database/client';
 import type { EventBus } from './bus';
 import type { Metrics } from './metrics';
 
@@ -127,7 +127,7 @@ export class JobQueue {
       [
         QUEUE_OF[type],
         type,
-        JSON.stringify(payload),
+        toJson(payload),
         options.runAt ?? null,
         options.maxAttempts ?? 5,
         options.dedupeKey ?? null,

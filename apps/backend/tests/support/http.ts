@@ -31,7 +31,8 @@ export class MockServer {
       incoming.on('end', () => {
         const request: MockRequest = {
           method: incoming.method ?? '',
-          url: new URL(incoming.url ?? '/', this.url),
+          // A path may begin with two slashes, as if it were an address.
+          url: new URL(`${this.url}${incoming.url ?? '/'}`),
           headers: incoming.headers,
           body: Buffer.concat(chunks).toString('utf8'),
         };

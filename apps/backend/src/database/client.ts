@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { retry, type Logger } from '@jarvis/shared';
 import pg from 'pg';
 import type { Config } from '../core/config';
+import { storableJson, storableText } from '../core/storable';
 
 export interface QueryResult<T> {
   rows: T[];
@@ -36,6 +37,19 @@ const PARSERS: Record<number, (value: string) => unknown> = {
 
 const DEADLOCK = '40P01';
 
+/** What the statement receives in place of its parameters: see `storableText`. */
+function storable(params: unknown[]): unknown[] {
+  return params.map((param) => {
+    if (typeof param === 'string') return storableText(param);
+    return Array.isArray(param) ? storable(param) : param;
+  });
+}
+
+/** The text of a JSON parameter. */
+export function toJson(value: unknown): string {
+  return storableJson(JSON.stringify(value));
+}
+
 class PostgresDatabase implements Database {
   constructor(
     private readonly pool: pg.Pool,
@@ -43,7 +57,8 @@ class PostgresDatabase implements Database {
   ) {}
 
   async query<T>(sql: string, params: unknown[] = []): Promise<QueryResult<T>> {
-    const result = await this.repeated(() => this.pool.query(sql, params));
+    const values = storable(params);
+    const result = await this.repeated(() => this.pool.query(sql, values));
     return { rows: result.rows as T[], rowCount: result.rowCount ?? 0 };
   }
 
@@ -73,7 +88,7 @@ class PostgresDatabase implements Database {
       await client.query('begin');
       const value = await task({
         query: async <R>(sql: string, params: unknown[] = []) => {
-          const result = await client.query(sql, params);
+          const result = await client.query(sql, storable(params));
           return { rows: result.rows as R[], rowCount: result.rowCount ?? 0 };
         },
         script: async (sql) => {
@@ -119,7 +134,7 @@ async function openPglite(dir: string | null): Promise<Database> {
   });
   return {
     async query<T>(sql: string, params: unknown[] = []) {
-      const result = await db.query<T>(sql, params);
+      const result = await db.query<T>(sql, storable(params));
       return { rows: result.rows, rowCount: result.rows.length || (result.affectedRows ?? 0) };
     },
     async transaction<T>(task: (tx: Transaction) => Promise<T>): Promise<T> {
@@ -127,7 +142,7 @@ async function openPglite(dir: string | null): Promise<Database> {
       const value = await db.transaction((tx) =>
         task({
           query: async <R>(sql: string, params: unknown[] = []) => {
-            const result = await tx.query<R>(sql, params);
+            const result = await tx.query<R>(sql, storable(params));
             return {
               rows: result.rows,
               rowCount: result.rows.length || (result.affectedRows ?? 0),

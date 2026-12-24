@@ -14,7 +14,13 @@ import type {
 } from '@jarvis/types';
 import { Cron } from 'croner';
 import type { JobContext, JobQueue } from '../core/jobs';
-import { buildUpdate, type Database, type Queryable, type Transaction } from '../database/client';
+import {
+  buildUpdate,
+  toJson,
+  type Database,
+  type Queryable,
+  type Transaction,
+} from '../database/client';
 import { decodeCursor, toPage } from '../database/pagination';
 import { getSettings, getUser } from '../database/users';
 import type { NotificationService } from '../notifications/notification-service';
@@ -81,15 +87,21 @@ function toRun(row: AutomationRunRow): AutomationRun {
   };
 }
 
+const FIVE_FIELDS = /^\S+(?:\s+\S+){4}$/;
+
 function parseCron(expression: string, timezone: string): Cron {
   try {
-    return new Cron(expression, { mode: '5-part', timezone, paused: true });
+    // The library takes a single date too, which would not repeat.
+    if (FIVE_FIELDS.test(expression)) {
+      return new Cron(expression, { mode: '5-part', timezone, paused: true });
+    }
   } catch {
-    throw new AppError(
-      'validation_error',
-      `Orario non valido: "${truncate(expression, 40)}" non è un'espressione cron a cinque campi`,
-    );
+    // Same answer as for any other text.
   }
+  throw new AppError(
+    'validation_error',
+    `Orario non valido: "${truncate(expression, 40)}" non è un'espressione cron a cinque campi`,
+  );
 }
 
 /** Next time a trigger fires after `now`. Null when it never will. */
@@ -219,8 +231,8 @@ export class AutomationService {
         [
           userId,
           input.name,
-          JSON.stringify(input.trigger),
-          JSON.stringify(input.action),
+          toJson(input.trigger),
+          toJson(input.action),
           secret && hashToken(secret),
           nextOccurrence(input.trigger, now),
         ],
@@ -269,8 +281,8 @@ export class AutomationService {
       const update = buildUpdate(
         {
           name: patch.name,
-          trigger: patch.trigger && JSON.stringify(patch.trigger),
-          action: patch.action && JSON.stringify(patch.action),
+          trigger: patch.trigger && toJson(patch.trigger),
+          action: patch.action && toJson(patch.action),
           enabled: patch.enabled,
           webhook_secret_hash: secret
             ? hashToken(secret)

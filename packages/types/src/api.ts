@@ -619,7 +619,7 @@ export const API = {
     method: 'GET',
     path: '/v1/documents/:id/content',
     params: ById,
-    query: z.object({ offset: z.coerce.number().int().min(0).default(0) }),
+    query: z.object({ offset: z.coerce.number().int().min(0).max(10_000_000).default(0) }),
     response: DocumentContentSchema,
   }),
   deleteDocument: endpoint({ method: 'DELETE', path: '/v1/documents/:id', params: ById }),

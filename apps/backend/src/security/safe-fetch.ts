@@ -2,7 +2,7 @@ import { lookup as dnsLookup } from 'node:dns/promises';
 import { request as httpRequest, type IncomingMessage, type RequestOptions } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
-import { AppError, throwIfAborted } from '@jarvis/shared';
+import { AppError, Semaphore, throwIfAborted } from '@jarvis/shared';
 
 const PRIVATE = new BlockList();
 for (const [network, prefix] of [
@@ -97,6 +97,11 @@ function blocked(message: string): AppError {
  */
 export class SafeFetcher {
   private readonly resolve: Resolver;
+  /**
+   * The system looks for names in the few threads that also check the passwords: names whose servers
+   * never answer must not keep all of them busy.
+   */
+  private readonly lookups = new Semaphore(2);
   private readonly allowsAddress: (address: string) => boolean;
   private readonly allowsPort: (port: string) => boolean;
 
@@ -176,7 +181,11 @@ export class SafeFetcher {
     const { maxBytes = 2_000_000, allowPrivate = false } = options;
     // Node calls this right before connecting and uses exactly the address it returns.
     const lookup: LookupFunction = (hostname, lookupOptions, callback) => {
-      this.resolve(hostname).then(
+      const search = this.lookups.run(() => {
+        throwIfAborted(options.signal);
+        return this.resolve(hostname);
+      });
+      search.then(
         (addresses) => {
           const allowed = allowPrivate
             ? addresses

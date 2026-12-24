@@ -27,6 +27,12 @@ function offsetMinutes(instant: number, timezone: string): number {
   return Math.round((local - Math.floor(instant / 1000) * 1000) / 60_000);
 }
 
+/** Databases and calendars refuse some of the other years. */
+function isOurTime(date: Date): boolean {
+  const year = date.getUTCFullYear();
+  return year >= 1900 && year < 3000;
+}
+
 /**
  * Reads a date written by the model. Without an offset it is the wall clock of the user, which is
  * how people speak ("domani alle 9") and spares the model the daylight-saving arithmetic.
@@ -35,7 +41,7 @@ export function parseUserTime(value: string, timezone: string): Date {
   const text = value.trim();
   if (WITH_OFFSET.test(text)) {
     const date = new Date(text);
-    if (!Number.isNaN(date.getTime())) return date;
+    if (isOurTime(date)) return date;
   }
   const match = LOCAL_TIME.exec(text);
   if (match) {
@@ -44,6 +50,8 @@ export function parseUserTime(value: string, timezone: string): Date {
     const written = new Date(wall);
     // Values out of range would silently become another date.
     if (
+      isOurTime(written) &&
+      written.getUTCFullYear() === +year! &&
       written.getUTCMonth() === +month! - 1 &&
       written.getUTCDate() === +day! &&
       written.getUTCHours() === +hour &&

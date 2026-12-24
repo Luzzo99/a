@@ -1,4 +1,5 @@
 import { AppError, type Clock } from '@jarvis/shared';
+import { IdSchema } from '@jarvis/types';
 import { errors, jwtVerify, SignJWT } from 'jose';
 
 export const ACCESS_TOKEN_SECONDS = 15 * 60;
@@ -35,9 +36,8 @@ export class AccessTokens {
         audience: AUDIENCE,
         currentDate: this.clock(),
       });
-      if (payload.sub && typeof payload.sid === 'string') {
-        return { userId: payload.sub, sessionId: payload.sid };
-      }
+      const [user, session] = [IdSchema.safeParse(payload.sub), IdSchema.safeParse(payload.sid)];
+      if (user.success && session.success) return { userId: user.data, sessionId: session.data };
     } catch (error) {
       if (error instanceof errors.JWTExpired) {
         throw new AppError('unauthenticated', "L'accesso è scaduto");

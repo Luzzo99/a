@@ -94,12 +94,15 @@ describe('JavaScript sandbox', () => {
   });
 
   it('stops endless loops, recursion and memory abuse', async () => {
-    const [loop, recursion, memory] = await Promise.all([
+    const [loop, slow, recursion, memory] = await Promise.all([
       isolated.runJavaScript('while (true) {}'),
+      // A single operation that would last for years: nothing can interrupt it from inside.
+      isolated.runJavaScript('[].indexOf.call({ length: 2 ** 53 - 1 }, 1)'),
       isolated.runJavaScript('const f = () => f() + 1; f()'),
       isolated.runJavaScript(`const a = []; while (true) a.push('x'.repeat(1e6) + a.length)`),
     ]);
     expect(loop.error).toMatch(/Tempo scaduto/);
+    expect(slow.error).toMatch(/Tempo scaduto/);
     expect(recursion.ok).toBe(false);
     expect(memory.ok).toBe(false);
   });

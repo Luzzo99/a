@@ -5,6 +5,8 @@ import type { Metrics } from '../core/metrics';
 const HEARTBEAT_MS = 15_000;
 /** Every minute, in case the news of a closed session got lost. */
 const CHECK_EVERY_BEATS = 4;
+/** Far more than the devices and the pages of one person. Beyond it the oldest one is closed. */
+const MAX_PER_USER = 50;
 /** A client that reads this slowly is disconnected: it gets a fresh snapshot when it returns. */
 const MAX_BUFFER_BYTES = 1024 * 1024;
 
@@ -21,6 +23,7 @@ export interface StreamGuard {
 /** Answers with Server-Sent Events. Keeps track of the open ones to close them with the server. */
 export class EventStreams {
   private readonly closing = new AbortController();
+  private readonly byUser = new Map<string, Set<AbortController>>();
 
   constructor(
     private readonly metrics: Metrics,
@@ -51,6 +54,7 @@ export class EventStreams {
     }, this.heartbeatMs);
     stream.on('close', () => gone.abort());
     this.metrics.openStreams.inc();
+    const release = this.occupy(request.auth?.user.id ?? request.ip, gone);
 
     void (async () => {
       let forget: (() => void) | undefined;
@@ -63,6 +67,7 @@ export class EventStreams {
         if (!signal.aborted) request.log.error({ err: error }, 'event stream failed');
       } finally {
         forget?.();
+        release();
         clearInterval(heartbeat);
         this.metrics.openStreams.dec();
         stream.end();
@@ -74,6 +79,20 @@ export class EventStreams {
       .header('cache-control', 'no-cache, no-transform')
       .header('x-accel-buffering', 'no')
       .send(stream);
+  }
+
+  private occupy(userId: string, stream: AbortController): () => void {
+    const mine = this.byUser.get(userId) ?? new Set();
+    this.byUser.set(userId, mine.add(stream));
+    const [oldest] = mine;
+    if (oldest && mine.size > MAX_PER_USER) {
+      mine.delete(oldest);
+      oldest.abort();
+    }
+    return () => {
+      mine.delete(stream);
+      if (mine.size === 0 && this.byUser.get(userId) === mine) this.byUser.delete(userId);
+    };
   }
 
   closeAll(): void {

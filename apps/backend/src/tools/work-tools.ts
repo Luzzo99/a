@@ -155,7 +155,9 @@ export const workTools = [
         priority: input.priority,
         dueAt: input.removeDue
           ? null
-          : input.due && parseUserTime(input.due, timezone).toISOString(),
+          : input.due
+            ? parseUserTime(input.due, timezone).toISOString()
+            : undefined,
         projectId: input.projectId,
         completed: input.completed,
       });

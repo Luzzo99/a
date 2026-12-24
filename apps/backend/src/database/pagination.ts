@@ -7,7 +7,14 @@ export interface Cursor {
   id: string;
 }
 
-const CursorSchema = z.tuple([z.number().int(), z.uuid()]);
+const CursorSchema = z.tuple([
+  z
+    .number()
+    .int()
+    .min(0)
+    .max(Date.UTC(9999, 11, 31)),
+  z.uuid(),
+]);
 
 /** Position in a list sorted by time and id. Unlike an offset it is stable while rows are added. */
 export function encodeCursor(cursor: Cursor): string {

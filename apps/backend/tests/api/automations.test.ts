@@ -178,6 +178,8 @@ describe('the limits', () => {
     ['campi mancanti', '0 9 * *'],
     ['secondi', '0 0 9 * * *'],
     ['un giorno che non esiste', '0 9 31 2 *'],
+    ['una data', '2030-01-10T09:00:00'],
+    ['un soprannome', '@everyday'],
   ])('refuse a schedule: %s', async (_label, expression) => {
     expect(await codeOf(create(cron(expression)))).toBe('validation_error');
   });

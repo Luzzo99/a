@@ -62,7 +62,7 @@ export const documentTools = [
     title: { it: 'Leggi un documento', en: 'Read a document' },
     description:
       "Legge il testo di un documento dell'utente. Se la risposta indica nextOffset, richiama con quell'offset per leggere il seguito.",
-    input: z.object({ id: z.uuid(), offset: z.number().int().min(0).default(0) }),
+    input: z.object({ id: z.uuid(), offset: z.number().int().min(0).max(10_000_000).default(0) }),
     risk: 'read_internal',
     untrustedOutput: true,
     summarize: (_input, locale) => say(locale, 'Leggo un documento', 'Reading a document'),

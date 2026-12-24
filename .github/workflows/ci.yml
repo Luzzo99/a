@@ -80,6 +80,19 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm test:backend
 
+  security:
+    name: Prove di sicurezza
+    if: *outside
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services: *services
+    env: *service-addresses
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @jarvis/backend build
+      - run: pnpm test:security
+
   performance:
     name: Prove di carico
     if: *outside

@@ -2,11 +2,22 @@ import { z } from 'zod';
 
 export const IdSchema = z.uuid();
 
-/** ISO 8601 timestamp with offset, as produced by `Date.toISOString()`. */
-export const TimestampSchema = z.iso.datetime({ offset: true });
+/**
+ * ISO 8601 timestamp with offset, as produced by `Date.toISOString()`. The end of the year 9999, seen
+ * from another time zone, falls in a year that no database can write.
+ */
+export const TimestampSchema = z.iso.datetime({ offset: true }).refine(
+  (value) => {
+    const year = new Date(value).getUTCFullYear();
+    return year >= 1 && year <= 9999;
+  },
+  { error: 'Data non valida' },
+);
 
-/** Calendar date without time, `YYYY-MM-DD`. */
-export const DateSchema = z.iso.date();
+/** Calendar date without time, `YYYY-MM-DD`. The year zero has never existed. */
+export const DateSchema = z.iso
+  .date()
+  .refine((value) => !value.startsWith('0000'), { error: 'Data non valida' });
 
 export const LocaleSchema = z.enum(['it', 'en']);
 export type Locale = z.infer<typeof LocaleSchema>;

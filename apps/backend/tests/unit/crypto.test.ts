@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { AccessTokens } from '../../src/security/access-tokens';
 import { SecretBox, userReference } from '../../src/security/crypto';
@@ -75,21 +76,28 @@ describe('AccessTokens', () => {
   const secret = new TextEncoder().encode('s'.repeat(32));
   let now = new Date('2026-01-01T00:00:00Z');
   const tokens = new AccessTokens(secret, () => now);
+  const [userId, sessionId] = [randomUUID(), randomUUID()];
 
   it('accepts its own tokens until they expire', async () => {
-    const { token, expiresAt } = await tokens.issue('utente', 'sessione');
-    expect(await tokens.verify(token)).toEqual({ userId: 'utente', sessionId: 'sessione' });
+    const { token, expiresAt } = await tokens.issue(userId, sessionId);
+    expect(await tokens.verify(token)).toEqual({ userId, sessionId });
     now = new Date(expiresAt.getTime() + 1000);
     await expect(tokens.verify(token)).rejects.toMatchObject({ code: 'unauthenticated' });
   });
 
   it('refuses tokens signed by others, without signature or made for something else', async () => {
     now = new Date('2026-01-01T00:00:00Z');
-    const { token } = await tokens.issue('utente', 'sessione');
+    const { token } = await tokens.issue(userId, sessionId);
     const [, payload] = token.split('.');
     const none = Buffer.from('{"alg":"none","typ":"at+jwt"}').toString('base64url');
     const other = new AccessTokens(new TextEncoder().encode('t'.repeat(32)), () => now);
-    for (const bad of ['', 'abc', `${none}.${payload}.`, (await other.issue('u', 's')).token]) {
+    for (const bad of [
+      '',
+      'abc',
+      `${none}.${payload}.`,
+      (await other.issue(userId, sessionId)).token,
+      (await tokens.issue(userId, 'non un codice')).token,
+    ]) {
       await expect(tokens.verify(bad)).rejects.toMatchObject({ code: 'unauthenticated' });
     }
   });

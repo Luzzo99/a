@@ -1,9 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { ApiClient, silentLogger, type HttpFetch } from '@jarvis/shared';
@@ -31,14 +29,14 @@ export interface Person {
 }
 
 /**
- * The compiled server in a process of its own, with the settings of production. With
- * TEST_DATABASE_URL and TEST_REDIS_URL it uses real services, otherwise the ones inside it.
+ * The compiled server in a process of its own, with the settings of production. It needs the
+ * PostgreSQL of TEST_DATABASE_URL, where it has a database only for itself, and the Redis of
+ * TEST_REDIS_URL.
  */
 export class CompiledServer {
   /** Everything it has written. */
   log = '';
-  /** Null when the database is inside the process. */
-  db: Database | null = null;
+  db!: Database;
   private readonly metricsToken = randomBytes(24).toString('hex');
   private process!: ChildProcess;
   private clean: () => Promise<void> = async () => undefined;
@@ -80,9 +78,7 @@ export class CompiledServer {
   private async prepareStorage(): Promise<Record<string, string>> {
     const { TEST_DATABASE_URL: database, TEST_REDIS_URL: redis } = process.env;
     if (!database || !redis) {
-      const folder = mkdtempSync(join(tmpdir(), 'jarvis-server-'));
-      this.clean = async () => rmSync(folder, { recursive: true, force: true });
-      return { DATA_DIR: folder };
+      throw new Error('This test needs TEST_DATABASE_URL and TEST_REDIS_URL');
     }
     const name = `jarvis_test_${randomBytes(6).toString('hex')}`;
     const open = (url: string) => openDatabase({ kind: 'postgres', url, pool: 4 }, silentLogger);
@@ -92,7 +88,7 @@ export class CompiledServer {
     url.pathname = `/${name}`;
     this.db = await open(url.toString());
     this.clean = async () => {
-      await this.db?.close();
+      await this.db.close();
       await admin.query(`drop database ${name} with (force)`);
       await admin.close();
     };

@@ -27,12 +27,20 @@ describe('parseUserTime', () => {
     expect(Math.abs(missing - Date.parse('2026-03-29T01:00:00Z'))).toBeLessThanOrEqual(3_600_000);
   });
 
-  it.each(['domani', '2026-02-30T10:00', '2026-13-01', '2026-01-01T25:00', ''])(
-    'refuses %j',
-    (value) => {
-      expect(() => parseUserTime(value, ROME)).toThrow(/Data non valida/);
-    },
-  );
+  it.each([
+    'domani',
+    '2026-02-30T10:00',
+    '2026-13-01',
+    '2026-01-01T25:00',
+    '',
+    // Years that a database or a calendar cannot write.
+    '0000-01-01',
+    '0026-01-01T10:00',
+    '0000-01-01T00:00:00Z',
+    '9999-12-31T23:59:59-23:59',
+  ])('refuses %j', (value) => {
+    expect(() => parseUserTime(value, ROME)).toThrow(/Data non valida/);
+  });
 });
 
 describe('local days', () => {

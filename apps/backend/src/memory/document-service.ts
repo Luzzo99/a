@@ -1,6 +1,12 @@
 import type { EmbeddingModel } from '@jarvis/ai-engine';
 import { AppError, collapseWhitespace, truncate } from '@jarvis/shared';
-import type { Document, DocumentSearchResult, Page, PageQuery } from '@jarvis/types';
+import {
+  MAX_DOCUMENT_BYTES,
+  type Document,
+  type DocumentSearchResult,
+  type Page,
+  type PageQuery,
+} from '@jarvis/types';
 import type { UserEvents } from '../core/events';
 import type { IsolatedRunner, TextFormat } from '../core/isolated';
 import type { JobContext, JobQueue } from '../core/jobs';
@@ -8,7 +14,6 @@ import { toVector, type Database, type Queryable, type Transaction } from '../da
 import { decodeCursor, toPage } from '../database/pagination';
 import type { WorkRepository } from '../database/work';
 
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 /** About five hundred pages. */
 const MAX_TEXT_CHARS = 1_000_000;
 const MAX_DOCUMENTS = 500;
@@ -145,7 +150,7 @@ export class DocumentService {
     file: { name: string; mimeType: string; data: Uint8Array; projectId?: string | null },
   ): Promise<Document> {
     if (file.data.length === 0) throw new AppError('validation_error', 'Il file è vuoto');
-    if (file.data.length > MAX_UPLOAD_BYTES) {
+    if (file.data.length > MAX_DOCUMENT_BYTES) {
       throw new AppError('payload_too_large', 'Il file supera i 10 MB');
     }
     const format = detectFormat(file.name, file.mimeType, file.data);

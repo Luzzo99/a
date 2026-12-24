@@ -11,7 +11,7 @@ import type {
 } from '@jarvis/types';
 import { z } from 'zod';
 import type { KeyValueStore } from '../../core/kv';
-import type { Database, Queryable } from '../../database/client';
+import { toJson, type Database, type Queryable } from '../../database/client';
 import type { AuditLog } from '../../security/audit';
 import { randomToken, type SecretBox } from '../../security/crypto';
 import type { PermissionService } from '../../security/permission-service';
@@ -169,7 +169,7 @@ export class IntegrationService {
           input.label,
           input.credentials &&
             box.encrypt(JSON.stringify(input.credentials), this.context(userId, provider)),
-          JSON.stringify({ ...input.config, scopes: input.scopes }),
+          toJson({ ...input.config, scopes: input.scopes }),
         ],
       );
       // The permissions are exactly those just chosen, also when connecting again.

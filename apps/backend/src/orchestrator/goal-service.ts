@@ -26,7 +26,7 @@ import {
 import type { AgentService } from '../agents/agent-service';
 import type { UserEvents } from '../core/events';
 import type { JobContext, JobQueue } from '../core/jobs';
-import type { Database, Queryable, Transaction } from '../database/client';
+import { toJson, type Database, type Queryable, type Transaction } from '../database/client';
 import { toMessage, type ConversationRepository } from '../database/conversations';
 import { decodeCursor, toPage } from '../database/pagination';
 import { getSettings, getUser, type UserRow } from '../database/users';
@@ -438,7 +438,7 @@ export class GoalService implements StepListener {
     if (!verification.passed && step.attempts < MAX_ATTEMPTS) {
       await tx.query('update goal_steps set verification = $2 where id = $1', [
         step.id,
-        JSON.stringify(verification),
+        toJson(verification),
       ]);
       await this.startStep(tx, goal, step, await this.steps(tx, goalId), verification.issues);
     } else {
@@ -448,7 +448,7 @@ export class GoalService implements StepListener {
         [
           step.id,
           verification.passed ? 'completed' : 'failed',
-          JSON.stringify(verification),
+          toJson(verification),
           verification.passed ? null : 'Il risultato non ha superato il controllo',
         ],
       );

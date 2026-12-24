@@ -8,7 +8,8 @@ import { sleep } from '@jarvis/shared';
 import { API } from '@jarvis/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cleanUp } from '../../src/orchestrator/housekeeping';
-import { Harness, randomAddress } from '../support/harness';
+import { eventually } from '../support/errors';
+import { Harness, randomAddress, type TestUser } from '../support/harness';
 
 let server: Harness;
 beforeAll(async () => {
@@ -114,6 +115,26 @@ describe('web security', () => {
       expect(JSON.parse(text)).toHaveProperty('error.code');
       expect(text).not.toMatch(/at \w+|node_modules|\.ts/);
     }
+  });
+
+  it('closes the oldest live channels of who opens too many', async () => {
+    const [user, other] = [await server.signUp(), await server.signUp()];
+    const stop = new AbortController();
+    const ended: string[] = [];
+    const open = async ({ headers }: TestUser, name: string) => {
+      const answer = await fetch(`${server.url}${API.watchEvents.path}`, {
+        headers,
+        signal: stop.signal,
+      });
+      answer.text().then(
+        () => ended.push(name),
+        () => undefined,
+      );
+    };
+    await open(other, 'other');
+    for (let index = 1; index <= 52; index += 1) await open(user, `${index}`);
+    await eventually(() => expect(ended).toEqual(['1', '2']));
+    stop.abort();
   });
 
   it('slows down who asks too much', async () => {
@@ -224,7 +245,8 @@ describe('the end of the server', () => {
     expect(answer).toMatch(/^HTTP\/1\.1 401 /);
     expect(answer).toContain('unauthenticated');
     expect(unused.destroyed).toBe(true);
-  }, 5_000);
+    // Later than this the unused connection would have been closed all the same.
+  }, 15_000);
 });
 
 describe('housekeeping', () => {

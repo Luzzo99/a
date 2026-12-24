@@ -9,7 +9,7 @@ import {
 } from '@jarvis/types';
 import type { EventBus } from '../core/bus';
 import type { UserEvents } from '../core/events';
-import type { Database } from '../database/client';
+import { toJson, type Database } from '../database/client';
 import type { NotificationService } from '../notifications/notification-service';
 
 const WAIT_MS = 45_000;
@@ -66,7 +66,7 @@ export class DeviceBridge {
     const { rows } = await db.query<CommandRow>(
       `insert into device_commands (user_id, kind, args, expires_at)
        values ($1, $2, $3, $4) returning *`,
-      [userId, kind, JSON.stringify(args), new Date(clock().getTime() + waitMs)],
+      [userId, kind, toJson(args), new Date(clock().getTime() + waitMs)],
     );
     const command = rows[0] as CommandRow;
 
@@ -143,7 +143,7 @@ export class DeviceBridge {
         userId,
         id,
         result.status,
-        result.status === 'completed' ? JSON.stringify(result.result ?? null) : null,
+        result.status === 'completed' ? toJson(result.result ?? null) : null,
         result.status === 'failed' ? result.error : null,
         clock(),
       ],

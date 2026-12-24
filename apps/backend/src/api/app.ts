@@ -25,6 +25,8 @@ import { sendScreen, serveWebApp } from './web-app';
 const JSON_LIMIT_BYTES = 256 * 1024;
 /** Uploads from a slow mobile network must have the time to finish. */
 const REQUEST_TIMEOUT_MS = 180_000;
+/** Headers are short: who sends them a letter at a time only wants to keep the server busy. */
+const HEADERS_TIMEOUT_MS = 20_000;
 /** Longer than the idle time of a reverse proxy, which would otherwise reuse a closed connection. */
 const KEEP_ALIVE_MS = 75_000;
 
@@ -41,6 +43,7 @@ export async function createApp(container: Container): Promise<FastifyInstance> 
     bodyLimit: JSON_LIMIT_BYTES,
     requestTimeout: REQUEST_TIMEOUT_MS,
     keepAliveTimeout: KEEP_ALIVE_MS,
+    http: { headersTimeout: HEADERS_TIMEOUT_MS, connectionsCheckingInterval: 5_000 },
     routerOptions: { maxParamLength: 300 },
     // Addresses that cannot be decoded never reach the error handler.
     frameworkErrors: (_error, request, reply) =>

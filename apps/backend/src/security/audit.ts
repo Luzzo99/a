@@ -1,5 +1,5 @@
 import type { AuditEntry, Page, PageQuery } from '@jarvis/types';
-import type { Database, Queryable } from '../database/client';
+import { toJson, type Database, type Queryable } from '../database/client';
 
 export interface AuditEvent {
   userId: string | null;
@@ -29,7 +29,7 @@ export class AuditLog {
         event.action,
         event.target ?? null,
         event.outcome ?? 'success',
-        JSON.stringify(event.metadata ?? {}),
+        toJson(event.metadata ?? {}),
         event.ip ?? null,
       ],
     );

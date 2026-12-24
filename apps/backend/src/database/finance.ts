@@ -1,10 +1,11 @@
 import { AppError } from '@jarvis/shared';
-import type {
-  CreateTransactionRequestSchema,
-  FinanceSummary,
-  Page,
-  PageQuery,
-  Transaction,
+import {
+  DateSchema,
+  type CreateTransactionRequestSchema,
+  type FinanceSummary,
+  type Page,
+  type PageQuery,
+  type Transaction,
 } from '@jarvis/types';
 import { z } from 'zod';
 import type { Database } from './client';
@@ -20,7 +21,7 @@ interface TransactionRow {
   created_at: Date;
 }
 
-const DayCursorSchema = z.tuple([z.iso.date(), z.uuid()]);
+const DayCursorSchema = z.tuple([DateSchema, z.uuid()]);
 
 function decodeDayCursor(value: string | undefined): [string, string] | null {
   if (!value) return null;

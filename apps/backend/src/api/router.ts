@@ -1,8 +1,9 @@
-import { AppError } from '@jarvis/shared';
+import { AppError, isAppError } from '@jarvis/shared';
 import type { Endpoint, EndpointEvent, EndpointOutput, EndpointResponse } from '@jarvis/types';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AuthContext, AuthService } from '../security/auth-service';
+import { storableJson, storableText } from '../core/storable';
 import type { RateLimit, RateLimiter } from '../security/rate-limiter';
 import { invalidInput } from './errors';
 import type { EventStreams } from './event-stream';
@@ -70,8 +71,14 @@ function bearerToken(request: FastifyRequest): string {
   return token;
 }
 
+/** Files stay in memory until they are complete. The app sends one at a time. */
+const UPLOADS_AT_ONCE = 3;
+
 /** Connects the endpoints of the contract to their implementation. */
 export class Router {
+  /** How many files each person is sending. */
+  private readonly uploads = new Map<string, number>();
+
   constructor(private readonly options: RouterOptions) {}
 
   /** An endpoint that answers once. */
@@ -86,7 +93,7 @@ export class Router {
       schema: schemaOf(endpoint),
       onRequest: (request) => this.admit(endpoint, request, options),
       handler: async (request, reply) => {
-        const result = await handler(callOf(request, reply) as never);
+        const result = await handler(this.callOf(request, reply) as never);
         if (endpoint.response || endpoint.binary) return result;
         return reply.code(204).send();
       },
@@ -106,7 +113,7 @@ export class Router {
       schema: schemaOf(endpoint),
       onRequest: (request) => this.admit(endpoint, request, options),
       handler: async (request, reply) => {
-        const watch = await handler(callOf(request, reply) as never);
+        const watch = await handler(this.callOf(request, reply) as never);
         const { sessionId } = request.auth as AuthContext;
         return streams.open(request, reply, watch as never, {
           check: () => auth.authenticate(bearerToken(request)),
@@ -114,6 +121,39 @@ export class Router {
         });
       },
     });
+  }
+
+  private callOf(request: FastifyRequest, reply: FastifyReply): Call<Endpoint> {
+    const controller = new AbortController();
+    reply.raw.once('close', () => {
+      if (!reply.raw.writableFinished) controller.abort();
+    });
+    return {
+      ...request.auth,
+      params: request.params as never,
+      query: request.query as never,
+      body: request.body as never,
+      ip: request.ip,
+      signal: controller.signal,
+      reply,
+      file: (maxBytes) => this.receiveFile(request, maxBytes),
+    };
+  }
+
+  private async receiveFile(request: FastifyRequest, maxBytes: number): Promise<UploadedFile> {
+    const owner = request.auth?.user.id ?? request.ip;
+    const others = this.uploads.get(owner) ?? 0;
+    if (others >= UPLOADS_AT_ONCE) {
+      throw new AppError('rate_limited', 'Aspetta che finiscano gli altri caricamenti');
+    }
+    this.uploads.set(owner, others + 1);
+    try {
+      return await readFile(request, maxBytes);
+    } finally {
+      const left = (this.uploads.get(owner) ?? 1) - 1;
+      if (left > 0) this.uploads.set(owner, left);
+      else this.uploads.delete(owner);
+    }
   }
 
   /**
@@ -145,6 +185,16 @@ export class Router {
   }
 }
 
+/** The parameters of an address: each one is a text, or a list of them. */
+function storableFields(fields: Record<string, string | string[]>) {
+  return Object.fromEntries(
+    Object.entries(fields).map(([name, value]) => [
+      name,
+      Array.isArray(value) ? value.map(storableText) : storableText(value),
+    ]),
+  );
+}
+
 function schemaOf(endpoint: Endpoint) {
   return {
     ...(endpoint.params ? { params: endpoint.params } : {}),
@@ -154,37 +204,45 @@ function schemaOf(endpoint: Endpoint) {
   };
 }
 
-function callOf(request: FastifyRequest, reply: FastifyReply): Call<Endpoint> {
-  const controller = new AbortController();
-  reply.raw.once('close', () => {
-    if (!reply.raw.writableFinished) controller.abort();
-  });
-  return {
-    ...request.auth,
-    params: request.params as never,
-    query: request.query as never,
-    body: request.body as never,
-    ip: request.ip,
-    signal: controller.signal,
-    reply,
-    file: async (maxBytes) => {
-      const part = await request.file({ limits: { fileSize: maxBytes, files: 1, fields: 5 } });
-      if (!part) throw new AppError('validation_error', 'Serve un file');
-      return {
-        name: part.filename || 'file',
-        mimeType: part.mimetype,
-        data: await part.toBuffer(),
-      };
-    },
-  };
+/** What surrounds the file in a form. */
+const FORM_BYTES = 64 * 1024;
+
+async function readFile(request: FastifyRequest, maxBytes: number): Promise<UploadedFile> {
+  const tooLarge = () => new AppError('payload_too_large', 'Il file è troppo grande');
+  if (Number(request.headers['content-length']) > maxBytes + FORM_BYTES) throw tooLarge();
+  try {
+    const part = await request.file({ limits: { fileSize: maxBytes, files: 1, fields: 5 } });
+    if (!part) throw new AppError('validation_error', 'Serve un file');
+    const chunks: Buffer[] = [];
+    // The library would wait for the end of the file, which may never come.
+    part.file.once('limit', () => part.file.destroy(tooLarge()));
+    for await (const chunk of part.file) chunks.push(chunk as Buffer);
+    const data = Buffer.concat(chunks);
+    return { name: part.filename || 'file', mimeType: part.mimetype, data };
+  } catch (error) {
+    // Only the errors of Fastify have a status: the others come from a form cut or badly written.
+    if (isAppError(error) || (error as { statusCode?: number }).statusCode) throw error;
+    throw new AppError('validation_error', 'Il file non è arrivato intero. Riprova.', {
+      cause: error,
+    });
+  }
 }
 
-/** Makes Fastify use the Zod schemas of the contract, in both directions. */
+/**
+ * Makes Fastify use the Zod schemas of the contract, in both directions. What cannot be stored is
+ * removed before the checks: a title made of nothing else must not pass them.
+ */
 export function useZod(app: FastifyInstance): void {
   z.config(z.locales.it());
   app.decorateRequest('auth', null);
-  app.setValidatorCompiler<z.ZodType>(({ schema }) => (data) => {
-    const result = schema.safeParse(data);
+  const parseJson = app.getDefaultJsonParser('error', 'error');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) =>
+    parseJson(request, storableJson(body as string), done),
+  );
+  app.setValidatorCompiler<z.ZodType>(({ schema, httpPart }) => (data: unknown) => {
+    const result = schema.safeParse(
+      httpPart === 'body' ? data : storableFields(data as Record<string, string | string[]>),
+    );
     return result.success ? { value: result.data } : { error: invalidInput(result.error) };
   });
   // Answers go through the contract too: a field that is not in it never leaves the server.

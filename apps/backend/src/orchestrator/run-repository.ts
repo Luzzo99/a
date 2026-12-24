@@ -10,7 +10,7 @@ import type {
   ToolActivity,
   ToolRisk,
 } from '@jarvis/types';
-import type { Database, Queryable } from '../database/client';
+import { toJson, type Database, type Queryable } from '../database/client';
 
 export type RunKind = 'chat' | 'step' | 'voice';
 
@@ -109,7 +109,7 @@ export class RunRepository {
         run.goalStepId ?? null,
         run.voiceSessionId ?? null,
         run.voiceCallId ?? null,
-        run.state ? JSON.stringify(run.state) : null,
+        run.state ? toJson(run.state) : null,
       ],
     );
     return rows[0] ?? null;
@@ -165,7 +165,7 @@ export class RunRepository {
     const { rowCount } = await db.query(
       `update agent_runs set state = $3, activities = $4
        where id = $1 and executor = $2 and status = 'running'`,
-      [runId, executor, JSON.stringify(state), JSON.stringify(activities)],
+      [runId, executor, toJson(state), toJson(activities)],
     );
     return rowCount > 0;
   }
@@ -190,7 +190,7 @@ export class RunRepository {
       [
         runId,
         status,
-        options.activities ? JSON.stringify(options.activities) : null,
+        options.activities ? toJson(options.activities) : null,
         options.error?.code ?? null,
         options.error?.message ?? null,
         options.executor ?? null,
@@ -218,7 +218,7 @@ export class RunRepository {
     const { rowCount } = await db.query(
       `update agent_runs set status = 'awaiting_approval', state = $3, activities = $4
        where id = $1 and executor = $2 and status = 'running' and not cancel_requested`,
-      [runId, executor, JSON.stringify(state), JSON.stringify(activities)],
+      [runId, executor, toJson(state), toJson(activities)],
     );
     return rowCount > 0;
   }
@@ -328,7 +328,7 @@ export class RunRepository {
           need.risk,
           need.reason,
           need.summary,
-          JSON.stringify(need.args),
+          toJson(need.args),
           need.grantScopes,
           expiresAt,
         ],

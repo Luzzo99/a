@@ -23,7 +23,7 @@ import type { Approval, ToolActivity, VoiceToolCallResponse } from '@jarvis/type
 import type { UserEvents } from '../core/events';
 import type { JobContext, JobQueue } from '../core/jobs';
 import type { Metrics } from '../core/metrics';
-import type { Database, Transaction } from '../database/client';
+import { toJson, type Database, type Transaction } from '../database/client';
 import { toMessage, type ConversationRepository, type MessageRow } from '../database/conversations';
 import { getSettings, getUser, type UserRow } from '../database/users';
 import type { NotificationService } from '../notifications/notification-service';
@@ -590,7 +590,7 @@ export class RunExecutor {
           run.voice_session_id,
           state.untrustedSources,
           extractUrls(output).slice(0, 50),
-          JSON.stringify(activities),
+          toJson(activities),
         ],
       );
     });

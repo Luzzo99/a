@@ -8,7 +8,7 @@ import type {
   ToolActivity,
   UpdateConversationRequest,
 } from '@jarvis/types';
-import { buildUpdate, type Database, type Queryable } from './client';
+import { buildUpdate, toJson, type Database, type Queryable } from './client';
 import { decodeCursor, toPage } from './pagination';
 import { HEADLINE_OPTIONS, searchWords } from './search';
 
@@ -193,7 +193,7 @@ export class ConversationRepository {
         message.agentId ?? null,
         message.runId ?? null,
         message.source ?? 'text',
-        JSON.stringify(message.activities ?? []),
+        toJson(message.activities ?? []),
         message.untrustedSources ?? [],
         message.externalId ?? null,
       ],

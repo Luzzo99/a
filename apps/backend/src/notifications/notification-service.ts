@@ -1,7 +1,7 @@
 import type { Notification, NotificationKind, Page, PageQuery } from '@jarvis/types';
 import type { UserEvents } from '../core/events';
 import type { JobQueue } from '../core/jobs';
-import type { Database, Queryable, Transaction } from '../database/client';
+import { toJson, type Database, type Queryable, type Transaction } from '../database/client';
 import { decodeCursor, toPage } from '../database/pagination';
 
 interface NotificationRow {
@@ -54,14 +54,7 @@ export class NotificationService {
       `insert into notifications (user_id, kind, title, body, data, dedupe_key)
        values ($1, $2, $3, $4, $5, $6)
        on conflict (user_id, dedupe_key) do nothing returning *`,
-      [
-        userId,
-        input.kind,
-        input.title,
-        input.body,
-        JSON.stringify(input.data ?? {}),
-        input.dedupeKey,
-      ],
+      [userId, input.kind, input.title, input.body, toJson(input.data ?? {}), input.dedupeKey],
     );
     const row = rows[0];
     if (!row) return;

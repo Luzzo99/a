@@ -1,5 +1,5 @@
 import { Worker } from 'node:worker_threads';
-import { AppError, Semaphore, withTimeout } from '@jarvis/shared';
+import { AppError, isAppError, Semaphore, withTimeout } from '@jarvis/shared';
 import type { ExtractedText, IsolatedReply, IsolatedTask, ScriptResult } from './isolated-worker';
 
 export type { ExtractedText, ScriptResult } from './isolated-worker';
@@ -12,7 +12,7 @@ const WORKER_URL = new URL(
 const EXTRACT_TIMEOUT_MS = 60_000;
 const SCRIPT_TIMEOUT_MS = 5_000;
 /** Time to start the thread and load the engine, on top of the time given to the code. */
-const START_MS = 10_000;
+const START_MS = 5_000;
 /**
  * Memory of one thread. Measured: a file of 10 MB, the largest accepted, is read with 160 MB. With
  * few threads at a time, files made on purpose to take memory cannot take that of the server.
@@ -45,13 +45,22 @@ export class IsolatedRunner {
   }
 
   async runJavaScript(code: string, signal?: AbortSignal): Promise<ScriptResult> {
-    const reply = await this.run(
-      { type: 'javascript', code, timeoutMs: SCRIPT_TIMEOUT_MS },
-      SCRIPT_TIMEOUT_MS + START_MS,
-      signal,
-    );
-    if (reply?.ok) return reply.value as ScriptResult;
-    return { ok: false, value: null, error: 'Il programma ha esaurito la memoria', logs: [] };
+    const timeoutMs = SCRIPT_TIMEOUT_MS;
+    const failed = (error: string) => ({ ok: false, value: null, error, logs: [] });
+    try {
+      const reply = await this.run(
+        { type: 'javascript', code, timeoutMs },
+        timeoutMs + START_MS,
+        signal,
+      );
+      return reply?.ok
+        ? (reply.value as ScriptResult)
+        : failed('Il programma ha esaurito la memoria');
+    } catch (error) {
+      // The engine looks at the clock between two instructions, and one alone can last for minutes.
+      if (signal?.aborted || !isAppError(error) || error.code !== 'timeout') throw error;
+      return failed(`Tempo scaduto dopo ${timeoutMs / 1000} secondi`);
+    }
   }
 
   /** Returns null when the thread dies, for example because it used too much memory. */

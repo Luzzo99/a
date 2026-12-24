@@ -87,6 +87,9 @@ export const ConnectDeviceRequestSchema = z.object({
 
 // --- Documents -------------------------------------------------------------------
 
+/** The largest file that can be uploaded. */
+export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+
 export const DocumentSchema = z.object({
   id: IdSchema,
   name: z.string(),

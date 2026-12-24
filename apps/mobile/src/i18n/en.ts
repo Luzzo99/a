@@ -443,6 +443,7 @@ export const en: Dictionary = {
     title: 'Documents',
     upload: 'Upload a document',
     uploaded: 'Document uploaded: JARVIS is reading it',
+    tooLarge: 'The document is larger than 10 MB',
     empty: 'No documents',
     emptyText:
       'Upload PDF, Word or text files up to 10 MB: JARVIS reads them and answers your questions.',

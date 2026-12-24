@@ -1,6 +1,5 @@
-import { API } from '@jarvis/types';
+import { API, MAX_DOCUMENT_BYTES } from '@jarvis/types';
 import type { Container } from '../../container';
-import { MAX_UPLOAD_BYTES } from '../../memory/document-service';
 import type { Router } from '../router';
 
 const READ_CHARS = 20_000;
@@ -11,7 +10,7 @@ export function documentRoutes(router: Router, { documents }: Container): void {
     API.uploadDocument,
     async ({ user, query: { projectId, name }, file }) =>
       documents.upload(user.id, {
-        ...(await file(MAX_UPLOAD_BYTES)),
+        ...(await file(MAX_DOCUMENT_BYTES)),
         ...(name ? { name } : {}),
         projectId,
       }),

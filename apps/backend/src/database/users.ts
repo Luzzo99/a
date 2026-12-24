@@ -9,7 +9,7 @@ import {
   type User,
   type UserSettings,
 } from '@jarvis/types';
-import { buildUpdate, isUniqueViolation, type Queryable } from './client';
+import { buildUpdate, isUniqueViolation, toJson, type Queryable } from './client';
 
 export interface UserRow {
   id: string;
@@ -128,7 +128,7 @@ export async function updateSettings(
      on conflict (user_id) do update
        set settings = user_settings.settings || excluded.settings, updated_at = now()
      returning settings`,
-    [userId, JSON.stringify(patch)],
+    [userId, toJson(patch)],
   );
   return completeSettings(rows[0]?.settings);
 }

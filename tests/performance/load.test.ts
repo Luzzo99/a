@@ -11,9 +11,6 @@ import { CompiledServer, type Person } from '../support/server';
 
 let server: CompiledServer;
 beforeAll(async () => {
-  if (!process.env.TEST_DATABASE_URL || !process.env.TEST_REDIS_URL) {
-    throw new Error('This test needs TEST_DATABASE_URL and TEST_REDIS_URL');
-  }
   server = await CompiledServer.start({
     RATE_LIMIT_PER_MINUTE: '100000',
     FREE_DAILY_TOKENS: '1000000000',
@@ -160,7 +157,7 @@ describe('the server', () => {
 
 /** 400 chats with 20,000 messages, 3,000 memories, 500 documents of 20 pages, 10,000 expenses. */
 async function fill(user: string): Promise<void> {
-  const db = server.db!;
+  const { db } = server;
   const model = new HashEmbeddingModel(1536).id;
   await db.transaction(async (tx) => {
     const text = `(array['Ho pagato la bolletta della luce', 'Prenotare il viaggio a Lisbona',

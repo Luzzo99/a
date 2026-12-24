@@ -1,4 +1,5 @@
 import { AppError } from '@jarvis/shared';
+import { DateSchema } from '@jarvis/types';
 import { z } from 'zod';
 import { dayOf } from '../core/time';
 import { say, tool } from './define';
@@ -7,7 +8,6 @@ const Currency = z
   .string()
   .regex(/^[A-Z]{3}$/)
   .describe('Codice ISO della valuta, per esempio EUR');
-const Day = z.iso.date();
 
 function money(amount: number, currency: string): string {
   return `${amount.toFixed(2)} ${currency}`;
@@ -56,7 +56,7 @@ export const financeTools = [
       currency: Currency.default('EUR'),
       category: z.string().min(1).max(60).describe('Una parola, per esempio "spesa" o "stipendio"'),
       description: z.string().max(300).default(''),
-      date: Day.optional().describe('AAAA-MM-GG. Se manca, oggi'),
+      date: DateSchema.optional().describe('AAAA-MM-GG. Se manca, oggi'),
     }),
     risk: 'write_internal',
     summarize: ({ kind, amount, currency, category }, locale) =>
@@ -92,8 +92,8 @@ export const financeTools = [
     title: { it: 'Leggi i movimenti', en: 'Read transactions' },
     description: "Elenca entrate e uscite registrate dall'utente, dalla più recente.",
     input: z.object({
-      from: Day.optional(),
-      to: Day.optional(),
+      from: DateSchema.optional(),
+      to: DateSchema.optional(),
       category: z.string().max(60).optional(),
     }),
     risk: 'read_internal',
@@ -124,7 +124,7 @@ export const financeTools = [
     title: { it: 'Riepilogo finanziario', en: 'Financial summary' },
     description:
       'Totali di entrate e uscite in un periodo, per categoria e per valuta, con il saldo.',
-    input: z.object({ from: Day, to: Day }),
+    input: z.object({ from: DateSchema, to: DateSchema }),
     risk: 'read_internal',
     summarize: ({ from, to }, locale) =>
       say(locale, `Calcolo i totali dal ${from} al ${to}`, `Totals from ${from} to ${to}`),

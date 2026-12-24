@@ -442,6 +442,7 @@ export const it = {
     title: 'Documenti',
     upload: 'Carica un documento',
     uploaded: 'Documento caricato: JARVIS lo sta leggendo',
+    tooLarge: 'Il documento supera i 10 MB',
     empty: 'Nessun documento',
     emptyText:
       'Carica PDF, Word o file di testo fino a 10 MB: JARVIS li legge e risponde alle tue domande.',
