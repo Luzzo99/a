@@ -65,6 +65,24 @@ describe('the account', () => {
     expect((await colors()).filled).toEqual({ color, box: `${box} 0px 0px 0px 100px inset` });
   });
 
+  it('does not let the browser correct, or have checked elsewhere, a password that is shown', async () => {
+    const page = await app.open('/login');
+    await press(page, 'Mostra la password');
+    const field = page.getByLabel('Password', { exact: true });
+    const asked = await field.evaluate((element: HTMLInputElement) => ({
+      type: element.type,
+      autocapitalize: element.autocapitalize,
+      autocorrect: element.getAttribute('autocorrect'),
+      spellcheck: element.spellcheck,
+    }));
+    expect(asked).toEqual({
+      type: 'text',
+      autocapitalize: 'none',
+      autocorrect: 'off',
+      spellcheck: false,
+    });
+  });
+
   it('recovers a forgotten password with the link of the email', async () => {
     const user = await app.server.signUp();
     const page = await app.open('/');

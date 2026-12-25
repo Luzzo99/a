@@ -198,8 +198,6 @@ function HomeAssistant({ onSuccess }: { onSuccess: () => void }) {
         value={baseUrl}
         onChangeText={setBaseUrl}
         inputMode="url"
-        autoCapitalize="none"
-        autoCorrect={false}
         placeholder="https://casa.esempio.it"
       />
       <Field
@@ -208,7 +206,6 @@ function HomeAssistant({ onSuccess }: { onSuccess: () => void }) {
         value={accessToken}
         onChangeText={setAccessToken}
         secure
-        autoCapitalize="none"
       />
       <Button
         kind="primary"
@@ -242,16 +239,13 @@ function HttpApi({ onSuccess }: { onSuccess: () => void }) {
         value={baseUrl}
         onChangeText={setBaseUrl}
         inputMode="url"
-        autoCapitalize="none"
-        autoCorrect={false}
         placeholder="https://api.esempio.it/v1"
       />
       <Field
         label={t('integrations.http_api.header')}
         value={headerName}
         onChangeText={setHeaderName}
-        autoCapitalize="none"
-        autoCorrect={false}
+        exact
       />
       <Field
         label={t('integrations.http_api.value')}
@@ -259,7 +253,6 @@ function HttpApi({ onSuccess }: { onSuccess: () => void }) {
         value={headerValue}
         onChangeText={setHeaderValue}
         secure
-        autoCapitalize="none"
       />
       <Field
         label={t('integrations.http_api.description')}

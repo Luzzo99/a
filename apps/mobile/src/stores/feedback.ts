@@ -34,6 +34,7 @@ export type DialogRequest = {
       action: string;
       initial: string;
       secure: boolean;
+      inputMode: 'text' | 'url';
       /** An empty text is an answer too. */
       optional: boolean;
       placeholder: string;
@@ -121,6 +122,7 @@ export const prompt = (options: {
   action: string;
   initial?: string;
   secure?: boolean;
+  inputMode?: 'text' | 'url';
   optional?: boolean;
   placeholder?: string;
 }): Promise<string | null> =>
@@ -128,6 +130,7 @@ export const prompt = (options: {
     kind: 'prompt',
     initial: '',
     secure: false,
+    inputMode: 'text',
     optional: false,
     placeholder: '',
     ...options,

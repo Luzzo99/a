@@ -42,7 +42,6 @@ export default function ResetPassword() {
             onChangeText={setPassword}
             error={form.passwordError(password)}
             secure
-            autoCapitalize="none"
             autoComplete="new-password"
             onSubmitEditing={() => void submit()}
           />

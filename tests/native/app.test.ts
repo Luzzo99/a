@@ -48,24 +48,10 @@ const say = (text: string): Step[] => [
 
 const isIphone = device.platform === 'ios';
 /**
- * On an iPhone the keys are touched one by one, as people do: of what a program writes in the box of a
- * password iOS can keep only the last letter: https://docs.maestro.dev/troubleshooting/known-issues
+ * Shown before it is typed: of what a program writes in the box of a hidden password an iPhone can keep
+ * only the last letter, https://docs.maestro.dev/troubleshooting/known-issues
  */
-const touchKeys: Step[] = [...PASSWORD].map((key) => ({
-  tapOn: { text: key, waitToSettleTimeoutMs: 300 },
-}));
-const typePassword: Step[] = isIphone
-  ? [
-      { runFlow: { when: { visible: 'q' }, commands: touchKeys } },
-      { runFlow: { when: { notVisible: 'q' }, commands: [{ inputText: PASSWORD }] } },
-    ]
-  : [{ inputText: PASSWORD }];
-const still: Step[] = [{ waitForAnimationToEnd: { timeout: 3_000 } }];
-/** Tells what an iPhone shows at this moment, and what it does with its keyboard. */
-const study = async (name: string) => {
-  await device.photograph(`ios-${name}`);
-  process.stdout.write(`\n===== ${name}\n${await device.look()}\n`);
-};
+const typePassword: Step[] = [{ tapOn: 'Mostra la password' }, { inputText: PASSWORD }];
 /** An iPhone can offer to remember the password. */
 const neverMind: Step = { tapOn: { text: 'Non ora|Non adesso|Not Now', optional: true } };
 const allowNotifications: Step[] = [
@@ -102,22 +88,7 @@ describe('the app on the phone', () => {
       ...next,
       { inputText: EMAIL },
       ...next,
-      picture('2-campo'),
-    ]);
-    if (isIphone) {
-      await study('2a-tasto-avanti');
-      await device.use('1-touch', [{ tapOn: 'Password' }, ...still, picture('2-toccato')]);
-      await study('2b-campo-toccato');
-      await device.use('1-visible', [
-        { tapOn: 'Mostra la password' },
-        ...still,
-        picture('2-visibile'),
-      ]);
-      await study('2c-password-visibile');
-    }
-    await device.use('1-password', [
       ...typePassword,
-      ...(isIphone ? [] : [{ tapOn: 'Mostra la password' }]),
       picture('2-account'),
       // From the last field the key goes ahead.
       { pressKey: 'Enter' },
@@ -133,6 +104,23 @@ describe('the app on the phone', () => {
     user = lasting(server, server.asUser(await server.client().call(API.login, { body })));
     const { items } = await user.api.call(API.listSessions);
     expect(items.map(({ platform }) => platform).sort()).toEqual([device.platform, 'web']);
+  });
+
+  it('leaves the account and signs in again', async () => {
+    await device.use('2-access', [
+      { tapOn: 'Altro' },
+      ...reach('Esci'),
+      { tapOn: { text: 'Esci', below: 'Dovrai accedere di nuovo su questo dispositivo\\.' } },
+      see('Password dimenticata\\?'),
+      { tapOn: 'Email' },
+      { inputText: EMAIL },
+      ...next,
+      ...typePassword,
+      picture('4-rientro'),
+      { pressKey: 'Enter' },
+      ...(isIphone ? [neverMind] : []),
+      see('Buon.*, Giulia', 90_000),
+    ]);
   });
 
   it('answers in the chat, and acts only after a yes', async () => {

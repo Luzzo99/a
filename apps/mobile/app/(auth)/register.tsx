@@ -46,6 +46,8 @@ export default function Register() {
         onChangeText={setDisplayName}
         error={form.nameError(displayName)}
         autoComplete="given-name"
+        autoCapitalize="words"
+        autoCorrect={false}
         maxLength={80}
         next={emailField}
       />
@@ -55,9 +57,7 @@ export default function Register() {
         value={email}
         onChangeText={setEmail}
         error={form.emailError(email)}
-        autoCapitalize="none"
         autoComplete="email"
-        keyboardType="email-address"
         inputMode="email"
         next={passwordField}
       />
@@ -69,7 +69,6 @@ export default function Register() {
         onChangeText={setPassword}
         error={form.passwordError(password)}
         secure
-        autoCapitalize="none"
         autoComplete="new-password"
         onSubmitEditing={() => void submit()}
         returnKeyType="go"

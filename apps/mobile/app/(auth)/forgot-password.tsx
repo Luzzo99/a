@@ -35,9 +35,7 @@ export default function ForgotPassword() {
             value={email}
             onChangeText={setEmail}
             error={form.emailError(email)}
-            autoCapitalize="none"
             autoComplete="email"
-            keyboardType="email-address"
             inputMode="email"
             onSubmitEditing={() => void submit()}
           />

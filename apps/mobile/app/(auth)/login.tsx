@@ -37,6 +37,7 @@ export default function Login() {
       message: t('auth.serverText'),
       action: t('common.save'),
       initial: server.url,
+      inputMode: 'url',
     });
     if (text === null) return;
     const url = parseServerUrl(text);
@@ -56,9 +57,7 @@ export default function Login() {
         value={email}
         onChangeText={setEmail}
         error={form.emailError(email)}
-        autoCapitalize="none"
         autoComplete="email"
-        keyboardType="email-address"
         inputMode="email"
         next={passwordField}
       />
@@ -68,7 +67,6 @@ export default function Login() {
         value={password}
         onChangeText={setPassword}
         secure
-        autoCapitalize="none"
         autoComplete="current-password"
         onSubmitEditing={() => void submit()}
         returnKeyType="go"

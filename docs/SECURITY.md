@@ -147,6 +147,8 @@ I limiti giornalieri si cambiano con le variabili `FREE_*` e `PRO_*`.
 - Sul telefono i gettoni stanno nel Portachiavi o nel Keystore, non entrano nelle copie di sicurezza e
   nessun dato personale resta su disco.
 - La versione per gli store parla solo `https`. Quella di sviluppo accetta `http` per i server locali.
+- I campi di password, chiavi e indirizzi chiedono a tastiera e browser di non correggere, non suggerire e
+  non controllare l'ortografia: un correttore online riceverebbe la password appena la si rende visibile.
 - Un collegamento dentro una risposta mostra l'indirizzo completo prima di aprirsi. Le immagini esterne
   non vengono caricate, perché potrebbero rivelare che cosa hai letto.
 - Nel browser i gettoni stanno nella memoria del sito, protetta da una politica che permette solo gli script

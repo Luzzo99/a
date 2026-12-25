@@ -229,8 +229,8 @@ function DialogBody({ dialog }: { dialog: DialogRequest }) {
           value={text}
           onChangeText={setText}
           secure={dialog.secure}
+          inputMode={dialog.inputMode}
           autoFocus
-          autoCapitalize={dialog.secure ? 'none' : 'sentences'}
           onSubmitEditing={submit}
         />
       )}

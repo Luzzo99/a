@@ -38,7 +38,8 @@ Difetti trovati dalle prove del sistema intero:
 - La stessa sessione poteva aprire collegamenti in diretta senza limite.
 - Su iPhone la pagina si ingrandiva toccando un campo e la tastiera copriva il messaggio.
 - Un campo compilato dal browser con una password salvata diventava chiaro.
-- Su iPhone il campo di una nuova password poteva restare senza tastiera.
+- Una password resa visibile, una chiave o un indirizzo potevano essere corretti dalla tastiera, o mandati
+  dal browser al suo correttore ortografico.
 - Nel browser la pagina lasciata cambiando scheda restava raggiungibile da VoiceOver e dal tasto Tab.
 - Il nucleo consumava batteria anche quando nessuno lo vedeva, e nel browser non tornava se il telefono gli
   aveva tolto il disegno.

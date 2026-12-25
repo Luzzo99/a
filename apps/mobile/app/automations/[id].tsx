@@ -227,7 +227,7 @@ function When({
           hint={t('automations.ruleHint')}
           value={schedule.expression}
           onChangeText={(expression) => set({ expression })}
-          autoCapitalize="none"
+          exact
         />
       )}
       {repeat === 'webhook' && (

@@ -26,6 +26,8 @@ export function Field({
   hint,
   error,
   secure = false,
+  inputMode,
+  exact = secure || inputMode === 'email' || inputMode === 'url',
   multiline = false,
   style,
   ref,
@@ -36,6 +38,11 @@ export function Field({
   hint?: string;
   error?: string | null;
   secure?: boolean;
+  /**
+   * Stays as it is typed. A password that is shown could otherwise be corrected, or sent by the browser to
+   * who checks its spelling.
+   */
+  exact?: boolean;
   ref?: Ref<TextInputInstance>;
   /** The field that follows: the key of the keyboard goes there instead of closing it. */
   next?: RefObject<TextInputInstance | null>;
@@ -60,10 +67,9 @@ export function Field({
           selectionColor={colors.cyan}
           keyboardAppearance="dark"
           multiline={multiline}
+          inputMode={inputMode}
           secureTextEntry={secure && !visible}
-          // An iPhone proposes strong passwords only to the app of a website. This one has no address of
-          // its own: asked all the same, iOS can take the keyboard away and put nothing in its place.
-          textContentType={props.autoComplete === 'new-password' ? 'password' : undefined}
+          {...(exact && { autoCapitalize: 'none', autoCorrect: false, spellCheck: false })}
           {...(next && {
             returnKeyType: 'next',
             submitBehavior: 'submit',

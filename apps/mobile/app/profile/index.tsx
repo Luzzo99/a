@@ -69,6 +69,8 @@ export default function Profile() {
         onChangeText={setDisplayName}
         maxLength={80}
         autoComplete="name"
+        autoCapitalize="words"
+        autoCorrect={false}
       />
       <Labelled label={t('profile.language')}>
         <Segmented
