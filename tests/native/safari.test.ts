@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Harness, PASSWORD, type TestUser } from '../../apps/backend/tests/support/harness';
 import { answered, FakeProvider, said } from '../support/provider';
 import { FakeSpeech } from '../support/speech';
-import { Device, next, watchServer, type Step } from './device';
+import { Device, lasting, next, watchServer, type Step } from './device';
 
 const safari = new Device('com.apple.mobilesafari', 'ios');
 const log = watchServer();
@@ -26,7 +26,7 @@ beforeAll(async () => {
     env: { WEB_DIR: fileURLToPath(new URL('../../apps/mobile/dist', import.meta.url)) },
     overrides: { realtime: provider, speech },
   });
-  user = await server.signUp();
+  user = lasting(server, await server.signUp());
 }, 120_000);
 
 afterAll(async () => {

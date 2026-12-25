@@ -14,7 +14,10 @@ import { basename, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { ApiClient, type HttpFetch } from '@jarvis/shared';
+import { API } from '@jarvis/types';
 import { afterEach, beforeEach } from 'vitest';
+import type { Harness, TestUser } from '../../apps/backend/tests/support/harness';
 
 const run = promisify(execFile);
 
@@ -38,6 +41,20 @@ export function watchServer(): (line: string) => void {
     process.stdout.write(`The server:\n${lines.slice(-80).join('')}\n`);
   });
   return (line) => void lines.push(line);
+}
+
+/** Whoever is given back can go on for hours: an access lasts less than some of these trials. */
+export function lasting(server: Harness, user: TestUser): TestUser {
+  let { tokens } = user;
+  const accessToken = async () => {
+    if (Date.parse(tokens.accessTokenExpiresAt) - Date.now() < 60_000) {
+      const { refreshToken } = tokens;
+      ({ tokens } = await server.client().call(API.refresh, { body: { refreshToken } }));
+    }
+    return tokens.accessToken;
+  };
+  const options = { baseUrl: () => server.url, fetch: fetch as unknown as HttpFetch };
+  return { ...user, api: new ApiClient({ ...options, accessToken }) };
 }
 
 /**
@@ -87,10 +104,9 @@ export class Device {
       await this.photograph(`${name}-failed`).catch(() => undefined);
       const log = this.kept(name, 'maestro.log');
       const last = log ? readFileSync(log, 'utf8').split('\n').slice(-40).join('\n') : '';
-      const screen = await this.describe().catch(String);
-      const report = `${name}\n${String(error)}\n${last}\nOn the screen:\n${screen}`;
+      const report = `${name}\n${String(error)}\n${last}\n${await this.look()}`;
       // A busy computer can lose the last things printed by a program that ends.
-      writeFileSync(join(RESULTS, `${name}-failed.txt`), report);
+      writeFileSync(join(RESULTS, `${name}-failed.txt`), `${report}\n`);
       throw new Error(report);
     }
   }
@@ -148,14 +164,39 @@ export class Device {
     if (over) await steps;
   }
 
+  /** All that can be known of this moment: a picture of an iPhone does not show the keys of a password. */
+  async look(): Promise<string> {
+    const screen = await this.describe().catch(String);
+    const log = this.platform === 'ios' ? await this.keyboardLog().catch(String) : '';
+    return `On the screen:\n${screen}\n${log && `What the iPhone wrote about its keyboard:\n${log}`}`;
+  }
+
+  /** What an iPhone wrote in its log about fields and keyboards in the last minutes. */
+  private async keyboardLog(): Promise<string> {
+    const about = ['keyboard', 'responder', 'autofill', 'inputview']
+      .flatMap((word) => [`eventMessage CONTAINS[c] "${word}"`, `category CONTAINS[c] "${word}"`])
+      .join(' OR ');
+    const { stdout } = await run(
+      'xcrun',
+      [
+        ...['simctl', 'spawn', 'booted', 'log', 'show', '--last', '4m', '--style', 'compact'],
+        ...['--info', '--predicate', `process CONTAINS "JARVIS" AND (${about})`],
+      ],
+      { maxBuffer: 1e8, timeout: 240_000 },
+    );
+    const lines = stdout.split('\n').map((line) => line.slice(0, 280));
+    return lines.slice(-120).join('\n');
+  }
+
   /** What the phone tells to those who cannot see the screen, one element a line. */
   private async describe(): Promise<string> {
     const output = await this.maestro('hierarchy');
     const lines: string[] = [];
     const visit = ({ attributes = {}, children = [] }: Element) => {
-      const { accessibilityText, text, hintText, value, bounds } = attributes;
+      const { accessibilityText, text, hintText, value, bounds, focused } = attributes;
       const words = [accessibilityText, text, hintText, value].filter(Boolean);
-      if (words.length > 0) lines.push(`${bounds ?? ''} ${[...new Set(words)].join(' | ')}`);
+      const place = `${bounds ?? ''}${focused === 'true' ? ' (current)' : ''}`;
+      if (words.length > 0) lines.push(`${place} ${[...new Set(words)].join(' | ')}`);
       children.forEach(visit);
     };
     visit(JSON.parse(output.slice(output.indexOf('{'))) as Element);

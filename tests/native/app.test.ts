@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Harness, type TestUser } from '../../apps/backend/tests/support/harness';
 import { callTool } from '../../apps/backend/tests/support/model';
 import { answered, asks, FakeProvider, said } from '../support/provider';
-import { Device, next, watchServer, type Step } from './device';
+import { Device, lasting, next, watchServer, type Step } from './device';
 
 const device = new Device();
 const log = watchServer();
@@ -48,13 +48,24 @@ const say = (text: string): Step[] => [
 
 const isIphone = device.platform === 'ios';
 /**
- * On an iPhone the keys are touched one by one, as people do. iOS can take the keyboard away from the
- * box of a password, and of what a program writes there keep only the last letter:
- * https://docs.maestro.dev/troubleshooting/known-issues
+ * On an iPhone the keys are touched one by one, as people do: of what a program writes in the box of a
+ * password iOS can keep only the last letter: https://docs.maestro.dev/troubleshooting/known-issues
  */
+const touchKeys: Step[] = [...PASSWORD].map((key) => ({
+  tapOn: { text: key, waitToSettleTimeoutMs: 300 },
+}));
 const typePassword: Step[] = isIphone
-  ? [...PASSWORD].map((key) => ({ tapOn: { text: key, waitToSettleTimeoutMs: 300 } }))
+  ? [
+      { runFlow: { when: { visible: 'q' }, commands: touchKeys } },
+      { runFlow: { when: { notVisible: 'q' }, commands: [{ inputText: PASSWORD }] } },
+    ]
   : [{ inputText: PASSWORD }];
+const still: Step[] = [{ waitForAnimationToEnd: { timeout: 3_000 } }];
+/** Tells what an iPhone shows at this moment, and what it does with its keyboard. */
+const study = async (name: string) => {
+  await device.photograph(`ios-${name}`);
+  process.stdout.write(`\n===== ${name}\n${await device.look()}\n`);
+};
 /** An iPhone can offer to remember the password. */
 const neverMind: Step = { tapOn: { text: 'Non ora|Non adesso|Not Now', optional: true } };
 const allowNotifications: Step[] = [
@@ -91,8 +102,22 @@ describe('the app on the phone', () => {
       ...next,
       { inputText: EMAIL },
       ...next,
+      picture('2-campo'),
+    ]);
+    if (isIphone) {
+      await study('2a-tasto-avanti');
+      await device.use('1-touch', [{ tapOn: 'Password' }, ...still, picture('2-toccato')]);
+      await study('2b-campo-toccato');
+      await device.use('1-visible', [
+        { tapOn: 'Mostra la password' },
+        ...still,
+        picture('2-visibile'),
+      ]);
+      await study('2c-password-visibile');
+    }
+    await device.use('1-password', [
       ...typePassword,
-      { tapOn: 'Mostra la password' },
+      ...(isIphone ? [] : [{ tapOn: 'Mostra la password' }]),
       picture('2-account'),
       // From the last field the key goes ahead.
       { pressKey: 'Enter' },
@@ -104,11 +129,8 @@ describe('the app on the phone', () => {
     ]);
     typed = register.mock.calls[0]?.[0];
     const other = { name: 'Computer', platform: 'web' } as const;
-    user = server.asUser(
-      await server.client().call(API.login, {
-        body: { email: EMAIL, password: typed?.password ?? '', device: other },
-      }),
-    );
+    const body = { email: EMAIL, password: typed?.password ?? '', device: other };
+    user = lasting(server, server.asUser(await server.client().call(API.login, { body })));
     const { items } = await user.api.call(API.listSessions);
     expect(items.map(({ platform }) => platform).sort()).toEqual([device.platform, 'web']);
   });
@@ -148,6 +170,8 @@ describe('the app on the phone', () => {
       picture('7-voce'),
       { tapOn: 'Chiudi la conversazione' },
       see('Buon.*, Giulia'),
+      // The nucleus of the Home rested meanwhile: here it must be back.
+      picture('8-home'),
     ]);
     await device.pictured('3-voice', `${device.platform}-6-voce`, steps);
     await provider.send({ type: 'input_audio_buffer.speech_stopped' }, said('u1', 'Che ore sono?'));
@@ -176,7 +200,7 @@ describe('the app on the phone', () => {
       see('Buon.*, Giulia', 120_000),
       { scrollUntilVisible: { element: 'Medicina', timeout: 120_000 } },
       { runFlow: { when: { visible: 'Attiva le notifiche' }, commands: allowNotifications } },
-      picture('8-promemoria'),
+      picture('9-promemoria'),
       // The phone prepares the reminders a moment after it has read them.
       { waitForAnimationToEnd: { timeout: 5_000 } },
       { pressKey: 'Home' },
@@ -188,11 +212,11 @@ describe('the app on the phone', () => {
       ...(isIphone ? [{ swipe: { start: '50%, 0%', end: '50%, 80%' } }] : []),
       // Without a special permission Android can be late: https://developer.android.com/develop/background-work/services/alarms
       see(RINGING, 240_000),
-      picture('9-notifica'),
+      picture('10-notifica'),
       { tapOn: RINGING },
       // The button of the list of the automations, where the notification leads.
       see('Nuova automazione'),
-      picture('10-aperto'),
+      picture('11-aperto'),
     ]);
   });
 

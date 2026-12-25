@@ -58,7 +58,12 @@ export function Nucleus({ size, mood = 'idle', level }: NucleusProps) {
 
   useEffect(() => {
     const element = canvas.current;
-    const gl = element?.getContext('webgl', { premultipliedAlpha: true, antialias: false });
+    const gl = element?.getContext('webgl', {
+      premultipliedAlpha: true,
+      antialias: false,
+      // What is drawn only once must last.
+      preserveDrawingBuffer: still,
+    });
     const at = gl && prepare(gl);
     if (!element || !gl || !at) return;
     let frame = 0;
