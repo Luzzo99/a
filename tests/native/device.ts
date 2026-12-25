@@ -64,9 +64,37 @@ export function lasting(server: Harness, user: TestUser): TestUser {
  */
 export const next: Step[] = [{ pressKey: 'Enter' }, { waitForAnimationToEnd: { timeout: 3_000 } }];
 
+/** A letter of the keyboard of an iPhone, which is on the screen as long as the keyboard is open. */
+export const LETTER = 'q';
+/**
+ * Touches a field whose keyboard should have stayed open: only if it has closed, not in the instant in which
+ * another takes its place. `Device.missing` tells whether it was needed.
+ */
+export const reopen = (field: string): Step => {
+  const ifClosed = (...commands: Step[]): Step => ({
+    runFlow: { when: { notVisible: LETTER }, commands },
+  });
+  const back = { visible: LETTER, timeout: 20_000, optional: true };
+  return ifClosed({ extendedWaitUntil: back }, ifClosed({ tapOn: field }));
+};
+
 interface Element {
   attributes?: Record<string, string>;
   children?: Element[];
+}
+
+/** What a phone tells to those who cannot see the screen, one element a line. */
+function describe(screen: Element): string {
+  const lines: string[] = [];
+  const visit = ({ attributes = {}, children = [] }: Element) => {
+    const { accessibilityText, text, hintText, value, bounds, focused } = attributes;
+    const words = [accessibilityText, text, hintText, value].filter(Boolean);
+    const place = `${bounds ?? ''}${focused === 'true' ? ' (current)' : ''}`;
+    if (words.length > 0) lines.push(`${place} ${[...new Set(words)].join(' | ')}`);
+    children.forEach(visit);
+  };
+  visit(screen);
+  return lines.join('\n').slice(0, 8_000);
 }
 
 /** A phone, emulated or simulated, on which the compiled app is installed. */
@@ -147,11 +175,11 @@ export class Device {
   }
 
   /** A file that Maestro has kept, in a folder of its own named after the time. */
-  private kept(name: string, file: string): string | undefined {
+  private kept(name: string, end: string): string | undefined {
     const details = this.details(name);
     if (!existsSync(details)) return undefined;
     const paths = readdirSync(details, { recursive: true, encoding: 'utf8' });
-    const path = paths.find((each) => basename(each) === file);
+    const path = paths.find((each) => basename(each).endsWith(end));
     return path && join(details, path);
   }
 
@@ -167,21 +195,24 @@ export class Device {
 
   /** All that can be known of this moment: a picture of an iPhone does not show the keys of a password. */
   async look(): Promise<string> {
-    const screen = await this.describe().catch(String);
+    const screen = await this.maestro('hierarchy')
+      .then((output) => describe(JSON.parse(output.slice(output.indexOf('{'))) as Element))
+      .catch(String);
     const log = this.platform === 'ios' ? await this.keyboardLog().catch(String) : '';
     return `On the screen:\n${screen}\n${log && `What the iPhone wrote about its keyboard:\n${log}`}`;
   }
 
-  /** Whether the steps of `name`, which are over, have taken that picture. */
-  took(name: string, picture: string): boolean {
-    return this.kept(name, `${picture}.png`) !== undefined;
-  }
-
-  /** What an iPhone wrote about its keyboard in the minute before that picture. */
-  async explain(name: string, picture: string): Promise<void> {
-    const { mtime } = statSync(this.kept(name, `${picture}.png`) ?? '');
-    const log = await this.keyboardLog(mtime, 60).catch(String);
-    process.stdout.write(`\n===== ${picture}\n${log}\n`);
+  /**
+   * Whether the steps of `name`, which are over, did not see something optional on the screen of an iPhone.
+   * Tells what was there instead, and what the iPhone wrote about its keyboard in the minute before.
+   */
+  async missing(name: string, text: string): Promise<boolean> {
+    const file = this.kept(name, `-assertCondition-${text}.json`);
+    if (!file) return false;
+    const screen = describe(JSON.parse(readFileSync(file, 'utf8')) as Element);
+    const log = await this.keyboardLog(statSync(file).mtime, 60).catch(String);
+    process.stdout.write(`\n===== Without «${text}» in ${name}\n${screen}\n${log}\n`);
+    return true;
   }
 
   /** What an iPhone wrote in its log about fields and keyboards in the seconds before a moment. */
@@ -213,21 +244,6 @@ export class Device {
       .slice(-240)
       .map((line) => line.slice(0, 280))
       .join('\n');
-  }
-
-  /** What the phone tells to those who cannot see the screen, one element a line. */
-  private async describe(): Promise<string> {
-    const output = await this.maestro('hierarchy');
-    const lines: string[] = [];
-    const visit = ({ attributes = {}, children = [] }: Element) => {
-      const { accessibilityText, text, hintText, value, bounds, focused } = attributes;
-      const words = [accessibilityText, text, hintText, value].filter(Boolean);
-      const place = `${bounds ?? ''}${focused === 'true' ? ' (current)' : ''}`;
-      if (words.length > 0) lines.push(`${place} ${[...new Set(words)].join(' | ')}`);
-      children.forEach(visit);
-    };
-    visit(JSON.parse(output.slice(output.indexOf('{'))) as Element);
-    return lines.join('\n').slice(0, 8_000);
   }
 
   async photograph(name: string): Promise<void> {

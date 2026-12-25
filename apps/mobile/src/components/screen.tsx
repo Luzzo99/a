@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import { ChevronLeft, X } from '@/components/icons';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from '@/i18n';
 import { MAX_WIDTH, colors, space } from '@/theme';
 import { IconButton } from './button';
+import { UNDER_CARET } from './form';
 import { Text } from './text';
 
 /** Goes back, or home when the screen was opened from a link. */
@@ -76,7 +77,7 @@ export function Screen({
   contentStyle,
 }: {
   header?: ReactNode;
-  /** Stays at the bottom, for the main action. */
+  /** Stays at the bottom, for the main action. In a form it goes above the keyboard with the fields. */
   footer?: ReactNode;
   children: ReactNode;
   onRefresh?: () => void;
@@ -87,29 +88,42 @@ export function Screen({
   contentStyle?: ScrollViewProps['contentContainerStyle'];
 }) {
   const insets = useSafeAreaInsets();
-  const Scroll = form ? KeyboardAwareScrollView : ScrollView;
+  const [footerHeight, setFooterHeight] = useState(0);
+  const underFooter = Math.max(insets.bottom, space.lg);
+  /** Above the keyboard there is no edge of the screen to stay away from. */
+  const spared = underFooter - space.md;
+  const page: ScrollViewProps = {
+    keyboardShouldPersistTaps: 'handled',
+    contentContainerStyle: [
+      styles.content,
+      { paddingBottom: insets.bottom + (tabs ? 110 : space.xxl) },
+      contentStyle,
+    ],
+    refreshControl: onRefresh && (
+      <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.cyan} />
+    ),
+    children,
+  };
   return (
     <View style={styles.screen}>
       {header}
-      <Scroll
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: insets.bottom + (tabs ? 110 : space.xxl) },
-          contentStyle,
-        ]}
-        refreshControl={
-          onRefresh && (
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.cyan} />
-          )
-        }
-      >
-        {children}
-      </Scroll>
+      {form ? (
+        <KeyboardAwareScrollView
+          bottomOffset={UNDER_CARET + Math.max(footerHeight - spared, 0)}
+          {...page}
+        />
+      ) : (
+        <ScrollView {...page} />
+      )}
       {footer && (
-        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+        <KeyboardStickyView
+          enabled={form}
+          offset={{ opened: spared }}
+          onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
+          style={[styles.footer, { paddingBottom: underFooter }]}
+        >
           {footer}
-        </View>
+        </KeyboardStickyView>
       )}
     </View>
   );

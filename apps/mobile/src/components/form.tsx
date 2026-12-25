@@ -22,6 +22,12 @@ import { colors, radius, space, typography } from '@/theme';
 import { Choice, IconButton, tap } from './button';
 import { Text } from './text';
 
+/**
+ * What a page keeps above the keyboard under the caret, from which it measures: the rest of the box and two
+ * lines of advice.
+ */
+export const UNDER_CARET = 88;
+
 export function Field({
   label,
   hint,

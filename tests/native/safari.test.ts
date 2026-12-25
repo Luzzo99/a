@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Harness, PASSWORD, type TestUser } from '../../apps/backend/tests/support/harness';
 import { answered, FakeProvider, said } from '../support/provider';
 import { FakeSpeech } from '../support/speech';
-import { Device, lasting, next, watchServer, type Step } from './device';
+import { Device, lasting, LETTER, next, reopen, watchServer, type Step } from './device';
 
 const safari = new Device('com.apple.mobilesafari', 'ios');
 const log = watchServer();
@@ -18,6 +18,8 @@ const provider = new FakeProvider();
 const speech = new FakeSpeech(120, 3_000);
 let server: Harness;
 let user: TestUser;
+/** Whether the keyboard closed when the password was shown. */
+let closed: boolean;
 
 beforeAll(async () => {
   await provider.start();
@@ -38,15 +40,20 @@ const see = (text: string, timeout = 60_000): Step => ({
   extendedWaitUntil: { visible: text, timeout },
 });
 const picture = (name: string): Step => ({ takeScreenshot: `safari-${name}` });
-/** Taken only if the keyboard closes when the password is shown. */
-const CLOSED = 'chiusa';
 /** Something that Safari may ask, depending on its version. */
 const ifAsked = (text: string): Step => ({ tapOn: { text, optional: true } });
 
 describe('JARVIS in Safari', () => {
   it('opens and lets the user in', async () => {
     await safari.use('safari-1-login', [
-      { openLink: `${server.url}/login` },
+      // The first page can keep a slow computer busy for minutes, in which the phone does not answer.
+      { openLink: { link: `${server.url}/login`, optional: true } },
+      {
+        retry: {
+          maxRetries: 3,
+          commands: [see('Accedi|Continua|Continue|Chiudi|Close', 120_000)],
+        },
+      },
       ifAsked('Continua|Continue'),
       // The advice for who opens Safari for the first time, which goes away touching elsewhere.
       ifAsked('Chiudi|Close'),
@@ -60,16 +67,14 @@ describe('JARVIS in Safari', () => {
       // Of what a program writes in the box of a hidden password an iPhone can lose all or almost all.
       { tapOn: 'Mostra la password' },
       picture('2-tastiera'),
-      // Above an open keyboard iOS writes that name too.
-      {
-        runFlow: { when: { notVisible: 'q' }, commands: [picture(CLOSED), { tapOn: 'Password' }] },
-      },
+      reopen('Password'),
       { inputText: PASSWORD },
       { pressKey: 'Enter' },
       ifAsked('Non ora|Non adesso|Not Now'),
       see('Buon.*, Mario'),
       picture('3-home'),
     ]);
+    closed = await safari.missing('safari-1-login', LETTER);
     const { items } = await user.api.call(API.listSessions);
     expect(items).toHaveLength(2);
   });
@@ -126,6 +131,6 @@ describe('JARVIS in Safari', () => {
 
   // The last one, so that it does not hide all the rest.
   it('goes on with a password after a look at it', () => {
-    expect(safari.took('safari-1-login', `safari-${CLOSED}`)).toBe(false);
+    expect(closed).toBe(false);
   });
 });
