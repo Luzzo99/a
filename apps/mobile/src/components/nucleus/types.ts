@@ -9,6 +9,9 @@ export interface NucleusProps {
   level?: SharedValue<number>;
 }
 
+/** The second of the drawing at which it begins, and at which it stays for who wants no motion. */
+export const START = 12;
+
 /** How lively the plasma is. */
 export const ENERGY: Record<NucleusMood, number> = {
   idle: 0.15,

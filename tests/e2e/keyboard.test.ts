@@ -86,3 +86,14 @@ it('keeps the keyboard inside the windows that ask something', async () => {
     .toContain('Esci');
   await see(page, 'Esci').waitFor();
 });
+
+it('does not reach the page of another tab', async () => {
+  const user = await app.server.signUp();
+  await user.api.call(API.createTodo, { body: { title: 'Comprare il pane' } });
+  const page = await app.open('/activity?view=todos', user);
+  const box = page.getByRole('checkbox', { name: 'Comprare il pane' });
+  await box.waitFor();
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await page.getByRole('link', { name: 'Apri: Cose da fare' }).waitFor();
+  expect(await box.count()).toBe(1);
+});

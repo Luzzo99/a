@@ -1,8 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
+import type { ReactNode } from 'react';
 import { House, LayoutGrid, ListChecks, MessagesSquare, type LucideIcon } from '@/components/icons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Choice, tap } from '@/components/button';
 import { Nucleus } from '@/components/nucleus';
@@ -22,12 +23,23 @@ export default function TabsLayout() {
     <Tabs
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
+      screenLayout={({ children }) =>
+        Platform.OS === 'web' ? <BrowserPage>{children}</BrowserPage> : children
+      }
     >
       {Object.keys(TABS).map((name) => (
         <Tabs.Screen key={name} name={name} />
       ))}
     </Tabs>
   );
+}
+
+/**
+ * A browser would leave the other pages behind the one that is shown, within reach of the keyboard and
+ * of who has the screen read aloud.
+ */
+function BrowserPage({ children }: { children: ReactNode }) {
+  return <View style={useIsFocused() ? styles.page : styles.away}>{children}</View>;
 }
 
 function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
@@ -87,6 +99,8 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1 },
+  away: { display: 'none' },
   area: {
     position: 'absolute',
     left: 0,

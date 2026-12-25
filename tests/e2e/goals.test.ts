@@ -179,7 +179,8 @@ describe('a thing to do', () => {
     await see(page, /^Entro: domani/i).waitFor();
 
     await page.getByRole('tab', { name: 'Home' }).click();
-    await page.getByRole('checkbox', { name: 'Chiamare il dentista' }).first().click();
+    await page.getByRole('link', { name: 'Apri: Cose da fare' }).waitFor();
+    await page.getByRole('checkbox', { name: 'Chiamare il dentista' }).click();
     await see(page, 'Niente in sospeso').waitFor();
 
     await page.getByRole('link', { name: 'Apri: Cose da fare' }).click();

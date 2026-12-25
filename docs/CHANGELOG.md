@@ -39,6 +39,9 @@ Difetti trovati dalle prove del sistema intero:
 - Su iPhone la pagina si ingrandiva toccando un campo e la tastiera copriva il messaggio.
 - Un campo compilato dal browser con una password salvata diventava chiaro.
 - Su iPhone il campo di una nuova password poteva restare senza tastiera.
+- Nel browser la pagina lasciata cambiando scheda restava raggiungibile da VoiceOver e dal tasto Tab.
+- Il nucleo consumava batteria anche quando nessuno lo vedeva, e nel browser non tornava se il telefono gli
+  aveva tolto il disegno.
 - Due avvisi ravvicinati si coprivano.
 - Senza notifiche push i promemoria non suonavano ad app chiusa: ora li programma il telefono.
 - Su Android un promemoria in ritardo si perdeva se nel frattempo si apriva l'app, e dopo aver suonato

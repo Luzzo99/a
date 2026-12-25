@@ -1,14 +1,16 @@
-import { Canvas, Fill, Shader, Skia, useClock } from '@shopify/react-native-skia';
+import { Canvas, Fill, Shader, Skia } from '@shopify/react-native-skia';
+import { useIsFocused } from 'expo-router';
 import { useEffect } from 'react';
 import { PixelRatio, View } from 'react-native';
 import {
   useDerivedValue,
+  useFrameCallback,
   useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { SKIA_SHADER } from './shader';
-import { ENERGY, OPACITY, type NucleusProps } from './types';
+import { ENERGY, OPACITY, START, type NucleusProps } from './types';
 
 const effect = Skia.RuntimeEffect.Make(SKIA_SHADER);
 
@@ -16,8 +18,15 @@ const effect = Skia.RuntimeEffect.Make(SKIA_SHADER);
 const SCALE = Math.min(1, 2 / PixelRatio.get());
 
 export function Nucleus({ size, mood = 'idle', level }: NucleusProps) {
-  const clock = useClock();
-  const still = useReducedMotion();
+  // Its time stops for who asked for less motion, and on the pages that nobody sees: drawing it costs
+  // battery.
+  const moves = !useReducedMotion();
+  const seen = useIsFocused();
+  const time = useSharedValue(START);
+  const frames = useFrameCallback(({ timeSincePreviousFrame }) => {
+    time.set(time.get() + (timeSincePreviousFrame ?? 0) / 1000);
+  }, false);
+  useEffect(() => frames.setActive(moves && seen), [frames, moves, seen]);
   const energy = useSharedValue(ENERGY[mood]);
   const opacity = useSharedValue(OPACITY(mood));
   useEffect(() => {
@@ -28,7 +37,7 @@ export function Nucleus({ size, mood = 'idle', level }: NucleusProps) {
   const drawn = Math.round(size * SCALE);
   const uniforms = useDerivedValue(() => ({
     u_size: [drawn, drawn],
-    u_time: still ? 12 : clock.get() / 1000,
+    u_time: time.get(),
     u_level: level ? level.get() : 0,
     u_energy: energy.get(),
     u_opacity: opacity.get(),
