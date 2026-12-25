@@ -6,28 +6,40 @@ import type { AskClaude, AskOptions } from './claude-model';
 /** How many answers are asked together: each one spends the plan of whoever is looking. */
 const AT_ONCE = 2;
 
-const FAILURES: Record<string, [ErrorCode, string]> = {
-  cancelled: ['cancelled', 'Operazione annullata'],
-  refused: ['ai_refused', 'Claude ha preferito non rispondere a questa richiesta'],
-  rate_limited: [
-    'ai_rate_limited',
-    'Hai raggiunto il limite di utilizzo di Claude previsto dal tuo piano. Riprova più tardi.',
+const FAILURES = new Map<string, [ErrorCode, string]>([
+  ['cancelled', ['cancelled', 'Operazione annullata']],
+  ['refused', ['ai_refused', 'Claude ha preferito non rispondere a questa richiesta']],
+  [
+    'rate_limited',
+    [
+      'ai_rate_limited',
+      'Hai raggiunto il limite di utilizzo di Claude previsto dal tuo piano. Riprova più tardi.',
+    ],
   ],
-  not_granted: [
-    'ai_unavailable',
-    'Per rispondere mi serve il tuo permesso di usare Claude. Riprova e scegli di consentirlo.',
+  [
+    'not_granted',
+    [
+      'ai_unavailable',
+      'Per rispondere mi serve il tuo permesso di usare Claude. Riprova e scegli di consentirlo.',
+    ],
   ],
-  prompt_too_large: [
-    'ai_unavailable',
-    'La conversazione è diventata troppo lunga: iniziane una nuova.',
+  [
+    'prompt_too_large',
+    ['ai_unavailable', 'La conversazione è diventata troppo lunga: iniziane una nuova.'],
   ],
-  session_expired: ['ai_unavailable', 'La pagina è aperta da troppo tempo: chiudila e riaprila.'],
-  missing: ['ai_unavailable', 'Qui Claude non può rispondere: apri la pagina da claude.ai.'],
-};
+  [
+    'session_expired',
+    ['ai_unavailable', 'La pagina è aperta da troppo tempo: chiudila e riaprila.'],
+  ],
+  ['missing', ['ai_unavailable', 'Qui Claude non può rispondere: apri la pagina da claude.ai.']],
+]);
 
 /** Repeating is up to the person: a call that fails is never made again by itself. */
 export function failureOf(code: string): AppError {
-  const [known, message] = FAILURES[code] ?? ['ai_unavailable', 'Claude non ha risposto. Riprova.'];
+  const [known, message] = FAILURES.get(code) ?? [
+    'ai_unavailable',
+    'Claude non ha risposto. Riprova.',
+  ];
   return new AppError(known, message, { retryable: false, details: { reason: code } });
 }
 

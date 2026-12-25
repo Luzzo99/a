@@ -49,6 +49,8 @@ export type FromServer =
   | { type: 'ready' }
   | { type: 'failed' }
   | { type: 'forgotten' }
+  /** From now on the browser does not keep the data. */
+  | { type: 'unsaved' }
   | { type: 'answer.head'; id: number; status: number; headers: Record<string, string> }
   | { type: 'answer.chunk'; id: number; data: Uint8Array }
   | { type: 'answer.end'; id: number }

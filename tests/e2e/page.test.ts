@@ -4,7 +4,7 @@ import type { Browser, BrowserContext, Page } from 'playwright';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { docx, pdf } from '../../apps/backend/tests/support/files';
 import { FakeClaude, PageHost } from '../support/claude-page';
-import { confirm, launchBrowser, PHONE, press, see, type } from './support';
+import { confirm, launchBrowser, PHONE, press, SAFARI, see, type } from './support';
 
 /** The page that somebody tries on claude.ai: app, server and database are all inside it. */
 
@@ -225,6 +225,24 @@ describe('when something is in the way', () => {
     const page = await open();
     await see(page, /non permette di conservare i dati/).waitFor();
     await press(page, 'Continua');
+    await type(page, 'Il tuo nome', 'Luca');
+    await press(page, 'Inizia');
+    await press(page, 'Acconsento');
+    claude.reply('Ciao Luca!');
+    await write(page, 'Ciao');
+    await see(page, 'Ciao Luca!').waitFor();
+  });
+
+  // Only Chrome can pretend that the disk is full.
+  it.skipIf(SAFARI)('a browser without space says so, and goes on', async () => {
+    const page = await context.newPage();
+    const devtools = await context.newCDPSession(page);
+    const { origin } = new URL(host.url);
+    await devtools.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: 1_000_000 });
+    await page.goto(host.url);
+    await see(page, /non riesce più a salvare/).waitFor();
+    await press(page, 'Continua');
+    await page.getByText(/non riesce più a salvare/).waitFor({ state: 'detached' });
     await type(page, 'Il tuo nome', 'Luca');
     await press(page, 'Inizia');
     await press(page, 'Acconsento');

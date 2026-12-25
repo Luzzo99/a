@@ -157,6 +157,24 @@ describe('job queue', () => {
     expect(runs).toBe(1);
   });
 
+  it('leaves a failure to the person where every attempt is at their expense', async () => {
+    const queue = newQueue({ repeatFailures: false });
+    const attempts: [number, boolean][] = [];
+    const dead: string[] = [];
+    queue.register('push.send', {
+      run: async (_payload, { attempt, lastAttempt }) => {
+        attempts.push([attempt, lastAttempt]);
+        throw new AppError('ai_unavailable', 'Non ha risposto');
+      },
+      onDead: async (_payload, error) => void dead.push(error.message),
+    });
+    queue.start();
+    await queue.enqueue(db, 'push.send', { notificationId: 'a' }, { maxAttempts: 3 });
+    await eventually(() => expect(dead).toEqual(['Non ha risposto']));
+    await queue.idle();
+    expect(attempts).toEqual([[1, true]]);
+  });
+
   it('keeps one waiting job for each key', async () => {
     const queue = newQueue();
     const seen: string[] = [];

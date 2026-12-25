@@ -13,7 +13,7 @@ import {
 import { connectRoutes } from '../../../backend/src/api/routes';
 import type { Container } from '../../../backend/src/container';
 import { storableJson } from '../../../backend/src/core/storable';
-import type { PageFile, PageRequest } from '../messages';
+import type { FromServer, PageFile, PageRequest, ToServer } from '../messages';
 
 /** Where an answer goes. */
 export interface Answer {
@@ -60,6 +60,7 @@ class Reply {
   constructor(
     private readonly answer: Answer,
     private readonly gone: AbortSignal,
+    private readonly saved: () => Promise<void>,
     private readonly log: Logger,
   ) {
     gone.addEventListener('abort', () => this.close(), { once: true });
@@ -95,6 +96,7 @@ class Reply {
   }
 
   private async write(data: unknown): Promise<void> {
+    await this.saved();
     if (this.gone.aborted) return;
     if (isStream(data)) {
       await this.stream(data);
@@ -131,9 +133,12 @@ class Reply {
         if (this.gone.aborted) return;
         this.answer.chunk(typeof chunk === 'string' ? encoder.encode(chunk) : chunk);
       }
+      await this.saved();
       this.raw.writableFinished = true;
       this.answer.end();
     } catch (error) {
+      // Stopping the source makes it fail: nobody is waiting for the rest.
+      if (this.gone.aborted) return;
       this.log.error({ err: error }, 'answer interrupted');
       this.answer.broken();
     } finally {
@@ -188,7 +193,11 @@ export class PageServer {
   private readonly routes: { route: Route; pattern: RegExp }[] = [];
   private readonly streams: EventStreams;
 
-  constructor(private readonly container: Container) {
+  constructor(
+    private readonly container: Container,
+    /** Nothing is told to the app before this: what it shows will still be there the next time. */
+    private readonly saved = async (): Promise<void> => {},
+  ) {
     z.config(z.locales.it());
     this.streams = new EventStreams(container.metrics);
     const routes: Route[] = [];
@@ -213,7 +222,7 @@ export class PageServer {
   /** Never fails: problems become answers. */
   async handle(incoming: PageRequest, answer: Answer, gone: AbortSignal): Promise<void> {
     const { logger } = this.container;
-    const reply = new Reply(answer, gone, logger);
+    const reply = new Reply(answer, gone, this.saved, logger);
     const request = {
       id: randomUUID(),
       ip: 'pagina',
@@ -233,7 +242,7 @@ export class PageServer {
       const { route, params } = found;
       const { schema } = route;
       await route.onRequest(asFastify);
-      const body = incoming.body === null ? undefined : parse(incoming.body);
+      const body = incoming.body === null ? null : parse(incoming.body);
       request.params = check(schema.params, 'params', params);
       request.body = check(schema.body, 'body', body);
       request.query = check(schema.querystring, 'querystring', queryOf(searchParams));
@@ -245,7 +254,7 @@ export class PageServer {
       }
       await reply.done();
     } catch (error) {
-      const failed = new Reply(answer, gone, logger);
+      const failed = new Reply(answer, gone, this.saved, logger);
       sendError(error, asFastify, failed as unknown as FastifyReply);
       await failed.done();
     }
@@ -288,4 +297,33 @@ function check(schema: z.ZodType | undefined, part: string, data: unknown): neve
   const result = readInput(schema, part, data);
   if ('error' in result) throw result.error;
   return result.value as never;
+}
+
+/** Carries the requests of the app to the server, and the answers back. */
+export class RequestLine {
+  private readonly requests = new Map<number, AbortController>();
+
+  constructor(
+    private readonly server: PageServer,
+    private readonly post: (message: FromServer, transfer?: Transferable[]) => void,
+  ) {}
+
+  async receive(message: Extract<ToServer, { type: `request${string}` }>): Promise<void> {
+    const { id } = message;
+    if (message.type === 'request.abort') return this.requests.get(id)?.abort();
+    const gone = new AbortController();
+    this.requests.set(id, gone);
+    const answer: Answer = {
+      head: (status, headers) => this.post({ type: 'answer.head', id, status, headers }),
+      // A copy: what the server sends may be a part of something that it still needs.
+      chunk: (data) => {
+        const copy = data.slice();
+        this.post({ type: 'answer.chunk', id, data: copy }, [copy.buffer]);
+      },
+      end: () => this.post({ type: 'answer.end', id }),
+      broken: () => this.post({ type: 'answer.broken', id }),
+    };
+    await this.server.handle(message.request, answer, gone.signal);
+    this.requests.delete(id);
+  }
 }

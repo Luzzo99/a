@@ -621,6 +621,7 @@ export const it = {
       'Conversazioni, ricordi e documenti si salvano solo in questo browser, che può cancellarli quando chiudi la pagina: non affidargli cose che vuoi conservare.',
     voice:
       'Una pagina non può usare il microfono: per parlare con JARVIS serve l’app completa. Qui puoi scrivere, e JARVIS può leggerti le risposte ad alta voce.',
+    automations: 'Promemoria che suonano all’ora che decidi tu.',
     reminders:
       'Suona mentre la pagina è aperta. Se a quell’ora è chiusa, lo trovi quando la riapri.',
     restart: 'Ricomincia da capo',

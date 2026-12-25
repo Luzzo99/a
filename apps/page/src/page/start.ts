@@ -63,6 +63,23 @@ function settle(): string {
   return files;
 }
 
+function leave(): void {
+  // Something waits for an answer.
+  if (actions.hasChildNodes() || !opening.isConnected) return;
+  opening.classList.add('leaving');
+  setTimeout(() => {
+    if (opening.classList.contains('leaving')) opening.remove();
+  }, 400);
+}
+
+/** Comes back over the app, to say what the app cannot know. */
+async function tell(message: string): Promise<void> {
+  opening.classList.remove('leaving');
+  document.body.append(opening);
+  await ask(message, { goOn: texts.goOn });
+  leave();
+}
+
 class Opening {
   private worker: Worker | undefined;
   private readonly post = (message: ToServer, transfer: Transferable[] = []) =>
@@ -128,6 +145,9 @@ class Opening {
       case 'failed':
         this.settled?.reject(new Error('The server did not start'));
         return;
+      case 'unsaved':
+        void this.ready.then(() => tell(texts.unsaved));
+        return;
       case 'claude.call':
         void this.claude.call(message.id, message.call);
         return;
@@ -172,12 +192,6 @@ function startApp(): void {
 const FIRST = '/v1/capabilities';
 /** The app shows its own state by then, whatever it is. */
 const LATEST_MS = 6_000;
-
-function leave(): void {
-  if (opening.classList.contains('leaving')) return;
-  opening.classList.add('leaving');
-  setTimeout(() => opening.remove(), 400);
-}
 
 async function main(): Promise<void> {
   progress.setAttribute('aria-label', texts.progress);

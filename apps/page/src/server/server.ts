@@ -47,6 +47,7 @@ async function keysOf(db: Database): Promise<Pick<Config, 'jwtSecret' | 'encrypt
 
 export interface ServerParts {
   db: Database;
+  saved?: () => Promise<void>;
   migrations: Migration[];
   model: ChatModel;
   webSearch: WebSearchProvider | null;
@@ -57,6 +58,7 @@ export interface ServerParts {
 /** The server of the app, with what a page can give it in place of the network. */
 export async function createServer({
   db,
+  saved,
   migrations,
   model,
   webSearch,
@@ -108,5 +110,5 @@ export async function createServer({
     // Titles and memories are asked right after the message they come from, never later by a timer.
     maintenanceDelayMs: 0,
   });
-  return { container, server: new PageServer(container) };
+  return { container, server: new PageServer(container, saved) };
 }

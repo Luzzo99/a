@@ -618,6 +618,7 @@ export const en: Dictionary = {
       'Conversations, memories and documents are saved only in this browser, which may delete them when you close the page: do not trust it with things you want to keep.',
     voice:
       'A page cannot use the microphone: to talk to JARVIS you need the full app. Here you can write, and JARVIS can read its answers aloud.',
+    automations: 'Reminders that ring at the time you choose.',
     reminders:
       'It rings while the page is open. If the page is closed at that time, you find it when you open it again.',
     restart: 'Start over',

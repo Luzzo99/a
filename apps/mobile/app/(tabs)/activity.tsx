@@ -21,6 +21,7 @@ import { Chip, Divider, Row, Section } from '@/components/surface';
 import { TodoRow } from '@/components/widgets';
 import { useTranslation } from '@/i18n';
 import { formatMoment } from '@/i18n/format';
+import { useStandalone } from '@/services/capabilities';
 import { useAction, useApi, usePages } from '@/services/query';
 import { describeTrigger } from '@/services/schedule';
 import { space } from '@/theme';
@@ -101,6 +102,7 @@ function Automations({ onAdd }: { onAdd: () => void }) {
   const { t } = useTranslation();
   const router = useRouter();
   const automations = useApi(API.listAutomations);
+  const standalone = useStandalone();
   const update = useAction(API.updateAutomation, {
     refreshes: [API.listAutomations, API.getDashboard],
   });
@@ -111,7 +113,7 @@ function Automations({ onAdd }: { onAdd: () => void }) {
           <Empty
             icon={AlarmClock}
             title={t('automations.empty')}
-            text={t('automations.emptyText')}
+            text={t(standalone ? 'standalone.automations' : 'automations.emptyText')}
             action={<Button kind="primary" label={t('automations.new')} onPress={onAdd} />}
           />
         ) : (

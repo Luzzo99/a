@@ -1,6 +1,7 @@
-import { IdbFs, MemoryFS, PGlite, type Extension } from '@electric-sql/pglite';
+import { MemoryFS, PGlite, type Extension } from '@electric-sql/pglite';
 import { z } from 'zod';
 import { PARSERS, pgliteDatabase, type Database } from '../../../backend/src/database/client';
+import { BrowserDisk, BrowserStore, type Disk } from './disk';
 import { START_PARAMS } from './settings';
 
 /** The files of PostgreSQL, one after the other: the binary ones are in base64. */
@@ -27,12 +28,9 @@ interface Files {
   json: <T>(name: string, schema: z.ZodType<T>) => Promise<T>;
 }
 
-/** What is needed of the disk of PostgreSQL in memory. */
-interface Disk {
-  FS: {
-    analyzePath(path: string): { exists: boolean };
-    mkdirTree(path: string, mode?: number): void;
-    writeFile(path: string, data: string | Uint8Array): void;
+/** To put a library where it will be compiled before the start. */
+interface Preload extends Disk {
+  FS: Disk['FS'] & {
     createPreloadedFile(
       parent: string,
       name: string,
@@ -51,7 +49,7 @@ async function vectorExtension(files: Files): Promise<Extension> {
     files.json('vector.json', VectorFilesSchema),
     files.bytes('vector.wasm'),
   ]);
-  const install = ({ FS }: Disk) => {
+  const install = ({ FS }: Preload) => {
     const folder = `${HOME}/share/postgresql/extension`;
     FS.mkdirTree(folder);
     FS.mkdirTree(`${HOME}/lib/postgresql`);
@@ -68,7 +66,7 @@ async function vectorExtension(files: Files): Promise<Extension> {
   };
   return {
     name: 'vector',
-    setup: async (_db, options: { preRun?: ((disk: Disk) => void)[] }) => ({
+    setup: async (_db, options: { preRun?: ((disk: Preload) => void)[] }) => ({
       emscriptenOpts: { ...options, preRun: [...(options.preRun ?? []), install] },
     }),
   };
@@ -90,56 +88,14 @@ function put({ FS }: Disk, { folders, files }: ReadyDatabase): void {
   }
 }
 
-/** Without a disk, every time begins with a new database. */
+/** Without a place to keep them, every time begins with a new database. */
 class Memory extends MemoryFS {
-  constructor(private readonly ready: () => Promise<ReadyDatabase>) {
+  constructor(private readonly fill: (disk: Disk) => Promise<void>) {
     super();
   }
 
-  override async initialSyncFs(): Promise<void> {
-    put(this.pg?.Module as unknown as Disk, await this.ready());
-  }
-}
-
-/** Where the browser keeps the database. */
-const NAME = 'jarvis';
-const STORE = `/pglite/${NAME}`;
-
-/** Changes are copied together: one answer makes dozens of them. */
-const COPY_EVERY_MS = 200;
-
-/** How many times a copy is tried again before leaving it to the next change. */
-const COPIES = 3;
-
-/** The files of the database, copied to the disk of the browser after every change. */
-class BrowserDisk extends IdbFs {
-  constructor(private readonly ready: () => Promise<ReadyDatabase>) {
-    super(NAME);
-  }
-
-  override async initialSyncFs(): Promise<void> {
-    await super.initialSyncFs();
-    const disk = this.pg?.Module as unknown as Disk;
-    if (disk.FS.analyzePath(`${DATA}/PG_VERSION`).exists) return;
-    put(disk, await this.ready());
-    await this.copy();
-  }
-
-  override async syncToFs(): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, COPY_EVERY_MS));
-    await this.copy();
-  }
-
-  /** The database goes on during a copy, which fails if a file disappears in the meantime. */
-  private async copy(): Promise<void> {
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        await super.syncToFs();
-        return;
-      } catch (error) {
-        if (attempt === COPIES) throw error;
-      }
-    }
+  override initialSyncFs(): Promise<void> {
+    return this.fill(this.pg?.Module as unknown as Disk);
   }
 }
 
@@ -158,36 +114,53 @@ async function emptyJournal(db: PGlite): Promise<void> {
 /** The program that makes a new database: never used, and without this it would be downloaded. */
 const NO_PROGRAM = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
 
-/** False also where the browser does not say: then the new database is downloaded for nothing. */
-async function hasDatabase(): Promise<boolean> {
-  try {
-    return (await indexedDB.databases()).some(({ name }) => name === STORE);
-  } catch {
-    return false;
-  }
+/** An answer does not wait longer than this for the browser to write. */
+const LONGEST_COPY_MS = 1_000;
+
+function within(ms: number, work: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)));
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
+export interface OpenDatabase {
+  db: Database;
+  /** Resolves when what has been done so far will still be there the next time. */
+  saved: () => Promise<void>;
 }
 
 export async function openDatabase(
   files: Files,
-  { keep, onStep }: { keep: boolean; onStep: () => void },
-): Promise<Database> {
+  {
+    keep,
+    onStep,
+    onTrouble,
+  }: { keep: boolean; onStep: () => void; onTrouble: (error: unknown) => void },
+): Promise<OpenDatabase> {
   const step = async <T>(work: Promise<T>): Promise<T> => {
     const result = await work;
     onStep();
     return result;
   };
-  const download = () => files.json('database.json', ReadyDatabaseSchema);
-  const known = keep && (await hasDatabase());
-  const ready = known ? null : download();
-  const [pgliteWasmModule, parts, vector] = await Promise.all([
+  const store = new BrowserStore();
+  const readKept = async () => {
+    const kept = keep ? await store.read() : new Map<never, never>();
+    const ready = BrowserDisk.isEmpty(kept)
+      ? await files.json('database.json', ReadyDatabaseSchema)
+      : null;
+    const fill = async (disk: Disk) => {
+      if (ready) put(disk, ready);
+    };
+    return keep ? new BrowserDisk(store, kept, fill, onTrouble) : new Memory(fill);
+  };
+  const [pgliteWasmModule, parts, vector, disk] = await Promise.all([
     step(files.module('postgres.wasm')),
     step(files.json('postgres-files.json', PostgresFilesSchema)),
     step(vectorExtension(files)),
-    step(Promise.resolve(ready)),
+    step(readKept()),
   ]);
-  const begin = () => ready ?? download();
   const db = await PGlite.create({
-    fs: keep ? new BrowserDisk(begin) : new Memory(begin),
+    fs: disk,
     pgliteWasmModule,
     initdbWasmModule: new WebAssembly.Module(NO_PROGRAM),
     fsBundle: new Blob(
@@ -196,20 +169,16 @@ export async function openDatabase(
     extensions: { vector },
     parsers: PARSERS,
     startParams: [...PGlite.defaultStartParams, ...START_PARAMS],
-    // Answers do not wait for the browser to write on its disk.
+    // A query does not wait for the browser to write: the answer of the server does.
     relaxedDurability: true,
   });
   onStep();
   // If it does not work this time, it will the next.
   setInterval(() => void emptyJournal(db).catch(() => undefined), LOOK_EVERY_MS);
-  return pgliteDatabase(db);
-}
-
-/** Throws away everything, for whoever finds a database that no longer opens. */
-export function deleteDatabase(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.deleteDatabase(STORE);
-    request.addEventListener('success', () => resolve());
-    request.addEventListener('error', () => reject(request.error ?? new Error('Not deleted')));
-  });
+  return {
+    db: pgliteDatabase(db),
+    saved: async () => {
+      if (disk instanceof BrowserDisk) await within(LONGEST_COPY_MS, disk.save());
+    },
+  };
 }

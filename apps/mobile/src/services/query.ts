@@ -10,6 +10,9 @@ import {
 import { showError } from '@/stores/feedback';
 import { api, onSessionEnd } from './session';
 
+/** The first part of the key of what the server can do. */
+export const CAPABILITIES = 'capabilities';
+
 export const queryClient = new QueryClient({
   // Requests start even when the device believes to be offline: the server may be on the same
   // computer, and an error says more than a wait without end.
@@ -25,7 +28,13 @@ export const queryClient = new QueryClient({
     },
   },
 });
-onSessionEnd(() => queryClient.clear());
+onSessionEnd(() => {
+  queryClient.getMutationCache().clear();
+  // What the server can do belongs to nobody, and decides which page comes next. It is asked again,
+  // because an account less can make room for a new one.
+  queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== CAPABILITIES });
+  void queryClient.invalidateQueries({ queryKey: [CAPABILITIES] });
+});
 
 type Call = <E extends Endpoint>(
   endpoint: E,

@@ -52,6 +52,8 @@ Difetti trovati dalle prove del sistema intero:
 - Su Android i tocchi vicino alla barra in basso andavano persi.
 - Chi usa JARVIS in inglese riceveva in italiano le notifiche, l'email per la password, le descrizioni degli
   agenti e i motivi di un errore, compreso quello di una password nuova rifiutata.
+- Nella pagina di claude.ai le ultime cose fatte si perdevano chiudendola subito, soprattutto con Safari. Ora
+  l'app riceve una risposta solo dopo che il browser ha salvato, e se non può più farlo lo dice.
 - Un campo compilato dal browser con una password salvata diventava chiaro.
 - Una password resa visibile, una chiave o un indirizzo potevano essere corretti dalla tastiera, o mandati
   dal browser al suo correttore ortografico. Su Android la password compariva anche tra i suggerimenti.

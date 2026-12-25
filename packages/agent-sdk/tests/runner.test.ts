@@ -278,6 +278,22 @@ describe('runAgent', () => {
     expect(resets).toEqual([0]);
   });
 
+  it('takes back the text that the provider withdraws, and says that it cannot help', async () => {
+    const shown: string[] = [];
+    const { options, model } = setup([{ text: '', finish: 'refusal' }]);
+    const original = model.stream.bind(model);
+    model.stream = async function* (request) {
+      yield { type: 'text_delta', text: 'Ecco come' };
+      yield { type: 'withdrawn' };
+      yield* original(request);
+    };
+    options.hooks.onText = (text) => shown.push(text);
+    options.hooks.onTextReset = (length) => shown.push(`back to ${length}`);
+    const refusal = 'Non posso aiutarti con questa richiesta.';
+    await expect(runAgent(options)).resolves.toMatchObject({ text: refusal, finish: 'refusal' });
+    expect(shown).toEqual(['Ecco come', 'back to 0', refusal]);
+  });
+
   it('propagates cancellation without telling the model', async () => {
     const controller = new AbortController();
     const { run } = setup([{ toolCalls: [call('1', 'read_notes', { query: 'a' })] }, 'mai'], {

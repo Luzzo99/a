@@ -6,8 +6,9 @@ import type { AppLogger } from '../../../backend/src/core/logger';
 import type { FromServer, ToServer } from '../messages';
 import { ClaudeBridge } from './claude-bridge';
 import { ClaudeChatModel, ClaudeWebSearch } from './claude-model';
-import { deleteDatabase, openDatabase } from './database';
-import type { Answer, PageServer } from './http';
+import { openDatabase } from './database';
+import { BrowserStore } from './disk';
+import { RequestLine } from './http';
 import { startWorker } from './isolated';
 import { createServer } from './server';
 
@@ -30,8 +31,8 @@ const report = (data: object, message?: string) => {
 const logger = { ...silentLogger, warn: report, error: report } as unknown as AppLogger;
 
 const claude = new ClaudeBridge(post);
-let server: PageServer | undefined;
-const requests = new Map<number, AbortController>();
+/** The app asks for something only once the server is ready. */
+let line: RequestLine | undefined;
 
 let tellWebSearch: (available: boolean) => void = () => {};
 const webSearchKnown = new Promise<boolean>((resolve) => (tellWebSearch = resolve));
@@ -51,42 +52,34 @@ async function start({ files, keep }: Extract<ToServer, { type: 'start' }>): Pro
   let done = 0;
   const onStep = () => post({ type: 'progress', done: (done += 1) / STEPS });
 
-  const [db, migrations, webSearch] = await Promise.all([
-    openDatabase(source, { keep, onStep }),
+  const [{ db, saved }, migrations, webSearch] = await Promise.all([
+    openDatabase(source, { keep, onStep, onTrouble }),
     source.json('migrations.json', MigrationsSchema),
     webSearchKnown,
   ]);
   onStep();
-  const created = await createServer({
+  const { container, server } = await createServer({
     db,
+    saved,
     migrations,
     model: new ClaudeChatModel(claude.ask),
     webSearch: webSearch ? new ClaudeWebSearch(claude.ask) : null,
     isolated: new IsolatedRunner(startWorker),
     logger,
   });
-  server = created.server;
-  created.container.startWorkers();
+  line = new RequestLine(server, post);
+  container.startWorkers();
   onStep();
   post({ type: 'ready' });
 }
 
-async function answer({ id, request }: Extract<ToServer, { type: 'request' }>): Promise<void> {
-  const gone = new AbortController();
-  requests.set(id, gone);
-  const to: Answer = {
-    head: (status, headers) => post({ type: 'answer.head', id, status, headers }),
-    // A copy: what the server sends may be a part of something that it still needs.
-    chunk: (data) => {
-      const copy = data.slice();
-      post({ type: 'answer.chunk', id, data: copy }, [copy.buffer]);
-    },
-    end: () => post({ type: 'answer.end', id }),
-    broken: () => post({ type: 'answer.broken', id }),
-  };
-  await server?.handle(request, to, gone.signal);
-  requests.delete(id);
-}
+/** Told once: what comes after can only be done again if it goes well by itself. */
+let troubled = false;
+const onTrouble = (error: unknown) => {
+  report({ err: error as Error }, 'the data are not kept');
+  if (!troubled) post({ type: 'unsaved' });
+  troubled = true;
+};
 
 const failed = (error: unknown) => {
   report({ err: error as Error }, 'the server did not start');
@@ -99,13 +92,11 @@ self.addEventListener('message', ({ data }: MessageEvent<ToServer>) => {
       start(data).catch(failed);
       return;
     case 'forget':
-      deleteDatabase().then(() => post({ type: 'forgotten' }), failed);
+      BrowserStore.forget().then(() => post({ type: 'forgotten' }), failed);
       return;
     case 'request':
-      void answer(data);
-      return;
     case 'request.abort':
-      requests.get(data.id)?.abort();
+      void line?.receive(data);
       return;
     case 'claude':
       tellWebSearch(data.webSearch);

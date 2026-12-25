@@ -1,0 +1,192 @@
+import { AppError } from '@jarvis/shared';
+import { API, STANDALONE_ACCOUNT } from '@jarvis/types';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import type * as React from 'react';
+import type * as SafeArea from 'react-native-safe-area-context';
+import Activity from '../app/(tabs)/activity';
+import More from '../app/(tabs)/more';
+import Login from '../app/(auth)/login';
+import Automation from '../app/automations/[id]';
+import Consent from '../app/consent';
+import Privacy from '../app/settings/privacy';
+import Voice from '../app/voice';
+import { DialogHost } from '@/components/feedback';
+import { i18n } from '@/i18n';
+import { readCapabilities } from '@/services/capabilities';
+import { queryClient } from '@/services/query';
+import { endSession, useSession } from '@/services/session';
+import { useFeedback } from '@/stores/feedback';
+import { capabilities, session, signIn, user } from './support';
+
+/** What changes when the server lives inside the page, together with the app. */
+
+const mockRouter = {
+  push: jest.fn(),
+  back: jest.fn(),
+  replace: jest.fn(),
+  setParams: jest.fn(),
+  canGoBack: () => true,
+};
+let mockParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  router: mockRouter,
+  Link: () => null,
+  useLocalSearchParams: () => mockParams,
+  useFocusEffect: () => undefined,
+}));
+jest.mock('@/components/nucleus', () => ({ Nucleus: () => null }));
+jest.mock('@/services/voice/call', () => ({}));
+jest.mock('@/services/voice/platform', () => ({}));
+
+const { SafeAreaProvider } = jest.requireActual<typeof SafeArea>('react-native-safe-area-context');
+const show = (page: React.ReactElement) =>
+  render(
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 47, bottom: 34, left: 0, right: 0 },
+      }}
+    >
+      <QueryClientProvider client={queryClient}>
+        {page}
+        <DialogHost />
+      </QueryClientProvider>
+    </SafeAreaProvider>,
+  );
+const press = async (name: string | RegExp) =>
+  userEvent.press(await screen.findByRole('button', { name }));
+const never = () => {
+  throw new AppError('invalid_credentials', 'Email o password non corretti');
+};
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  mockParams = {};
+  queryClient.clear();
+  useFeedback.setState({ toasts: [], dialog: null });
+  server.reset();
+  server.on(API.getCapabilities, { ...capabilities, ai: 'claude', standalone: true });
+  server.on(API.logout);
+  await i18n.changeLanguage('it');
+  await readCapabilities();
+});
+afterAll(() => queryClient.clear());
+
+describe('the first time', () => {
+  beforeEach(() => endSession());
+
+  it('asks for a name and nothing else', async () => {
+    server.on(API.login, never).on(API.register, session());
+    await show(<Login />);
+    // Not even for an instant.
+    expect(screen.queryByLabelText('Email')).toBeNull();
+    const name = await screen.findByLabelText('Il tuo nome');
+    screen.getByText(/si salva solo in questo browser/);
+    screen.getByText(/Mancano la conversazione a voce/);
+    await press('Inizia');
+    screen.getByText('Scrivi un nome');
+    expect(server.received(API.register)).toEqual([]);
+    await userEvent.type(name, 'Luca');
+    await press('Inizia');
+    await waitFor(() => expect(useSession.getState().user).toEqual(user));
+    expect(server.received(API.register)[0]?.body).toMatchObject({
+      ...STANDALONE_ACCOUNT,
+      displayName: 'Luca',
+    });
+  });
+
+  it('says what went wrong', async () => {
+    server.on(API.login, never).on(API.register, () => {
+      throw new AppError('internal_error', 'Si è verificato un errore interno');
+    });
+    await show(<Login />);
+    await userEvent.type(await screen.findByLabelText('Il tuo nome'), 'Luca');
+    await press('Inizia');
+    await screen.findByRole('alert');
+    expect(useSession.getState().user).toBeNull();
+  });
+
+  it('is only once: who comes back asks for nothing', async () => {
+    server.on(API.login, session());
+    await show(<Login />);
+    await waitFor(() => expect(useSession.getState().user).toEqual(user));
+    expect(screen.queryByLabelText('Il tuo nome')).toBeNull();
+  });
+
+  it('is in the language of the browser', async () => {
+    await i18n.changeLanguage('en');
+    server.on(API.login, never);
+    await show(<Login />);
+    await screen.findByText('What is your name?');
+    screen.getByRole('button', { name: 'Start' });
+    screen.getByText(/saved only in this browser/);
+  });
+});
+
+describe('inside', () => {
+  beforeEach(() => signIn());
+
+  it('hides what has no use there', async () => {
+    await show(<More />);
+    await screen.findByText('Dati e privacy');
+    for (const missing of ['Servizi collegati', 'Sicurezza e dispositivi', 'Esci', user.email]) {
+      expect(screen.queryByText(missing)).toBeNull();
+    }
+    screen.getByText(user.displayName);
+    screen.getByText(/Questa è una prova di JARVIS/);
+  });
+
+  it('names who receives what is written', async () => {
+    await signIn();
+    useSession.setState({ user: { ...user, aiConsentAt: null } });
+    await show(<Consent />);
+    await screen.findByText(/intelligenza artificiale di Anthropic/);
+    screen.getByText(/contano nel tuo piano Claude/);
+    screen.getByText(/si salvano solo in questo browser/);
+    expect(screen.queryByText(/OpenAI/)).toBeNull();
+    // A page cannot listen: it must not say that the voice is sent.
+    expect(screen.queryByText(/la tua voce/)).toBeNull();
+  });
+
+  it('starts again from nothing, after asking', async () => {
+    server
+      .on(API.getSettings, () => {
+        throw new AppError('not_found', 'no');
+      })
+      .on(API.listMemories, { items: [], nextCursor: null, total: 0 })
+      .on(API.deleteAccount);
+    await show(<Privacy />);
+    expect(screen.queryByText('Elimina account')).toBeNull();
+    await press(/^Ricomincia da capo/);
+    await screen.findByText(/Verranno cancellati per sempre/);
+    expect(server.received(API.deleteAccount)).toEqual([]);
+    const buttons = screen.getAllByRole('button', { name: /^Ricomincia da capo/ });
+    await userEvent.press(buttons.at(-1)!);
+    await waitFor(() => expect(useSession.getState().user).toBeNull());
+    expect(server.received(API.deleteAccount)[0]?.body).toEqual({
+      password: STANDALONE_ACCOUNT.password,
+      confirm: 'ELIMINA',
+    });
+    expect(useFeedback.getState().toasts).toMatchObject([{ text: 'Tutto cancellato' }]);
+  });
+
+  it('promises only reminders, and only while the page is open', async () => {
+    server.on(API.listAutomations, { items: [] });
+    mockParams = { view: 'automations' };
+    const { unmount } = await show(<Activity />);
+    await screen.findByText('Promemoria che suonano all’ora che decidi tu.');
+    await unmount();
+
+    mockParams = { id: 'new' };
+    await show(<Automation />);
+    await screen.findByText(/Suona mentre la pagina è aperta/);
+    expect(screen.queryByText('Svolgere un compito')).toBeNull();
+  });
+
+  it('says why it cannot listen', async () => {
+    await show(<Voice />);
+    await screen.findByText(/Una pagina non può usare il microfono/);
+  });
+});
