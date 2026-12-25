@@ -27,7 +27,7 @@ const tool = (name: string) =>
 const agent = (id: string, tools: string[]): AgentDefinition => ({
   id,
   name: id,
-  description: 'd',
+  description: { it: 'd', en: 'd' },
   icon: 'i',
   instructions: 'Aiuta.',
   tools,

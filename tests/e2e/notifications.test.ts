@@ -102,8 +102,7 @@ type Working = typeof globalThis & {
 async function notify(page: Page, title: string): Promise<string[]> {
   await app.server.container.notifications.notify(user.user.id, {
     kind: 'reminder',
-    title,
-    body: 'Un minuto fa',
+    text: () => ({ title, body: 'Un minuto fa' }),
     data: { screen: 'automations' },
     dedupeKey: `prova:${title}`,
   });

@@ -2,6 +2,7 @@ import { ConnectionError } from '@jarvis/shared';
 import { API, type Endpoint, type Message, type RunEvent } from '@jarvis/types';
 import { AppState } from 'react-native';
 import type * as Events from '@/services/events';
+import { i18n } from '@/i18n';
 import { queryClient } from '@/services/query';
 import { api, endSession } from '@/services/session';
 import { retry, send, useChat, watchConversation } from '@/stores/chat';
@@ -67,6 +68,7 @@ const live = () => useChat.getState().live[CONVERSATION];
 const wait = (ms = 0) => jest.advanceTimersByTimeAsync(ms);
 
 beforeEach(async () => {
+  await i18n.changeLanguage('it');
   jest.useFakeTimers();
   lines = [];
   network.held = false;
@@ -171,6 +173,17 @@ describe('an answer whose connection is lost', () => {
     last().end(lost());
     await wait(600);
     expect(last()).toMatchObject({ endpoint: API.watchRun, params: { id: ANOTHER_RUN } });
+  });
+
+  it('explains a failure in the language of the app', async () => {
+    await i18n.changeLanguage('en');
+    void send(CONVERSATION, 'Hello');
+    last().say(started);
+    last().say({ type: 'run.failed', runId: RUN, error: BUSY });
+    expect(live()?.error).toEqual({
+      code: 'ai_unavailable',
+      message: 'Artificial intelligence is unavailable. Try again shortly.',
+    });
   });
 
   it('is not looked for while the app is not visible', async () => {

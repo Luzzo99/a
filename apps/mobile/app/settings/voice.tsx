@@ -7,7 +7,7 @@ import { Header, Screen } from '@/components/screen';
 import { Divider, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
-import { capitalized } from '@/i18n/format';
+import { capitalized, formatNumber } from '@/i18n/format';
 import { useCapabilities } from '@/services/capabilities';
 import { saveSettings, useSettings } from '@/services/settings';
 import { speak, stopSpeaking, useSpeech } from '@/services/speech';
@@ -46,7 +46,7 @@ export default function VoiceSettings() {
           label={t('voiceSettings.speed')}
           value={speed}
           onChange={(value) => save({ speed: Number(value) })}
-          options={SPEEDS.map((value) => ({ value, label: `${value.replace('.', ',')}×` }))}
+          options={SPEEDS.map((value) => ({ value, label: `${formatNumber(Number(value))}×` }))}
         />
       </Labelled>
       <Section title={t('voiceSettings.voice')} text={t('voiceSettings.voiceText')}>

@@ -1,6 +1,6 @@
 import type { AgentDefinition, AgentRegistry, ToolRegistry } from '@jarvis/agent-sdk';
 import { AppError } from '@jarvis/shared';
-import type { AgentInfo, SaveCustomAgentRequest } from '@jarvis/types';
+import type { AgentInfo, Locale, SaveCustomAgentRequest } from '@jarvis/types';
 import { z } from 'zod';
 import type { Database } from '../database/client';
 import type { ToolServices } from '../tools/services';
@@ -48,8 +48,8 @@ export class AgentService {
     return agent;
   }
 
-  async listInfo(userId: string): Promise<AgentInfo[]> {
-    return (await this.list(userId)).map((agent) => this.toInfo(agent));
+  async listInfo(userId: string, locale: Locale): Promise<AgentInfo[]> {
+    return (await this.list(userId)).map((agent) => this.toInfo(agent, locale));
   }
 
   async create(userId: string, input: SaveCustomAgentRequest): Promise<AgentInfo> {
@@ -70,7 +70,7 @@ export class AgentService {
       );
       return rows[0] as CustomAgentRow;
     });
-    return this.toInfo(this.toDefinition(agent));
+    return this.toInfo(this.toDefinition(agent), 'it');
   }
 
   async update(userId: string, agentId: string, input: SaveCustomAgentRequest): Promise<AgentInfo> {
@@ -82,7 +82,7 @@ export class AgentService {
       [userId, agentId, input.name, input.description, input.instructions, input.tools],
     );
     if (!rows[0]) throw new AppError('not_found', 'Agente non trovato');
-    return this.toInfo(this.toDefinition(rows[0]));
+    return this.toInfo(this.toDefinition(rows[0]), 'it');
   }
 
   async delete(userId: string, agentId: string): Promise<void> {
@@ -104,7 +104,8 @@ export class AgentService {
     return {
       id: row.id,
       name: row.name,
-      description: row.description,
+      // Written by the person, in whatever language.
+      description: { it: row.description, en: row.description },
       icon: 'bot',
       instructions: row.instructions,
       // A tool removed from JARVIS must not break the agents that used it.
@@ -115,12 +116,12 @@ export class AgentService {
     };
   }
 
-  private toInfo(agent: AgentDefinition): AgentInfo {
+  private toInfo(agent: AgentDefinition, locale: Locale): AgentInfo {
     const builtin = this.builtin.get(agent.id) !== undefined;
     return {
       id: agent.id,
       name: agent.name,
-      description: agent.description,
+      description: agent.description[locale],
       icon: agent.icon,
       builtin,
       tools: agent.tools,

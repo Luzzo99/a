@@ -1,12 +1,12 @@
 import type { ModelTier } from '@jarvis/ai-engine';
-import type { IntegrationProvider } from '@jarvis/types';
+import type { IntegrationProvider, Locale } from '@jarvis/types';
 import type { Tool } from './tool';
 
 export interface AgentDefinition {
   id: string;
   name: string;
-  /** Read by the orchestrator to choose the agent, and shown to the user. */
-  description: string;
+  /** Shown to the user. The orchestrator reads the Italian one to choose the agent. */
+  description: Record<Locale, string>;
   icon: string;
   instructions: string;
   tools: string[];

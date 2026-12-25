@@ -1,4 +1,4 @@
-import { ConnectionError, isAppError } from '@jarvis/shared';
+import { AppError, ConnectionError, isAppError } from '@jarvis/shared';
 import {
   API,
   RUN_STOP_EVENTS,
@@ -163,7 +163,7 @@ function reader(conversationId: string) {
         break;
       case 'run.failed':
         flush();
-        update(conversationId, { phase: 'failed', error: event.error });
+        fail(conversationId, new AppError(event.error.code, event.error.message));
         break;
       case 'run.cancelled':
         if (timer) clearTimeout(timer);

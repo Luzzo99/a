@@ -10,9 +10,10 @@ import {
 import type { UserEvents } from '../core/events';
 import type { IsolatedRunner, TextFormat } from '../core/isolated';
 import type { JobContext, JobQueue } from '../core/jobs';
+import { explain } from '../core/language';
 import { toVector, type Database, type Queryable, type Transaction } from '../database/client';
 import { decodeCursor, toPage } from '../database/pagination';
-import { getUser } from '../database/users';
+import { getUser, localeOf } from '../database/users';
 import type { WorkRepository } from '../database/work';
 import type { UsageService } from '../security/usage-service';
 
@@ -302,11 +303,22 @@ export class DocumentService {
   async abandon(documentId: string, error: AppError): Promise<void> {
     await this.options.db.transaction(async (tx) => {
       const { rows } = await tx.query<DocumentRow>(
-        `update documents set status = 'failed', error = $2, upload = null
-         where id = $1 and status = 'processing' returning ${COLUMNS}`,
-        [documentId, error.message],
+        `select ${COLUMNS} from documents where id = $1 and status = 'processing' for update`,
+        [documentId],
       );
-      if (rows[0]) this.publishAfterCommit(tx, rows[0].user_id, toDocument(rows[0]));
+      const document = rows[0];
+      if (!document) return;
+      const failed = {
+        ...document,
+        status: 'failed' as const,
+        error: explain(error, await localeOf(tx, document.user_id)),
+      };
+      await tx.query('update documents set status = $2, error = $3, upload = null where id = $1', [
+        documentId,
+        failed.status,
+        failed.error,
+      ]);
+      this.publishAfterCommit(tx, document.user_id, toDocument(failed));
     });
   }
 

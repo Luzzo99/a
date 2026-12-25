@@ -238,7 +238,7 @@ export class Harness {
         email: `${randomUUID()}@example.com`,
         displayName: 'Mario',
         password,
-        device: { name: 'iPhone di prova', platform: 'ios' },
+        device: { name: 'iPhone 17', platform: 'ios' },
         ...input,
       },
     });

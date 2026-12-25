@@ -14,6 +14,7 @@ import type {
 } from '@jarvis/types';
 import { Cron } from 'croner';
 import type { JobContext, JobQueue } from '../core/jobs';
+import { explain, say } from '../core/language';
 import {
   buildUpdate,
   toJson,
@@ -22,7 +23,7 @@ import {
   type Transaction,
 } from '../database/client';
 import { decodeCursor, toPage } from '../database/pagination';
-import { getSettings, getUser } from '../database/users';
+import { getSettings, getUser, localeOf } from '../database/users';
 import type { NotificationService } from '../notifications/notification-service';
 import type { AuditLog } from '../security/audit';
 import { hashToken, randomToken } from '../security/crypto';
@@ -445,8 +446,7 @@ export class AutomationService {
           run.user_id,
           {
             kind: 'reminder',
-            title: run.name,
-            body: action.message,
+            text: () => ({ title: run.name, body: action.message }),
             data: { screen: 'automations', automationId: run.automation_id },
             dedupeKey: `automation:${run.id}`,
           },
@@ -477,19 +477,25 @@ export class AutomationService {
     const { db, notifications } = this.options;
     await db.transaction(async (tx) => {
       const { rows } = await tx.query<AutomationRunRow & { name: string }>(
-        `update automation_runs r set status = 'failed', error = $2 from automations a
-         where r.id = $1 and r.status = 'running' and r.goal_id is null and a.id = r.automation_id
-         returning r.*, a.name`,
-        [automationRunId, error.message],
+        `select r.*, a.name from automation_runs r join automations a on a.id = r.automation_id
+         where r.id = $1 and r.status = 'running' and r.goal_id is null for update of r`,
+        [automationRunId],
       );
       const run = rows[0];
       if (!run) return;
+      const reason = explain(error, await localeOf(tx, run.user_id));
+      await tx.query(`update automation_runs set status = 'failed', error = $2 where id = $1`, [
+        run.id,
+        reason,
+      ]);
       await notifications.notify(
         run.user_id,
         {
           kind: 'goal',
-          title: `Automazione non riuscita: ${run.name}`,
-          body: error.message,
+          text: (locale) => ({
+            title: `${say(locale, 'Automazione non riuscita', 'Automation failed')}: ${run.name}`,
+            body: reason,
+          }),
           data: { screen: 'automations', automationId: run.automation_id },
           dedupeKey: `automation:${run.id}`,
         },

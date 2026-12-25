@@ -22,6 +22,7 @@ import {
 import type { Approval, ToolActivity, VoiceToolCallResponse } from '@jarvis/types';
 import type { UserEvents } from '../core/events';
 import type { JobContext, JobQueue } from '../core/jobs';
+import { say } from '../core/language';
 import type { Metrics } from '../core/metrics';
 import { toJson, type Database, type Transaction } from '../database/client';
 import { toMessage, type ConversationRepository, type MessageRow } from '../database/conversations';
@@ -428,8 +429,10 @@ export class RunExecutor {
         user.id,
         {
           kind: 'approval',
-          title: 'JARVIS chiede la tua conferma',
-          body: approval.summary,
+          text: (locale) => ({
+            title: say(locale, 'JARVIS chiede la tua conferma', 'JARVIS asks for your approval'),
+            body: approval.summary,
+          }),
           data: {
             screen: 'approvals',
             approvalId: approval.id,

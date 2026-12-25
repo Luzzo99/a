@@ -77,6 +77,10 @@ export async function getUser(db: Queryable, userId: string): Promise<UserRow> {
   return user;
 }
 
+export async function localeOf(db: Queryable, userId: string): Promise<Locale> {
+  return (await getUser(db, userId)).locale;
+}
+
 export async function updateProfile(
   db: Queryable,
   userId: string,

@@ -1,8 +1,9 @@
-import type { Notification, NotificationKind, Page, PageQuery } from '@jarvis/types';
+import type { Locale, Notification, NotificationKind, Page, PageQuery } from '@jarvis/types';
 import type { UserEvents } from '../core/events';
 import type { JobQueue } from '../core/jobs';
 import { toJson, type Database, type Queryable, type Transaction } from '../database/client';
 import { decodeCursor, toPage } from '../database/pagination';
+import { localeOf } from '../database/users';
 
 interface NotificationRow {
   id: string;
@@ -29,8 +30,8 @@ export function toNotification(row: NotificationRow): Notification {
 
 export interface NotificationInput {
   kind: NotificationKind;
-  title: string;
-  body: string;
+  /** In the language of who receives it. */
+  text: (locale: Locale) => { title: string; body: string };
   /** Tells the app what to open. */
   data?: Record<string, string>;
   /** The same key never notifies twice: makes repeated jobs harmless. */
@@ -50,11 +51,12 @@ export class NotificationService {
       await this.db.transaction((own) => this.notify(userId, input, own));
       return;
     }
+    const { title, body } = input.text(await localeOf(tx, userId));
     const { rows } = await tx.query<NotificationRow>(
       `insert into notifications (user_id, kind, title, body, data, dedupe_key)
        values ($1, $2, $3, $4, $5, $6)
        on conflict (user_id, dedupe_key) do nothing returning *`,
-      [userId, input.kind, input.title, input.body, toJson(input.data ?? {}), input.dedupeKey],
+      [userId, input.kind, title, body, toJson(input.data ?? {}), input.dedupeKey],
     );
     const row = rows[0];
     if (!row) return;

@@ -34,8 +34,10 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
   {
     id: DEFAULT_AGENT_ID,
     name: 'Personal',
-    description:
-      'Assistente generale: conversazione, promemoria, attività, calendario, email e casa. Compone il risultato finale quando lavorano più agenti.',
+    description: {
+      it: 'Assistente generale: conversazione, promemoria, attività, calendario, email e casa. Compone il risultato finale quando lavorano più agenti.',
+      en: 'General assistant: conversation, reminders, to-dos, calendar, email and home. Puts the final result together when several agents work.',
+    },
     icon: 'sparkles',
     instructions: `Sei l'assistente personale dell'utente e il suo punto di riferimento quotidiano.
 - Per ricordare qualcosa a un'ora precisa usa reminder_create; per cose da fare senza orario usa todo_create.
@@ -67,8 +69,10 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
   {
     id: 'research',
     name: 'Research',
-    description:
-      'Ricerca e verifica informazioni sul web, confronta le fonti e scrive sintesi con i riferimenti.',
+    description: {
+      it: 'Ricerca e verifica informazioni sul web, confronta le fonti e scrive sintesi con i riferimenti.',
+      en: 'Searches the web and checks what it finds, compares sources and writes summaries with references.',
+    },
     icon: 'search',
     instructions: `Sei un ricercatore. Trovi informazioni affidabili e le presenti in modo verificabile.
 - Cerca con più formulazioni, poi apri le pagine più autorevoli invece di fidarti delle anteprime.
@@ -90,8 +94,10 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
   {
     id: 'coding',
     name: 'Coding',
-    description:
-      'Scrive, spiega e corregge codice, progetta soluzioni tecniche ed esegue JavaScript in un ambiente isolato.',
+    description: {
+      it: 'Scrive, spiega e corregge codice, progetta soluzioni tecniche ed esegue JavaScript in un ambiente isolato.',
+      en: 'Writes, explains and fixes code, designs technical solutions and runs JavaScript in an isolated environment.',
+    },
     icon: 'code',
     instructions: `Sei un ingegnere del software esperto.
 - Scrivi codice completo, corretto e idiomatico, con i controlli necessari e senza parti lasciate a metà.
@@ -106,8 +112,10 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
   {
     id: 'finance',
     name: 'Finance',
-    description:
-      'Registra e analizza entrate e uscite, calcola budget, rate e interessi, converte valute.',
+    description: {
+      it: 'Registra e analizza entrate e uscite, calcola budget, rate e interessi, converte valute.',
+      en: 'Records and analyses income and expenses, works out budgets, instalments and interest, converts currencies.',
+    },
     icon: 'wallet',
     instructions: `Sei un analista di finanza personale.
 - Usa i movimenti registrati per ogni analisi: non stimare ciò che puoi leggere.
@@ -130,8 +138,10 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
   {
     id: 'planning',
     name: 'Planning',
-    description:
-      'Organizza progetti, attività, scadenze e agenda: trasforma un obiettivo in un piano concreto.',
+    description: {
+      it: 'Organizza progetti, attività, scadenze e agenda: trasforma un obiettivo in un piano concreto.',
+      en: 'Organises projects, to-dos, deadlines and schedule: turns a goal into a concrete plan.',
+    },
     icon: 'calendar',
     instructions: `Sei un esperto di pianificazione.
 - Parti da ciò che esiste già: controlla progetti, attività, automazioni e calendario prima di proporre.
@@ -153,8 +163,10 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
   {
     id: 'documents',
     name: 'Documents',
-    description:
-      'Cerca, legge e riassume i documenti caricati e i file di Drive, e scrive nuovi documenti.',
+    description: {
+      it: 'Cerca, legge e riassume i documenti caricati e i file di Drive, e scrive nuovi documenti.',
+      en: 'Finds, reads and summarises uploaded documents and Drive files, and writes new documents.',
+    },
     icon: 'file-text',
     instructions: `Sei un esperto di documenti.
 - Cerca prima nei documenti dell'utente. Per domande su un documento intero leggilo tutto, non solo i brani trovati.
@@ -175,8 +187,10 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
   {
     id: 'smart_home',
     name: 'Smart Home',
-    description:
-      'Controlla luci, clima e altri dispositivi collegati a Home Assistant e ne riferisce lo stato.',
+    description: {
+      it: 'Controlla luci, clima e altri dispositivi collegati a Home Assistant e ne riferisce lo stato.',
+      en: 'Controls lights, climate and other devices connected to Home Assistant, and reports their state.',
+    },
     icon: 'home',
     instructions: `Gestisci la casa dell'utente.
 - Leggi l'elenco dei dispositivi per trovare l'identificativo giusto: non indovinarlo.
@@ -191,8 +205,10 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
   {
     id: 'security',
     name: 'Security',
-    description:
-      "Controlla la sicurezza dell'account: sessioni, permessi, attività recenti e link sospetti.",
+    description: {
+      it: "Controlla la sicurezza dell'account: sessioni, permessi, attività recenti e link sospetti.",
+      en: 'Looks after the security of the account: sessions, permissions, recent activity and suspicious links.',
+    },
     icon: 'shield',
     instructions: `Sei il responsabile della sicurezza dell'account JARVIS dell'utente.
 - Basa ogni valutazione su dati letti ora: sessioni, permessi, servizi collegati e registro delle attività.

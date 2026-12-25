@@ -150,10 +150,10 @@ describe('the account', () => {
       }),
     );
     const page = await app.open('/settings/security', here);
-    await see(page, 'iPhone di prova').waitFor();
+    await see(page, 'iPhone 17').waitFor();
     await press(page, 'Scollega tutti gli altri');
     await confirm(page, 'Scollega');
-    await page.getByText('iPhone di prova').waitFor({ state: 'detached' });
+    await page.getByText('iPhone 17').waitFor({ state: 'detached' });
     await see(lost, 'La sessione è scaduta').waitFor();
     expect(await lost.evaluate(() => localStorage.getItem('jarvis-session'))).toBeNull();
     expect(await lost.getByText(/, Mario/).count()).toBe(0);

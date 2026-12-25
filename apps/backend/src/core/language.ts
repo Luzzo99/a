@@ -1,0 +1,40 @@
+import type { AppError } from '@jarvis/shared';
+import type { ErrorCode, Locale } from '@jarvis/types';
+
+/** What the server writes for a person, in their language. */
+export function say(locale: Locale, it: string, en: string): string {
+  return locale === 'it' ? it : en;
+}
+
+/** Why something did not work. The errors are written in Italian, where they say more than this. */
+export function explain({ code, message }: AppError, locale: Locale): string {
+  return say(locale, message, REASONS[code]);
+}
+
+const REASONS: Record<ErrorCode, string> = {
+  validation_error: 'Something in the request is not valid.',
+  unauthenticated: 'Sign in again to continue.',
+  invalid_credentials: 'Wrong email or password.',
+  session_revoked: 'The session was closed.',
+  forbidden: 'This is not allowed.',
+  consent_required: 'Your consent to the use of artificial intelligence is needed.',
+  not_found: 'It does not exist any more.',
+  conflict: 'This conflicts with the current state.',
+  rate_limited: 'Too many requests.',
+  quota_exceeded: 'You have reached today’s limit.',
+  payload_too_large: 'The file is too large.',
+  unsupported_media_type: 'This type of file is not supported.',
+  approval_expired: 'The request for approval has expired.',
+  integration_not_connected: 'The service is not connected.',
+  integration_not_configured: 'The service is not configured on the server.',
+  integration_error: 'The connected service did not answer correctly.',
+  ai_not_configured: 'Artificial intelligence is not configured on the server.',
+  ai_unavailable: 'Artificial intelligence is unavailable.',
+  ai_rate_limited: 'Artificial intelligence is very busy.',
+  ai_refused: 'JARVIS cannot do this.',
+  ai_invalid_output: 'The answer was not valid.',
+  blocked_url: 'This address is blocked for safety.',
+  timeout: 'It took too long.',
+  cancelled: 'Cancelled.',
+  internal_error: 'Something went wrong on the server.',
+};

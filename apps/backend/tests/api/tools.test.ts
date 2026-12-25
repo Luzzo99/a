@@ -272,7 +272,7 @@ describe('the security agent', () => {
         { agentId, approve: true },
       );
     // The id of one device with the name of another: the user would be deceived.
-    expect((await revoke('iPhone di prova')).status).toBe('failed');
+    expect((await revoke('iPhone 17')).status).toBe('failed');
     await second.api.call(API.getMe);
     const done = await revoke('Tablet perso');
     expect(done.asked[0]?.summary).toContain('Tablet perso');

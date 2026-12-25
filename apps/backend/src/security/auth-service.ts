@@ -9,6 +9,7 @@ import type {
 } from '@jarvis/types';
 import type { z } from 'zod';
 import type { EventBus } from '../core/bus';
+import { say } from '../core/language';
 import type { Database, Queryable, Transaction } from '../database/client';
 import { findUserByEmail, insertUser, toUser, type UserRow } from '../database/users';
 import type { Mailer } from '../notifications/mailer';
@@ -160,8 +161,14 @@ export class AuthService {
         user.id,
         {
           kind: 'security',
-          title: 'Nuovo accesso',
-          body: `Accesso da ${input.device.name}. Se non sei stato tu, disconnetti il dispositivo e cambia password.`,
+          text: (locale) => ({
+            title: say(locale, 'Nuovo accesso', 'New sign-in'),
+            body: say(
+              locale,
+              `Accesso da ${input.device.name}. Se non sei stato tu, disconnetti il dispositivo e cambia password.`,
+              `Sign-in from ${input.device.name}. If it was not you, disconnect the device and change your password.`,
+            ),
+          }),
           data: { screen: 'sessions' },
           dedupeKey: `login:${sessionId}`,
         },
@@ -229,8 +236,14 @@ export class AuthService {
           row.id,
           {
             kind: 'security',
-            title: 'Sessione chiusa per sicurezza',
-            body: `Una credenziale di ${row.device_name} è stata usata due volte. Accedi di nuovo da quel dispositivo.`,
+            text: (locale) => ({
+              title: say(locale, 'Sessione chiusa per sicurezza', 'Session closed for safety'),
+              body: say(
+                locale,
+                `Una credenziale di ${row.device_name} è stata usata due volte. Accedi di nuovo da quel dispositivo.`,
+                `A credential of ${row.device_name} was used twice. Sign in again on that device.`,
+              ),
+            }),
             data: { screen: 'sessions' },
             dedupeKey: `reuse:${row.session_id}`,
           },
@@ -407,12 +420,7 @@ export class AuthService {
     const link = `${publicUrl}/reset-password#token=${token}`;
     // Sent in the background: waiting for it would reveal that the account exists.
     mailer
-      .send({
-        to: user.email,
-        subject: 'Reimposta la password di JARVIS',
-        text: `Ciao ${user.display_name},\n\nper scegliere una nuova password apri questo link dal telefono:\n${link}\n\nIl link vale ${RESET_TOKEN_MINUTES} minuti. Se non l'hai chiesto tu, ignora questa email.`,
-        html: `<p>Ciao ${escapeHtml(user.display_name)},</p><p>per scegliere una nuova password apri questo link dal telefono:</p><p><a href="${link}">Reimposta la password</a></p><p>Il link vale ${RESET_TOKEN_MINUTES} minuti. Se non l'hai chiesto tu, ignora questa email.</p>`,
-      })
+      .send({ to: user.email, ...resetEmail(user, link) })
       .catch((error: unknown) => logger.error({ err: error }, 'password reset email not sent'));
   }
 
@@ -446,8 +454,14 @@ export class AuthService {
         row.user_id,
         {
           kind: 'security',
-          title: 'Password reimpostata',
-          body: 'Tutte le sessioni sono state chiuse.',
+          text: (locale) => ({
+            title: say(locale, 'Password reimpostata', 'Password reset'),
+            body: say(
+              locale,
+              'Tutte le sessioni sono state chiuse.',
+              'All your sessions have been closed.',
+            ),
+          }),
           dedupeKey: `reset:${hashToken(token)}`,
         },
         tx,
@@ -542,6 +556,26 @@ function assertStrongPassword(password: string, email: string): void {
       { details: { field: 'password' } },
     );
   }
+}
+
+function resetEmail({ display_name: name, locale }: UserRow, link: string) {
+  const hello = say(locale, 'Ciao', 'Hello');
+  const invitation = say(
+    locale,
+    'per scegliere una nuova password apri questo link dal telefono:',
+    'to choose a new password open this link on your phone:',
+  );
+  const limits = say(
+    locale,
+    `Il link vale ${RESET_TOKEN_MINUTES} minuti. Se non l'hai chiesto tu, ignora questa email.`,
+    `The link lasts ${RESET_TOKEN_MINUTES} minutes. If you did not ask for it, ignore this email.`,
+  );
+  const action = say(locale, 'Reimposta la password', 'Reset the password');
+  return {
+    subject: say(locale, 'Reimposta la password di JARVIS', 'Reset your JARVIS password'),
+    text: `${hello} ${name},\n\n${invitation}\n${link}\n\n${limits}`,
+    html: `<p>${hello} ${escapeHtml(name)},</p><p>${invitation}</p><p><a href="${link}">${action}</a></p><p>${limits}</p>`,
+  };
 }
 
 function escapeHtml(text: string): string {

@@ -20,16 +20,18 @@ import {
   type GoalStatus,
   type GoalStep,
   type GoalStepStatus,
+  type Locale,
   type Page,
   type PageQuery,
 } from '@jarvis/types';
 import type { AgentService } from '../agents/agent-service';
 import type { UserEvents } from '../core/events';
 import type { JobContext, JobQueue } from '../core/jobs';
+import { explain, say } from '../core/language';
 import { toJson, type Database, type Queryable, type Transaction } from '../database/client';
 import { toMessage, type ConversationRepository } from '../database/conversations';
 import { decodeCursor, toPage } from '../database/pagination';
-import { getSettings, getUser, type UserRow } from '../database/users';
+import { getSettings, getUser, localeOf, type UserRow } from '../database/users';
 import type { NotificationService } from '../notifications/notification-service';
 import type { AuditLog } from '../security/audit';
 import { userReference } from '../security/crypto';
@@ -64,6 +66,7 @@ interface GoalRow {
 
 interface StepRow {
   id: string;
+  user_id: string;
   goal_id: string;
   key: string;
   position: number;
@@ -336,8 +339,10 @@ export class GoalService implements StepListener {
           user.id,
           {
             kind: 'approval',
-            title: 'Il piano è pronto',
-            body: `Controlla e approva i ${plan.steps.length} passi di: ${truncate(goal.objective, 120)}`,
+            text: (locale) => ({
+              title: say(locale, 'Il piano è pronto', 'The plan is ready'),
+              body: `${say(locale, 'Controlla e approva i passi di', 'Check and approve the steps of')}: ${truncate(goal.objective, 120)}`,
+            }),
             data: noticeData(current),
             dedupeKey: `plan:${goalId}`,
           },
@@ -361,12 +366,16 @@ export class GoalService implements StepListener {
       // Skipping a step can make others impossible too.
       let next = nextSteps(steps.map(toNode));
       while (next.blocked.length > 0) {
+        const reason = say(
+          await localeOf(tx, goal.user_id),
+          'Un passo da cui dipende non è riuscito',
+          'A step it depends on has failed',
+        );
         for (const { step } of next.blocked) {
           step.status = 'skipped';
           await tx.query(
-            `update goal_steps set status = 'skipped', finished_at = now(),
-               error = 'Un passo da cui dipende non è riuscito' where id = $1`,
-            [step.id],
+            `update goal_steps set status = 'skipped', finished_at = now(), error = $2 where id = $1`,
+            [step.id, reason],
           );
         }
         next = nextSteps(steps.map(toNode));
@@ -416,13 +425,16 @@ export class GoalService implements StepListener {
 
   /** The check itself failed for good: the result is kept, saying that nobody checked it. */
   async acceptUnverified(stepId: string): Promise<void> {
+    const { db } = this.options;
     const step = await this.findStep(stepId);
     if (!step) return;
-    await this.options.db.transaction((tx) =>
-      this.settle(tx, step.goal_id, step, {
-        passed: true,
-        issues: ['Controllo automatico non disponibile'],
-      }),
+    const issue = say(
+      await localeOf(db, step.user_id),
+      'Controllo automatico non disponibile',
+      'Automatic check not available',
+    );
+    await db.transaction((tx) =>
+      this.settle(tx, step.goal_id, step, { passed: true, issues: [issue] }),
     );
   }
 
@@ -443,6 +455,11 @@ export class GoalService implements StepListener {
       ]);
       await this.startStep(tx, goal, step, await this.steps(tx, goalId), verification.issues);
     } else {
+      const refusal = say(
+        await localeOf(tx, goal.user_id),
+        'Il risultato non ha superato il controllo',
+        'The result did not pass the check',
+      );
       await tx.query(
         `update goal_steps set status = $2, verification = $3, error = $4, finished_at = now()
          where id = $1`,
@@ -450,7 +467,7 @@ export class GoalService implements StepListener {
           step.id,
           verification.passed ? 'completed' : 'failed',
           toJson(verification),
-          verification.passed ? null : 'Il risultato non ha superato il controllo',
+          verification.passed ? null : refusal,
         ],
       );
       await this.options.jobs.enqueue(tx, 'goal.advance', { goalId });
@@ -464,7 +481,7 @@ export class GoalService implements StepListener {
     if (!goal?.closing || FINISHED_GOAL_STATUSES.has(goal.status)) return;
     const user = await getUser(db, goal.user_id);
     const steps = await this.steps(db, goalId);
-    const outcome = outcomeOf(steps);
+    const outcome = outcomeOf(steps, user.locale);
 
     let result: string | null = null;
     if (outcome.status !== 'failed') {
@@ -508,7 +525,7 @@ export class GoalService implements StepListener {
       await this.close(tx, goal, {
         status: done.length > 0 ? 'partial' : 'failed',
         result: done.map((step) => `## ${step.title}\n\n${step.output ?? ''}`).join('\n\n') || null,
-        error: error.message,
+        error: explain(error, await localeOf(tx, goal.user_id)),
       });
     });
   }
@@ -559,7 +576,7 @@ export class GoalService implements StepListener {
     const { rowCount } = await tx.query(
       `update goal_steps set status = 'failed', error = $2, finished_at = now()
        where id = $1 and status in ('running', 'awaiting_approval')`,
-      [run.goal_step_id, error.message],
+      [run.goal_step_id, explain(error, await localeOf(tx, run.user_id))],
     );
     if (rowCount === 0) return;
     await this.options.jobs.enqueue(tx, 'goal.advance', { goalId: run.goal_id as string });
@@ -668,10 +685,11 @@ export class GoalService implements StepListener {
   private async close(
     tx: Transaction,
     goal: GoalRow,
-    outcome: { status: GoalStatus; result: string | null; error: string | null },
+    outcome: { status: Outcome | 'cancelled'; result: string | null; error: string | null },
   ): Promise<void> {
     const { conversations, notifications, events } = this.options;
     const { status, result, error } = outcome;
+    const locale = await localeOf(tx, goal.user_id);
     await tx.query(
       `update goals set status = $2, result = $3, error = $4, closing = false, finished_at = now()
        where id = $1`,
@@ -682,13 +700,18 @@ export class GoalService implements StepListener {
       [
         goal.id,
         status === 'completed' || status === 'partial' ? 'completed' : 'failed',
-        status === 'cancelled' ? 'Obiettivo annullato' : error,
+        status === 'cancelled' ? say(locale, 'Obiettivo annullato', 'Goal cancelled') : error,
       ],
     );
     this.publishAfterCommit(tx, goal.user_id, goal.id);
     if (status === 'cancelled') return;
 
-    const text = result ?? `Non sono riuscito a completare l'obiettivo. ${error ?? ''}`.trim();
+    const apology = say(
+      locale,
+      "Non sono riuscito a completare l'obiettivo.",
+      'I could not complete the goal.',
+    );
+    const text = result ?? `${apology} ${error ?? ''}`.trim();
     if (goal.conversation_id) {
       const message = await conversations.addMessage(
         {
@@ -709,17 +732,14 @@ export class GoalService implements StepListener {
         );
       }
     }
-    const titles: Partial<Record<GoalStatus, string>> = {
-      completed: 'Obiettivo completato',
-      partial: 'Obiettivo completato in parte',
-      failed: 'Obiettivo non riuscito',
-    };
     await notifications.notify(
       goal.user_id,
       {
         kind: 'goal',
-        title: titles[status] ?? 'Obiettivo aggiornato',
-        body: truncate(plainText(text.slice(0, 2_000)), 180),
+        text: () => ({
+          title: OUTCOMES[status][locale],
+          body: truncate(plainText(text.slice(0, 2_000)), 180),
+        }),
         data: noticeData(goal),
         dedupeKey: `goal:${goal.id}`,
       },
@@ -749,7 +769,7 @@ export class GoalService implements StepListener {
       .map(({ id, name, description, tools }) => ({
         id,
         name,
-        description,
+        description: description.it,
         tools: permissions.usable(registry.select(tools), access).map((tool) => tool.name),
       }));
   }
@@ -781,14 +801,25 @@ function toNode(step: StepRow) {
   return { key: step.key, dependsOn: step.depends_on, status: step.status, step };
 }
 
-function outcomeOf(steps: readonly StepRow[]): { status: GoalStatus; error: string | null } {
+type Outcome = 'completed' | 'partial' | 'failed';
+const OUTCOMES: Record<Outcome, Record<Locale, string>> = {
+  completed: { it: 'Obiettivo completato', en: 'Goal completed' },
+  partial: { it: 'Obiettivo completato in parte', en: 'Goal partly completed' },
+  failed: { it: 'Obiettivo non riuscito', en: 'Goal not completed' },
+};
+
+function outcomeOf(
+  steps: readonly StepRow[],
+  locale: Locale,
+): { status: Outcome; error: string | null } {
   const failed = steps.filter((step) => step.status !== 'completed');
   if (failed.length === 0) return { status: 'completed', error: null };
   const error = failed
     .filter((step) => step.status === 'failed')
     .map((step) => {
       const issues = step.verification?.issues.join('; ');
-      return `${step.title}: ${step.error ?? 'non riuscito'}${issues ? ` (${issues})` : ''}`;
+      const reason = step.error ?? say(locale, 'non riuscito', 'failed');
+      return `${step.title}: ${reason}${issues ? ` (${issues})` : ''}`;
     })
     .join('. ');
   return { status: failed.length === steps.length ? 'failed' : 'partial', error };

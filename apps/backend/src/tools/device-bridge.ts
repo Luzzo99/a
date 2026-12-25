@@ -9,6 +9,7 @@ import {
 } from '@jarvis/types';
 import type { EventBus } from '../core/bus';
 import type { UserEvents } from '../core/events';
+import { say } from '../core/language';
 import { toJson, type Database } from '../database/client';
 import type { NotificationService } from '../notifications/notification-service';
 
@@ -82,8 +83,14 @@ export class DeviceBridge {
         .then(() =>
           notifications.notify(userId, {
             kind: 'device_command',
-            title: 'JARVIS ha bisogno del telefono',
-            body: "Apri l'app per completare la richiesta.",
+            text: (locale) => ({
+              title: say(locale, 'JARVIS ha bisogno del telefono', 'JARVIS needs your phone'),
+              body: say(
+                locale,
+                "Apri l'app per completare la richiesta.",
+                'Open the app to complete the request.',
+              ),
+            }),
             data: { screen: 'chat' },
             dedupeKey: `device:${command.id}`,
           }),

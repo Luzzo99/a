@@ -7,7 +7,9 @@ import type { Router } from '../router';
 export function agentRoutes(router: Router, container: Container): void {
   const { agents, registry, permissions, integrations, audit } = container;
 
-  router.on(API.listAgents, async ({ user }) => ({ items: await agents.listInfo(user.id) }));
+  router.on(API.listAgents, async ({ user }) => ({
+    items: await agents.listInfo(user.id, user.locale),
+  }));
   router.on(API.createAgent, ({ user, body }) => agents.create(user.id, body));
   router.on(API.updateAgent, ({ user, params, body }) => agents.update(user.id, params.id, body));
   router.on(API.deleteAgent, ({ user, params }) => agents.delete(user.id, params.id));

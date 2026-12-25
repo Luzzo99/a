@@ -61,8 +61,7 @@ async function notify(kind: NotificationKind, title = 'Titolo', owner = user) {
   count += 1;
   await server.container.notifications.notify(owner.user.id, {
     kind,
-    title,
-    body: 'Testo',
+    text: () => ({ title, body: 'Testo' }),
     data: { screen: 'home' },
     dedupeKey: `prova:${count}`,
   });
