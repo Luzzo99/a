@@ -22,7 +22,8 @@ computer; gli account personali hanno
 [un certo numero di ore gratuite al mese](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces).
 
 1. Apri [codespaces.new/Luzzo99/a](https://codespaces.new/Luzzo99/a/tree/claude/fervent-johnson-sb79s5).
-2. Incolla la chiave in `OPENAI_API_KEY`, oppure lascia vuoto per la modalità demo, e crea il codespace.
+2. In **Branch** deve comparire `claude/fervent-johnson-sb79s5`: se c'è altro, sceglilo. Incolla la chiave in
+   `OPENAI_API_KEY`, oppure lascia vuoto per la modalità demo, e premi **Create codespace**.
 3. Aspetta qualche minuto, finché nel terminale compare «JARVIS è pronto».
 4. Apri l'indirizzo indicato, oppure **Open in Browser** nell'avviso che compare.
 

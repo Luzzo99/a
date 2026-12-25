@@ -1,7 +1,7 @@
 import { API } from '@jarvis/types';
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { App, PASSWORD, checkPages, confirm, press, see, type } from './support';
+import { App, PASSWORD, SAFARI, checkPages, confirm, press, see, type } from './support';
 
 let app: App;
 beforeAll(async () => {
@@ -40,6 +40,29 @@ describe('the account', () => {
     await signIn(page, 'anna@example.com', PASSWORD);
     await see(page, /, Anna/).waitFor();
     expect(app.takeProblems().every((problem) => problem.includes('401'))).toBe(true);
+  });
+
+  // Only Chromium can be asked to paint a field as one that it has filled in.
+  it.skipIf(SAFARI)('keeps its colours when the browser writes a saved password', async () => {
+    const page = await app.open('/login');
+    const field = page.getByLabel('Email', { exact: true });
+    const colors = () =>
+      field.evaluate((element) => {
+        const { color, webkitTextFillColor, boxShadow } = getComputedStyle(element);
+        const box = getComputedStyle(element.parentElement as Element).backgroundColor;
+        return { color, box, filled: { color: webkitTextFillColor, box: boxShadow } };
+      });
+    const { color, box } = await colors();
+    const browser = await page.context().newCDPSession(page);
+    await browser.send('DOM.enable');
+    await browser.send('CSS.enable');
+    const { root } = await browser.send('DOM.getDocument');
+    const { nodeId } = await browser.send('DOM.querySelector', {
+      nodeId: root.nodeId,
+      selector: 'input',
+    });
+    await browser.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['autofill'] });
+    expect((await colors()).filled).toEqual({ color, box: `${box} 0px 0px 0px 100px inset` });
   });
 
   it('recovers a forgotten password with the link of the email', async () => {

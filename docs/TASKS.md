@@ -8,25 +8,24 @@ sostengono in [TESTING.md](TESTING.md).
 | Attività                                        | Stato    | Che cosa manca                                                                                                                     |
 | ----------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Provare le risposte e la voce con OpenAI        | Bloccata | Una chiave OpenAI, inserita dal proprietario nel server                                                                            |
-| Installare l'app su un iPhone vero              | Bloccata | Un Mac con Xcode oppure un account Apple Developer                                                                                 |
+| Installare l'app su un iPhone vero              | Bloccata | Chi firmi il file, già pronto su GitHub: un Mac con Xcode, un account Apple Developer o un programma di terzi                      |
 | Costruire e provare l'app su un iPhone simulato | Bloccata | Un Mac libero su GitHub: il 24 dicembre ha annullato ogni lavoro per mancanza di macchine. I lavori sono pronti, basta rilanciarli |
 | Provare la versione web nel Safari di un iPhone | Bloccata | Come sopra. Il motore di Safari è già provato su Linux                                                                             |
-| Provare l'app su un Android emulato             | In corso | Accesso e server provati; chat, chiamata e promemoria in corso su GitHub                                                           |
 | Collegare Google, notifiche push, email         | Bloccata | Account e chiavi del proprietario                                                                                                  |
 | Pubblicare sugli store                          | Bloccata | Account degli store, nome, documenti legali                                                                                        |
 
 ## Assistente
 
-| Funzione                                              | Stato         | Note                                                    |
-| ----------------------------------------------------- | ------------- | ------------------------------------------------------- |
-| Chat con risposte che si scrivono mentre arrivano     | Da verificare | Manca una prova con il modello vero                     |
-| Cronologia, titoli, ricerca nelle conversazioni       | Completata    |                                                         |
-| Contesto e riassunto delle conversazioni lunghe       | Da verificare | La qualità del riassunto dipende dal modello            |
-| Fermare, riprendere e ripetere una risposta           | Completata    |                                                         |
-| Conversazione vocale in tempo reale, con interruzione | Da verificare | Provata con WebRTC vero e un fornitore simulato         |
-| Dettatura                                             | Da verificare | Come sopra                                              |
-| Lettura ad alta voce                                  | Da verificare | Con la voce del telefono quando il server non ne ha una |
-| Consenso, avvisi e segnalazione delle risposte        | Completata    |                                                         |
+| Funzione                                              | Stato         | Note                                                                      |
+| ----------------------------------------------------- | ------------- | ------------------------------------------------------------------------- |
+| Chat con risposte che si scrivono mentre arrivano     | Da verificare | Manca una prova con il modello vero                                       |
+| Cronologia, titoli, ricerca nelle conversazioni       | Completata    |                                                                           |
+| Contesto e riassunto delle conversazioni lunghe       | Da verificare | La qualità del riassunto dipende dal modello                              |
+| Fermare, riprendere e ripetere una risposta           | Completata    |                                                                           |
+| Conversazione vocale in tempo reale, con interruzione | Da verificare | Provata con WebRTC vero e un fornitore simulato, nel browser e su Android |
+| Dettatura                                             | Da verificare | Come sopra                                                                |
+| Lettura ad alta voce                                  | Da verificare | Con la voce del telefono quando il server non ne ha una                   |
+| Consenso, avvisi e segnalazione delle risposte        | Completata    |                                                                           |
 
 ## Memoria
 
@@ -50,15 +49,15 @@ sostengono in [TESTING.md](TESTING.md).
 
 ## Automazioni
 
-| Funzione                                               | Stato         | Note                                      |
-| ------------------------------------------------------ | ------------- | ----------------------------------------- |
-| Promemoria a un'ora o ripetuti                         | Completata    |                                           |
-| Promemoria che suonano sul telefono anche senza server | Da verificare | Su telefoni veri                          |
-| Obiettivi programmati                                  | Completata    |                                           |
-| Avvio da un altro servizio (webhook)                   | Completata    |                                           |
-| Notifiche nella versione web, a pagina chiusa          | Da verificare | Provate con Chrome, non su un iPhone vero |
-| Notifiche push APNs e FCM                              | Da verificare | Servono le chiavi di Apple e Firebase     |
-| Aggiornamento periodico in sottofondo                  | Da verificare | Decide il sistema quando eseguirlo        |
+| Funzione                                               | Stato         | Note                                                  |
+| ------------------------------------------------------ | ------------- | ----------------------------------------------------- |
+| Promemoria a un'ora o ripetuti                         | Completata    |                                                       |
+| Promemoria che suonano sul telefono anche senza server | Da verificare | Suonano su un Android emulato; manca un telefono vero |
+| Obiettivi programmati                                  | Completata    |                                                       |
+| Avvio da un altro servizio (webhook)                   | Completata    |                                                       |
+| Notifiche nella versione web, a pagina chiusa          | Da verificare | Provate con Chrome, non su un iPhone vero             |
+| Notifiche push APNs e FCM                              | Da verificare | Servono le chiavi di Apple e Firebase                 |
+| Aggiornamento periodico in sottofondo                  | Da verificare | Decide il sistema quando eseguirlo                    |
 
 ## Strumenti e servizi
 
@@ -87,13 +86,13 @@ sostengono in [TESTING.md](TESTING.md).
 
 ## Piattaforme
 
-| Dove                        | Stato         | Note                                                                   |
-| --------------------------- | ------------- | ---------------------------------------------------------------------- |
-| Browser con motore Chrome   | Completata    | 57 prove su 57                                                         |
-| Browser con motore Safari   | Completata    | 49 prove; 8 chiedono microfono o notifiche, che quella versione non ha |
-| Android                     | In corso      | L'app si costruisce, si installa e si apre                             |
-| iPhone                      | Bloccata      | Il codice compila per iOS; manca un Mac per costruire l'app            |
-| Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero               |
-| GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio                  |
-| Render                      | Da verificare | Mai provato sul servizio                                               |
-| Avvio con `npm start`       | Completata    | Linux, Windows e Mac                                                   |
+| Dove                        | Stato         | Note                                                                             |
+| --------------------------- | ------------- | -------------------------------------------------------------------------------- |
+| Browser con motore Chrome   | Completata    | 58 prove su 58                                                                   |
+| Browser con motore Safari   | Completata    | 49 prove; 9 chiedono cose che quella versione non ha, come microfono e notifiche |
+| Android                     | Da verificare | 5 prove su 5 con Android 14 emulato; manca un telefono vero                      |
+| iPhone                      | Bloccata      | Il codice compila per iOS; manca un Mac per costruire l'app                      |
+| Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero                         |
+| GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio                            |
+| Render                      | Da verificare | Mai provato sul servizio                                                         |
+| Avvio con `npm start`       | Completata    | Linux, Windows e Mac                                                             |

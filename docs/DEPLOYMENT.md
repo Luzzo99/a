@@ -172,7 +172,8 @@ firma dura 7 giorni, poi si ripete l'installazione. Senza Mac Apple prevede solo
 all'anno; in alternativa esistono programmi di terzi, descritti sotto.
 
 L'indirizzo del server si scrive nella pagina di accesso, alla voce «Server». L'app accetta `http` solo per
-indirizzi locali.
+indirizzi locali. L'indirizzo di un codespace non va bene per l'app installata: funziona solo nel browser che
+ha fatto l'accesso a GitHub.
 
 ### Android, pronta
 

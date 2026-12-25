@@ -37,6 +37,7 @@ Difetti trovati dalle prove del sistema intero:
 - Un testo scritto apposta poteva rallentare l'analisi dei contenuti sospetti.
 - La stessa sessione poteva aprire collegamenti in diretta senza limite.
 - Su iPhone la pagina si ingrandiva toccando un campo e la tastiera copriva il messaggio.
+- Un campo compilato dal browser con una password salvata diventava chiaro.
 - Due avvisi ravvicinati si coprivano.
 - Senza notifiche push i promemoria non suonavano ad app chiusa: ora li programma il telefono.
 - Su Android un promemoria in ritardo si perdeva se nel frattempo si apriva l'app, e dopo aver suonato

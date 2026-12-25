@@ -12,7 +12,7 @@ OpenAI o Google.
 | `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   186 |
 | `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         |   728 |
 | `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   375 |
-| `pnpm test:e2e`                               | L'app nel browser contro il server                         |    57 |
+| `pnpm test:e2e`                               | L'app nel browser contro il server                         |    58 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
 | `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker             |    10 |
@@ -32,9 +32,9 @@ nell'app installata.
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
   `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (734 in tutto).
 - **`test:e2e`** usa la versione web dell'app: `pnpm --filter @jarvis/mobile build:web`, da ripetere dopo
-  ogni modifica all'app. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 8
-  prove, perché quella versione non ha né microfono né notifiche. Le schermate delle prove non riuscite finiscono in
-  `tests/failures`.
+  ogni modifica all'app. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 9
+  prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non
+  riuscite finiscono in `tests/failures`.
 - **`test:security` e `test:perf`** usano il server compilato (`pnpm --filter @jarvis/backend build`) e
   chiedono `TEST_DATABASE_URL` e `TEST_REDIS_URL`.
 - **`test:deployment`** chiede Docker e l'immagine:
