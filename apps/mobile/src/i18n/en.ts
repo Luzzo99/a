@@ -67,6 +67,7 @@ export const en: Dictionary = {
     password: 'Password',
     passwordHint: 'At least {{count}} characters. A long phrase is easy to remember.',
     passwordShort: 'The password needs at least {{count}} characters',
+    passwordMissing: 'Enter the password',
     emailInvalid: 'Enter a valid email address',
     name: 'Your name',
     nameMissing: 'Enter a name',

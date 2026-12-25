@@ -216,11 +216,11 @@ function DialogBody({ dialog }: { dialog: DialogRequest }) {
       </ScrollView>
     );
   }
-  const incomplete = dialog.kind === 'prompt' && !dialog.optional && !text.trim();
+  // The spaces of a password are part of it.
+  const written = dialog.kind === 'prompt' && dialog.secure ? text : text.trim();
+  const incomplete = dialog.kind === 'prompt' && !dialog.optional && !written;
   const submit =
-    dialog.kind === 'confirm'
-      ? dialog.onConfirm
-      : () => !incomplete && dialog.onSubmit(text.trim());
+    dialog.kind === 'confirm' ? dialog.onConfirm : () => !incomplete && dialog.onSubmit(written);
   return (
     <>
       {dialog.kind === 'prompt' && (

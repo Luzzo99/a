@@ -92,6 +92,14 @@ describe('a question that wants a text', () => {
     expect(await answer).toBe('Casa');
   });
 
+  it('takes a password as it is', async () => {
+    const question = { title: 'Elimina', placeholder: 'Password', action: 'Elimina', secure: true };
+    const { answer } = await ask(question);
+    await userEvent.type(screen.getByLabelText('Password'), ' tre gatti blu ');
+    await userEvent.press(screen.getByRole('button', { name: 'Elimina' }));
+    expect(await answer).toBe(' tre gatti blu ');
+  });
+
   it('accepts none, when it is optional', async () => {
     const { answer } = await ask({ title: 'Commento', action: 'Invia', optional: true });
     await userEvent.press(screen.getByRole('button', { name: 'Invia' }));

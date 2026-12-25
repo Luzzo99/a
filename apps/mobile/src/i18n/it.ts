@@ -65,6 +65,7 @@ export const it = {
     password: 'Password',
     passwordHint: 'Almeno {{count}} caratteri. Una frase lunga è facile da ricordare.',
     passwordShort: 'La password deve avere almeno {{count}} caratteri',
+    passwordMissing: 'Scrivi la password',
     emailInvalid: 'Scrivi un indirizzo email valido',
     name: 'Il tuo nome',
     nameMissing: 'Scrivi un nome',

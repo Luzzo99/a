@@ -9,7 +9,11 @@ const states = () => [
   { entity_id: 'light.salotto', state: 'off', attributes: { friendly_name: 'Luce salotto' } },
   { entity_id: 'light.cucina', state: 'on', attributes: { brightness: 120 } },
   { entity_id: 'climate.camera', state: 'heat', attributes: { temperature: 20 } },
-  { entity_id: 'lock.ingresso', state: 'locked', attributes: { friendly_name: 'Porta' } },
+  {
+    entity_id: 'lock.ingresso',
+    state: 'locked',
+    attributes: { friendly_name: "Porta dell'ingresso" },
+  },
   { entity_id: 'cover.garage', state: 'closed', attributes: {} },
   { entity_id: 'person.mario', state: 'home', attributes: {} },
 ];
@@ -90,8 +94,11 @@ describe('Home Assistant', () => {
     const all = await server.use(user, 'home_list_devices', {}, { agentId });
     expect(all.output).toContain('light.salotto');
     expect(all.output).not.toContain('person.mario');
-    const some = await server.use(user, 'home_list_devices', { search: 'SALOTTO' }, { agentId });
-    expect(some.output).toContain('"total":1');
+    // Also with the apostrophe that a phone writes.
+    for (const search of ['SALOTTO', 'light.salotto', 'porta dell’ingresso']) {
+      const { output } = await server.use(user, 'home_list_devices', { search }, { agentId });
+      expect(output).toContain('"total":1');
+    }
   });
 
   it('carries out a command and reports the new state', async () => {

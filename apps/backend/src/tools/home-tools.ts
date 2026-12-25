@@ -1,6 +1,7 @@
 import { AppError, sleep, truncate } from '@jarvis/shared';
 import type { ToolRisk } from '@jarvis/types';
 import { z } from 'zod';
+import { searchWords } from '../database/search';
 import { say, tool } from './define';
 import type { HomeState } from './integrations/home-assistant';
 
@@ -146,6 +147,9 @@ function describe(state: HomeState) {
   };
 }
 
+/** Whoever writes "dell’ingresso" also looks for "dell'ingresso". */
+const simple = (text: string) => searchWords(text).join(' ');
+
 export const homeTools = [
   tool({
     name: 'home_list_devices',
@@ -164,17 +168,14 @@ export const homeTools = [
     execute: async ({ domain, search }, { services, userId, signal }) => {
       const home = await services.integrations.homeAssistant(userId);
       const known = new Set<string>(DOMAINS);
-      const words = search?.toLowerCase();
+      const wanted = simple(search ?? '');
       const devices = (await home.states(signal))
         .filter((state) =>
           domain ? domainOf(state.entity_id) === domain : known.has(domainOf(state.entity_id)),
         )
         .map(describe)
-        .filter(
-          (device) =>
-            !words ||
-            device.entityId.toLowerCase().includes(words) ||
-            device.name?.toLowerCase().includes(words),
+        .filter(({ entityId, name = '' }) =>
+          [entityId, name].some((text) => simple(text).includes(wanted)),
         );
       return { content: { total: devices.length, devices: devices.slice(0, 120) } };
     },

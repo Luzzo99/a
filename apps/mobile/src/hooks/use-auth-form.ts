@@ -19,6 +19,9 @@ export function useAuthForm() {
       checked && password.length < PASSWORD_MIN_LENGTH
         ? t('auth.passwordShort', { count: PASSWORD_MIN_LENGTH })
         : null,
+    /** One that exists already is not judged: it only has to be there. */
+    passwordMissing: (password: string) =>
+      checked && !password ? t('auth.passwordMissing') : null,
     nameError: (name: string) => (checked && !name.trim() ? t('auth.nameMissing') : null),
     async submit(valid: boolean, send: () => Promise<void>): Promise<void> {
       setChecked(true);

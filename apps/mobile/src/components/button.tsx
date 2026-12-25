@@ -113,6 +113,8 @@ export function Button({
   );
 }
 
+const stay = (event: { preventDefault: () => void }) => event.preventDefault();
+
 export function IconButton({
   icon: Icon,
   label,
@@ -122,6 +124,7 @@ export function IconButton({
   filled = false,
   disabled = false,
   badge,
+  keepsFocus = false,
   style,
 }: {
   icon: LucideIcon;
@@ -133,6 +136,8 @@ export function IconButton({
   filled?: boolean;
   disabled?: boolean;
   badge?: number;
+  /** For a button inside a field, which in browsers would lose its place and its keyboard. */
+  keepsFocus?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   return (
@@ -142,6 +147,7 @@ export function IconButton({
       aria-disabled={disabled}
       disabled={disabled}
       hitSlop={6}
+      {...(keepsFocus && Platform.OS === 'web' ? { onMouseDown: stay } : null)}
       onPress={() => {
         tap();
         onPress();

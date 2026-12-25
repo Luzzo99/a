@@ -93,6 +93,7 @@ export function Field({
             onPress={() => setVisible(!visible)}
             color={colors.muted}
             size={20}
+            keepsFocus
           />
         )}
       </View>

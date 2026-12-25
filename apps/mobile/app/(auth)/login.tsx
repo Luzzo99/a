@@ -66,6 +66,7 @@ export default function Login() {
         label={t('auth.password')}
         value={password}
         onChangeText={setPassword}
+        error={form.passwordMissing(password)}
         secure
         autoComplete="current-password"
         onSubmitEditing={() => void submit()}

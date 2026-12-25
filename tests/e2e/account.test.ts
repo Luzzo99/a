@@ -35,6 +35,9 @@ describe('the account', () => {
     await see(page, /^Esci$/).click();
     await confirm(page, 'Esci');
     await see(page, 'Password dimenticata?').waitFor();
+    await type(page, 'Email', 'anna@example.com');
+    await press(page, 'Accedi');
+    await see(page, 'Scrivi la password').waitFor();
     await signIn(page, 'anna@example.com', 'sbagliata-di-sicuro');
     await see(page, 'Email o password non corretti').waitFor();
     await signIn(page, 'anna@example.com', PASSWORD);
@@ -63,6 +66,18 @@ describe('the account', () => {
     });
     await browser.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['autofill'] });
     expect((await colors()).filled).toEqual({ color, box: `${box} 0px 0px 0px 100px inset` });
+  });
+
+  it('goes on with a password after a look at it', async () => {
+    const page = await app.open('/login');
+    const field = page.getByLabel('Password', { exact: true });
+    await field.tap();
+    await page.keyboard.type('cavallo');
+    await page.getByRole('button', { name: 'Mostra la password' }).tap();
+    await page.keyboard.type('-batteria');
+    await page.getByRole('button', { name: 'Nascondi la password' }).tap();
+    await page.keyboard.type('-42');
+    expect(await field.inputValue()).toBe('cavallo-batteria-42');
   });
 
   it('does not let the browser correct, or have checked elsewhere, a password that is shown', async () => {
