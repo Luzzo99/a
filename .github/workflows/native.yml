@@ -96,8 +96,8 @@ jobs:
           echo no | avdmanager create avd --name phone --package "$image" --device pixel_6
           # One app needs little: the space of a new phone would not fit here.
           echo 'disk.dataPartition.size=3G' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
-          nohup emulator -avd phone -no-window -no-audio -no-snapshot -no-boot-anim \
-            -gpu swiftshader_indirect -camera-back none -timezone Europe/Rome \
+          nohup emulator -avd phone -no-window -no-audio -no-snapshot -no-boot-anim -cores 4 \
+            -memory 4096 -gpu swiftshader_indirect -camera-back none -timezone Europe/Rome \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
           ready() {
             timeout 420 adb wait-for-device shell \
@@ -106,8 +106,10 @@ jobs:
           }
           ready
           # A new language needs the system to start again. The emulator would do it by itself
-          # (-change-locale), but in the middle of the installation.
+          # (-change-locale), but in the middle of the installation. When a part of Android is too slow
+          # it must start again as well, instead of asking what to do above the app.
           adb shell "su 0 sh -c '
+            settings put global hide_error_dialogs 1
             settings put system system_locales it-IT
             setprop persist.sys.locale it-IT
             sleep 3

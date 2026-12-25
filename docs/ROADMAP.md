@@ -25,8 +25,8 @@ Il dettaglio di ogni funzione è in [TASKS.md](TASKS.md).
 
 1. **Una chiave OpenAI**, da inserire nel server e mai in una chat. Con la chiave si esegue la
    [prima prova vera](TESTING.md#prima-prova-con-una-chiave-vera).
-2. **Un Mac o un account Apple Developer**, per l'app installata su iPhone:
-   [come fare](DEPLOYMENT.md#lapp-sul-telefono).
+2. **Un Mac o un account Apple Developer**, per l'app installata su iPhone; in alternativa un programma di
+   terzi: [come fare](DEPLOYMENT.md#lapp-sul-telefono).
 3. **Un server con un dominio**, per usarlo ogni giorno con promemoria e automazioni sempre attivi.
 4. **Scelte per la pubblicazione**: nome, licenza del codice, informativa e termini
    ([elenco completo](DEPLOYMENT.md#pubblicazione-sugli-store)).

@@ -28,6 +28,10 @@ runs:
         mkdir -p "$preferences"
         defaults write "$preferences/.GlobalPreferences.plist" AppleLanguages -array it-IT
         defaults write "$preferences/.GlobalPreferences.plist" AppleLocale -string it_IT
+        # Without a graphics card, every movement and transparency is drawn by a processor already busy.
+        defaults write "$preferences/com.apple.Accessibility.plist" ReduceMotionEnabled -bool true
+        defaults write "$preferences/com.apple.Accessibility.plist" EnhancedBackgroundContrastEnabled \
+          -bool true
         start
         language() { xcrun simctl spawn "$phone" defaults "$@" 2>&1; }
         if ! language read 'Apple Global Domain' AppleLanguages | grep it-IT; then
@@ -36,4 +40,5 @@ runs:
           xcrun simctl shutdown "$phone"
           start
         fi
+        xcrun simctl spawn "$phone" defaults read com.apple.Accessibility | grep -i reduce || true
         xcrun simctl list devices booted

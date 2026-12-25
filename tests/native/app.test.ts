@@ -5,7 +5,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { API } from '@jarvis/types';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Harness, PASSWORD, type TestUser } from '../../apps/backend/tests/support/harness';
+import { Harness, type TestUser } from '../../apps/backend/tests/support/harness';
 import { callTool } from '../../apps/backend/tests/support/model';
 import { answered, asks, FakeProvider, said } from '../support/provider';
 import { Device, next, watchServer, type Step } from './device';
@@ -14,6 +14,8 @@ const device = new Device();
 const log = watchServer();
 const provider = new FakeProvider();
 const EMAIL = 'giulia@example.com';
+/** Of letters only, that are all on the first page of the keyboard. */
+const PASSWORD = 'cavalloblu';
 let server: Harness;
 let user: TestUser;
 /** What the page of the registration sent. */
@@ -44,22 +46,31 @@ const say = (text: string): Step[] => [
   { tapOn: 'Invia' },
 ];
 
+const isIphone = device.platform === 'ios';
+/**
+ * Of what a program writes in the box of a new password, iOS keeps only the last letter, because of
+ * the passwords it suggests: https://docs.maestro.dev/troubleshooting/known-issues
+ * Its keys are touched one by one, as people do.
+ */
+const typePassword: Step[] = isIphone
+  ? [...PASSWORD].map((key) => ({ tapOn: { text: key, waitToSettleTimeoutMs: 300 } }))
+  : [{ inputText: PASSWORD }];
+/** An iPhone can offer to remember the password. */
+const neverMind: Step = { tapOn: { text: 'Non ora|Non adesso|Not Now', optional: true } };
 const allowNotifications: Step[] = [
   { tapOn: 'Attiva le notifiche' },
   { tapOn: { text: 'Consenti|Allow', optional: true } },
 ];
 /** The questions of the system before the first conversation. Android hides the app meanwhile. */
-const allowVoice: Step[] =
-  device.platform === 'android'
-    ? [
-        { tapOn: { id: '.*permission_allow_foreground_only_button' } },
-        { tapOn: { id: '.*permission_allow_button' } },
-      ]
-    : [{ tapOn: 'Consenti|OK|Allow' }];
+const allowVoice: Step[] = isIphone
+  ? [{ tapOn: 'Consenti|OK|Allow' }]
+  : [
+      { tapOn: { id: '.*permission_allow_foreground_only_button' } },
+      { tapOn: { id: '.*permission_allow_button' } },
+    ];
 
 /** An iPhone reads the whole notification as one text. */
-const RINGING =
-  device.platform === 'ios' ? '.*Prendi la pastiglia blu.*' : 'Prendi la pastiglia blu';
+const RINGING = isIphone ? '.*Prendi la pastiglia blu.*' : 'Prendi la pastiglia blu';
 
 describe('the app on the phone', () => {
   it('finds the server at home, creates the account and keeps it', async () => {
@@ -80,11 +91,12 @@ describe('the app on the phone', () => {
       ...next,
       { inputText: EMAIL },
       ...next,
-      { inputText: PASSWORD },
+      ...typePassword,
       { tapOn: 'Mostra la password' },
       picture('2-account'),
       // From the last field the key goes ahead.
       { pressKey: 'Enter' },
+      ...(isIphone ? [neverMind] : []),
       see('Buon.*, Giulia', 90_000),
       picture('3-home'),
       'launchApp',
@@ -149,7 +161,6 @@ describe('the app on the phone', () => {
   });
 
   it('rings by itself for a reminder, and opens it', async () => {
-    const isIphone = device.platform === 'ios';
     const at = new Date(Date.now() + (isIphone ? 8 : 3) * 60_000);
     at.setSeconds(0, 0);
     await user.api.call(API.createAutomation, {

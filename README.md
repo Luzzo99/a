@@ -75,9 +75,9 @@ minuti senza visite, quindi promemoria e automazioni partono solo mentre è sveg
 
 ### App installata sul telefono
 
-Per Android c'è un'app già pronta. Per iPhone serve un Mac con Xcode oppure un account Apple Developer,
-perché Apple fa installare solo app firmate. Tutti i modi sono in
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono).
+Per Android c'è un'app già pronta. Su iPhone Apple fa installare solo app firmate: serve un Mac con Xcode, un
+account Apple Developer, oppure un programma di terzi che firmi il file costruito da GitHub. Tutti i modi, con
+le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono).
 
 ## Che cosa sa fare
 

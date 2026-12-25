@@ -27,3 +27,5 @@ runs:
           exit 1
         }
         time maestro hierarchy --no-reinstall-driver > /dev/null
+        # What keeps the computer busy, for when it is too slow.
+        top -l 2 -n 10 -o cpu -stats command,cpu | tail -12

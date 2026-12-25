@@ -61,7 +61,8 @@ select count(*) from push_devices where token like 'v1.k1.%';
 ```
 
 **Disconnettere tutti.** Cambiare `JWT_SECRET` annulla i gettoni di accesso in circolazione, ma le app ne
-chiedono subito di nuovi. Per obbligare tutti ad accedere di nuovo:
+chiedono subito di nuovi. Le notifiche nei browser si interrompono finché ognuno non riapre JARVIS. Per
+obbligare tutti ad accedere di nuovo:
 
 ```sql
 update sessions set revoked_at = now() where revoked_at is null;
