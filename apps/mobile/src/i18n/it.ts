@@ -523,7 +523,7 @@ export const it = {
       off: 'Su questo dispositivo le notifiche non sono attive.',
       blocked: 'Le notifiche sono bloccate nelle impostazioni di questo dispositivo.',
       homeScreen:
-        'Su iPhone e iPad le notifiche arrivano solo se apri JARVIS dalla schermata Home: in Safari tocca Condividi, poi «Aggiungi alla schermata Home».',
+        'Su iPhone e iPad le notifiche arrivano solo se apri JARVIS dalla schermata Home: in Safari tocca Condividi, che può essere nel menu •••, poi «Aggiungi alla schermata Home».',
       unavailable: 'Qui le notifiche arrivano solo con JARVIS aperto.',
     },
   },

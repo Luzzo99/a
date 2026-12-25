@@ -56,16 +56,18 @@ Poi apri <http://localhost:3000>.
 
 ### Sempre online
 
-[`render.yaml`](render.yaml) descrive il server per [Render](https://render.com), un servizio di hosting
-con un piano gratuito.
+[Render](https://render.com) è un servizio di hosting con un piano gratuito: prepara da solo server e
+database seguendo [`render.yaml`](render.yaml). Si fa tutto dal browser, anche quello del telefono.
 
-1. Crea un account su Render e collega il tuo GitHub.
-2. Scegli **New**, poi **Blueprint**, e indica questo repository e il suo ramo.
-3. In `OPENAI_API_KEY` incolla la chiave, oppure scrivi `demo` per provare senza.
-4. Conferma e aspetta che il servizio sia attivo, poi apri il suo indirizzo `https`.
-5. Crea subito il tuo account: è l'unico ammesso, dopo le iscrizioni si chiudono (`MAX_ACCOUNTS`).
-6. Su iPhone, da Safari: **Condividi**, poi **Aggiungi alla schermata Home**. Aprilo da lì e in **Altro →
-   Notifiche** attiva le notifiche: i promemoria arrivano anche a JARVIS chiuso.
+1. Apri
+   [render.com/deploy](https://render.com/deploy?repo=https://github.com/Luzzo99/a/tree/claude/fervent-johnson-sb79s5)
+   e accedi con il tuo account GitHub.
+2. In `OPENAI_API_KEY` incolla la chiave, oppure scrivi `demo` per provare senza.
+3. Conferma e aspetta che il servizio sia attivo, poi apri il suo indirizzo `https`.
+4. Crea subito il tuo account: è l'unico ammesso, dopo le iscrizioni si chiudono (`MAX_ACCOUNTS`).
+5. Su iPhone, da Safari: **Condividi** (nelle versioni recenti è nel menu **•••**), poi **Aggiungi alla
+   schermata Home**. Aprilo da lì e in **Altro → Notifiche** attiva le notifiche: i promemoria arrivano anche
+   a JARVIS chiuso.
 
 Il piano gratuito basta per una prova, non per l'uso quotidiano: il server si addormenta dopo 15
 minuti senza visite, quindi promemoria e automazioni partono solo mentre è sveglio, e

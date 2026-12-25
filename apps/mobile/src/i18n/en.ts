@@ -523,7 +523,7 @@ export const en: Dictionary = {
       off: 'Notifications are off for this device.',
       blocked: 'Notifications are blocked in the settings of this device.',
       homeScreen:
-        'On iPhone and iPad notifications arrive only if you open JARVIS from the Home Screen: in Safari tap Share, then “Add to Home Screen”.',
+        'On iPhone and iPad notifications arrive only if you open JARVIS from the Home Screen: in Safari tap Share, which may be in the ••• menu, then “Add to Home Screen”.',
       unavailable: 'Here notifications arrive only while JARVIS is open.',
     },
   },

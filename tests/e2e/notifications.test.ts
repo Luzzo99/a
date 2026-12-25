@@ -241,6 +241,6 @@ it('sends to the home screen who uses Safari on an iPhone', async () => {
     Reflect.deleteProperty(window, 'PushManager');
   });
   await page.goto(app.server.url + SETTINGS);
-  await see(page, /Condividi, poi «Aggiungi alla schermata Home»/).waitFor();
+  await see(page, /Condividi, .* «Aggiungi alla schermata Home»/).waitFor();
   expect(await page.getByRole('button', { name: TURN_ON }).count()).toBe(0);
 });
