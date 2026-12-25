@@ -10,6 +10,8 @@ export async function allowMicrophone(): Promise<boolean> {
   return true;
 }
 
+export const allowEarphones = async (): Promise<void> => undefined;
+
 export const createConnection = () => new RTCPeerConnection();
 
 export async function openMicrophone(): Promise<MediaStream> {

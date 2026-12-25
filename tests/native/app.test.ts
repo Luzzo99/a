@@ -47,6 +47,14 @@ const allowNotifications: Step[] = [
   { tapOn: 'Attiva le notifiche' },
   { tapOn: { text: 'Consenti|Allow', optional: true } },
 ];
+/** The questions of the system before the first conversation. Android hides the app meanwhile. */
+const allowVoice: Step[] =
+  device.platform === 'android'
+    ? [
+        { tapOn: { id: '.*permission_allow_foreground_only_button' } },
+        { tapOn: { id: '.*permission_allow_button' } },
+      ]
+    : [{ tapOn: 'Consenti|OK|Allow' }];
 
 describe('the app on the phone', () => {
   it('finds the server at home, creates the account and keeps it', async () => {
@@ -110,10 +118,12 @@ describe('the app on the phone', () => {
   });
 
   it('talks with JARVIS', async () => {
+    const permissions = { all: 'allow', microphone: 'unset', bluetooth: 'unset' };
     await device.use('3-voice', [
-      'launchApp',
+      { launchApp: { permissions } },
       see('Buon.*, Giulia', 60_000),
       { tapOn: 'Parla con JARVIS' },
+      ...allowVoice,
       see('Ti ascolto', 40_000),
       picture('6-voce'),
     ]);

@@ -10,10 +10,12 @@ import { refresh } from '../query';
 import { api, onSessionEnd } from '../session';
 import { stopSpeaking } from '../speech';
 import { openAudioLink, type AudioLink, type ProviderEvent } from './audio-link';
-import { allowMicrophone, setSpeaker } from './platform';
+import { allowEarphones, allowMicrophone, setSpeaker } from './platform';
 
 const HEARTBEAT_MS = 20_000;
 const LEVEL_MS = 90;
+/** The server gives a minute and a half to the slowest tool. */
+const TOOL_MS = 100_000;
 
 export type CallStatus = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking' | 'ended';
 
@@ -48,6 +50,8 @@ export const useCall = create<CallState>(() => IDLE);
 export const callLevel = makeMutable(0);
 
 interface Call {
+  /** The system is asking for permissions. Android hides the app while it does. */
+  asking: boolean;
   sessionId: string | null;
   link: AudioLink | null;
   timers: ReturnType<typeof setInterval>[];
@@ -65,6 +69,7 @@ const set = (change: Partial<CallState>) => useCall.setState(change);
 export async function startCall(conversationId: string | null): Promise<void> {
   if (current) return;
   const call: Call = {
+    asking: true,
     sessionId: null,
     link: null,
     timers: [],
@@ -77,6 +82,8 @@ export async function startCall(conversationId: string | null): Promise<void> {
   useCall.setState({ ...IDLE, status: 'connecting', conversationId });
   try {
     if (!(await allowMicrophone())) throw new UserError(t('voice.noMicrophone'));
+    await allowEarphones();
+    call.asking = false;
     if (call.ended) return;
     const session = await api.call(API.createVoiceSession, { body: { conversationId } });
     call.sessionId = session.id;
@@ -224,7 +231,8 @@ async function runTools(
       let output: string;
       try {
         const body = { callId, name, arguments: args };
-        const result = await api.call(API.callVoiceTool, { params: { id: sessionId }, body });
+        const request = { params: { id: sessionId }, body };
+        const result = await api.call(API.callVoiceTool, request, { timeoutMs: TOOL_MS });
         output = result.output;
         if (result.status === 'awaiting_approval') {
           set({ approvals: [...useCall.getState().approvals, result.approval] });
@@ -297,6 +305,8 @@ onUserEvent((event) => {
 
 // iOS and Android close the microphone of apps that are not on the screen.
 AppState.addEventListener('change', (state) => {
-  if (state === 'background' && current) finish(current, t('voice.background'));
+  if (state === 'background' && current && !current.asking) {
+    finish(current, t('voice.background'));
+  }
 });
 onSessionEnd(hangUp);

@@ -36,8 +36,11 @@ interface Line {
 /** The connection with the provider, as the test sees it from the other end. */
 let mockLine: Line;
 let mockMicrophone = true;
+/** The system is still waiting for an answer about the earphones. */
+let mockQuestion: Promise<void> | undefined;
 jest.mock('@/services/voice/platform', () => ({
   allowMicrophone: async () => mockMicrophone,
+  allowEarphones: () => mockQuestion,
   setSpeaker: () => undefined,
 }));
 jest.mock('@/services/voice/audio-link', () => ({
@@ -85,6 +88,7 @@ const wait = (ms = 0) => jest.advanceTimersByTimeAsync(ms);
 beforeEach(async () => {
   jest.useFakeTimers();
   mockMicrophone = true;
+  mockQuestion = undefined;
   server.reset();
   server
     .on(API.createVoiceSession, () => ({
@@ -232,6 +236,22 @@ describe('the end of a call', () => {
     await talk();
     mockLine.lose();
     expect(call()).toMatchObject({ status: 'ended', reason: i18n.t('voice.lost') });
+  });
+
+  it('does not come when Android hides the app to ask for a permission', async () => {
+    let answer = () => {};
+    mockQuestion = new Promise((resolve) => (answer = resolve));
+    const starting = startCall(null);
+    await wait();
+    appStateListeners.forEach((listener) => listener('background'));
+    expect(call().status).toBe('connecting');
+    // Nothing is opened until the user has answered.
+    expect(server.received(API.createVoiceSession)).toEqual([]);
+    answer();
+    await wait();
+    await starting;
+    mockLine.open();
+    expect(call().status).toBe('listening');
   });
 
   it('can come before the beginning', async () => {
