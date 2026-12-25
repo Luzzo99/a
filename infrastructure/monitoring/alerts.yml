@@ -62,7 +62,7 @@ groups:
           description: 'Guarda i log: docker compose logs --tail 50 backup'
 
       - alert: MemoriaInCrescita
-        # The limit in compose.yaml is 1 GB: beyond it the process is stopped.
+        # The limit in compose.yaml is 1.5 GB: beyond it the process is stopped.
         expr: process_resident_memory_bytes{job=~"api|worker"} > 850e6
         for: 15m
         annotations:

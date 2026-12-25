@@ -1,5 +1,5 @@
 # JARVIS su Render, con il tuo account: New > Blueprint, poi scegli questo repository.
-# Le istruzioni passo per passo sono in docs/DEPLOYMENT.md.
+# Le istruzioni passo per passo sono nel README.
 services:
   - type: web
     name: jarvis

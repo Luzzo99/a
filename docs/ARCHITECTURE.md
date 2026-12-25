@@ -1,0 +1,297 @@
+# Architettura
+
+JARVIS è formato da un'app (iPhone, Android e browser), un server e un database. L'app non parla mai
+con OpenAI per le risposte e non conosce nessuna chiave: tutto passa dal server. L'unica eccezione è
+l'audio delle chiamate, che viaggia diretto tra il telefono e OpenAI con un collegamento aperto dal
+server.
+
+```mermaid
+flowchart LR
+  subgraph telefono["Telefono o browser"]
+    app["App Expo<br/>apps/mobile"]
+  end
+  subgraph server["Il tuo server"]
+    api["Processo api<br/>richieste, SSE, app web"]
+    worker["Processo worker<br/>agenti, obiettivi, automazioni"]
+    pg[("PostgreSQL + pgvector<br/>dati, memoria, lavori")]
+    redis[("Redis<br/>contatori, messaggi tra processi")]
+  end
+  ai["OpenAI<br/>testo, voce, embedding"]
+  servizi["Google, Home Assistant,<br/>API tue, pagine web"]
+  push["APNs e FCM"]
+
+  app -- "https, JSON e SSE" --> api
+  app -- "audio delle chiamate (WebRTC)" --- ai
+  api --- pg
+  api --- redis
+  worker --- pg
+  worker --- redis
+  api -- "apre le chiamate" --> ai
+  worker --> ai
+  worker --> servizi
+  worker --> push --> app
+```
+
+`api` e `worker` sono lo stesso programma con un ruolo diverso (`ROLE`). Con `ROLE=all`, il valore
+predefinito, un solo processo fa entrambe le cose e Redis non serve.
+
+## Cartelle
+
+| Dove                     | Che cosa contiene                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------- |
+| `apps/mobile`            | L'app: `app/` sono le pagine (Expo Router), `src/` componenti, servizi, testi e tema    |
+| `apps/backend`           | Il server: API, orchestratore, strumenti, voce, sicurezza, notifiche, database          |
+| `packages/types`         | Il contratto dell'API e gli schemi di tutti i dati, usati da server e app               |
+| `packages/shared`        | Client dell'API, errori, attese e ripetizioni, oscuramento dei segreti nei log          |
+| `packages/permissions`   | La regola che decide se uno strumento parte, chiede o viene rifiutato                   |
+| `packages/ai-engine`     | Interfacce dell'intelligenza artificiale, versione OpenAI, versione demo, piani, difese |
+| `packages/agent-sdk`     | Che cosa sono un agente e uno strumento, e il ciclo che li fa lavorare                  |
+| `packages/memory-engine` | Memoria a breve e lungo termine: che cosa ricordare, cercare, riassumere                |
+| `infrastructure`         | Immagine Docker, servizi di produzione, copie di sicurezza, monitoraggio                |
+| `tests`                  | Prove del sistema intero: browser, telefoni, sicurezza, carico, installazione           |
+| `scripts`                | Avvio con un comando, controllo dei segreti, icone                                      |
+
+I pacchetti contengono solo sorgenti TypeScript: non vanno compilati, li legge chi li usa. Dipendono
+uno dall'altro in una sola direzione, dal basso verso l'alto: `types` → `shared` → `permissions`,
+`ai-engine` → `agent-sdk`, `memory-engine` → `backend`. Nessun pacchetto conosce il database o Fastify:
+per questo si provano in pochi secondi e si possono riusare.
+
+## Il contratto dell'API
+
+`packages/types/src/api.ts` elenca ogni richiesta: metodo, indirizzo, dati in entrata e in uscita. Il
+server registra le sue risposte partendo da quell'elenco e l'app le chiama con lo stesso elenco
+(`ApiClient`). Se una delle due parti cambia da sola, il progetto non compila. I dati sono controllati
+due volte: all'arrivo sul server e all'arrivo nell'app.
+
+Le risposte che si scrivono parola per parola e gli eventi arrivano con SSE (`text/event-stream`), una
+normale risposta `https` che resta aperta. Gli errori hanno sempre la stessa forma: un codice stabile, un
+messaggio in italiano adatto a chi legge e se conviene riprovare.
+
+## Che cosa succede quando scrivi un messaggio
+
+1. L'app apre `POST /v1/conversations/:id/messages`. Il server salva il messaggio e, nella stessa
+   transazione, mette in coda la risposta: o esistono entrambi o nessuno dei due.
+2. Un worker prende il lavoro e prepara il contesto: istruzioni dell'agente, ricordi pertinenti,
+   riassunto e messaggi recenti, strumenti che l'utente può davvero usare.
+3. Il modello risponde o chiede strumenti. Ogni richiesta passa dalla regola dei permessi. Le letture
+   partono insieme (fino a 4), le azioni una alla volta.
+4. Il testo arriva all'app mentre viene scritto. Dopo ogni passo lo stato viene salvato: se il processo
+   si ferma, un altro riprende da lì e non ripete le azioni già fatte.
+5. Quando la conversazione tace da 90 secondi, un lavoro in background le dà un titolo, riassume la
+   parte vecchia e ne ricava i ricordi duraturi.
+
+### Quando la rete non funziona bene
+
+La risposta si scrive sul server, quindi una rete difettosa non la interrompe. L'app la recupera così:
+
+- **Il collegamento cade.** Riapre `watchRun` e riceve lo stato attuale e poi il seguito. Dopo cinque
+  tentativi falliti lo dice; «Riprova» recupera la stessa risposta, non ne chiede un'altra.
+- **Cade senza che nessuno lo dica**, per esempio uscendo dal raggio del Wi-Fi. Il server dà un segno di vita
+  ogni 15 secondi: dopo 40 di silenzio l'app considera perso il collegamento e ne apre un altro.
+- **Un intermediario consegna le risposte solo quando sono complete**, come fanno alcune reti aziendali e
+  alcuni antivirus. L'app se ne accorge in 10 secondi e da quel momento chiede lo stato ogni 2 (`live=false`).
+- **Non si sa se un messaggio è arrivato.** Viene rimandato una volta, da solo, con lo stesso identificativo:
+  il server lo riconosce e non lo scrive due volte.
+
+### Quando serve la tua conferma
+
+L'attività si mette in pausa: il suo stato resta nel database e la richiesta appare nella chat, tra le
+approvazioni e, se attive, tra le notifiche. La conferma vale per quella azione con quei dati: il modello
+non può cambiarli dopo. Una richiesta senza risposta scade dopo 24 ore (5 minuti durante una chiamata).
+
+La decisione dipende soltanto da fatti che il modello non controlla: rischio dichiarato dallo strumento,
+permessi concessi, modalità scelta e provenienza dei testi letti. Vedi [SECURITY.md](SECURITY.md).
+
+## Obiettivi
+
+```mermaid
+stateDiagram-v2
+  [*] --> planning: obiettivo
+  planning --> awaiting_plan_approval: modalità manuale
+  planning --> running: altre modalità
+  awaiting_plan_approval --> running: piano approvato
+  awaiting_plan_approval --> cancelled: piano rifiutato
+  running --> awaiting_approval: azione da confermare
+  awaiting_approval --> running: decisione
+  running --> completed: tutti i passi verificati
+  running --> partial: solo alcuni passi riusciti
+  running --> failed: nessun passo riuscito
+```
+
+- **Piano.** Il modello scompone l'obiettivo in al massimo 8 passi e sceglie un agente per ognuno. Il
+  codice controlla che gli agenti esistano, che i passi non si aspettino a vicenda e che ogni passo dica
+  come si riconosce che è riuscito.
+- **Lavoro.** I passi indipendenti partono insieme, fino a 3. Ogni passo riceve i risultati di quelli da
+  cui dipende.
+- **Verifica.** Un secondo controllo confronta ciò che l'agente afferma con gli strumenti che ha davvero
+  usato. Se non torna, il passo viene ripetuto una volta con la spiegazione dell'errore.
+- **Risultato.** Se i passi sono più di uno, l'agente Personal li unisce. Se una parte non è riuscita, il
+  risultato lo dice. Se è la verifica a non funzionare, il risultato dice che nessuno l'ha controllato.
+
+Ogni passaggio di stato è una transazione breve seguita da un lavoro in coda: il lavoro sopravvive ai
+riavvii e due worker non fanno mai la stessa cosa.
+
+## Automazioni
+
+Un'automazione ha un innesco (a un'ora, secondo un calendario `cron`, da un indirizzo segreto chiamato da
+un altro servizio) e un'azione (un promemoria o un obiettivo). Ogni 15 secondi un worker avvia quelle
+arrivate all'ora prevista; le righe sono bloccate mentre vengono lette, quindi più worker non avviano due
+volte la stessa.
+
+I promemoria arrivano come notifica push. Se il server non può raggiungere quel tipo di telefono, l'app
+li programma da sola sul telefono per i 14 giorni seguenti.
+
+## Voce
+
+```mermaid
+sequenceDiagram
+  participant A as App
+  participant S as Server
+  participant O as OpenAI Realtime
+  A->>S: apri una chiamata
+  S-->>A: gettone valido 60 secondi, una volta sola
+  A->>S: gettone + proposta di collegamento (SDP)
+  S->>O: proposta, istruzioni e strumenti dell'agente
+  O-->>S: risposta SDP
+  S-->>A: risposta SDP
+  A->>O: audio in entrambe le direzioni (WebRTC)
+  O-->>A: richiesta di uno strumento
+  A->>S: esegui lo strumento
+  S-->>A: risultato, oppure «serve la tua conferma»
+  A->>S: segnale di vita ogni 20 secondi e testo di ciò che si è detto
+```
+
+Il telefono non riceve mai credenziali di OpenAI. Gli strumenti li esegue il server, con le stesse regole
+della chat. Chi parla può interrompere JARVIS in qualsiasi momento. La chiamata finisce da sola quando
+l'app tace da 75 secondi, dopo un'ora o quando finisce il tempo del giorno: a chiuderla è il server, anche
+se il telefono non risponde più.
+
+I permessi si chiedono prima di aprire la chiamata. Android, mentre li chiede, mette l'app in secondo piano:
+in quel momento la chiamata non si considera abbandonata.
+
+Dettatura e lettura ad alta voce passano invece dal server come normali richieste. Se il server non ha
+una voce, l'app usa quella del telefono.
+
+## Memoria
+
+- **A breve termine:** i messaggi recenti della conversazione, fino a 24.000 token, più un riassunto della
+  parte precedente.
+- **A lungo termine:** fatti, preferenze, progetti ed episodi. Vengono dal modello (fino a 6 per volta,
+  mai duplicati) o da te. Si leggono, correggono, fissano ed eliminano dalla pagina «Memoria».
+- **Ricerca:** ogni ricordo si trova per significato (pgvector) e per parole; le due classifiche si
+  fondono e contano anche importanza ed età. Entrano nel contesto al massimo 600 token di ricordi.
+- **Che cosa non si salva:** password, codici e carte sono riconosciuti e rifiutati. Salute, religione,
+  politica, orientamento sessuale e questioni giudiziarie si ricordano solo se lo chiedi tu.
+
+I documenti usano la stessa ricerca, divisi in parti di 1.200 caratteri.
+
+## Dati
+
+PostgreSQL contiene tutto ciò che deve durare; Redis solo contatori, codici che durano pochi minuti e
+messaggi tra processi, e si può svuotare senza perdere nulla.
+
+| Gruppo             | Tabelle                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------- |
+| Persone e accessi  | `users`, `user_settings`, `sessions`, `refresh_tokens`, `password_resets`                     |
+| Conversazioni      | `conversations`, `messages`, `agent_runs`, `tool_executions`, `approvals`, `untrusted_items`  |
+| Lavoro             | `projects`, `todos`, `goals`, `goal_steps`, `automations`, `automation_runs`, `custom_agents` |
+| Conoscenza         | `memories`, `documents`, `document_chunks`, `transactions`                                    |
+| Permessi e servizi | `permission_grants`, `tool_rules`, `integrations`                                             |
+| Voce e telefoni    | `voice_sessions`, `push_devices`, `notifications`, `device_commands`                          |
+| Gestione           | `jobs`, `usage_daily`, `audit_log`, `reports`, `backups`                                      |
+
+Le migrazioni sono file SQL numerati in `apps/backend/src/database/migrations`; il server applica quelle
+mancanti quando parte, un processo alla volta. Per lo sviluppo e per `npm start` senza Docker il server usa
+[PGlite](https://pglite.dev), PostgreSQL dentro il processo, con le stesse migrazioni.
+
+## Agenti
+
+| Agente (`id`)             | Di che cosa si occupa                                                            |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| Personal (`personal`)     | Conversazione, promemoria, attività, calendario, email, casa; unisce i risultati |
+| Research (`research`)     | Ricerche sul web con le fonti                                                    |
+| Coding (`coding`)         | Codice, soluzioni tecniche, JavaScript in un ambiente isolato                    |
+| Finance (`finance`)       | Entrate e uscite, budget, rate, interessi, cambi                                 |
+| Planning (`planning`)     | Progetti, attività, scadenze, agenda                                             |
+| Documents (`documents`)   | Documenti caricati e file di Drive: cercare, leggere, riassumere, scrivere       |
+| Smart Home (`smart_home`) | Dispositivi collegati a Home Assistant                                           |
+| Security (`security`)     | Sessioni, permessi, attività recenti, link sospetti                              |
+
+Ogni persona può crearne altri dall'app (fino a 20), con le proprie istruzioni e gli strumenti che vuole.
+
+## Come si estende
+
+**Un agente.** Aggiungi una definizione in `apps/backend/src/agents/builtin.ts`: nome, descrizione (la
+legge chi pianifica per scegliere), istruzioni, strumenti, passi massimi. Orchestratore, app e permessi
+leggono quell'elenco. Se nomina uno strumento che non esiste, il server non parte.
+
+**Uno strumento.** Scrivilo con `tool()` e aggiungilo all'elenco in `apps/backend/src/tools/index.ts`:
+
+```ts
+tool({
+  name: 'project_create',
+  title: { it: 'Crea un progetto', en: 'Create a project' },
+  description: 'Crea un progetto che raggruppa attività, conversazioni, documenti e ricordi.',
+  input: z.object({
+    name: z.string().min(1).max(120),
+    description: z.string().max(2_000).default(''),
+  }),
+  risk: 'write_internal',
+  summarize: ({ name }, locale) =>
+    say(locale, `Creare il progetto "${name}"`, `Create the project "${name}"`),
+  execute: async (input, { services, userId, tainted }) => {
+    const project = await services.work.createProject(userId, input);
+    if (tainted) await services.provenance.mark(userId, project.id);
+    return { content: { id: project.id, name: project.name } };
+  },
+});
+```
+
+`risk` decide quando chiedere conferma e `summarize` è la frase che l'utente legge prima di confermare.
+Aggiungi `scopes` se serve un permesso, `provider` se serve un servizio collegato, `untrustedOutput: true`
+se il risultato contiene testo scritto da altri. Chi salva un testo segna con `provenance` se nasce da un
+contesto non fidato: chi lo rileggerà domani lo tratterà allo stesso modo. Le prove con argomenti ostili
+(`hostile-tools.test.ts`) includono da sole ogni strumento dell'elenco.
+
+**Un servizio collegato.** Aggiungi il nome a `IntegrationProvider` e i suoi permessi a `ScopeSchema`
+(`packages/types`), i testi dei permessi in `packages/permissions/src/scopes.ts` e il collegamento in
+`apps/backend/src/tools/integrations`. TypeScript segnala ogni punto ancora da completare.
+
+**Una lingua.** Aggiungi il codice a `LocaleSchema` e una copia di `apps/mobile/src/i18n/it.ts` tradotta:
+finché manca un testo, l'app non compila. Gli strumenti hanno titolo e riepilogo per ogni lingua.
+
+**Un altro fornitore di intelligenza artificiale.** Le interfacce sono in `packages/ai-engine/src/model.ts`
+(`ChatModel`, `EmbeddingModel`, `RealtimeProvider`, `SpeechProvider`, `WebSearchProvider`); il resto del
+codice conosce solo quelle e chiede un livello (`smart` o `fast`), mai un modello. Si collega in
+`createAi` (`apps/backend/src/container.ts`). Un servizio compatibile con OpenAI si usa già con
+`OPENAI_BASE_URL`. In entrambi i casi aggiorna i testi del consenso, che nominano OpenAI.
+
+## Decisioni
+
+| Scelta                                       | Perché                                                                                      |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Coda dei lavori in PostgreSQL, non in Redis  | Il lavoro nasce nella stessa transazione dei dati: non può perdersi né restare senza dati   |
+| Permessi decisi dal codice, non dal modello  | Un modello si può convincere, una regola no                                                 |
+| SSE invece di WebSocket                      | È una normale risposta `https`: bastano le difese e gli intermediari che ci sono già        |
+| Strumenti della voce eseguiti dal server     | Stesse regole, stesso registro e nessuna credenziale sul telefono                           |
+| Ricerca per significato e per parole insieme | La prima trova i concetti, la seconda nomi e codici; se il modello cambia, la seconda basta |
+| Documenti e JavaScript in thread separati    | Un file fatto apposta per bloccare o riempire la memoria ferma il suo thread, non il server |
+| Versione web servita dal server stesso       | Un solo indirizzo, nessuna configurazione, si prova da iPhone senza installare nulla        |
+| Modalità demo dichiarata                     | Si prova tutto senza chiave e nessuno la scambia per intelligenza artificiale               |
+| Sviluppo con database incorporato            | `npm start` funziona senza installare PostgreSQL                                            |
+
+## Che cosa iOS e Android non permettono
+
+JARVIS non finge di poterlo fare:
+
+- **Ascoltare in sottofondo.** Non esiste una parola di attivazione: si parla con l'app aperta, e la
+  chiamata finisce quando la si lascia.
+- **Usare calendario e contatti del telefono ad app chiusa.** Il server manda una notifica e aspetta che
+  l'app venga aperta. Google Calendar e Contatti Google funzionano invece sempre.
+- **Lavorare sul telefono in sottofondo a orari precisi.** L'aggiornamento periodico lo decide il sistema.
+  Obiettivi e automazioni girano perciò sul server.
+- **Promemoria al minuto esatto su Android 14 e successivi** richiedono un permesso che si concede dalle
+  impostazioni: l'app lo spiega e lo apre. Senza, il promemoria può arrivare in ritardo.
+- **Leggere altre app, inviare SMS o messaggi WhatsApp, cambiare le impostazioni del telefono.**
+- **Nel browser** non ci sono notifiche push, contatti e calendario del telefono, e il microfono funziona
+  solo su indirizzi `https` o sul computer stesso.

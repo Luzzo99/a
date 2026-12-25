@@ -1,0 +1,44 @@
+# Registro delle modifiche
+
+Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/) e le versioni il
+[versionamento semantico](https://semver.org/lang/it/).
+
+## [0.1.0] - 2026-12-25
+
+Prima versione completa, non ancora pubblicata sugli store.
+
+### Aggiunto
+
+- **App** per iPhone, Android e browser: chat, conversazione vocale, dettatura, lettura ad alta voce,
+  memoria, documenti, progetti, attività, obiettivi, automazioni, finanze, approvazioni, notifiche, servizi
+  collegati, sicurezza. Italiano e inglese.
+- **Server:** otto agenti, orchestratore che pianifica, esegue, verifica e riprova, 47 strumenti,
+  automazioni con orari, ripetizioni e webhook, memoria permanente con ricerca per significato.
+- **Autonomia** manuale, assistita o autonoma, con conferma per ogni azione sensibile.
+- **Servizi collegati:** Google (Calendar, Gmail, Contatti, Drive), Home Assistant, API personalizzate,
+  calendario e contatti del telefono.
+- **Consenso** esplicito all'uso di OpenAI, revocabile, segnalazione delle risposte e recapiti di chi
+  gestisce il server.
+- **Installazione:** `npm start`, Docker, GitHub Codespaces, Render, server con dominio e `https`
+  automatico, copie di sicurezza cifrate, monitoraggio e avvisi.
+- **Modalità demo**, dichiarata, per provare tutto senza una chiave.
+- **App per iPhone con la firma gratuita di Apple** (`APPLE_FREE_ACCOUNT`), senza notifiche push.
+
+### Corretto prima della pubblicazione
+
+Difetti trovati dalle prove del sistema intero:
+
+- Un documento con caratteri non validi, una data impossibile o un file danneggiato potevano dare un
+  errore del server.
+- Un caricamento interrotto o senza fine teneva occupata la memoria.
+- Un testo scritto apposta poteva rallentare l'analisi dei contenuti sospetti.
+- La stessa sessione poteva aprire collegamenti in diretta senza limite.
+- Su iPhone la pagina si ingrandiva toccando un campo e la tastiera copriva il messaggio.
+- Due avvisi ravvicinati si coprivano.
+- Senza notifiche push i promemoria non suonavano ad app chiusa: ora li programma il telefono.
+- Su Android la conversazione vocale si chiudeva appena iniziata, mentre il telefono chiedeva i permessi.
+- Un collegamento perso in silenzio lasciava una risposta a metà per sempre, e dove un intermediario
+  trattiene le risposte non si vedeva nulla fino alla fine.
+- Se si perdeva la risposta che rinnovava la sessione, bisognava accedere di nuovo.
+- Una richiesta di calendario o contatti arrivata mentre l'app si ricollegava restava senza risposta.
+- L'avviso di una conferma copriva la conversazione che la mostrava già.

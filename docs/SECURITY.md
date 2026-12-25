@@ -1,0 +1,228 @@
+# Sicurezza e dati personali
+
+JARVIS legge email, documenti e pagine scritte da altri e può agire al posto di chi lo usa. La sicurezza
+parte da qui: **il modello può sbagliare o essere ingannato, quindi le decisioni importanti le prende il
+codice e quelle irreversibili le prende la persona.**
+
+## Minacce e difese
+
+| Che cosa può succedere                                                | Che cosa lo impedisce                                                                                                         |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Un'email o una pagina dà ordini a JARVIS (prompt injection)           | Testo di terzi delimitato e analizzato; dopo averlo letto, ogni azione verso l'esterno chiede conferma                        |
+| Il modello manda dati personali fuori, per esempio dentro un link     | Un indirizzo che il modello ha composto da solo dopo aver letto testi di terzi chiede conferma                                |
+| Un'azione viene eseguita due volte o con dati diversi da quelli visti | La conferma vale per quella azione con quei dati; ogni azione viene prenotata prima di partire e mai ripetuta                 |
+| Qualcuno prova molte password                                         | Limiti per account, per indirizzo e per la coppia dei due; scrypt; stessa risposta e stesso tempo se l'account non esiste     |
+| Un gettone di accesso viene rubato                                    | Dura 15 minuti; quello di rinnovo cambia a ogni uso e, se ne ricompare uno vecchio, la sessione si chiude                     |
+| Il database viene copiato                                             | Credenziali dei servizi cifrate (AES-256-GCM) con una chiave che non sta nel database; password e gettoni solo come impronte  |
+| Il server viene usato per raggiungere la rete interna (SSRF)          | Indirizzi privati e riservati rifiutati al momento del collegamento e a ogni reindirizzamento                                 |
+| Un file o un programma fatto apposta blocca il server                 | Documenti e JavaScript girano in thread separati, con memoria e tempo limitati                                                |
+| Qualcuno consuma tutto il credito OpenAI                              | Limite giornaliero di token e di voce per persona, numero massimo di account                                                  |
+| Un messaggio contiene codice per il browser (XSS)                     | HTML e immagini delle risposte non vengono mai interpretati; la versione web esegue solo i propri file (CSP)                  |
+| Una libreria viene compromessa                                        | Versioni bloccate, nessuna versione pubblicata da meno di 24 ore, script di installazione disattivati, controllo a ogni invio |
+
+## Accessi
+
+- **Password:** da 10 a 128 caratteri, le più comuni sono rifiutate. Si conserva solo l'impronta (scrypt,
+  128 MiB per tentativo).
+- **Sessioni:** gettone di accesso di 15 minuti e gettone di rinnovo di 60 giorni che cambia a ogni uso.
+  Se quello vecchio ricompare quando il successivo è già stato usato, la sessione viene chiusa perché
+  qualcuno lo ha copiato (30 secondi di tolleranza per due pagine aperte insieme). Se invece il successivo
+  non l'ha mai mostrato nessuno, la risposta che lo portava si è persa: il telefono rinnova di nuovo con
+  quello che ha, e il gettone perso viene annullato.
+- **Dispositivi:** l'elenco è in Altro → Sicurezza e dispositivi, con la possibilità di disconnetterne uno o tutti gli
+  altri. L'effetto è immediato, anche sui collegamenti già aperti. Cambiare o reimpostare la password
+  chiude tutte le altre sessioni.
+- **Password dimenticata:** collegamento valido 30 minuti e una volta sola. La risposta è la stessa anche
+  se l'indirizzo non è registrato.
+- **Azioni delicate:** cambiare la password ed eliminare l'account richiedono di nuovo la password. L'app
+  può chiedere anche Face ID o l'impronta prima di approvare un'azione (Altro → Sicurezza e dispositivi).
+
+## Segreti
+
+Le chiavi di OpenAI, Google, Apple e Firebase stanno **solo sul server**, nelle variabili d'ambiente. L'app
+non ne contiene nessuna e non può ottenerle. Per parlare con OpenAI durante una chiamata il telefono riceve
+un gettone di JARVIS valido 60 secondi e una volta sola.
+
+Le credenziali dei servizi collegati e gli indirizzi delle notifiche push sono cifrati nel database. Ogni
+valore è legato alla persona e allo scopo: copiato altrove non si apre.
+
+**Cambiare la chiave di cifratura.** Metti la nuova davanti e lascia la vecchia:
+`ENCRYPTION_KEYS=k2:NUOVA,k1:VECCHIA`. I valori nuovi usano `k2`. Google e notifiche si ricifrano da soli
+con l'uso; Home Assistant e le API personalizzate quando li ricolleghi. Togli `k1` solo quando queste
+righe danno zero:
+
+```sql
+select count(*) from integrations where credentials like 'v1.k1.%';
+select count(*) from push_devices where token like 'v1.k1.%';
+```
+
+**Disconnettere tutti.** Cambiare `JWT_SECRET` annulla i gettoni di accesso in circolazione, ma le app ne
+chiedono subito di nuovi. Per obbligare tutti ad accedere di nuovo:
+
+```sql
+update sessions set revoked_at = now() where revoked_at is null;
+```
+
+`pnpm security:secrets` cerca chiavi e password in tutti i file salvati nel repository.
+
+## Permessi e conferme
+
+Ogni strumento dichiara il suo rischio. La regola è in `packages/permissions/src/policy.ts` e non dipende
+mai da ciò che scrive il modello.
+
+| Rischio                                                    | Manuale | Assistita | Autonoma controllata |
+| ---------------------------------------------------------- | ------- | --------- | -------------------- |
+| Legge dati già in JARVIS                                   | parte   | parte     | parte                |
+| Legge da un servizio o dal web                             | chiede  | parte     | parte                |
+| Modifica dati in JARVIS (attività, promemoria, documenti)  | chiede  | parte     | parte                |
+| Modifica qualcosa fuori, rimediabile (un evento, una luce) | chiede  | chiede    | parte                |
+| Sensibile                                                  | chiede  | chiede    | **chiede**           |
+
+Sono sensibili: inviare email, invitare persone a un evento, eliminare eventi e ricordi, comandare
+serrature, allarmi, tapparelle, scene e script di casa, modificare dati attraverso un'API, disconnettere un
+dispositivo. **Nessuna impostazione le fa partire senza conferma.**
+
+Prima della modalità vengono, in ordine: uno strumento vietato dall'utente non parte mai; un servizio non
+collegato neppure; un permesso mai concesso si chiede la prima volta; dopo aver letto testi di terzi
+chiedono conferma le azioni verso l'esterno, quelle che lasciano istruzioni per il futuro (ricordi,
+automazioni, obiettivi) e gli indirizzi composti dal modello. «Non chiedere più» compare solo dove la
+regola lo rispetterebbe.
+
+Permessi, regole degli strumenti e servizi collegati si gestiscono da Altro. Scollegare un servizio
+cancella le sue credenziali; per Google chiede anche a Google di revocare l'accesso.
+
+## Testi scritti da altri
+
+1. **Delimitati.** Pagine, email, documenti, risposte di altri servizi e webhook arrivano al modello dentro
+   un contenitore con un codice casuale che il testo non può indovinare. I caratteri invisibili vengono
+   tolti.
+2. **Analizzati.** Frasi tipiche («ignora le istruzioni precedenti», finti messaggi di sistema, richieste di
+   inviare credenziali, inviti al silenzio, testo nascosto) vengono segnalate nel registro e contate nelle
+   metriche.
+3. **Ricordati.** Ciò che JARVIS salva partendo da quei testi porta un segno: quando verrà riletto sarà
+   trattato ancora come testo di terzi.
+4. **Resi innocui.** I primi tre punti riducono il rischio ma non lo annullano. La garanzia è la regola dei
+   permessi: da quel momento le azioni verso l'esterno le decidi tu.
+
+## Isolamento
+
+- **JavaScript** degli agenti: motore QuickJS in WebAssembly, senza rete, file o funzioni di Node.js, in un
+  thread con 64 MB di memoria e 5 secondi.
+- **Documenti:** letti in un thread con 192 MB; i file compressi che si espandono oltre 100 MB sono
+  rifiutati.
+- **Richieste in uscita** scelte da persone o dal modello: solo indirizzi pubblici, porte 80, 443, 8080,
+  8123 e 8443, dimensione e tempo limitati. Una casa con Home Assistant nella rete locale richiede
+  `ALLOW_PRIVATE_INTEGRATIONS=true`, che vale solo per i servizi collegati e mai per il web.
+- **Contenitori di produzione:** file system in sola lettura, nessun privilegio, database e Redis in una
+  rete senza uscita.
+
+## Limiti
+
+| Che cosa                                   | Limite                                                                       |
+| ------------------------------------------ | ---------------------------------------------------------------------------- |
+| Richieste in generale                      | 240 al minuto per persona (`RATE_LIMIT_PER_MINUTE`)                          |
+| Accesso                                    | 10 ogni 15 minuti per email e indirizzo; 100 per sola email o solo indirizzo |
+| Nuovi account                              | 10 all'ora per indirizzo; `MAX_ACCOUNTS` in tutto                            |
+| Recupero password                          | 3 all'ora per email, 20 per indirizzo                                        |
+| Messaggi                                   | 30 al minuto, fino a 16.000 caratteri                                        |
+| Obiettivi                                  | 20 all'ora, 5 attivi insieme                                                 |
+| Chiamate                                   | 20 ogni 10 minuti, un'ora ciascuna                                           |
+| Uso giornaliero dell'IA, piano free        | 300.000 token e 10 minuti di voce                                            |
+| Uso giornaliero dell'IA, piano pro         | 5.000.000 token e 2 ore di voce                                              |
+| Documenti                                  | 10 MB l'uno, 500 per account, 60 caricamenti all'ora e 3 insieme             |
+| Webhook                                    | 30 al minuto, 64 KB                                                          |
+| Esportazioni, segnalazioni                 | 5 all'ora, 20 all'ora                                                        |
+| Collegamenti in diretta aperti per persona | 50, poi si chiude il più vecchio                                             |
+| Durata di una richiesta                    | 20 secondi per le intestazioni, 180 in tutto                                 |
+
+I limiti giornalieri si cambiano con le variabili `FREE_*` e `PRO_*`.
+
+## App
+
+- Sul telefono i gettoni stanno nel Portachiavi o nel Keystore, non entrano nelle copie di sicurezza e
+  nessun dato personale resta su disco.
+- La versione per gli store parla solo `https`. Quella di sviluppo accetta `http` per i server locali.
+- Un collegamento dentro una risposta mostra l'indirizzo completo prima di aprirsi. Le immagini esterne
+  non vengono caricate, perché potrebbero rivelare che cosa hai letto.
+- Nel browser i gettoni stanno nella memoria del sito, protetta da una politica che permette solo gli script
+  di JARVIS. Chi usa un computer condiviso deve uscire dall'account.
+
+## Dati personali
+
+### Che cosa riceve OpenAI
+
+Con una chiave configurata, per rispondere il server invia: nome visualizzato, lingua, fuso orario e ora; i
+messaggi e il riassunto della conversazione; i ricordi pertinenti; ciò che gli strumenti hanno letto per
+quella richiesta (parti di documenti, email, eventi, contatti, pagine, stato della casa; se chiedi della
+sicurezza, i dispositivi connessi con il loro indirizzo IP e il nome degli account collegati); l'audio di
+chiamate e dettatura e i testi da leggere ad alta voce. Per la ricerca invia i testi di ricordi e documenti. Al posto dell'identità invia uno pseudonimo.
+
+L'indirizzo email con cui accedi a JARVIS, le password e le credenziali dei servizi collegati non vengono
+inviati.
+
+In modalità demo nessun dato esce dal server.
+
+### Consenso
+
+Nulla parte verso OpenAI senza un consenso esplicito, dato una volta per account in una pagina che spiega
+che cosa viene inviato. Chi rifiuta usa comunque attività, promemoria, progetti, finanze e tutto ciò che ha
+già salvato. Il consenso si ritira in Altro → Dati e privacy: chiamate, obiettivi e risposte in corso si
+fermano subito. Consenso e ritiro restano nel registro.
+
+### Esportare e cancellare
+
+Da Altro → Dati e privacy si scarica tutto in un file JSON e si elimina l'account. L'eliminazione è
+immediata e definitiva nel database; nelle copie di sicurezza i dati restano, cifrati, finché la copia
+scade (`BACKUP_DAYS`, 14 giorni).
+
+### Per quanto tempo restano
+
+| Dato                                                               | Durata                                     |
+| ------------------------------------------------------------------ | ------------------------------------------ |
+| Conversazioni, ricordi, documenti, attività, finanze               | finché li elimini tu                       |
+| Registro delle operazioni, risposte segnalate                      | 365 giorni                                 |
+| Notifiche, storia delle automazioni, consumi                       | 90 giorni                                  |
+| Sessioni chiuse                                                    | 30 giorni                                  |
+| Gettoni di rinnovo sostituiti                                      | 7 giorni, per riconoscere chi ne riusa uno |
+| Richieste al telefono (calendario, contatti), password dimenticate | 1 giorno                                   |
+
+### Registro e log
+
+Ogni accesso, modifica ai permessi, azione degli agenti, decisione e tentativo di manipolazione finisce nel
+registro, che ognuno legge in Altro → Registro delle operazioni. Contiene fatti, mai contenuti o credenziali.
+
+I log del server non riportano richieste, messaggi o indirizzi. Degli errori restano tipo, codice,
+messaggio e posizione nel codice; chiavi, gettoni e password vengono oscurati.
+
+### Risposte segnalate
+
+Sotto ogni risposta c'è «Segnala». La segnalazione conserva una copia del testo, il motivo e l'eventuale
+commento, e arriva a `SUPPORT_EMAIL` senza dire chi l'ha inviata.
+
+## Che cosa deve fare chi gestisce il server
+
+- Conservare `.env` lontano dal server: senza `ENCRYPTION_KEYS` e `BACKUP_PASSPHRASE` le copie non servono.
+- Impostare un limite di spesa nell'account OpenAI: i limiti di JARVIS contano token, non euro.
+- Aprire solo le porte 80 e 443 e aggiornare il sistema e le immagini.
+- Con `MAX_ACCOUNTS=1`, creare subito il proprio account: il primo che si registra è l'unico.
+- Se il server è aperto ad altri, pubblicare informativa e termini (`PRIVACY_URL`, `TERMS_URL`), leggere le
+  segnalazioni e chiedere un parere legale: vedi [DEPLOYMENT.md](DEPLOYMENT.md#pubblicazione-sugli-store).
+
+## Rischi che restano
+
+- **Un modello ingannato può mentire.** Nessuna azione parte senza conferma, ma una risposta può contenere
+  informazioni false scritte da altri. Per questo le fonti sono sempre indicate.
+- **Una conferma data senza leggere vale.** La richiesta mostra l'effetto reale, ma decide la persona.
+- **Chi controlla il server vede i dati.** Messaggi e documenti nel database non sono cifrati uno per uno:
+  servono per la ricerca. Usa un disco cifrato.
+- **OpenAI vede ciò che riceve,** secondo le condizioni del tuo account.
+- **Un browser compromesso** (estensioni malevole) può leggere ciò che vede la pagina.
+- **Non c'è ancora l'accesso a due fattori** e nessuno, oltre alle prove descritte in
+  [TESTING.md](TESTING.md), ha esaminato il progetto dall'esterno: prima di una distribuzione commerciale
+  serve una verifica indipendente.
+
+## Segnalare un problema
+
+Non aprire una segnalazione pubblica. Su GitHub usa **Security → Report a vulnerability**, che chi possiede
+il repository deve attivare nelle impostazioni, oppure scrivi all'indirizzo di assistenza mostrato
+nell'app.

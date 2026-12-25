@@ -4,6 +4,9 @@ Un assistente personale che conversa a testo e a voce, ricorda, porta a termine 
 specializzati, usa strumenti e servizi collegati e svolge automazioni. L'app è per iPhone, Android e
 browser; il server, il database e le chiavi restano tuoi.
 
+[Provalo](#provalo) · [Che cosa sa fare](#che-cosa-sa-fare) · [Stato](#stato) ·
+[Sviluppo](#sviluppo) · [Documentazione](#documentazione)
+
 ## Provalo
 
 Serve una **chiave OpenAI** ([platform.openai.com](https://platform.openai.com/api-keys), a consumo).
@@ -66,3 +69,63 @@ con un piano gratuito.
 Il piano gratuito basta per una prova, non per l'uso quotidiano: il server si addormenta dopo 15
 minuti senza visite, quindi promemoria e automazioni partono solo mentre è sveglio, e
 [il database scade dopo 30 giorni](https://render.com/docs/free).
+
+### App installata sul telefono
+
+Per Android c'è un'app già pronta. Per iPhone serve un Mac con Xcode oppure un account Apple Developer,
+perché Apple fa installare solo app firmate. Tutti i modi sono in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono).
+
+## Che cosa sa fare
+
+- **Conversare** a testo e a voce in tempo reale, con la possibilità di interromperlo. Cronologia,
+  ricerca, dettatura, lettura ad alta voce.
+- **Ricordare** fatti, preferenze e progetti. I ricordi si leggono, si correggono e si eliminano.
+- **Portare a termine obiettivi:** pianifica, affida i passi a otto agenti (più quelli che crei tu),
+  controlla i risultati, riprova e consegna una sintesi.
+- **Agire da solo quando serve:** promemoria, attività programmate, avvio da altri servizi.
+- **Usare strumenti:** web, documenti, finanze, codice, Google Calendar, Gmail, Contatti, Drive, Home
+  Assistant, calendario e contatti del telefono, API tue.
+- **Chiedere prima di agire.** Tre modalità: manuale, assistita, autonoma controllata. Inviare un'email o
+  aprire una serratura richiede sempre un sì.
+
+## Stato
+
+Versione 0.1.0. L'intero sistema è provato in automatico: oltre 1.300 prove su server, app, browser,
+sicurezza, carico e installazione. **Non è ancora stato provato con una chiave OpenAI vera né su un iPhone
+vero:** per farlo servono credenziali che ha solo chi possiede il progetto. Lo stato di ogni funzione è in
+[docs/TASKS.md](docs/TASKS.md).
+
+## Sviluppo
+
+Servono [Node.js](https://nodejs.org) 22.18 o successivo e [pnpm](https://pnpm.io) 10.28.
+
+```bash
+pnpm install
+pnpm dev:backend     # il server, con un database incorporato
+pnpm check           # formato, lint, tipi, prove, segreti
+```
+
+| Cartella         | Contenuto                                                |
+| ---------------- | -------------------------------------------------------- |
+| `apps/mobile`    | L'app per iPhone, Android e browser (React Native, Expo) |
+| `apps/backend`   | Il server (Fastify, PostgreSQL, Redis)                   |
+| `packages`       | Contratto dell'API, permessi, agenti, motore AI, memoria |
+| `infrastructure` | Docker, installazione, copie di sicurezza, monitoraggio  |
+| `tests`          | Prove del sistema intero                                 |
+| `docs`           | Documentazione                                           |
+
+## Documentazione
+
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md): com'è fatto, perché, come estenderlo
+- [DEPLOYMENT.md](docs/DEPLOYMENT.md): installarlo, collegare i servizi, portarlo sui telefoni e negli store
+- [SECURITY.md](docs/SECURITY.md): difese, dati personali, rischi che restano
+- [TESTING.md](docs/TESTING.md): che cosa è provato, come, con quali risultati
+- [ROADMAP.md](docs/ROADMAP.md) e [TASKS.md](docs/TASKS.md): fasi e stato di ogni funzione
+- [CHANGELOG.md](docs/CHANGELOG.md): che cosa cambia tra una versione e l'altra
+- [CLAUDE.md](CLAUDE.md): regole per chi modifica il codice, persone o agenti
+
+## Licenza
+
+Il proprietario non ha ancora scelto una licenza: senza, il codice si può leggere ma tutti i diritti
+restano riservati.

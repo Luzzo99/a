@@ -1,0 +1,154 @@
+# Prove
+
+Le prove usano il codice vero fino in fondo: database, coda dei lavori, streaming, crittografia, schermo.
+Sono sostituiti solo i servizi esterni, con server locali che rispondono come loro. Nessuna prova chiama
+OpenAI o Google.
+
+## Comandi
+
+| Comando                                       | Che cosa prova                                             | Prove |
+| --------------------------------------------- | ---------------------------------------------------------- | ----: |
+| `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti       |       |
+| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   186 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         |   703 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   365 |
+| `pnpm test:e2e`                               | L'app nel browser contro il server                         |    52 |
+| `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
+| `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
+| `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker             |    10 |
+| `pnpm --filter @jarvis/tests test:native`     | L'app installata su un telefono Android o iPhone           |     4 |
+| `pnpm --filter @jarvis/tests test:safari`     | La versione web nel Safari di un iPhone                    |     4 |
+| `pnpm security:deps`                          | Difetti noti delle librerie                                |       |
+| `pnpm security:secrets`                       | Chiavi e password finite per errore nei file               |       |
+
+Una sola prova: `pnpm test:backend tests/api/chat.test.ts -t "parte del nome"`.
+
+`security:deps` si ferma per i difetti gravi. Il 24 dicembre 2026 ne restavano sei di gravità media, tutti in
+strumenti usati per costruire e provare l'app (`jest`, `@expo/fingerprint`): non arrivano né nel server né
+nell'app installata.
+
+### Che cosa serve prima
+
+- **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (709 in tutto).
+- **`test:e2e`** usa la versione web dell'app: `pnpm --filter @jarvis/mobile build:web`, da ripetere dopo
+  ogni modifica all'app. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 4
+  prove, perché quella versione non ha un microfono. Le schermate delle prove non riuscite finiscono in
+  `tests/failures`.
+- **`test:security` e `test:perf`** usano il server compilato (`pnpm --filter @jarvis/backend build`) e
+  chiedono `TEST_DATABASE_URL` e `TEST_REDIS_URL`.
+- **`test:deployment`** chiede Docker e l'immagine:
+  `docker build -f infrastructure/docker/Dockerfile -t jarvis:latest .`
+- **`test:native` e `test:safari`** chiedono un telefono emulato già acceso con l'app installata e
+  [Maestro](https://docs.maestro.dev). Il modo più semplice è lasciarle a GitHub.
+
+PostgreSQL e Redis per le prove:
+
+```bash
+docker run -d --name jarvis-test-pg -e POSTGRES_PASSWORD=test -p 5432:5432 pgvector/pgvector:1.0.0-pg18
+docker run -d --name jarvis-test-redis -p 6379:6379 redis:8.12.2-alpine
+export TEST_DATABASE_URL=postgres://postgres:test@127.0.0.1:5432/postgres
+export TEST_REDIS_URL=redis://127.0.0.1:6379
+```
+
+## Controlli automatici su GitHub
+
+- **Controlli** (`ci.yml`), a ogni invio, in circa 5 minuti: tutte le suite della tabella tranne i telefoni;
+  il server anche con PostgreSQL e Redis; il browser anche con il motore di Safari; l'avvio con un solo
+  comando su Codespaces, Windows e Mac.
+- **App per Android e iPhone** (`native.yml`), quando cambia la parte nativa: costruisce le app vere, le
+  installa su un Android emulato e su un iPhone simulato e le usa. L'app Android resta scaricabile per 14
+  giorni.
+- **Safari su iPhone** (`safari.yml`), quando cambia ciò che riguarda il browser: la versione web nel Safari
+  di iOS 18 e di iOS 26.
+
+Le schermate dei telefoni si trovano tra gli «Artifacts» dell'esecuzione e nel suo log.
+
+## Che cosa coprono
+
+**Server** (`apps/backend/tests/api`). Ogni file parla con il server come farebbe l'app. Coprono accessi,
+chat e streaming, ripresa dopo un arresto, conferme, obiettivi, automazioni e webhook, memoria, documenti,
+strumenti, Google e Home Assistant simulati, voce, notifiche, consenso, segnalazioni, esportazione e
+cancellazione. `access.test.ts` prova ogni richiesta dell'API con i dati di un'altra persona.
+`openai.test.ts` controlla ciò che viene spedito a OpenAI contro un server che ne imita il formato.
+
+**Client ostili.** `hostile-requests.test.ts` manda a ogni richiesta dell'API valori assurdi (testi enormi,
+caratteri zero, numeri fuori scala, tipi sbagliati, date impossibili) e `hostile-tools.test.ts` fa lo stesso
+con ogni strumento: nessuna risposta può essere un errore 500 né arrivare tardi. Richieste e strumenti nuovi
+entrano da soli.
+
+**Sicurezza** (`tests/security`). Sul server compilato: gettoni falsificati, file fuori dalla cartella
+dell'app, richieste verso la rete interna, invii senza fine, tempi di risposta che rivelano chi ha un
+account, password provate fingendo tanti computer, programmi che cercano di uscire dall'isolamento, testi
+che bloccano le espressioni regolari, collegamenti lenti, segreti nei log.
+
+**App** (`apps/mobile/tests`). Servizi e componenti con un server finto che rispetta il contratto dell'API,
+due volte: come iOS e come Android.
+
+**Browser** (`tests/e2e`). Una persona usa l'app dalla registrazione all'eliminazione dell'account. Ogni
+pagina deve aprirsi senza errori e superare i controlli di accessibilità di axe (WCAG 2.2 AA); l'app deve
+funzionare con la sola tastiera. La chiamata vocale passa da un vero collegamento WebRTC con un fornitore
+simulato, che ascolta e parla. `network.test.ts` mette tra browser e server una rete difettosa: tace senza
+chiudere i collegamenti, oppure consegna le risposte solo quando sono complete.
+
+**Installazione** (`tests/deployment`). Avvia i servizi di produzione con `https`, sostituisce il server
+mentre arrivano richieste, crea una copia di sicurezza, cancella i dati e li ripristina, controlla avvisi e
+grafici.
+
+**Telefoni** (`tests/native`). L'app costruita come per gli store trova il server, crea l'account, chiede una
+conferma, conversa a voce e programma un promemoria che suona da solo.
+
+## Prestazioni
+
+Tempi in millisecondi misurati il 24 dicembre 2026 su un computer di GitHub con 4 processori, che faceva
+girare insieme server, PostgreSQL, Redis e chi li usava. L'intelligenza artificiale è quella demo: sono i
+tempi di JARVIS, non del modello.
+
+| Situazione                                                   | Operazione                   | Metà delle volte | 95% delle volte | Limite della prova |
+| ------------------------------------------------------------ | ---------------------------- | ---------------: | --------------: | -----------------: |
+| 40 persone senza pause per 20 secondi                        | Prime parole di una risposta |               78 |             241 |                800 |
+|                                                              | Schermata principale         |              3,5 |              12 |                400 |
+|                                                              | Nuova attività               |              2,3 |              10 |                400 |
+| 200 messaggi nello stesso momento                            | Prime parole di una risposta |              656 |             754 |              1.400 |
+| Un account con 20.000 messaggi, 3.000 ricordi, 500 documenti | Cerca nei documenti          |              115 |             132 |              1.000 |
+|                                                              | Cerca nella memoria          |               23 |              26 |                400 |
+|                                                              | Cerca nei messaggi           |              9,1 |              13 |                400 |
+|                                                              | Schermata principale         |              3,6 |             8,2 |                400 |
+
+Con 40 persone il processo usava 290 MB di memoria. I limiti sono larghi perché la prova deve valere anche
+su computer lenti; superarli fa fallire i controlli.
+
+## Che cosa non è ancora provato
+
+Queste parti sono complete e provate con servizi simulati, ma non dal vero. Lo stato di ciascuna è in
+[TASKS.md](TASKS.md).
+
+- **OpenAI.** Nessuna chiamata reale: serve una chiave. Il formato segue la libreria ufficiale e la
+  documentazione, ma qualità delle risposte, voci e tempi non sono stati misurati.
+- **Google, APNs, FCM, tassi di cambio, posta elettronica.** Provati con server che ne imitano le risposte.
+- **Un iPhone vero.** Provati il motore di Safari e l'app come iPhone in laboratorio. Mancano la mano, la
+  rete mobile, gli auricolari, i promemoria a telefono bloccato.
+- **Codespaces, Render e un dominio pubblico con Let's Encrypt.** Provati gli stessi comandi in ambienti
+  equivalenti, non i servizi.
+
+### Prima prova con una chiave vera
+
+1. `npm start` con `OPENAI_API_KEY`, poi crea un account e dai il consenso.
+2. Fai una domanda semplice, poi «Cerca sul web le notizie di oggi»: deve chiedere il permesso e citare le
+   fonti.
+3. «Ricordami di bere tra due minuti», e controlla che arrivi.
+4. Affida un obiettivo con più passi, per esempio «Confronta tre aspirapolvere e scrivi una sintesi».
+5. Avvia una conversazione vocale, interrompila mentre parla, chiedi di creare un'attività.
+6. Carica un PDF e fai una domanda sul contenuto.
+7. In Altro → Profilo, lingua e consumo controlla che i token siano contati.
+
+Se un modello non è disponibile per il tuo account, cambia le variabili `OPENAI_MODEL_*`.
+
+## Come si scrive una prova
+
+- Si prova ciò che vede chi usa il sistema, non come è fatto dentro.
+- Nessuna attesa a tempo fisso: si aspetta una condizione (`eventually`, `expect.poll`). L'orologio del
+  server si può spostare (`harness.clock`).
+- Una prova del server fallisce se nel log compare un errore che non aveva annunciato (`takeErrors`); una
+  del browser se la console ne mostra uno (`takeProblems`).
+- Una difesa si considera provata quando, togliendola, almeno una prova fallisce.
