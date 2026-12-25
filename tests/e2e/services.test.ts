@@ -117,6 +117,8 @@ describe('the voice in the chat', () => {
   it.skipIf(SAFARI)('writes what the user dictates', async () => {
     const page = await app.open('/chat/new', user);
     await press(page, 'Detta un messaggio');
+    // It is there once the recording has begun.
+    await page.getByRole('button', { name: 'Ferma la dettatura', exact: true }).waitFor();
     await page.waitForTimeout(600);
     await press(page, 'Ferma la dettatura');
     const composer = page.getByPlaceholder('Scrivi a JARVIS');

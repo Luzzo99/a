@@ -96,4 +96,4 @@ sostengono in [TESTING.md](TESTING.md).
 | Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero               |
 | GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio                  |
 | Render                      | Da verificare | Mai provato sul servizio                                               |
-| Avvio con `npm start`       | Completata    | Linux e Windows. Il Mac è in coda su GitHub                            |
+| Avvio con `npm start`       | Completata    | Linux, Windows e Mac                                                   |
