@@ -166,7 +166,7 @@ export const en: Dictionary = {
     chooseAgent: 'Who would you like to talk to?',
     you: 'You',
     fromVoice: 'by voice',
-    fromAutomation: 'from an automation',
+    fromGoal: 'result of the goal',
     hello: 'How can I help?',
     suggestions: {
       plan: 'Help me organise my day',

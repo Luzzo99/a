@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Hand, Mic, MicOff, PhoneOff, Volume1, Volume2, type LucideIcon } from '@/components/icons';
 import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApprovalCard } from '@/components/approval-card';
 import { Button, tap } from '@/components/button';
@@ -10,6 +11,7 @@ import { ConsentNotice } from '@/components/consent-notice';
 import { Nucleus, type NucleusMood } from '@/components/nucleus';
 import { Header, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
+import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
 import { useCapabilities } from '@/services/capabilities';
 import { useNeedsConsent } from '@/services/consent';
@@ -34,6 +36,8 @@ const MOODS: Record<CallStatus, NucleusMood> = {
   speaking: 'speaking',
   ended: 'off',
 };
+/** How big the nucleus stays when something waits for an answer, which on a small phone needs its room. */
+const ASIDE = 0.4;
 /** The remaining time is shown only when it is about to matter. */
 const SHOW_REMAINING_BELOW = 5 * 60;
 
@@ -79,6 +83,8 @@ function Call() {
   const window = useWindowDimensions();
   const { conversationId } = useLocalSearchParams<{ conversationId?: string }>();
   const call = useCall();
+  // What a goal asks, even one started by voice, is not in this page.
+  useShownHere(({ data }) => data.conversationId === call.conversationId && !data.goalId);
   // Browsers may refuse, and then they complain that there is nothing to release.
   useKeepAwake(undefined, { suppressDeactivateWarnings: true });
   useEffect(() => {
@@ -88,6 +94,13 @@ function Call() {
 
   const ended = call.status === 'ended';
   const size = Math.min(window.width * 0.95, window.height * 0.5, 460);
+  const asks = call.approvals.length > 0;
+  const scale = useSharedValue(1);
+  useEffect(() => scale.set(withTiming(asks ? ASIDE : 1, { duration: 400 })), [asks, scale]);
+  const nucleus = useAnimatedStyle(() => {
+    const spare = (size * (1 - scale.get())) / 2;
+    return { marginTop: -spare, marginBottom: -spare, transform: [{ scale: scale.get() }] };
+  });
   const minutes = Math.ceil((call.remainingSeconds ?? 0) / 60);
   const hint = ended
     ? (call.reason ?? t('voice.ended'))
@@ -101,17 +114,19 @@ function Call() {
       style={[styles.page, { paddingTop: insets.top, paddingBottom: insets.bottom + space.lg }]}
     >
       <View style={styles.stage}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('voice.interrupt')}
-          disabled={call.status !== 'speaking'}
-          onPress={() => {
-            tap();
-            interrupt();
-          }}
-        >
-          <Nucleus size={size} mood={MOODS[call.status]} level={callLevel} />
-        </Pressable>
+        <Animated.View style={nucleus}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('voice.interrupt')}
+            disabled={call.status !== 'speaking'}
+            onPress={() => {
+              tap();
+              interrupt();
+            }}
+          >
+            <Nucleus size={size} mood={MOODS[call.status]} level={callLevel} />
+          </Pressable>
+        </Animated.View>
         <Text variant="callout" tone="cyan" align="center" aria-live="polite">
           {hint}
         </Text>

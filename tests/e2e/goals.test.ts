@@ -5,7 +5,9 @@ import {
   App,
   callTool,
   checkPages,
+  collectNotices,
   confirm,
+  inView,
   press,
   see,
   type,
@@ -52,6 +54,7 @@ describe('a goal', () => {
     app.server.model.reply('Volo alle 9', 'Primo giorno: Alfama');
     const user = await newUser('manual');
     const page = await giveGoal(user);
+    const notices = await collectNotices(page);
     await see(page, 'Piano da approvare').waitFor();
     await see(page, 'Passo voli').waitFor();
     await press(page, 'Approva il piano');
@@ -60,6 +63,8 @@ describe('a goal', () => {
     await press(page, /^Completato Passo programma/);
     await see(page, 'Riuscito se: programma è completo').waitFor();
     await see(page, 'Primo giorno: Alfama').waitFor();
+    // The page of the goal says it all.
+    expect(await notices()).toEqual([]);
 
     await page.goto(`${app.server.url}/notifications`);
     // The formatting of the result has no place in a notification.
@@ -86,6 +91,95 @@ describe('a goal', () => {
     await see(page, 'Nota aggiunta').waitFor();
     const { items } = await user.api.call(API.listTodos, { query: {} });
     expect(items.map((item) => item.title)).toEqual(['Comprare i biglietti']);
+  });
+
+  it('goes on in the chat where it was started', async () => {
+    plan(step('ricerca'), step('nota', ['ricerca']));
+    const user = await newUser('manual');
+    app.server.model.reply('Dimmi pure.');
+    const page = await app.open('/', user);
+    await page
+      .getByPlaceholder(/Chiedi o affida/)
+      .filter({ visible: true })
+      .fill('Ciao');
+    await page.keyboard.press('Enter');
+    await see(page, 'Dimmi pure.').waitFor();
+    let notices = await collectNotices(page);
+
+    const objective = 'Prepara la lista dei biglietti da comprare';
+    app.server.model.reply(callTool('goal_start', { objective }), 'Ho cominciato.');
+    await page.getByPlaceholder(/Scrivi a JARVIS/).fill('Pensa tu ai biglietti');
+    await page.keyboard.press('Enter');
+    await press(page, 'Approva');
+    await see(page, 'Ho cominciato.').waitFor();
+    const goal = page.getByRole('button', { name: new RegExp(objective) });
+    await goal.getByText('Piano da approvare').waitFor();
+    const work = app.server.model.hold('Appunti di chi lavora', ' finiti');
+    app.server.model.reply(
+      callTool('todo_create', { title: 'Comprare i biglietti' }),
+      'Nota aggiunta',
+    );
+    await goal.click();
+    await press(page, 'Approva il piano');
+    await see(page, 'In corso').waitFor();
+    await page.goBack();
+
+    await work.started;
+    await goal.getByText('In corso').waitFor();
+    // What an agent writes for the others is not an answer.
+    expect(await page.getByText('Appunti di chi lavora').count()).toBe(0);
+    work.release();
+    await goal.getByText('Serve la tua approvazione').waitFor();
+    const approve = page.getByRole('button', { name: 'Approva', exact: true });
+    await expect.poll(() => inView(approve)).toBe(true);
+    expect(await notices()).toEqual([]);
+    await page.reload();
+    notices = await collectNotices(page);
+    await approve.waitFor();
+    await expect.poll(() => inView(approve)).toBe(true);
+    await approve.click();
+    await see(page, 'Ecco il viaggio pronto').waitFor();
+    await goal.waitFor({ state: 'detached' });
+    expect(await notices()).toEqual([]);
+  });
+
+  it('tells what it asks only where it is not shown already', async () => {
+    plan(step('ricerca'), step('ordine', ['ricerca']));
+    const user = await newUser();
+    const memory = await user.api.call(API.createMemory, { body: { content: 'Vecchia casa' } });
+    const { id: conversationId } = await user.api.call(API.createConversation, { body: {} });
+    const research = app.server.model.hold();
+    app.server.model.reply(
+      callTool('memory_delete', { id: memory.id, content: memory.content }),
+      'Fatto',
+    );
+    const body = { objective: 'Fai ordine nei ricordi', conversationId };
+    const { id } = await user.api.call(API.createGoal, { body });
+    await research.started;
+    const { openStreams } = app.server.container.metrics;
+    const connected = async () => (await openStreams.get()).values[0]?.value ?? 0;
+    const before = await connected();
+    const open = async (path: string, content: string) => {
+      const page = await app.open(path, user);
+      await see(page, content).waitFor();
+      return { page, notices: await collectNotices(page) };
+    };
+    const [elsewhere, ...showing] = await Promise.all([
+      open('/memory', memory.content),
+      open(`/chat/${conversationId}`, body.objective),
+      open(`/goals/${id}`, body.objective),
+      open('/approvals', 'Nessuna richiesta in attesa'),
+    ]);
+    await expect.poll(connected).toBe(before + 1 + showing.length);
+    research.release();
+
+    const notice = elsewhere.page.getByRole('alert');
+    await notice.getByText('JARVIS chiede la tua conferma').waitFor();
+    for (const { page, notices } of showing) {
+      const approve = page.getByRole('button', { name: 'Approva', exact: true });
+      await expect.poll(() => inView(approve)).toBe(true);
+      expect(await notices()).toEqual([]);
+    }
   });
 
   it('can be stopped, and one that fails says why', async () => {

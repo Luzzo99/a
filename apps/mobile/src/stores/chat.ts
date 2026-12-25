@@ -63,8 +63,9 @@ interface Stream {
   heard: boolean;
 }
 const streams = new Map<string, Stream>();
-/** Conversations on the screen. */
-const watched = new Set<string>();
+/** The conversations on the screen. For an instant two pages can be about the same one. */
+const watching = new Set<{ id: string }>();
+const isWatched = (id: string): boolean => [...watching].some((page) => page.id === id);
 /** The last run followed to its end, by conversation. */
 const ended = new Map<string, string>();
 
@@ -93,6 +94,12 @@ export function insertMessage(message: Message): void {
       return [{ ...first, items: [message, ...first.items] }, ...rest];
     },
   );
+}
+
+/** A new message of JARVIS, which may have to be read aloud. */
+function receive(message: Message): void {
+  insertMessage(message);
+  useChat.setState({ answered: { message, at: Date.now() } });
 }
 
 /** Applies the events of a run. Several pieces of text become one change of the screen. */
@@ -150,8 +157,7 @@ function reader(conversationId: string) {
       case 'run.completed':
         if (timer) clearTimeout(timer);
         if (event.message) {
-          insertMessage(event.message);
-          useChat.setState({ answered: { message: event.message, at: Date.now() } });
+          receive(event.message);
         }
         update(conversationId, null);
         break;
@@ -251,11 +257,11 @@ async function watch(conversationId: string, runId: string, attempt = 0): Promis
 
 /** Keeps a conversation on the screen up to date, also when another device writes in it. */
 export function watchConversation(id: string): () => void {
-  watched.add(id);
+  const page = { id };
+  watching.add(page);
   void resume(id);
-  return () => watched.delete(id);
+  return () => watching.delete(page);
 }
-export const isOnScreen = (conversationId: string): boolean => watched.has(conversationId);
 
 /** Connects to the answer being written, if there is one. */
 export async function resume(conversationId: string): Promise<void> {
@@ -275,11 +281,21 @@ export async function resume(conversationId: string): Promise<void> {
 }
 
 export async function send(conversationId: string, content: string, id = newId()) {
+  const givesUp = liveOf(conversationId)?.phase === 'awaiting_approval';
   update(conversationId, { ...IDLE, phase: 'sending', pending: { id, content } });
   const params = { id: conversationId };
   const body = { content, clientMessageId: id };
   await follow(conversationId, (onEvent, { live, signal }) =>
-    api.stream(API.sendMessage, onEvent, { params, query: { live }, body }, { signal }),
+    api.stream(
+      API.sendMessage,
+      (event) => {
+        onEvent(event);
+        // The request that was waiting goes away, and what had been said before it becomes a message.
+        if (givesUp && event.type === 'run.started') refresh(API.listApprovals, API.listMessages);
+      },
+      { params, query: { live }, body },
+      { signal },
+    ),
   );
 }
 
@@ -315,11 +331,11 @@ onReconnect(() => {
   for (const [conversationId, { open, live, runId, heard }] of [...streams]) {
     if (streamsHeld() && live && !heard) void follow(conversationId, open, runId);
   }
-  watched.forEach((conversationId) => void resume(conversationId));
+  watching.forEach(({ id }) => void resume(id));
 });
 
 onUserEvent((event) => {
-  if (event.type === 'message.created') insertMessage(event.message);
+  if (event.type === 'message.created') receive(event.message);
   if (event.type !== 'run.updated' || !event.conversationId) return;
   // A decision has set the run going again, or another device has written.
   const { conversationId, runId, status } = event;
@@ -328,7 +344,7 @@ onUserEvent((event) => {
     streams.has(conversationId) ||
     (ended.get(conversationId) === runId && status !== 'running') ||
     (live?.phase === 'awaiting_approval' && status === 'awaiting_approval');
-  if (known || !(live || watched.has(conversationId))) return;
+  if (known || !(live || isWatched(conversationId))) return;
   if (!live) refresh(API.listMessages);
   void watch(conversationId, runId);
 });

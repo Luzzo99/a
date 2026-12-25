@@ -1,4 +1,4 @@
-import { API, FINISHED_GOAL_STATUSES } from '@jarvis/types';
+import { API } from '@jarvis/types';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   AlarmClock,
@@ -14,13 +14,13 @@ import { StyleSheet, View } from 'react-native';
 import { Button, IconButton } from '@/components/button';
 import { Empty, Loaded } from '@/components/feedback';
 import { Segmented, Switch } from '@/components/form';
+import { GoalCard } from '@/components/goal-card';
 import { PushStatus } from '@/components/push-status';
 import { Header, Screen } from '@/components/screen';
-import { Card, Chip, Divider, ProgressBar, Row, Section } from '@/components/surface';
-import { Text } from '@/components/text';
+import { Chip, Divider, Row, Section } from '@/components/surface';
 import { TodoRow } from '@/components/widgets';
 import { useTranslation } from '@/i18n';
-import { formatAgo, formatMoment } from '@/i18n/format';
+import { formatMoment } from '@/i18n/format';
 import { useAction, useApi, usePages } from '@/services/query';
 import { describeTrigger } from '@/services/schedule';
 import { space } from '@/theme';
@@ -66,7 +66,6 @@ export default function Activity() {
 
 function Goals({ onAdd }: { onAdd: () => void }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const goals = usePages(API.listGoals, { query: {} });
   return (
     <Loaded query={goals}>
@@ -80,40 +79,9 @@ function Goals({ onAdd }: { onAdd: () => void }) {
           />
         ) : (
           <View style={styles.list}>
-            {goals.items.map((goal) => {
-              const finished = FINISHED_GOAL_STATUSES.has(goal.status);
-              const waiting = goal.status.startsWith('awaiting');
-              return (
-                <Card
-                  key={goal.id}
-                  onPress={() => router.push({ pathname: '/goals/[id]', params: { id: goal.id } })}
-                >
-                  <Text variant="callout" numberOfLines={3} style={styles.medium}>
-                    {goal.objective}
-                  </Text>
-                  {!finished && <ProgressBar value={goal.progress} label={goal.objective} />}
-                  <View style={styles.between}>
-                    <Chip
-                      label={t(`goals.status.${goal.status}`)}
-                      tone={
-                        waiting
-                          ? 'warning'
-                          : goal.status === 'completed'
-                            ? 'success'
-                            : goal.status === 'failed'
-                              ? 'danger'
-                              : finished
-                                ? 'muted'
-                                : 'cyan'
-                      }
-                    />
-                    <Text variant="caption" tone="faint">
-                      {formatAgo(goal.finishedAt ?? goal.createdAt)}
-                    </Text>
-                  </View>
-                </Card>
-              );
-            })}
+            {goals.items.map((goal) => (
+              <GoalCard key={goal.id} goal={goal} />
+            ))}
             {goals.hasNextPage && (
               <Button
                 small
@@ -251,7 +219,5 @@ function Todos({ onAdd }: { onAdd: () => void }) {
 
 const styles = StyleSheet.create({
   list: { gap: space.md },
-  medium: { fontWeight: '500' },
-  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   chips: { flexDirection: 'row', gap: space.sm },
 });

@@ -62,6 +62,19 @@ it('notices who goes back slowly', async () => {
   expect(await list.follows()).toBe(false);
 });
 
+it('stays where it was when another page covers it', async () => {
+  const list = await open();
+  await list.follows(0);
+  await list.at(0);
+  expect(await list.follows()).toBe(true);
+
+  await list.at(400);
+  await list.at(100);
+  await list.follows(0);
+  await list.at(100);
+  expect(await list.follows()).toBe(false);
+});
+
 it('offers the way back when what is added takes the end far away', async () => {
   const list = await open();
   await list.at(380);

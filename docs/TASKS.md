@@ -88,7 +88,7 @@ sostengono in [TESTING.md](TESTING.md).
 
 | Dove                        | Stato         | Note                                                                             |
 | --------------------------- | ------------- | -------------------------------------------------------------------------------- |
-| Browser con motore Chrome   | Completata    | 66 prove su 66                                                                   |
+| Browser con motore Chrome   | Completata    | 69 prove su 69                                                                   |
 | Browser con motore Safari   | Completata    | 49 prove; 9 chiedono cose che quella versione non ha, come microfono e notifiche |
 | Android                     | Da verificare | 5 prove su 5 con Android 14 emulato; manca un telefono vero                      |
 | iPhone                      | Bloccata      | Il codice compila per iOS; manca un Mac per costruire l'app                      |

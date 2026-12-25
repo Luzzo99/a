@@ -322,6 +322,7 @@ export const UserEventSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('run.updated'),
     runId: IdSchema,
+    /** Only for the answers of a chat. */
     conversationId: IdSchema.nullable(),
     status: RunStatusSchema,
   }),

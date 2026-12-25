@@ -32,7 +32,11 @@ export function useEnd<T>(list: RefObject<FlashListRef<T> | null>) {
     watch: {
       scrollEventThrottle: 16,
       onLayout: () => follow(),
-      onContentSizeChange: (_width: number, height: number) => follow(height),
+      onContentSizeChange: (_width: number, height: number) => {
+        // Browsers hide the list under another page, and may bring it back at its beginning.
+        if (height === 0) last.current = { ...last.current, content: 0, room: 0 };
+        follow(height);
+      },
       onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
         const before = last.current;
         const content = nativeEvent.contentSize.height;

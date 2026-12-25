@@ -165,7 +165,7 @@ export const it = {
     chooseAgent: 'Con chi vuoi parlare?',
     you: 'Tu',
     fromVoice: 'a voce',
-    fromAutomation: 'da un’automazione',
+    fromGoal: 'risultato dell’obiettivo',
     hello: 'Come posso aiutarti?',
     suggestions: {
       plan: 'Aiutami a organizzare la giornata',

@@ -97,7 +97,11 @@ La risposta si scrive sul server, quindi una rete difettosa non la interrompe. L
 
 L'attività si mette in pausa: il suo stato resta nel database e la richiesta appare nella chat, tra le
 approvazioni e, se attive, tra le notifiche. La conferma vale per quella azione con quei dati: il modello
-non può cambiarli dopo. Una richiesta senza risposta scade dopo 24 ore (5 minuti durante una chiamata).
+non può cambiarli dopo. Una richiesta senza risposta scade dopo 24 ore (5 minuti durante una chiamata); se
+nella chat si scrive altro, decade.
+
+L'avviso compare sopra ogni pagina tranne quella aperta che mostra già la stessa cosa: ogni pagina dichiara
+quali avvisi ripete (`useShownHere`), perché un avviso taciuto a torto lascerebbe JARVIS fermo in silenzio.
 
 La decisione dipende soltanto da fatti che il modello non controlla: rischio dichiarato dallo strumento,
 permessi concessi, modalità scelta e provenienza dei testi letti. Vedi [SECURITY.md](SECURITY.md).
@@ -127,6 +131,8 @@ stateDiagram-v2
   usato. Se non torna, il passo viene ripetuto una volta con la spiegazione dell'errore.
 - **Risultato.** Se i passi sono più di uno, l'agente Personal li unisce. Se una parte non è riuscita, il
   risultato lo dice. Se è la verifica a non funzionare, il risultato dice che nessuno l'ha controllato.
+- **Chat.** Un obiettivo nato in una chat vi mostra fino alla fine il suo stato, il piano da approvare e le
+  conferme che chiede; poi vi lascia il risultato.
 
 Ogni passaggio di stato è una transazione breve seguita da un lavoro in coda: il lavoro sopravvive ai
 riavvii e due worker non fanno mai la stessa cosa.

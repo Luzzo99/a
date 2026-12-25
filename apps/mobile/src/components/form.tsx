@@ -86,6 +86,10 @@ export function Field({
           inputMode={inputMode}
           secureTextEntry={secure && !visible}
           {...(exact && { autoCapitalize: 'none', autoCorrect: false, spellCheck: false })}
+          // Google's keyboard suggests, and learns, whatever is not said to be a password.
+          {...(Platform.OS === 'android' &&
+            secure &&
+            visible && { keyboardType: 'visible-password' })}
           {...(next && {
             returnKeyType: 'next',
             submitBehavior: 'submit',

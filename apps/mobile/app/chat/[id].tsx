@@ -1,5 +1,5 @@
 import { plainText } from '@jarvis/shared';
-import { API, type Message } from '@jarvis/types';
+import { API, type Approval, type Goal, type Message } from '@jarvis/types';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowDown, AudioLines, ChevronDown, CircleAlert, Ellipsis } from '@/components/icons';
@@ -12,12 +12,14 @@ import { ApprovalCard } from '@/components/approval-card';
 import { Button, IconButton } from '@/components/button';
 import { Composer } from '@/components/composer';
 import { Loaded } from '@/components/feedback';
+import { GoalCard } from '@/components/goal-card';
 import { Markdown } from '@/components/markdown';
 import { Activities, MessageItem, UserBubble } from '@/components/message';
 import { Header, useBack } from '@/components/screen';
 import { Sign } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useEnd } from '@/hooks/use-end';
+import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
 import { announce } from '@/services/announce';
 import { useCapabilities } from '@/services/capabilities';
@@ -146,9 +148,27 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
   );
 }
 
-/** What is being written is the last thing of the list: under the list it would not be kept in view. */
-type Entry = Message | LiveRun;
-const isLive = (entry: Entry): entry is LiveRun => 'phase' in entry;
+/** What a conversation has started and is not over. */
+interface Underway {
+  goals: Goal[];
+  approvals: Approval[];
+  /** The answer being written has stopped for one of the approvals. */
+  stopped: boolean;
+}
+/** What is still going on is part of the list: under the list it would not be kept in view. */
+type Entry = Message | LiveRun | Underway;
+const kindOf = (entry: Entry) =>
+  'phase' in entry ? 'live' : 'approvals' in entry ? 'underway' : 'message';
+
+function useUnderway(id: string, stopped: boolean): Underway {
+  const pending = useApi(API.listApprovals, { query: { status: 'pending' } }).data?.items ?? [];
+  const active = useApi(API.listGoals, { query: { active: true } }).data?.items ?? [];
+  return {
+    goals: active.filter((goal) => goal.conversationId === id),
+    approvals: pending.filter((approval) => approval.conversationId === id),
+    stopped,
+  };
+}
 
 function Conversation({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -161,6 +181,12 @@ function Conversation({ id }: { id: string }) {
   const conversation = useApi(API.getConversation, { params: { id } });
   const messages = usePages(API.listMessages, { params: { id }, query: {} });
   const live = useChat((state) => state.live[id]);
+  const underway = useUnderway(id, live?.phase === 'awaiting_approval');
+  const { goals, approvals, stopped } = underway;
+  const asks =
+    stopped ||
+    approvals.length > 0 ||
+    goals.some(({ status }) => status === 'awaiting_plan_approval');
   const voiceRealtime = useCapabilities()?.voiceRealtime ?? false;
 
   // An answer may have started elsewhere, or while the app was closed.
@@ -173,9 +199,11 @@ function Conversation({ id }: { id: string }) {
       };
     }, [id]),
   );
-  useReadAloud(id, live?.phase);
+  useShownHere(({ data }) => data.conversationId === id);
+  useReadAloud(id, asks);
 
-  const running = live != null && live.phase !== 'failed';
+  // Writing something else is a way of answering a request too.
+  const running = live != null && live.phase !== 'failed' && !stopped;
   const submit = (message: string) => {
     setText('');
     void send(id, message);
@@ -225,13 +253,19 @@ function Conversation({ id }: { id: string }) {
         {() => (
           <FlashList<Entry>
             ref={list}
-            data={[...messages.items.slice().reverse(), ...(live ? [live] : [])]}
-            keyExtractor={(entry) => (isLive(entry) ? 'live' : entry.id)}
-            getItemType={(entry) => (isLive(entry) ? 'live' : 'message')}
+            data={[
+              ...messages.items.slice().reverse(),
+              ...(live ? [live] : []),
+              ...(asks || goals.length > 0 ? [underway] : []),
+            ]}
+            keyExtractor={(entry) => ('id' in entry ? entry.id : kindOf(entry))}
+            getItemType={kindOf}
             renderItem={({ item }) => (
               <View style={styles.item}>
-                {isLive(item) ? (
+                {'phase' in item ? (
                   <Live id={id} live={item} onCorrect={setText} />
+                ) : 'approvals' in item ? (
+                  <Going {...item} />
                 ) : (
                   <MessageItem message={item} />
                 )}
@@ -258,7 +292,7 @@ function Conversation({ id }: { id: string }) {
         <Button
           small
           icon={ArrowDown}
-          label={t(live?.phase === 'awaiting_approval' ? 'chat.waiting' : 'chat.toEnd')}
+          label={t(asks ? 'chat.waiting' : 'chat.toEnd')}
           onPress={toEnd}
           style={styles.toEnd}
         />
@@ -271,7 +305,7 @@ function Conversation({ id }: { id: string }) {
 const NEWS_MS = 5_000;
 
 /** Reads the new answers aloud, if the user has asked for it, or leaves it to the screen reader. */
-function useReadAloud(id: string, phase: LiveRun['phase'] | undefined) {
+function useReadAloud(id: string, asks: boolean) {
   const { t } = useTranslation();
   const { voice } = useSettings();
   const serverVoice = useCapabilities()?.speech ?? false;
@@ -289,11 +323,31 @@ function useReadAloud(id: string, phase: LiveRun['phase'] | undefined) {
     }
   }, [answered, focused, id, voice, serverVoice]);
   useEffect(() => {
-    if (focused && phase === 'awaiting_approval') announce(t('chat.waiting'));
-  }, [focused, phase, t]);
+    if (focused && asks) announce(t('chat.waiting'));
+  }, [focused, asks, t]);
 }
 
-/** The message being sent, the answer being written and what stops it. */
+/** The goals that go on by themselves, and what waits for the user. */
+function Going({ goals, approvals, stopped }: Underway) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.live}>
+      {goals.map((goal) => (
+        <GoalCard key={goal.id} goal={goal} />
+      ))}
+      {(stopped || approvals.length > 0) && (
+        <Text variant="caption" tone="warning">
+          {t('chat.waiting')}
+        </Text>
+      )}
+      {approvals.map((approval) => (
+        <ApprovalCard key={approval.id} approval={approval} />
+      ))}
+    </View>
+  );
+}
+
+/** The message being sent, the answer being written and what went wrong. */
 function Live({
   id,
   live,
@@ -304,35 +358,19 @@ function Live({
   onCorrect: (text: string) => void;
 }) {
   const { t } = useTranslation();
-  const waiting = live.phase === 'awaiting_approval';
-  const approvals = useApi(
-    API.listApprovals,
-    { query: { status: 'pending' } },
-    { enabled: waiting },
-  ).data?.items.filter((approval) => approval.conversationId === id);
   const failed = live.phase === 'failed';
   return (
     <View style={styles.live}>
       {live.pending && <UserBubble text={live.pending.content} faded={failed} />}
       <Activities items={live.activities} live />
       {live.text ? <Markdown text={live.text} /> : null}
-      {!live.text && !failed && !waiting && (
+      {!live.text && live.phase !== 'awaiting_approval' && !failed && (
         <View style={styles.thinking} aria-live="polite">
           <ActivityIndicator size="small" color={colors.cyan} />
           <Text variant="callout" tone="muted">
             {t('chat.thinking')}
           </Text>
         </View>
-      )}
-      {waiting && (
-        <>
-          <Text variant="caption" tone="warning">
-            {t('chat.waiting')}
-          </Text>
-          {approvals?.map((approval) => (
-            <ApprovalCard key={approval.id} approval={approval} />
-          ))}
-        </>
       )}
       {failed && (
         <View style={styles.failure} role="alert">

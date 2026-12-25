@@ -98,10 +98,14 @@ export function followUserEvents(): () => void {
   };
 }
 
-/** JARVIS can change anything while it works: what is on the screen is read again. */
+/**
+ * JARVIS can change anything while it works, and what it was asking goes away with it: what is on the
+ * screen is read again.
+ */
 export const refreshAfterWork = () =>
   refresh(
     API.getDashboard,
+    API.listApprovals,
     API.listAutomations,
     API.listDocuments,
     API.listMemories,

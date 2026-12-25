@@ -98,7 +98,7 @@ export class RunExecutor {
     const stopListening = await streams.onCancel(run.id, () => cancelled.abort(CANCELLED));
     const publisher = await streams.open(run.id, run.state?.text ?? '', run.activities);
     // The devices that did not start it can follow it from here.
-    if (run.conversation_id) this.announce(run, 'running');
+    if (run.kind === 'chat') this.announce(run, 'running');
     let state = run.state;
     try {
       if (run.cancel_requested) cancelled.abort(CANCELLED);
@@ -434,6 +434,7 @@ export class RunExecutor {
             screen: 'approvals',
             approvalId: approval.id,
             ...(run.conversation_id ? { conversationId: run.conversation_id } : {}),
+            ...(run.goal_id ? { goalId: run.goal_id } : {}),
           },
           dedupeKey: `approval:${approval.id}`,
         },
@@ -514,7 +515,8 @@ export class RunExecutor {
     this.options.events.publish(run.user_id, {
       type: 'run.updated',
       runId: run.id,
-      conversationId: run.conversation_id,
+      // The steps of a goal and the tools of a call are not answers that a chat can follow.
+      conversationId: run.kind === 'chat' ? run.conversation_id : null,
       status,
     });
   }

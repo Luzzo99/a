@@ -2,6 +2,7 @@ import { API } from '@jarvis/types';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
+import { isShown } from '@/hooks/use-shown-here';
 import { startBackgroundRefresh } from '@/services/background';
 import { firstTimeAsking, useNeedsConsent } from '@/services/consent';
 import { runDeviceCommands } from '@/services/device-bridge';
@@ -13,7 +14,6 @@ import { syncReminders } from '@/services/reminders';
 import { saidAlready } from '@/services/said';
 import { useSession } from '@/services/session';
 import { prepareSoundAtFirstPress } from '@/services/sound';
-import { isOnScreen } from '@/stores/chat';
 import { showToast } from '@/stores/feedback';
 
 /** What runs, without showing anything, for as long as somebody is signed in. */
@@ -33,8 +33,7 @@ export function SignedIn() {
       onUserEvent((event) => {
         if (event.type !== 'notification.created') return;
         const { kind, title, body, data } = event.notification;
-        // The open conversation already shows what it is about.
-        if (data.conversationId && isOnScreen(data.conversationId)) return;
+        if (isShown(event.notification)) return;
         if (kind === 'reminder' && saidAlready(data.automationId ?? '', 'server')) return;
         const href = hrefOf(data);
         showToast(body ? `${title}\n${body}` : title, {

@@ -47,7 +47,7 @@ Difetti trovati dalle prove del sistema intero:
   tagliavano. Ora i testi crescono fino al doppio, e ciò che di solito sta affiancato va uno sotto l'altro.
 - Un campo compilato dal browser con una password salvata diventava chiaro.
 - Una password resa visibile, una chiave o un indirizzo potevano essere corretti dalla tastiera, o mandati
-  dal browser al suo correttore ortografico.
+  dal browser al suo correttore ortografico. Su Android la password compariva anche tra i suggerimenti.
 - Le virgolette e i doppi trattini di una password, che un iPhone può cambiare da solo in quelli
   tipografici, ora valgono come quelli semplici: altrimenti non si riusciva più ad accedere.
 - Nel browser ciò che si scriveva dopo aver toccato l'occhio della password andava perso o, con alcune
@@ -71,4 +71,10 @@ Difetti trovati dalle prove del sistema intero:
   trattiene le risposte non si vedeva nulla fino alla fine.
 - Se si perdeva la risposta che rinnovava la sessione, bisognava accedere di nuovo.
 - Una richiesta di calendario o contatti arrivata mentre l'app si ricollegava restava senza risposta.
-- L'avviso di una conferma copriva la conversazione che la mostrava già.
+- Un obiettivo avviato da una chat non vi lasciava traccia: quando chiedeva una conferma restava fermo, senza
+  che la chat o un avviso lo dicessero. Ora la chat ne mostra lo stato e ciò che chiede.
+- L'avviso di una conferma copriva la pagina che la mostrava già.
+- Mentre JARVIS aspettava una decisione non si poteva scrivergli altro.
+- Nella conversazione vocale, su un iPhone piccolo, «Approva» restava sotto lo schermo.
+- Nel browser una chat coperta da un'altra pagina poteva tornare al suo inizio.
+- Una risposta arrivata mentre la conversazione veniva riletta poteva non comparire.

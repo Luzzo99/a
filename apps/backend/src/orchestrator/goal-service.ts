@@ -338,7 +338,7 @@ export class GoalService implements StepListener {
             kind: 'approval',
             title: 'Il piano è pronto',
             body: `Controlla e approva i ${plan.steps.length} passi di: ${truncate(goal.objective, 120)}`,
-            data: { screen: 'goal', goalId },
+            data: noticeData(current),
             dedupeKey: `plan:${goalId}`,
           },
           tx,
@@ -720,7 +720,7 @@ export class GoalService implements StepListener {
         kind: 'goal',
         title: titles[status] ?? 'Obiettivo aggiornato',
         body: truncate(plainText(text.slice(0, 2_000)), 180),
-        data: { screen: 'goal', goalId: goal.id },
+        data: noticeData(goal),
         dedupeKey: `goal:${goal.id}`,
       },
       tx,
@@ -766,6 +766,13 @@ export class GoalService implements StepListener {
     }
   }
 }
+
+/** What a notification about a goal opens, and the chat that shows it too. */
+const noticeData = (goal: GoalRow): Record<string, string> => ({
+  screen: 'goal',
+  goalId: goal.id,
+  ...(goal.conversation_id ? { conversationId: goal.conversation_id } : {}),
+});
 
 const isWorking = (status: GoalStepStatus) =>
   status === 'running' || status === 'awaiting_approval';

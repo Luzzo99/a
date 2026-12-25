@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { Empty, Loaded } from '@/components/feedback';
 import { Header, Screen } from '@/components/screen';
 import { Divider, Row, Section } from '@/components/surface';
+import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
 import { formatAgo } from '@/i18n/format';
 import { useApi, usePages } from '@/services/query';
@@ -13,6 +14,7 @@ import { space } from '@/theme';
 
 export default function Approvals() {
   const { t } = useTranslation();
+  useShownHere(({ data }) => data.screen === 'approvals');
   const pending = useApi(API.listApprovals, { query: { status: 'pending' } });
   const all = usePages(API.listApprovals, { query: {} });
   const decided = all.items.filter((approval) => approval.status !== 'pending');

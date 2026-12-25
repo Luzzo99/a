@@ -21,6 +21,7 @@ import { Markdown } from '@/components/markdown';
 import { Header, Screen, useBack } from '@/components/screen';
 import { Card, ProgressBar, Section, Sign } from '@/components/surface';
 import { Text } from '@/components/text';
+import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
 import { useAction, useApi } from '@/services/query';
 import { reportAnswer } from '@/services/reports';
@@ -92,6 +93,7 @@ function GoalDetail({ id }: { id: string }) {
   const goBack = useBack();
   const params = { id };
   const goal = useApi(API.getGoal, { params });
+  useShownHere(({ data }) => data.goalId === id);
   const refreshes = [API.getGoal, API.listGoals, API.getDashboard, API.listApprovals];
   const decide = useAction(API.decidePlan, { refreshes });
   const cancel = useAction(API.cancelGoal, { refreshes });

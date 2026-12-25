@@ -1,7 +1,7 @@
 import { API } from '@jarvis/types';
 import type { Locator, Page } from 'playwright';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { App, callTool, checkPages, press, see, type TestUser } from './support';
+import { App, callTool, checkPages, inView, press, see, type TestUser } from './support';
 
 let app: App;
 let user: TestUser;
@@ -27,13 +27,6 @@ const paragraphs = (from: number, to: number, name = 'Punto') =>
 
 /** In the conversation, and not in the words for who listens to the screen. */
 const said = (page: Page, text: string) => page.getByText(text).and(page.locator('[dir]'));
-/** Whether the person sees it: Playwright would scroll to it by itself. */
-const inView = (place: Locator) =>
-  place.evaluate((node) => {
-    const { left, top, width, height } = node.getBoundingClientRect();
-    const seen = document.elementFromPoint(left + width / 2, top + height / 2);
-    return seen !== null && node.contains(seen);
-  });
 const topOf = async (place: Locator) => (await place.boundingBox())?.y ?? Number.NaN;
 const steady = async (place: Locator) => {
   let before = Number.NaN;
@@ -73,10 +66,17 @@ describe('the end of a conversation', () => {
     app.server.model.reply(paragraphs(0, 12));
     await write(page, 'Parlami di Anna');
     await expect.poll(() => inView(said(page, 'Punto 12.'))).toBe(true);
-    app.server.model.reply(callTool('todo_create', { title: 'Chiamare Marta' }), 'Aggiunta.');
+    const call = callTool('todo_create', { title: 'Chiamare Marta' });
+    app.server.model.reply({ ...call, text: 'Ci penso io.' });
     await write(page, 'E anche Marta');
     await approve.waitFor();
     await expect.poll(() => inView(approve)).toBe(true);
+    // Writing something else is an answer too, and leaves what had been said.
+    app.server.model.reply('Allora lascio stare.');
+    await write(page, 'Anzi no');
+    await said(page, 'Allora lascio stare.').waitFor();
+    await approve.waitFor({ state: 'detached' });
+    await said(page, 'Ci penso io.').waitFor();
   });
 
   it('follows an answer while it is written, and leaves alone who goes back to read', async () => {

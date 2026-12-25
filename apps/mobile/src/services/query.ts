@@ -95,15 +95,24 @@ export function usePages<E extends Endpoint>(endpoint: E, input: EndpointRequest
   return { ...query, items: query.data?.pages.flatMap((page) => page.items) ?? [] };
 }
 
-/** Changes the pages already read, without asking the server again. */
+/**
+ * Changes the pages already read, without asking the server again. It is done once more on those that are
+ * arriving, which may be older than the change: to `edit` it must make no difference.
+ */
 export function editPages<E extends Endpoint, T>(
   endpoint: E,
   input: EndpointRequest<E>,
   edit: (pages: Page<T>[]) => Page<T>[],
 ): void {
-  queryClient.setQueryData<InfiniteData<Page<T>, string | null>>(keyOf(endpoint, input), (data) =>
-    data ? { ...data, pages: edit(data.pages) } : data,
-  );
+  const queryKey = keyOf(endpoint, input);
+  const change = () =>
+    queryClient.setQueryData<InfiniteData<Page<T>, string | null>>(queryKey, (data) =>
+      data ? { ...data, pages: edit(data.pages) } : data,
+    );
+  change();
+  const reading = { queryKey, exact: true };
+  if (queryClient.isFetching(reading) === 0) return;
+  void queryClient.refetchQueries(reading, { cancelRefetch: false }).then(change);
 }
 
 /** An operation that changes something. `refreshes` lists what is no longer true afterwards. */

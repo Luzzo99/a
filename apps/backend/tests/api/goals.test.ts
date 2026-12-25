@@ -1,5 +1,5 @@
 import { AppError } from '@jarvis/shared';
-import { API, type GoalDetail } from '@jarvis/types';
+import { API, type GoalDetail, type UserEvent } from '@jarvis/types';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { codeOf, eventually } from '../support/errors';
 import { Harness, type TestUser } from '../support/harness';
@@ -103,7 +103,7 @@ describe('a goal', () => {
     expect(inbox.items[0]).toMatchObject({
       kind: 'goal',
       title: 'Obiettivo completato',
-      data: { screen: 'goal', goalId: goal.id },
+      data: { screen: 'goal', goalId: goal.id, conversationId: conversation.id },
     });
   });
 
@@ -284,6 +284,44 @@ describe('actions inside a goal', () => {
     expect((await user.api.call(API.listMemories, { query: {} })).total).toBe(0);
     // The check compares the words of the agent with what the tools really did.
     expect(evidence).toContain('memory_delete');
+  });
+
+  it('are told apart from the answers of the chat where the goal was started', async () => {
+    user = await server.signUp();
+    const { id: conversationId } = await user.api.call(API.createConversation, { body: {} });
+    const memory = await user.api.call(API.createMemory, { body: { content: 'Vecchia casa' } });
+    server.model.structured('plan', () => plan({ key: 'pulizia' }));
+    server.model.reply(callTool('memory_delete', { id: memory.id, content: memory.content }));
+
+    const events: UserEvent[] = [];
+    const stop = new AbortController();
+    const watching = user.api.stream(API.watchEvents, (event) => events.push(event), undefined, {
+      signal: stop.signal,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const goal = await start(user, { conversationId });
+    await server.idle();
+    await eventually(() =>
+      expect(events).toContainEqual({
+        type: 'run.updated',
+        runId: expect.any(String) as string,
+        conversationId: null,
+        status: 'awaiting_approval',
+      }),
+    );
+    stop.abort();
+    await watching;
+    const { run } = await user.api.call(API.getActiveRun, { params: { id: conversationId } });
+    expect(run).toBeNull();
+    const { items } = await user.api.call(API.listApprovals, { query: { status: 'pending' } });
+    expect(items).toMatchObject([{ goalId: goal.id, conversationId }]);
+    const inbox = await user.api.call(API.listNotifications, { query: {} });
+    expect(inbox.items[0]?.data).toMatchObject({
+      screen: 'approvals',
+      approvalId: items[0]?.id,
+      goalId: goal.id,
+      conversationId,
+    });
   });
 
   it('cannot start other goals', async () => {

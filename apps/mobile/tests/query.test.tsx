@@ -1,9 +1,11 @@
-import { API, type Memory } from '@jarvis/types';
+import { API, type Memory, type Message } from '@jarvis/types';
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
 import { Pressable, Text } from 'react-native';
-import { queryClient, useAction, useApi } from '@/services/query';
-import { signIn } from './support';
+import { queryClient, refresh, useAction, useApi, usePages } from '@/services/query';
+import { insertMessage } from '@/stores/chat';
+import { settle, signIn } from './support';
 
 const id = '5d1a3f9e-6c0b-4b3e-9a55-0000000000aa';
 const memory: Memory = {
@@ -43,6 +45,9 @@ function MemoryPage() {
   );
 }
 
+const page = (content: ReactElement) =>
+  render(<QueryClientProvider client={queryClient}>{content}</QueryClientProvider>);
+
 beforeAll(() => signIn());
 afterAll(() => queryClient.clear());
 beforeEach(async () => {
@@ -53,11 +58,7 @@ beforeEach(async () => {
     .on(API.listMemories, { items: [memory], nextCursor: null, total: 1 })
     .on(API.updateMemory, memory)
     .on(API.deleteMemory, undefined);
-  await render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryPage />
-    </QueryClientProvider>,
-  );
+  await page(<MemoryPage />);
   await screen.findByText('Ho un gatto, 1');
 });
 
@@ -83,4 +84,56 @@ it('does not ask for what was just deleted, even if its page is still open', asy
   expect(queryClient.getQueryState([API.getMemory.path, { params: { id } }])?.isInvalidated).toBe(
     true,
   );
+});
+
+describe('an answer that arrives while its conversation is being read', () => {
+  const answer: Message = {
+    id,
+    conversationId: id,
+    role: 'assistant',
+    content: 'Ecco qua.',
+    agentId: 'personal',
+    runId: null,
+    source: 'text',
+    activities: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+  };
+  function Messages() {
+    const list = usePages(API.listMessages, { params: { id }, query: {} });
+    return (
+      <Text>{list.isPending ? '…' : `${list.items.map(({ content }) => content).join()}.`}</Text>
+    );
+  }
+  let arrive: () => void;
+  beforeEach(async () => {
+    // What the server had when it was asked: nothing yet.
+    server.on(API.listMessages, () => {
+      return new Promise((resolve) => (arrive = () => resolve({ items: [], nextCursor: null })));
+    });
+    await page(<Messages />);
+    await waitFor(() => expect(server.received(API.listMessages)).toHaveLength(1));
+  });
+  const shown = 'Ecco qua..';
+
+  it('is in the list the first time', async () => {
+    await act(() => insertMessage(answer));
+    expect(screen.getByText('…')).toBeOnTheScreen();
+    await act(() => arrive());
+    expect(await screen.findByText(shown)).toBeOnTheScreen();
+  });
+
+  it('stays in the list when it is read again', async () => {
+    await act(() => arrive());
+    await screen.findByText('.');
+    await act(() => refresh(API.listMessages));
+    await waitFor(() => expect(server.received(API.listMessages)).toHaveLength(2));
+    await act(() => insertMessage(answer));
+    expect(await screen.findByText(shown)).toBeOnTheScreen();
+    await act(async () => {
+      arrive();
+      await settle();
+    });
+    expect(screen.getByText(shown)).toBeOnTheScreen();
+    expect(server.received(API.listMessages)).toHaveLength(2);
+  });
 });

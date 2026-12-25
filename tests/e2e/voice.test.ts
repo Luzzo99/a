@@ -1,7 +1,15 @@
 import { API } from '@jarvis/types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { answered, asks, FakeProvider, said } from '../support/provider';
-import { App, checkPages, SAFARI, type TestUser } from './support';
+import {
+  App,
+  callTool,
+  checkPages,
+  collectNotices,
+  inView,
+  SAFARI,
+  type TestUser,
+} from './support';
 
 const provider = new FakeProvider();
 let app: App;
@@ -96,6 +104,43 @@ describe.skipIf(SAFARI)('a spoken conversation', () => {
     await page.getByRole('button', { name: 'Approva' }).waitFor({ state: 'detached' });
     const { items } = await user.api.call(API.listTodos, { query: {} });
     expect(items.map(({ title }) => title)).toEqual(['Comprare il latte']);
+  });
+
+  it('makes room for what it asks, and tells what a goal asks', async () => {
+    const content = 'Il vecchio indirizzo di casa';
+    const { id } = await user.api.call(API.createMemory, { body: { content } });
+    // The smallest iPhone.
+    const page = await app.open('/voice', user, { viewport: { width: 375, height: 667 } });
+    await page.getByText('Ti ascolto').waitFor();
+    const notices = await collectNotices(page);
+    await provider.send({ type: 'response.created' }, asks('memory_delete', { id, content }));
+    const approve = page.getByRole('button', { name: 'Approva' });
+    await approve.waitFor();
+    await expect.poll(() => inView(approve)).toBe(true);
+    expect(await inView(page.getByText(content))).toBe(true);
+    await page.getByRole('button', { name: 'Rifiuta' }).click();
+    await approve.waitFor({ state: 'detached' });
+    expect(await notices()).toEqual([]);
+
+    const { model } = app.server;
+    model.structured('plan', () => ({
+      steps: [
+        {
+          key: 'pulizia',
+          title: 'Pulizia',
+          agentId: 'personal',
+          instructions: 'Togli i ricordi vecchi',
+          dependsOn: [],
+          successCriteria: 'Restano solo quelli attuali',
+        },
+      ],
+    }));
+    model.reply(callTool('memory_delete', { id, content }));
+    await provider.send(
+      { type: 'response.created' },
+      asks('goal_start', { objective: 'Fai ordine tra i ricordi' }),
+    );
+    await page.getByRole('alert').getByText('JARVIS chiede la tua conferma').waitFor();
   });
 });
 

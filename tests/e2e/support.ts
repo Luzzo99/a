@@ -1,6 +1,13 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { chromium, webkit, type Browser, type BrowserContextOptions, type Page } from 'playwright';
+import {
+  chromium,
+  webkit,
+  type Browser,
+  type BrowserContextOptions,
+  type Locator,
+  type Page,
+} from 'playwright';
 import { afterEach, expect } from 'vitest';
 import {
   Harness,
@@ -145,6 +152,28 @@ export const confirm = (page: Page, name: string) =>
   page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
 export const type = (page: Page, label: string | RegExp, text: string) =>
   page.getByLabel(label, { exact: true }).filter({ visible: true }).last().fill(text);
+
+/** Whether the person sees it: Playwright would scroll to it by itself. */
+export const inView = (place: Locator): Promise<boolean> =>
+  place.evaluate((node) => {
+    const { left, top, width, height } = node.getBoundingClientRect();
+    const seen = document.elementFromPoint(left + width / 2, top + height / 2);
+    return seen !== null && node.contains(seen);
+  });
+
+/** Collects the notices that appear over a page from now on, also those that do not stay. */
+export async function collectNotices(page: Page): Promise<() => Promise<string[]>> {
+  const seen = await page.evaluateHandle(() => {
+    const texts: string[] = [];
+    new MutationObserver(() => {
+      for (const { textContent } of document.querySelectorAll('[role=alert]')) {
+        if (textContent && !texts.includes(textContent)) texts.push(textContent);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+    return texts;
+  });
+  return () => seen.jsonValue();
+}
 
 /** After every test closes its pages, which must have caused no errors. */
 export function checkPages(app: () => App): void {

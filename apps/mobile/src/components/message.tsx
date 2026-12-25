@@ -143,7 +143,7 @@ export const MessageItem = memo(function MessageItem({ message }: { message: Mes
         />
         {message.source !== 'text' && (
           <Text variant="caption" tone="faint">
-            {t(message.source === 'voice' ? 'chat.fromVoice' : 'chat.fromAutomation')}
+            {t(message.source === 'voice' ? 'chat.fromVoice' : 'chat.fromGoal')}
           </Text>
         )}
       </View>
