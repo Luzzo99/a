@@ -17,13 +17,13 @@ runs:
       env:
         MAESTRO_CLI_NO_ANALYTICS: 1
         MAESTRO_DISABLE_UPDATE_CHECK: true
-        # Ten minutes instead of two: the first time is slow on these computers.
+        # Ten minutes instead of two: these computers are slow.
         MAESTRO_DRIVER_STARTUP_TIMEOUT: 600000
       run: |
         echo "MAESTRO_DRIVER_STARTUP_TIMEOUT=$MAESTRO_DRIVER_STARTUP_TIMEOUT" >> "$GITHUB_ENV"
-        maestro test --help | grep -i -A 2 driver || true
-        time maestro hierarchy > /dev/null || {
+        # Left running for the tests, which start at once.
+        time maestro hierarchy --no-reinstall-driver > /dev/null || {
           find ~/.maestro/tests ~/Library/Logs/maestro -name '*.log' -print -exec tail -60 {} \;
           exit 1
         }
-        time maestro hierarchy > /dev/null
+        time maestro hierarchy --no-reinstall-driver > /dev/null

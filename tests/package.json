@@ -8,8 +8,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
     "test:e2e": "vitest run e2e",
-    "test:native": "vitest run native/app --test-timeout 900000 --bail 1",
-    "test:safari": "vitest run native/safari --test-timeout 900000 --bail 1",
+    "test:native": "vitest run native/app --test-timeout 1800000 --bail 1",
+    "test:safari": "vitest run native/safari --test-timeout 1800000 --bail 1",
     "test:deployment": "vitest run deployment",
     "test:perf": "vitest run performance",
     "test:security": "vitest run security"

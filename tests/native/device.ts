@@ -58,10 +58,7 @@ export class Device {
     return this.platform === 'android' ? url.replace('127.0.0.1', '10.0.2.2') : url;
   }
 
-  /**
-   * Uses the app as a person would. Fails at the first thing that is not on the screen.
-   * On an iPhone it starts by opening an app of its own, that takes a minute and hides the others.
-   */
+  /** Uses the app as a person would. Fails at the first thing that is not on the screen. */
   async use(name: string, steps: Step[]): Promise<void> {
     for (const step of steps) {
       if (typeof step === 'string' || !('takeScreenshot' in step)) continue;
@@ -74,15 +71,7 @@ export class Device {
       `${JSON.stringify({ appId: this.app })}\n---\n${JSON.stringify(steps, null, 2)}\n`,
     );
     try {
-      await run('maestro', ['test', '--debug-output', join(RESULTS, `${name}-details`), file], {
-        cwd: RESULTS,
-        env: {
-          ...process.env,
-          MAESTRO_CLI_NO_ANALYTICS: '1',
-          MAESTRO_DISABLE_UPDATE_CHECK: 'true',
-        },
-        maxBuffer: 1e8,
-      });
+      await this.maestro('test', '--debug-output', join(RESULTS, `${name}-details`), file);
     } catch (error) {
       await this.photograph(`${name}-failed`).catch(() => undefined);
       const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string };
@@ -92,6 +81,20 @@ export class Device {
         { cause: error },
       );
     }
+  }
+
+  private maestro(command: string, ...options: string[]) {
+    // What it installs on an iPhone takes minutes to start: it is left there for the next time.
+    if (this.platform === 'ios') options.unshift('--no-reinstall-driver');
+    return run('maestro', [command, ...options], {
+      cwd: RESULTS,
+      env: {
+        ...process.env,
+        MAESTRO_CLI_NO_ANALYTICS: '1',
+        MAESTRO_DISABLE_UPDATE_CHECK: 'true',
+      },
+      maxBuffer: 1e8,
+    });
   }
 
   /** Waits until `steps`, which are still going on, have taken that picture. */
@@ -107,7 +110,7 @@ export class Device {
 
   /** What the phone tells to those who cannot see the screen, one element a line. */
   private async describe(): Promise<string> {
-    const { stdout } = await run('maestro', ['hierarchy'], { maxBuffer: 1e8 });
+    const { stdout } = await this.maestro('hierarchy');
     const lines: string[] = [];
     const visit = ({ attributes = {}, children = [] }: Element) => {
       const { accessibilityText, text, hintText, value, bounds } = attributes;

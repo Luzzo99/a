@@ -46,6 +46,9 @@ describe('JARVIS in Safari', () => {
     await safari.use('safari-1-login', [
       { openLink: `${server.url}/login` },
       ifAsked('Continua|Continue'),
+      // The advice for who opens Safari for the first time, which goes away touching elsewhere.
+      ifAsked('Chiudi|Close'),
+      { tapOn: { point: '50%, 12%' } },
       see('Il tuo assistente personale', 120_000),
       picture('1-accesso'),
       { tapOn: 'Email' },
