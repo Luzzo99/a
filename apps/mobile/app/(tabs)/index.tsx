@@ -16,7 +16,7 @@ import { Button, IconButton, tap } from '@/components/button';
 import { Composer, UNDER_TEXT } from '@/components/composer';
 import { Loaded } from '@/components/feedback';
 import { Nucleus } from '@/components/nucleus';
-import { Text } from '@/components/text';
+import { Text, useLargeText } from '@/components/text';
 import { Widget } from '@/components/widgets';
 import { useTranslation } from '@/i18n';
 import { dayOf } from '@/i18n/format';
@@ -41,6 +41,7 @@ export default function Home() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
+  const large = useLargeText();
   const user = useSession((state) => state.user);
   const settings = useSettings();
   const capabilities = useCapabilities();
@@ -97,7 +98,12 @@ export default function Home() {
         }
       >
         <View style={styles.top}>
-          <Text variant="heading" style={styles.grow} numberOfLines={1} key={dayOf(new Date())}>
+          <Text
+            variant="heading"
+            style={styles.grow}
+            numberOfLines={large ? 2 : 1}
+            key={dayOf(new Date())}
+          >
             {t(greetingKey(user?.timezone), { name })}
           </Text>
           <IconButton

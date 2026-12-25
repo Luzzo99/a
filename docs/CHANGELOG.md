@@ -43,6 +43,8 @@ Difetti trovati dalle prove del sistema intero:
 - Nel browser la richiesta di una conferma compariva sotto lo schermo, e JARVIS sembrava fermo. Lo stesso
   accadeva alla prima risposta di una conversazione, se era lunga. Ora la chat segue ciò che viene scritto,
   si ferma per chi torna su a leggere e gli offre «Vai alla fine».
+- Con i caratteri del telefono ingranditi le schede si sovrapponevano, e titoli, scelte e pulsanti si
+  tagliavano. Ora i testi crescono fino al doppio, e ciò che di solito sta affiancato va uno sotto l'altro.
 - Un campo compilato dal browser con una password salvata diventava chiaro.
 - Una password resa visibile, una chiave o un indirizzo potevano essere corretti dalla tastiera, o mandati
   dal browser al suo correttore ortografico.

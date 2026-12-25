@@ -2,12 +2,22 @@ import * as Clipboard from 'expo-clipboard';
 import { Copy } from '@/components/icons';
 import { marked, type Token, type Tokens } from 'marked';
 import { useMemo, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text as NativeText,
+  View,
+  type TextProps,
+} from 'react-native';
 import { useTranslation } from '@/i18n';
 import { openLink } from '@/services/links';
 import { showToast } from '@/stores/feedback';
 import { colors, radius, space, typography } from '@/theme';
 import { IconButton } from './button';
+import { MAX_SCALE, useTextScale } from './text';
+
+const Text = (props: TextProps) => <NativeText maxFontSizeMultiplier={MAX_SCALE} {...props} />;
 
 const ENTITIES: Record<string, string> = {
   '&amp;': '&',
@@ -122,6 +132,7 @@ function Code({ text }: { text: string }) {
 }
 
 function Table({ token }: { token: Tokens.Table }) {
+  const width = 150 * useTextScale();
   return (
     <ScrollView horizontal style={styles.table}>
       <View>
@@ -134,7 +145,7 @@ function Table({ token }: { token: Tokens.Table }) {
                 style={[
                   styles.cell,
                   row === 0 && styles.strong,
-                  { textAlign: cell.align ?? 'left' },
+                  { width, textAlign: cell.align ?? 'left' },
                 ]}
               >
                 {inline(cell.tokens)}
@@ -209,8 +220,8 @@ const styles = StyleSheet.create({
   list: { gap: 6 },
   item: { flexDirection: 'row' },
   itemBody: { flex: 1, minWidth: 0, gap: 6 },
-  mark: { width: 20, color: colors.cyan },
-  number: { width: 28, fontVariant: ['tabular-nums'] },
+  mark: { minWidth: 20, color: colors.cyan },
+  number: { minWidth: 28, paddingRight: 6, fontVariant: ['tabular-nums'] },
   quote: { borderLeftWidth: 2, borderLeftColor: colors.lineStrong, paddingLeft: space.md, gap: 6 },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.lineStrong },
   codeBlock: {
@@ -233,7 +244,6 @@ const styles = StyleSheet.create({
   cell: {
     ...typography.callout,
     color: colors.text,
-    width: 150,
     paddingVertical: space.sm,
     paddingRight: space.md,
   },

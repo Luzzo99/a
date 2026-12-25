@@ -24,6 +24,7 @@ export function SearchField({
         placeholder={label}
         placeholderTextColor={colors.faint}
         keyboardAppearance="dark"
+        maxFontSizeMultiplier={1.5}
         inputMode="search"
         value={value}
         onChangeText={onChangeText}

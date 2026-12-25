@@ -7,8 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from '@/i18n';
 import { MAX_WIDTH, colors, space } from '@/theme';
 import { IconButton } from './button';
-import { UNDER_CARET } from './form';
-import { Text } from './text';
+import { useUnderCaret } from './form';
+import { Text, useLargeText } from './text';
 
 /** Goes back, or home when the screen was opened from a link. */
 export function useBack(): () => void {
@@ -36,6 +36,7 @@ export function Header({
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const goBack = useBack();
+  const large = useLargeText();
   return (
     <View style={[styles.header, { paddingTop: insets.top + space.xs }]}>
       <View style={styles.headerContent}>
@@ -49,7 +50,12 @@ export function Header({
         )}
         {children ?? (
           <View style={[styles.titles, back === 'none' && styles.titlesAlone]}>
-            <Text variant={back === 'none' ? 'title' : 'heading'} role="heading" numberOfLines={1}>
+            <Text
+              variant={back === 'none' ? 'title' : 'heading'}
+              role="heading"
+              numberOfLines={large ? 2 : 1}
+              maxFontSizeMultiplier={1.5}
+            >
               {title}
             </Text>
             {subtitle ? (
@@ -88,6 +94,7 @@ export function Screen({
   contentStyle?: ScrollViewProps['contentContainerStyle'];
 }) {
   const insets = useSafeAreaInsets();
+  const underCaret = useUnderCaret();
   const [footerHeight, setFooterHeight] = useState(0);
   const underFooter = Math.max(insets.bottom, space.lg);
   /** Above the keyboard there is no edge of the screen to stay away from. */
@@ -109,7 +116,7 @@ export function Screen({
       {header}
       {form ? (
         <KeyboardAwareScrollView
-          bottomOffset={UNDER_CARET + Math.max(footerHeight - spared, 0)}
+          bottomOffset={underCaret + Math.max(footerHeight - spared, 0)}
           {...page}
         />
       ) : (

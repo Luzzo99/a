@@ -7,7 +7,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Choice, tap } from '@/components/button';
 import { Nucleus } from '@/components/nucleus';
-import { Text } from '@/components/text';
+import { FIXED_ROOM, Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
 import { colors, radius, space } from '@/theme';
 
@@ -66,7 +66,9 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
         style={styles.tab}
       >
         <tab.icon size={22} color={color} strokeWidth={selected ? 2.2 : 1.8} />
-        <Text style={[styles.label, { color }]}>{t(tab.label)}</Text>
+        <Text maxFontSizeMultiplier={FIXED_ROOM} style={[styles.label, { color }]}>
+          {t(tab.label)}
+        </Text>
       </Choice>
     );
   });

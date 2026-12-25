@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, space } from '@/theme';
-import { UNDER_CARET } from './form';
+import { useUnderCaret } from './form';
 import { Nucleus } from './nucleus';
 import { Text } from './text';
 
@@ -22,7 +22,7 @@ export function AuthPage({
   const insets = useSafeAreaInsets();
   return (
     <KeyboardAwareScrollView
-      bottomOffset={UNDER_CARET}
+      bottomOffset={useUnderCaret()}
       keyboardShouldPersistTaps="handled"
       style={styles.page}
       contentContainerStyle={[

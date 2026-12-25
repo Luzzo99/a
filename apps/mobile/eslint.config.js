@@ -21,4 +21,36 @@ module.exports = defineConfig([
       'import/no-named-as-default-member': 'off',
     },
   },
+  {
+    files: ['app/**/*.tsx', 'src/**/*.tsx'],
+    ignores: ['src/components/text.tsx', 'src/components/markdown.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'react-native',
+              importNames: ['Text'],
+              message: 'Use @/components/text, which has a limit for enlarged text.',
+            },
+          ],
+          patterns: [
+            {
+              group: ['lucide-react-native', 'lucide-react-native/*'],
+              message: 'Use @/components/icons: from the library all of them would come.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'JSXOpeningElement[name.name="TextInput"]:not(:has(JSXAttribute[name.name="maxFontSizeMultiplier"]))',
+          message: 'A field needs a limit for enlarged text: maxFontSizeMultiplier.',
+        },
+      ],
+    },
+  },
 ]);

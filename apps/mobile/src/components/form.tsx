@@ -20,13 +20,13 @@ import {
 import { useTranslation } from '@/i18n';
 import { colors, radius, space, typography } from '@/theme';
 import { Choice, IconButton, tap } from './button';
-import { Text } from './text';
+import { MAX_SCALE, Text, useLargeText, useTextScale } from './text';
 
 /**
  * What a page keeps above the keyboard under the caret, from which it measures: the rest of the box and two
  * lines of advice.
  */
-export const UNDER_CARET = 88;
+export const useUnderCaret = () => 88 * useTextScale();
 
 export function Field({
   label,
@@ -81,6 +81,7 @@ export function Field({
           placeholderTextColor={colors.faint}
           selectionColor={colors.cyan}
           keyboardAppearance="dark"
+          maxFontSizeMultiplier={MAX_SCALE}
           multiline={multiline}
           inputMode={inputMode}
           secureTextEntry={secure && !visible}
@@ -195,8 +196,13 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
   label: string;
 }) {
+  const large = useLargeText();
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={label} style={styles.segments}>
+    <View
+      accessibilityRole="tablist"
+      accessibilityLabel={label}
+      style={[styles.segments, large && styles.segmentsLarge]}
+    >
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -205,7 +211,7 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             aria-selected={selected}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, selected && styles.segmentOn]}
+            style={[styles.segment, large && styles.segmentLarge, selected && styles.segmentOn]}
           >
             <Text variant="label" tone={selected ? 'cyan' : 'muted'} numberOfLines={1}>
               {option.label}
@@ -272,6 +278,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
+  segmentsLarge: { flexDirection: 'column', borderRadius: radius.xl },
   segment: {
     flex: 1,
     minHeight: 40,
@@ -280,5 +287,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     paddingHorizontal: space.sm,
   },
+  segmentLarge: { flex: 0, minHeight: 46, paddingVertical: space.xs },
   segmentOn: { backgroundColor: colors.pressed },
 });

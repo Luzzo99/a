@@ -20,7 +20,7 @@ import { colors, radius, space } from '@/theme';
 import { Button, Choice } from './button';
 import { Field } from './form';
 import { Divider } from './surface';
-import { Text } from './text';
+import { Text, useLargeText } from './text';
 
 export function Loading() {
   const { t } = useTranslation();
@@ -169,6 +169,8 @@ export function DialogHost() {
 
 function DialogBody({ dialog }: { dialog: DialogRequest }) {
   const { t } = useTranslation();
+  const large = useLargeText();
+  const action = large ? null : styles.action;
   const [text, setText] = useState(dialog.kind === 'prompt' ? dialog.initial : '');
   if (dialog.kind === 'choose') {
     return (
@@ -234,14 +236,14 @@ function DialogBody({ dialog }: { dialog: DialogRequest }) {
           onSubmitEditing={submit}
         />
       )}
-      <View style={styles.actions}>
-        <Button label={t('common.cancel')} onPress={dialog.onClose} style={styles.action} />
+      <View style={[styles.actions, large && styles.actionsLarge]}>
+        <Button label={t('common.cancel')} onPress={dialog.onClose} style={action} />
         <Button
           label={dialog.action}
           kind={dialog.kind === 'confirm' && dialog.destructive ? 'danger' : 'primary'}
           disabled={incomplete}
           onPress={submit}
-          style={styles.action}
+          style={action}
         />
       </View>
     </>
@@ -306,5 +308,7 @@ const styles = StyleSheet.create({
   },
   choicePressed: { backgroundColor: colors.pressed },
   actions: { flexDirection: 'row', gap: space.md },
+  // The main one on top, as the windows of the phone do.
+  actionsLarge: { flexDirection: 'column-reverse' },
   action: { flex: 1 },
 });

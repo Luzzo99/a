@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, radius, space } from '@/theme';
 import { Choice } from './button';
-import { Text } from './text';
+import { Text, useLargeText } from './text';
 
 export function Card({
   children,
@@ -85,6 +85,8 @@ export function Row({
   tone?: 'text' | 'danger';
   lines?: number;
 }) {
+  const large = useLargeText();
+  const most = large ? lines * 2 : lines;
   const content = (
     <>
       {Icon && (
@@ -94,16 +96,17 @@ export function Row({
       )}
       {leading}
       <View style={styles.grow}>
-        <Text variant="callout" tone={tone} numberOfLines={lines} style={styles.rowTitle}>
+        <Text variant="callout" tone={tone} numberOfLines={most} style={styles.rowTitle}>
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="caption" tone="muted" numberOfLines={lines}>
+          <Text variant="caption" tone="muted" numberOfLines={most}>
             {subtitle}
           </Text>
         ) : null}
+        {large && trailing}
       </View>
-      {trailing}
+      {!large && trailing}
       {onPress && trailing === undefined && !control && (
         <ChevronRight size={18} color={colors.faint} />
       )}

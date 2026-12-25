@@ -11,7 +11,7 @@ OpenAI o Google.
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti       |       |
 | `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   186 |
 | `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         |   729 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   407 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   417 |
 | `pnpm test:e2e`                               | L'app nel browser contro il server                         |    66 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
@@ -86,7 +86,8 @@ account, password provate fingendo tanti computer, programmi che cercano di usci
 che bloccano le espressioni regolari, collegamenti lenti, segreti nei log.
 
 **App** (`apps/mobile/tests`). Servizi e componenti con un server finto che rispetta il contratto dell'API,
-due volte: come iOS e come Android.
+due volte: come iOS e come Android. `large-text.test.tsx` usa i caratteri ingranditi dalle impostazioni del
+telefono; il lint rifiuta un testo che possa crescere senza limite.
 
 **Browser** (`tests/e2e`). Una persona usa l'app dalla registrazione all'eliminazione dell'account. Ogni
 pagina deve aprirsi senza errori e superare i controlli di accessibilità di axe (WCAG 2.2 AA); l'app deve

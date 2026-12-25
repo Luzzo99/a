@@ -6,7 +6,7 @@ import { dayOf } from '@/i18n/format';
 import { weekdayName } from '@/services/schedule';
 import { colors, radius, space } from '@/theme';
 import { Choice, IconButton } from './button';
-import { Text } from './text';
+import { FIXED_ROOM, Text } from './text';
 
 const pad = (value: number) => String(value).padStart(2, '0');
 /** Monday first. */
@@ -66,7 +66,14 @@ export function DayPicker({ value, onChange }: { value: string; onChange: (day: 
           </View>
           <View style={styles.days}>
             {WEEK.map((day) => (
-              <Text key={day} variant="caption" tone="faint" align="center" style={styles.cell}>
+              <Text
+                key={day}
+                variant="caption"
+                tone="faint"
+                align="center"
+                maxFontSizeMultiplier={FIXED_ROOM}
+                style={styles.cell}
+              >
                 {weekdayName(day, 'short')}
               </Text>
             ))}
@@ -92,6 +99,7 @@ export function DayPicker({ value, onChange }: { value: string; onChange: (day: 
                     <Text
                       variant="callout"
                       tone={selected ? 'onAccent' : day === today ? 'cyan' : 'text'}
+                      maxFontSizeMultiplier={FIXED_ROOM}
                     >
                       {offset + 1}
                     </Text>
@@ -174,7 +182,7 @@ function Stepper({
         color={colors.muted}
         onPress={onLess}
       />
-      <Text variant="title" align="center" style={styles.figure}>
+      <Text variant="title" align="center" maxFontSizeMultiplier={FIXED_ROOM} style={styles.figure}>
         {value}
       </Text>
       <IconButton

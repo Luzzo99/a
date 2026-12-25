@@ -16,6 +16,7 @@ import { useNeedsConsent } from '@/services/consent';
 import { colors, radius, space, typography } from '@/theme';
 import { IconButton } from './button';
 import { ConsentNotice } from './consent-notice';
+import { MAX_SCALE } from './text';
 
 /** Height of the box with one line of text. */
 const LINE = 52;
@@ -79,6 +80,7 @@ function Box({
         placeholderTextColor={dictation.phase === 'idle' ? colors.faint : colors.cyan}
         selectionColor={colors.cyan}
         keyboardAppearance="dark"
+        maxFontSizeMultiplier={MAX_SCALE}
         value={text}
         onChangeText={onChangeText}
         onKeyPress={onKeyPress}

@@ -12,7 +12,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { colors, radius, space } from '@/theme';
-import { Text } from './text';
+import { FIXED_ROOM, Text } from './text';
 
 export function tap(): void {
   if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -104,7 +104,13 @@ export function Button({
       ) : (
         <View style={styles.content}>
           {Icon && <Icon size={small ? 16 : 19} color={color} />}
-          <Text variant="label" numberOfLines={1} style={[{ color }, !small && styles.label]}>
+          <Text
+            variant="label"
+            align="center"
+            numberOfLines={2}
+            maxFontSizeMultiplier={1.5}
+            style={[styles.words, { color }, !small && styles.label]}
+          >
             {label}
           </Text>
         </View>
@@ -163,7 +169,9 @@ export function IconButton({
       <Icon size={size} color={color} />
       {badge ? (
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Text>
+          <Text maxFontSizeMultiplier={FIXED_ROOM} style={styles.badgeText}>
+            {badge > 99 ? '99+' : badge}
+          </Text>
         </View>
       ) : null}
     </Pressable>
@@ -189,6 +197,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   off: { opacity: 0.45 },
   content: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  words: { flexShrink: 1, paddingVertical: space.xs },
   label: { fontSize: 16, lineHeight: 22 },
   icon: {
     width: 44,
