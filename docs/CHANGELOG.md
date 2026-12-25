@@ -42,7 +42,10 @@ Difetti trovati dalle prove del sistema intero:
   dal browser al suo correttore ortografico.
 - Le virgolette e i doppi trattini di una password, che un iPhone può cambiare da solo in quelli
   tipografici, ora valgono come quelli semplici: altrimenti non si riusciva più ad accedere.
-- Nel browser toccare l'occhio della password chiudeva la tastiera, e ciò che si scriveva dopo andava perso.
+- Nel browser ciò che si scriveva dopo aver toccato l'occhio della password andava perso o, con alcune
+  versioni di Chrome, finiva all'inizio.
+- Nel browser l'elenco dei servizi proponeva di collegare calendario e contatti del telefono, cosa possibile
+  solo dall'app.
 - «Accedi» con la password vuota non diceva nulla, e sembrava guasto.
 - Chi aveva uno spazio all'inizio o alla fine della password non poteva eliminare il proprio account.
 - Un dispositivo di casa con un apostrofo nel nome non si trovava, se a scriverlo era la tastiera di un

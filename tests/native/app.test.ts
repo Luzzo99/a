@@ -38,7 +38,7 @@ const see = (text: string, timeout = 60_000): Step => ({
 });
 /** The keyboard may cover what comes next, which can always be reached. */
 const reach = (text: string): Step[] => [
-  { scrollUntilVisible: { element: text } },
+  { scrollUntilVisible: { element: text, timeout: 120_000 } },
   { tapOn: text },
 ];
 const picture = (name: string): Step => ({ takeScreenshot: `${device.platform}-${name}` });

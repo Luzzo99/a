@@ -1,6 +1,6 @@
 import { API, type IntegrationInfo } from '@jarvis/types';
 import { useRouter } from 'expo-router';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Loaded } from '@/components/feedback';
 import { INTEGRATION_ICONS } from '@/components/integration';
 import { Header, Screen } from '@/components/screen';
@@ -15,6 +15,10 @@ const TONES = {
   disconnected: 'muted',
   not_configured: 'muted',
 } as const satisfies Record<IntegrationInfo['status'], string>;
+
+/** No browser gives the calendar and the contacts of the phone. */
+const statusOf = ({ provider, status }: IntegrationInfo) =>
+  Platform.OS === 'web' && provider === 'device' && status === 'disconnected' ? 'in_app' : status;
 
 export default function Integrations() {
   const { t } = useTranslation();
@@ -35,7 +39,7 @@ export default function Integrations() {
                   subtitle={item.accountLabel ?? item.description}
                   trailing={
                     <Chip
-                      label={t(`integrations.status.${item.status}`)}
+                      label={t(`integrations.status.${statusOf(item)}`)}
                       tone={TONES[item.status]}
                     />
                   }

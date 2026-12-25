@@ -705,6 +705,7 @@ export const it = {
     status: {
       connected: 'Collegato',
       disconnected: 'Collega',
+      in_app: 'Solo nell’app',
       error: 'Da ricollegare',
       not_configured: 'Non disponibile',
     },

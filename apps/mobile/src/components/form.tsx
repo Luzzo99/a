@@ -1,6 +1,7 @@
 import { Eye, EyeOff } from '@/components/icons';
 import {
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -52,6 +53,14 @@ export function Field({
   const [visible, setVisible] = useState(false);
   const input = useRef<TextInputInstance>(null);
   useImperativeHandle(ref, () => input.current as TextInputInstance, []);
+  // When a password is shown or hidden, Chrome 153 takes the caret to the start as soon as it draws it.
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web' || !secure) return;
+    const box = input.current as unknown as HTMLInputElement;
+    if (document.activeElement !== box) return;
+    box.getBoundingClientRect();
+    box.setSelectionRange(box.selectionStart, box.selectionEnd);
+  }, [secure, visible]);
   return (
     <View style={styles.field}>
       {/* The box already says its name to who does not see the screen. */}

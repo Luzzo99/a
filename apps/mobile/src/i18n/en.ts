@@ -703,6 +703,7 @@ export const en: Dictionary = {
     status: {
       connected: 'Connected',
       disconnected: 'Connect',
+      in_app: 'Only in the app',
       error: 'Reconnect',
       not_configured: 'Unavailable',
     },

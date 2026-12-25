@@ -107,7 +107,8 @@ describe('the other services', () => {
   });
 
   it('say where the calendar of the phone can be connected', async () => {
-    const page = await app.open('/settings/integrations/device', user);
+    const page = await app.open('/settings/integrations', user);
+    await press(page, /^Questo telefono.*Solo nell’app$/);
     await see(page, 'si collegano dall’app sul telefono').waitFor();
   });
 });
