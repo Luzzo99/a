@@ -91,20 +91,16 @@ export class App {
     const page = await context.newPage();
     this.pages.push(page);
     page.setDefaultTimeout(8_000);
-    const report = (problem: string) => this.problems.push(`${page.url()}: ${problem}`);
+    const report = (problem: string) => {
+      // What Safari says of a request to the server of the page when the page is left meanwhile.
+      const refused = /Fetch API cannot load (\S+) due to access control checks/.exec(problem)?.[1];
+      if (!refused?.startsWith(origin)) this.problems.push(`${page.url()}: ${problem}`);
+    };
     page.on('pageerror', (error) => report(String(error.stack)));
     page.on('console', (message) => {
       const text = message.text();
       // Safari says so of every property of the page that only other browsers have.
       if (text.includes('"interactive-widget" not recognized')) return;
-      // And so of a request to the server of the page, interrupted because the page is being left.
-      if (
-        /^Fetch API cannot load (\S+) due to access control checks/
-          .exec(text)?.[1]
-          ?.startsWith(origin)
-      ) {
-        return;
-      }
       if (message.type() === 'error') report(text);
     });
     await page.goto(origin + path);
