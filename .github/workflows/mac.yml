@@ -1,0 +1,26 @@
+# Whether GitHub has a free Mac with a processor of Apple, three times faster than the others.
+name: Mac liberi
+
+on:
+  push:
+    paths:
+      - .github/workflows/mac.yml
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    steps:
+      - run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          ls -d /Applications/Xcode*.app
+          xcrun simctl list runtimes
+          system_profiler SPAudioDataType
