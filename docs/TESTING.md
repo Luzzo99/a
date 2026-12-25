@@ -10,9 +10,9 @@ OpenAI o Google.
 | --------------------------------------------- | ---------------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti       |       |
 | `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   186 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         |   730 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   425 |
-| `pnpm test:e2e`                               | L'app nel browser contro il server                         |    69 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         |   734 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   431 |
+| `pnpm test:e2e`                               | L'app nel browser contro il server                         |    71 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
 | `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker             |    10 |
@@ -30,9 +30,9 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (736 in tutto).
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (740 in tutto).
 - **`test:e2e`** usa la versione web dell'app: `pnpm --filter @jarvis/mobile build:web`, da ripetere dopo
-  ogni modifica all'app. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 9
+  ogni modifica all'app. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 10
   prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non
   riuscite finiscono in `tests/failures`.
 - **`test:security` e `test:perf`** usano il server compilato (`pnpm --filter @jarvis/backend build`) e
@@ -90,8 +90,9 @@ due volte: come iOS e come Android. `large-text.test.tsx` usa i caratteri ingran
 telefono; il lint rifiuta un testo che possa crescere senza limite.
 
 **Browser** (`tests/e2e`). Una persona usa l'app dalla registrazione all'eliminazione dell'account. Ogni
-pagina deve aprirsi senza errori e superare i controlli di accessibilità di axe (WCAG 2.2 AA); l'app deve
-funzionare con la sola tastiera. La chiamata vocale passa da un vero collegamento WebRTC con un fornitore
+pagina deve aprirsi senza errori, senza testi tagliati (anche a 320 punti di larghezza) e superare i controlli
+di accessibilità di axe (WCAG 2.2 AA); in inglese non deve restare nulla in italiano. L'app deve funzionare con
+la sola tastiera. La chiamata vocale passa da un vero collegamento WebRTC con un fornitore
 simulato, che ascolta e parla. Le notifiche arrivano al browser con la pagina chiusa; solo il servizio che le
 consegna è simulato. `network.test.ts` mette tra browser e server una rete difettosa: tace senza
 chiudere i collegamenti, oppure consegna le risposte solo quando sono complete. `chat-end.test.ts` guarda che

@@ -150,7 +150,7 @@ function Summary({ summary }: { summary: FinanceSummary }) {
       {expenses.slice(0, 8).map((item) => (
         <View key={item.category} style={styles.category}>
           <View style={styles.between}>
-            <Text variant="callout" numberOfLines={1} style={styles.grow}>
+            <Text variant="callout" numberOfLines={2} style={styles.shrink}>
               {capitalized(item.category)}
             </Text>
             <Text variant="callout" tone="muted">
@@ -171,5 +171,11 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   month: { flexDirection: 'row', alignItems: 'center' },
   category: { gap: space.xs },
-  between: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
+  shrink: { flexShrink: 1 },
+  between: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    columnGap: space.md,
+  },
 });

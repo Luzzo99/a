@@ -107,7 +107,7 @@ export function Button({
           <Text
             variant="label"
             align="center"
-            numberOfLines={2}
+            numberOfLines={3}
             maxFontSizeMultiplier={1.5}
             style={[styles.words, { color }, !small && styles.label]}
           >

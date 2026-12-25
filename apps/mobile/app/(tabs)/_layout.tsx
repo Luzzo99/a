@@ -75,11 +75,12 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   // The nucleus sits in the middle: one touch from anywhere starts a conversation.
   pages.splice(2, 0, <View key="nucleus" style={styles.gap} />);
   return (
-    <LinearGradient
-      colors={['rgba(5, 9, 20, 0)', colors.background]}
-      locations={[0, 0.6]}
-      style={[styles.area, { paddingBottom: Math.max(insets.bottom, space.md) }]}
-    >
+    <View style={[styles.area, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
+      <LinearGradient
+        colors={['rgba(5, 9, 20, 0)', colors.background]}
+        locations={[0, 0.6]}
+        style={[StyleSheet.absoluteFill, styles.shade]}
+      />
       <View style={styles.bar}>
         <View accessibilityRole="tablist" style={styles.pages}>
           {pages}
@@ -96,7 +97,7 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
           <Nucleus size={74} />
         </Pressable>
       </View>
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -113,6 +114,8 @@ const styles = StyleSheet.create({
     paddingTop: space.xl,
     pointerEvents: 'box-none',
   },
+  // On Android it is a view of its own, which would keep the touches meant for the page.
+  shade: { pointerEvents: 'none' },
   bar: {
     alignItems: 'center',
     justifyContent: 'center',

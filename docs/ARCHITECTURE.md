@@ -232,9 +232,10 @@ Ogni persona può crearne altri dall'app (fino a 20), con le proprie istruzioni 
 
 ## Come si estende
 
-**Un agente.** Aggiungi una definizione in `apps/backend/src/agents/builtin.ts`: nome, descrizione (la
-legge chi pianifica per scegliere), istruzioni, strumenti, passi massimi. Orchestratore, app e permessi
-leggono quell'elenco. Se nomina uno strumento che non esiste, il server non parte.
+**Un agente.** Aggiungi una definizione in `apps/backend/src/agents/builtin.ts`: nome, descrizione in ogni
+lingua (chi pianifica legge quella italiana per scegliere), istruzioni, strumenti, passi massimi.
+Orchestratore, app e permessi leggono quell'elenco. Se nomina uno strumento che non esiste, il server non
+parte.
 
 **Uno strumento.** Scrivilo con `tool()` e aggiungilo all'elenco in `apps/backend/src/tools/index.ts`:
 
@@ -269,7 +270,9 @@ contesto non fidato: chi lo rileggerà domani lo tratterà allo stesso modo. Le 
 `apps/backend/src/tools/integrations`. TypeScript segnala ogni punto ancora da completare.
 
 **Una lingua.** Aggiungi il codice a `LocaleSchema` e una copia di `apps/mobile/src/i18n/it.ts` tradotta:
-finché manca un testo, l'app non compila. Gli strumenti hanno titolo e riepilogo per ogni lingua.
+finché manca un testo, l'app non compila. Ciò che il server scrive a una persona (notifiche, email, riepiloghi
+degli strumenti, esito degli obiettivi) nasce da `say` ed `explain` in `apps/backend/src/core/language.ts`:
+aggiungi lì la nuova lingua, e TypeScript indica ogni testo da tradurre.
 
 **Un altro fornitore di intelligenza artificiale.** Le interfacce sono in `packages/ai-engine/src/model.ts`
 (`ChatModel`, `EmbeddingModel`, `RealtimeProvider`, `SpeechProvider`, `WebSearchProvider`); il resto del

@@ -182,7 +182,7 @@ export function Chip({
   const content = (
     <>
       {Icon && <Icon size={15} color={color} />}
-      <Text variant="label" style={{ color }} numberOfLines={1}>
+      <Text variant="label" style={[styles.shrink, { color }]} numberOfLines={2}>
         {label}
       </Text>
     </>
@@ -261,15 +261,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    maxWidth: '100%',
     minHeight: 38,
     paddingHorizontal: space.md + 2,
+    paddingVertical: space.xs,
     borderRadius: radius.full,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.lineStrong,
   },
   chipOn: { backgroundColor: colors.accentSoft, borderColor: colors.cyan },
-  tag: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
+  shrink: { flexShrink: 1 },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.pressed, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3, backgroundColor: colors.cyan },
   fillHigh: { backgroundColor: colors.warning },

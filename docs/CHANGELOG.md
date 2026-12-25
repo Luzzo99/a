@@ -45,6 +45,11 @@ Difetti trovati dalle prove del sistema intero:
   si ferma per chi torna su a leggere e gli offre «Vai alla fine».
 - Con i caratteri del telefono ingranditi le schede si sovrapponevano, e titoli, scelte e pulsanti si
   tagliavano. Ora i testi crescono fino al doppio, e ciò che di solito sta affiancato va uno sotto l'altro.
+- Su uno schermo stretto alcuni testi finivano tagliati o fuori: i suggerimenti di una chat nuova, le schede
+  delle attività, gli importi, gli interruttori della Home. Ora ogni pagina si controlla anche a 320 punti.
+- Su Android i tocchi vicino alla barra in basso andavano persi.
+- Chi usa JARVIS in inglese riceveva in italiano le notifiche, l'email per la password, le descrizioni degli
+  agenti e i motivi di un errore.
 - Un campo compilato dal browser con una password salvata diventava chiaro.
 - Una password resa visibile, una chiave o un indirizzo potevano essere corretti dalla tastiera, o mandati
   dal browser al suo correttore ortografico. Su Android la password compariva anche tra i suggerimenti.
@@ -66,7 +71,7 @@ Difetti trovati dalle prove del sistema intero:
 - Su Android un promemoria in ritardo si perdeva se nel frattempo si apriva l'app, e dopo aver suonato
   restava acceso nell'elenco.
 - Su Android la conversazione vocale si chiudeva appena iniziata, mentre il telefono chiedeva i permessi, e
-  poteva chiudersi confermando un'azione con il PIN.
+  poteva chiudersi confermando un'azione con il PIN. La voce riempiva anche il registro del telefono.
 - Un collegamento perso in silenzio lasciava una risposta a metà per sempre, e dove un intermediario
   trattiene le risposte non si vedeva nulla fino alla fine.
 - Se si perdeva la risposta che rinnovava la sessione, bisognava accedere di nuovo.

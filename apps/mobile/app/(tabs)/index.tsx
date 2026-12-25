@@ -101,7 +101,7 @@ export default function Home() {
           <Text
             variant="heading"
             style={styles.grow}
-            numberOfLines={large ? 2 : 1}
+            numberOfLines={large ? 3 : 2}
             key={dayOf(new Date())}
           >
             {t(greetingKey(user?.timezone), { name })}

@@ -111,7 +111,8 @@ export class App {
       const refused = /Fetch API cannot load (\S+) due to access control checks/.exec(problem)?.[1];
       if (!refused?.startsWith(origin)) this.problems.push(`${page.url()}: ${problem}`);
     };
-    page.on('pageerror', (error) => report(String(error.stack)));
+    // Safari does not always say where an error comes from.
+    page.on('pageerror', (error) => report(error.stack || `${error.name}: ${error.message}`));
     page.on('console', (message) => {
       const text = message.text();
       // Safari says so of every property of the page that only other browsers have.

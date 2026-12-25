@@ -217,7 +217,12 @@ export function Segmented<T extends string>({
             onPress={() => onChange(option.value)}
             style={[styles.segment, large && styles.segmentLarge, selected && styles.segmentOn]}
           >
-            <Text variant="label" tone={selected ? 'cyan' : 'muted'} numberOfLines={1}>
+            <Text
+              variant="label"
+              tone={selected ? 'cyan' : 'muted'}
+              align="center"
+              numberOfLines={large ? 2 : 1}
+            >
               {option.label}
               {option.badge ? ` ${option.badge}` : ''}
             </Text>
@@ -276,21 +281,22 @@ const styles = StyleSheet.create({
   toggleTitle: { fontWeight: '500' },
   segments: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     padding: 4,
-    borderRadius: radius.full,
+    borderRadius: radius.xl,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
-  segmentsLarge: { flexDirection: 'column', borderRadius: radius.xl },
+  segmentsLarge: { flexDirection: 'column', flexWrap: 'nowrap' },
   segment: {
-    flex: 1,
+    flexGrow: 1,
     minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.full,
-    paddingHorizontal: space.sm,
+    paddingHorizontal: 6,
   },
-  segmentLarge: { flex: 0, minHeight: 46, paddingVertical: space.xs },
+  segmentLarge: { flexGrow: 0, minHeight: 46, paddingVertical: space.xs },
   segmentOn: { backgroundColor: colors.pressed },
 });

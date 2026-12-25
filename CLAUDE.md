@@ -18,7 +18,8 @@ pnpm --filter @jarvis/mobile build:web && pnpm test:e2e   # l'app nel browser
 ## Regole
 
 - **Lingua:** codice e commenti in inglese; documentazione, testi dell'app, istruzioni ai modelli e
-  messaggi d'errore in italiano. Ogni testo dell'app sta in `apps/mobile/src/i18n`, in tutte le lingue.
+  messaggi d'errore in italiano. Ogni testo dell'app sta in `apps/mobile/src/i18n`, in tutte le lingue; ciò
+  che il server scrive a una persona passa da `say` o `explain` (`core/language.ts`).
 - **Commenti:** solo ciò che il codice non dice.
 - **Niente finto:** nessun pulsante o schermata senza funzione, nessuna capacità che iOS o Android non
   concedono. Ciò che non è configurato viene nascosto o dichiarato.

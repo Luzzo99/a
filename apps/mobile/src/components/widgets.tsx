@@ -371,5 +371,11 @@ const styles = StyleSheet.create({
   done: { color: colors.faint, textDecorationLine: 'line-through' },
   box: { padding: space.lg, gap: space.sm },
   meter: { gap: space.sm },
-  meterHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  meterHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    columnGap: space.md,
+  },
 });

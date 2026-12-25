@@ -37,6 +37,7 @@ export default function Integrations() {
                   icon={INTEGRATION_ICONS[item.provider]}
                   title={item.name}
                   subtitle={item.accountLabel ?? item.description}
+                  lines={8}
                   trailing={
                     <Chip
                       label={t(`integrations.status.${statusOf(item)}`)}

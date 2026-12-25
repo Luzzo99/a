@@ -4,6 +4,12 @@
     "types": ["jest", "node"],
     "paths": { "@/*": ["../src/*"] }
   },
-  "include": ["**/*.ts", "**/*.tsx", "../expo-env.d.ts", "../.expo/types/**/*.ts"],
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../src/**/*.d.ts",
+    "../expo-env.d.ts",
+    "../.expo/types/**/*.ts"
+  ],
   "exclude": []
 }

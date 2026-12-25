@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from '@/i18n';
 import { formatAgo } from '@/i18n/format';
+import { space } from '@/theme';
 import { Card, Chip, ProgressBar } from './surface';
 import { Text } from './text';
 
@@ -42,5 +43,11 @@ export function GoalCard({ goal }: { goal: Goal }) {
 
 const styles = StyleSheet.create({
   objective: { fontWeight: '500' },
-  state: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  state: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    columnGap: space.md,
+  },
 });

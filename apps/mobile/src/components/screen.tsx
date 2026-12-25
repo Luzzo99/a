@@ -59,7 +59,7 @@ export function Header({
               {title}
             </Text>
             {subtitle ? (
-              <Text variant="caption" tone="muted" numberOfLines={1}>
+              <Text variant="caption" tone="muted" numberOfLines={large ? 2 : 1}>
                 {subtitle}
               </Text>
             ) : null}

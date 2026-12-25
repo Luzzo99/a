@@ -24,7 +24,7 @@ export default function Agents() {
           leading={<AgentIcon agentId={agent.id} />}
           title={agent.name}
           subtitle={agent.description}
-          lines={3}
+          lines={8}
           onPress={() => open(agent.id)}
         />
       </View>

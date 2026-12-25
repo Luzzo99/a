@@ -242,9 +242,19 @@ export class Device {
     return true;
   }
 
-  /** What an iPhone wrote in its log about fields and keyboards in the seconds before a moment. */
+  /**
+   * What an iPhone wrote in its log about touches, fields and keyboards in the seconds before a moment. A
+   * touch that arrives late, or an app that does not answer, can be told from here.
+   */
   private async keyboardLog(until = new Date(), seconds = 240): Promise<string> {
-    const about = ['keyboard', 'responder', 'autofill', 'inputview']
+    const about = [
+      'keyboard',
+      'responder',
+      'autofill',
+      'inputview',
+      'dispatch of UIEvent',
+      'hang detected',
+    ]
       .flatMap((word) => [`eventMessage CONTAINS[c] "${word}"`, `category CONTAINS[c] "${word}"`])
       .join(' OR ');
     const app = 'process CONTAINS "JARVIS" AND NOT (subsystem CONTAINS "xctest")';
@@ -284,6 +294,13 @@ export class Device {
       maxBuffer: 1e8,
     });
     writeFileSync(file, stdout);
+  }
+
+  /** Opens an address on an iPhone, which can be too busy to tell in time that it did. */
+  async open(address: string): Promise<void> {
+    await run('xcrun', ['simctl', 'openurl', 'booted', address]).catch((error: unknown) => {
+      process.stdout.write(`${String(error)}\n`);
+    });
   }
 
   /** The kind of text that the fields in use have asked for to the keyboard of an Android phone. */

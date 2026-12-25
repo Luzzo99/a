@@ -2,9 +2,13 @@ import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from '
 import { Linking, PermissionsAndroid, Platform } from 'react-native';
 import InCallManager from 'react-native-incall-manager';
 import { RTCPeerConnection as NativeConnection, mediaDevices } from 'react-native-webrtc';
+import Logger from 'react-native-webrtc/lib/module/Logger';
 import { t } from '@/i18n';
 import { confirm } from '@/stores/feedback';
 import { askSystem } from '../on-screen';
+
+// The library writes what it does in the log of the phone, many times a second, even in the final app.
+Logger.enable('');
 
 // The library follows the interface of the browsers, but declares it with types of its own.
 export const createConnection = () => new NativeConnection({}) as unknown as RTCPeerConnection;

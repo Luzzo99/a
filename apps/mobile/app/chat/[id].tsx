@@ -463,6 +463,7 @@ const styles = StyleSheet.create({
   hello: { marginTop: 'auto' },
   suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   suggestion: {
+    maxWidth: '100%',
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
     borderRadius: radius.md,

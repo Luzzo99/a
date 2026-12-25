@@ -5,7 +5,7 @@ import Animated, { LinearTransition } from 'react-native-reanimated';
 import { IconButton } from '@/components/button';
 import { Switch } from '@/components/form';
 import { Header, Screen } from '@/components/screen';
-import { Text } from '@/components/text';
+import { Text, useLargeText } from '@/components/text';
 import { useTranslation } from '@/i18n';
 import { saveSettings, useSettings } from '@/services/settings';
 import { colors, radius, space } from '@/theme';
@@ -13,6 +13,7 @@ import { colors, radius, space } from '@/theme';
 export default function DashboardSettings() {
   const { t } = useTranslation();
   const { dashboard } = useSettings();
+  const large = useLargeText();
   const save = (next: DashboardLayout) => void saveSettings({ dashboard: next });
   const move = (index: number, step: -1 | 1) => {
     const next = [...dashboard];
@@ -30,12 +31,12 @@ export default function DashboardSettings() {
             <Animated.View
               key={widget.id}
               layout={LinearTransition.duration(180)}
-              style={styles.item}
+              style={[styles.item, large && styles.itemLarge]}
             >
               <Text
                 variant="callout"
                 tone={widget.visible ? 'text' : 'faint'}
-                style={styles.name}
+                style={[styles.name, large && styles.nameLarge]}
                 numberOfLines={2}
               >
                 {name}
@@ -86,5 +87,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
+  itemLarge: { flexWrap: 'wrap', justifyContent: 'flex-end', paddingVertical: space.sm },
   name: { flex: 1, fontWeight: '500' },
+  // The buttons go under it.
+  nameLarge: { flexBasis: '100%' },
 });

@@ -61,6 +61,7 @@ export default function Audit() {
                   <Row
                     icon={ICONS[entry.actor]}
                     title={titleOf(entry)}
+                    lines={3}
                     subtitle={[
                       t(`audit.actors.${entry.actor}`),
                       entry.outcome === 'success' ? '' : t(`audit.outcomes.${entry.outcome}`),

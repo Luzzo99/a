@@ -45,17 +45,23 @@ afterAll(async () => {
   await provider.close();
 }, 120_000);
 
+const isIphone = device.platform === 'ios';
+/** The computers that simulate an iPhone are slow: it can take minutes to do what takes a moment. */
 const see = (text: string, timeout = 60_000): Step => ({
-  extendedWaitUntil: { visible: text, timeout },
+  extendedWaitUntil: { visible: text, timeout: isIphone ? 240_000 : timeout },
 });
-/** The keyboard may cover what comes next, which can always be reached. */
-const reach = (text: string): Step[] => [
-  { scrollUntilVisible: { element: text, timeout: 120_000 } },
+/** Something of a page that is only now opening. */
+const tap = (text: string): Step[] => [see(text), { tapOn: text }];
+/**
+ * The keyboard may cover what comes next, which can always be reached. What is behind the bar at the bottom
+ * is seen all the same: `centerElement` brings it further up.
+ */
+const reach = (text: string, centerElement = false): Step[] => [
+  { scrollUntilVisible: { element: text, timeout: 300_000, centerElement } },
   { tapOn: text },
 ];
 const picture = (name: string): Step => ({ takeScreenshot: `${device.platform}-${name}` });
 
-const isIphone = device.platform === 'ios';
 /** The keyboard that waits for a text: on an iPhone what is typed without it goes lost. */
 const ready = (field: string): Step[] => (isIphone ? [reopen(field)] : []);
 /** Shown before it is typed, to see what arrives. */
@@ -74,19 +80,23 @@ const go: Step = isIphone ? { tapOn: 'vai|go' } : { pressKey: 'Enter' };
 const goTo = (field: string): Step[] =>
   isIphone ? [{ tapOn: 'avanti|successivo|next' }, ...ready(field)] : next;
 /** An iPhone can offer to remember the password. */
-const neverMind: Step = { tapOn: { text: 'Non ora|Non adesso|Not Now', optional: true } };
+const NOT_NOW = 'Non ora|Non adesso|Not Now';
+const neverMind: Step[] = isIphone
+  ? [see(`Buon.*, Giulia|${NOT_NOW}`), { tapOn: { text: NOT_NOW, optional: true } }]
+  : [];
 const allowNotifications: Step[] = [
   { tapOn: 'Attiva le notifiche' },
   { tapOn: { text: 'Consenti|Allow', optional: true } },
 ];
 /** The questions of the system before the first conversation. Android hides the app meanwhile. */
 const allowVoice: Step[] = isIphone
-  ? [{ tapOn: 'Consenti|OK|Allow' }]
+  ? tap('Consenti|OK|Allow')
   : [
       { tapOn: { id: '.*permission_allow_foreground_only_button' } },
       { tapOn: { id: '.*permission_allow_button' } },
     ];
 
+const LEAVING = 'Dovrai accedere di nuovo su questo dispositivo\\.';
 const BOX = 'Chiedi o affida qualcosa a JARVIS';
 const NOTES = 'Note \\(facoltativo\\)';
 /** An iPhone reads the whole notification as one text. */
@@ -118,7 +128,7 @@ describe('the app on the phone', () => {
     await device.use('1-home', [
       ...ready('Password'),
       go,
-      ...(isIphone ? [neverMind] : []),
+      ...neverMind,
       see('Buon.*, Giulia', 90_000),
       picture('3-home'),
       'launchApp',
@@ -136,8 +146,9 @@ describe('the app on the phone', () => {
   it('leaves the account and signs in again', async () => {
     await device.use('2-access', [
       { tapOn: 'Altro' },
-      ...reach('Esci'),
-      { tapOn: { text: 'Esci', below: 'Dovrai accedere di nuovo su questo dispositivo\\.' } },
+      ...reach('Esci', true),
+      see(LEAVING),
+      { tapOn: { text: 'Esci', below: LEAVING } },
       see('Password dimenticata\\?'),
       { tapOn: 'Email' },
       ...write(EMAIL, 'Email'),
@@ -145,7 +156,7 @@ describe('the app on the phone', () => {
       ...typePassword,
       picture('4-rientro'),
       go,
-      ...(isIphone ? [neverMind] : []),
+      ...neverMind,
       see('Buon.*, Giulia', 90_000),
     ]);
     if (await device.missing('2-access', LETTER)) closed.push('2-access');
@@ -247,8 +258,8 @@ describe('the app on the phone', () => {
       'launchApp',
       see('Buon.*, Giulia', 120_000),
       { tapOn: 'Attività' },
-      { tapOn: 'Cose da fare' },
-      { tapOn: 'Nuova cosa da fare' },
+      ...tap('Cose da fare'),
+      ...tap('Nuova cosa da fare'),
       see('Cosa c’è da fare'),
       ...ready('Cosa c’è da fare'),
       ...write('Comprare il latte', 'Cosa c’è da fare'),
@@ -274,7 +285,7 @@ describe('the app on the phone', () => {
       see('Buon.*, Giulia', 120_000),
       picture('13-home-grande'),
       { tapOn: 'Attività' },
-      { tapOn: 'Cose da fare' },
+      ...tap('Cose da fare'),
       see('Comprare il latte'),
       picture('14-attivita-grande'),
       { tapOn: 'Chat' },

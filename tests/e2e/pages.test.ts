@@ -130,14 +130,18 @@ function addresses(): { private: string[]; public: string[] } {
   };
 }
 
-/** Waits for the content, then looks for what would stop somebody from using the page. */
-async function inspect(page: Page): Promise<string[]> {
-  await page.waitForFunction(() => {
+/** Waits until a page shows its content. */
+const filled = (page: Page) =>
+  page.waitForFunction(() => {
     const shown = (element: Element) => element.getClientRects().length > 0;
     const { body } = document;
     const waiting = [...body.querySelectorAll('[role=progressbar]:not([aria-valuenow])')];
     return body.innerText.trim().length > 10 && !waiting.some(shown);
   });
+
+/** Looks for what would stop somebody from using the page. */
+async function inspect(page: Page): Promise<string[]> {
+  await filled(page);
   // The pages come in with a movement: colors are read when it is over.
   await page.waitForTimeout(450);
   // The rules of the page forbid foreign scripts, but not to the tools of the browser.
@@ -150,7 +154,26 @@ async function inspect(page: Page): Promise<string[]> {
   );
   const cut = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('[dir=auto]')]
-      .filter((text) => /\d.*€/.test(text.innerText) && text.scrollWidth > text.clientWidth + 1)
+      .filter((text) => {
+        if (text.scrollWidth > text.clientWidth + 1 || text.scrollHeight > text.clientHeight + 2) {
+          // The beginning is enough of a message, but not of an amount or of what a button does.
+          const control = text.closest<HTMLElement>(
+            '[role=tab],[role=radio],[role=checkbox],[role=button]',
+          );
+          const isLabel =
+            control && (control.role !== 'button' || control.ariaLabel === text.innerText);
+          if (isLabel || /\d.*€/.test(text.innerText)) return true;
+        }
+        let edge = innerWidth;
+        for (let around = text.parentElement; around; around = around.parentElement) {
+          const { overflowX } = getComputedStyle(around);
+          if (overflowX === 'visible') continue;
+          // The rest is reached by scrolling.
+          if (overflowX !== 'hidden' && around.scrollWidth > around.clientWidth) return false;
+          edge = Math.min(edge, around.getBoundingClientRect().right);
+        }
+        return text.getBoundingClientRect().right > edge + 1;
+      })
       .map((text) => text.innerText),
   );
   const overflow = await page.evaluate(
@@ -160,12 +183,17 @@ async function inspect(page: Page): Promise<string[]> {
     ...violations.flatMap(({ id, nodes }) =>
       nodes.map((node) => `${id}: ${node.html.slice(0, 160)} ${node.any[0]?.message ?? ''}`),
     ),
-    ...cut.map((amount) => `amount not entirely visible: ${amount}`),
+    ...cut.map((text) => `not entirely visible: ${text}`),
     ...(overflow > 0 ? [`wider than the screen by ${overflow} pixels`] : []),
   ];
 }
 
-const check = async (paths: string[], options: typeof PHONE | typeof DESKTOP, who?: TestUser) => {
+/** Words that are not in any English text. */
+const ITALIAN =
+  /(?<!\p{L})(il|gli|di|del|della|dei|delle|nel|nella|che|è|una|sono|hai|puoi|tuo|tua|tuoi|tue|più|questo|questa|anche|ogni|senza)(?!\p{L})/iu;
+
+type Device = Parameters<App['open']>[2];
+const check = async (paths: string[], options: Device, who?: TestUser) => {
   const found = await mapLimit(paths, 4, async (path) => {
     const page = await app.open(path, who, options);
     page.setDefaultTimeout(15_000);
@@ -178,6 +206,8 @@ const check = async (paths: string[], options: typeof PHONE | typeof DESKTOP, wh
 
 describe.each([
   ['a phone', PHONE],
+  // As narrow as a page of a computer enlarged four times, which accessibility asks to serve.
+  ['the narrowest phone', { ...PHONE, viewport: { width: 320, height: 568 } }],
   ['a computer', DESKTOP],
 ])('every page on %s', (_name, options) => {
   it('opens without errors and can be used by everybody', { timeout: 120_000 }, async () => {
@@ -186,4 +216,26 @@ describe.each([
     expect(await check(paths.private, options, user)).toEqual([]);
     expect(await check(paths.public, options)).toEqual([]);
   });
+});
+
+it('says nothing in Italian to those who use it in English', { timeout: 120_000 }, async () => {
+  const reader = await app.server.signUp({ displayName: 'Anna', locale: 'en' });
+  // Without what somebody else has written.
+  const paths = addresses().private.filter((path) => !/[0-9a-f]{8}-/.test(path));
+  expect(paths.length).toBeGreaterThan(35);
+  const found = await mapLimit(paths, 4, async (path) => {
+    const page = await app.open(path, reader, DESKTOP);
+    page.setDefaultTimeout(15_000);
+    await filled(page);
+    const texts = await page.evaluate(() => [
+      ...document.body.innerText.split('\n'),
+      ...[...document.querySelectorAll('[aria-label], [placeholder]')].map(
+        (element) =>
+          element.getAttribute('aria-label') ?? element.getAttribute('placeholder') ?? '',
+      ),
+    ]);
+    await page.context().close();
+    return texts.filter((text) => ITALIAN.test(text)).map((text) => `${path} ${text}`);
+  });
+  expect(found.flat()).toEqual([]);
 });

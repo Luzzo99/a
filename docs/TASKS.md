@@ -5,14 +5,14 @@ sostengono in [TESTING.md](TESTING.md).
 
 ## Da sbloccare
 
-| Attività                                        | Stato    | Che cosa manca                                                                                                                     |
-| ----------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Provare le risposte e la voce con OpenAI        | Bloccata | Una chiave OpenAI, inserita dal proprietario nel server                                                                            |
-| Installare l'app su un iPhone vero              | Bloccata | Chi firmi il file, già pronto su GitHub: un Mac con Xcode, un account Apple Developer o un programma di terzi                      |
-| Costruire e provare l'app su un iPhone simulato | Bloccata | Un Mac libero su GitHub: il 24 dicembre ha annullato ogni lavoro per mancanza di macchine. I lavori sono pronti, basta rilanciarli |
-| Provare la versione web nel Safari di un iPhone | Bloccata | Come sopra. Il motore di Safari è già provato su Linux                                                                             |
-| Collegare Google, notifiche push, email         | Bloccata | Account e chiavi del proprietario                                                                                                  |
-| Pubblicare sugli store                          | Bloccata | Account degli store, nome, documenti legali                                                                                        |
+| Attività                                        | Stato    | Che cosa manca                                                                                                              |
+| ----------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Provare le risposte e la voce con OpenAI        | Bloccata | Una chiave OpenAI, inserita dal proprietario nel server                                                                     |
+| Installare l'app su un iPhone vero              | Bloccata | Chi firmi il file, già pronto su GitHub: un Mac con Xcode, un account Apple Developer o un programma di terzi               |
+| Provare tutta l'app su un iPhone simulato       | In corso | Si costruisce, si apre e trova il server. Le prove si fermano perché i Mac gratuiti di GitHub sono lenti, e a volte mancano |
+| Provare la versione web nel Safari di un iPhone | In corso | L'accesso funziona con iOS 18 e iOS 26. Per il resto, come sopra                                                            |
+| Collegare Google, notifiche push, email         | Bloccata | Account e chiavi del proprietario                                                                                           |
+| Pubblicare sugli store                          | Bloccata | Account degli store, nome, documenti legali                                                                                 |
 
 ## Assistente
 
@@ -86,13 +86,13 @@ sostengono in [TESTING.md](TESTING.md).
 
 ## Piattaforme
 
-| Dove                        | Stato         | Note                                                                             |
-| --------------------------- | ------------- | -------------------------------------------------------------------------------- |
-| Browser con motore Chrome   | Completata    | 69 prove su 69                                                                   |
-| Browser con motore Safari   | Completata    | 49 prove; 9 chiedono cose che quella versione non ha, come microfono e notifiche |
-| Android                     | Da verificare | 5 prove su 5 con Android 14 emulato; manca un telefono vero                      |
-| iPhone                      | Bloccata      | Il codice compila per iOS; manca un Mac per costruire l'app                      |
-| Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero                         |
-| GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio                            |
-| Render                      | Da verificare | Mai provato sul servizio                                                         |
-| Avvio con `npm start`       | Completata    | Linux, Windows e Mac                                                             |
+| Dove                        | Stato         | Note                                                                                           |
+| --------------------------- | ------------- | ---------------------------------------------------------------------------------------------- |
+| Browser con motore Chrome   | Completata    | 71 prove su 71                                                                                 |
+| Browser con motore Safari   | Completata    | 49 prove; 9 chiedono cose che quella versione non ha, come microfono e notifiche               |
+| Android                     | Da verificare | 5 prove su 5 con Android 14 emulato; manca un telefono vero                                    |
+| iPhone                      | In corso      | Si costruisce e si apre su un iPhone simulato; il file per un iPhone vero è pronto, da firmare |
+| Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero                                       |
+| GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio                                          |
+| Render                      | Da verificare | Mai provato sul servizio                                                                       |
+| Avvio con `npm start`       | Completata    | Linux, Windows e Mac                                                                           |

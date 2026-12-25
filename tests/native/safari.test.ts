@@ -48,29 +48,26 @@ afterAll(async () => {
   await provider.close();
 }, 120_000);
 
-const see = (text: string, timeout = 60_000): Step => ({
+/** The computers that simulate an iPhone are slow: it can take minutes to do what takes a moment. */
+const see = (text: string, timeout = 240_000): Step => ({
   extendedWaitUntil: { visible: text, timeout },
 });
 const picture = (name: string): Step => ({ takeScreenshot: `safari-${name}` });
 /** Something that Safari may ask, depending on its version. */
 const ifAsked = (text: string): Step => ({ tapOn: { text, optional: true } });
+const NOT_NOW = 'Non ora|Non adesso|Not Now';
 
 describe('JARVIS in Safari', () => {
   it('opens and lets the user in', async () => {
+    await safari.open(`${server.url}/login`);
     await safari.use('safari-1-login', [
       // The first page can keep a slow computer busy for minutes, in which the phone does not answer.
-      { openLink: { link: `${server.url}/login`, optional: true } },
-      {
-        retry: {
-          maxRetries: 3,
-          commands: [see('Accedi|Continua|Continue|Chiudi|Close', 120_000)],
-        },
-      },
+      { retry: { maxRetries: 3, commands: [see('Accedi|Continua|Continue|Chiudi|Close')] } },
       ifAsked('Continua|Continue'),
       // The advice for who opens Safari for the first time, which goes away touching elsewhere.
       ifAsked('Chiudi|Close'),
       { tapOn: { point: '50%, 12%' } },
-      see('Il tuo assistente personale', 120_000),
+      see('Il tuo assistente personale'),
       picture('1-accesso'),
       { tapOn: 'Email' },
       ...write(user.user.email, 'Email'),
@@ -83,7 +80,8 @@ describe('JARVIS in Safari', () => {
       ...touch(PASSWORD),
       see(PASSWORD),
       { tapOn: 'vai|go' },
-      ifAsked('Non ora|Non adesso|Not Now'),
+      see(`Buon.*, Mario|${NOT_NOW}`),
+      ifAsked(NOT_NOW),
       see('Buon.*, Mario'),
       picture('3-home'),
     ]);
@@ -128,8 +126,9 @@ describe('JARVIS in Safari', () => {
   });
 
   it('talks', async () => {
+    await safari.open(`${server.url}/voice`);
     const steps = safari.use('safari-4-voice', [
-      { openLink: `${server.url}/voice` },
+      see('Ti ascolto|Consenti|Allow'),
       ifAsked('Consenti|Allow'),
       see('Ti ascolto'),
       picture('8-voce'),

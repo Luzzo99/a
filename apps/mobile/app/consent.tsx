@@ -5,7 +5,7 @@ import { Bot, Cloud, LockKeyhole, SlidersHorizontal } from '@/components/icons';
 import { OperatorPages } from '@/components/operator';
 import { Header, Screen, useBack } from '@/components/screen';
 import { Card } from '@/components/surface';
-import { Text } from '@/components/text';
+import { Text, useLargeText } from '@/components/text';
 import { useTranslation } from '@/i18n';
 import { setAiConsent } from '@/services/consent';
 import { showError } from '@/stores/feedback';
@@ -23,6 +23,8 @@ export default function Consent() {
   const { t } = useTranslation();
   const goBack = useBack();
   const [busy, setBusy] = useState(false);
+  const large = useLargeText();
+  const action = large ? null : styles.action;
   const agree = async () => {
     setBusy(true);
     try {
@@ -37,19 +39,14 @@ export default function Consent() {
     <Screen
       header={<Header back="close" title={t('consent.title')} />}
       footer={
-        <View style={styles.actions}>
-          <Button
-            label={t('consent.later')}
-            disabled={busy}
-            onPress={goBack}
-            style={styles.action}
-          />
+        <View style={[styles.actions, large && styles.actionsLarge]}>
+          <Button label={t('consent.later')} disabled={busy} onPress={goBack} style={action} />
           <Button
             kind="primary"
             label={t('consent.agree')}
             busy={busy}
             onPress={() => void agree()}
-            style={styles.action}
+            style={action}
           />
         </View>
       }
@@ -75,5 +72,6 @@ const styles = StyleSheet.create({
   point: { flexDirection: 'row', gap: space.lg },
   words: { flex: 1, minWidth: 0, gap: space.xs },
   actions: { flexDirection: 'row', gap: space.md },
+  actionsLarge: { flexDirection: 'column-reverse' },
   action: { flex: 1 },
 });
