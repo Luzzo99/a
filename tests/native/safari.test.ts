@@ -3,16 +3,16 @@
  * nothing. Only the AI is simulated. How to prepare the phone: docs/TESTING.md, or safari.yml in
  * .github/workflows.
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { API } from '@jarvis/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Harness, PASSWORD, type TestUser } from '../../apps/backend/tests/support/harness';
 import { answered, FakeProvider, said } from '../support/provider';
 import { FakeSpeech } from '../support/speech';
-import { Device, type Step } from './device';
+import { Device, next, watchServer, type Step } from './device';
 
 const safari = new Device('com.apple.mobilesafari', 'ios');
+const log = watchServer();
 const provider = new FakeProvider();
 /** The voice arrives when Safari has already forgotten the press, and is still playing much later. */
 const speech = new FakeSpeech(120, 3_000);
@@ -22,6 +22,7 @@ let user: TestUser;
 beforeAll(async () => {
   await provider.start();
   server = await Harness.start({
+    log,
     env: { WEB_DIR: fileURLToPath(new URL('../../apps/mobile/dist', import.meta.url)) },
     overrides: { realtime: provider, speech },
   });
@@ -33,7 +34,7 @@ afterAll(async () => {
   await provider.close();
 });
 
-const see = (text: string, timeout = 30_000): Step => ({
+const see = (text: string, timeout = 60_000): Step => ({
   extendedWaitUntil: { visible: text, timeout },
 });
 const picture = (name: string): Step => ({ takeScreenshot: `safari-${name}` });
@@ -45,11 +46,12 @@ describe('JARVIS in Safari', () => {
     await safari.use('safari-1-login', [
       { openLink: `${server.url}/login` },
       ifAsked('Continua|Continue'),
-      see('Il tuo assistente personale', 90_000),
+      see('Il tuo assistente personale', 120_000),
       picture('1-accesso'),
       { tapOn: 'Email' },
       { inputText: user.user.email },
-      { tapOn: 'Password' },
+      // The box of the password is behind the keyboard, whose key leads there.
+      ...next,
       { inputText: PASSWORD },
       picture('2-tastiera'),
       { pressKey: 'Enter' },
@@ -81,31 +83,33 @@ describe('JARVIS in Safari', () => {
   });
 
   it('reads an answer aloud', async () => {
-    await safari.use('safari-3-reading', [{ tapOn: 'Ascolta' }, see('Ferma la lettura')]);
-    await expect.poll(() => speech.spoken.length, { timeout: 10_000 }).toBe(1);
-    await sleep(5_000);
-    await safari.use('safari-4-reading', [
+    await safari.use('safari-3-reading', [
+      { tapOn: 'Ascolta' },
+      see('Ferma la lettura'),
+      // It must go on for all this time.
+      { extendedWaitUntil: { notVisible: 'Ferma la lettura', timeout: 8_000, optional: true } },
       { assertVisible: 'Ferma la lettura' },
       picture('7-lettura'),
       { tapOn: 'Ferma la lettura' },
       see('Ascolta'),
     ]);
+    expect(speech.spoken).toHaveLength(1);
   });
 
   it('talks', async () => {
-    await safari.use('safari-5-voice', [
+    const steps = safari.use('safari-4-voice', [
       { openLink: `${server.url}/voice` },
       ifAsked('Consenti|Allow'),
-      see('Ti ascolto', 60_000),
+      see('Ti ascolto'),
       picture('8-voce'),
-    ]);
-    await provider.send({ type: 'input_audio_buffer.speech_stopped' }, said('u1', 'Che ore sono?'));
-    await provider.send(...answered('a1', 'Sono le nove e mezza.'));
-    await safari.use('safari-6-voice', [
       see('Sono le nove e mezza\\.'),
       picture('9-voce'),
       { tapOn: 'Chiudi la conversazione' },
     ]);
+    await safari.pictured('safari-8-voce', steps);
+    await provider.send({ type: 'input_audio_buffer.speech_stopped' }, said('u1', 'Che ore sono?'));
+    await provider.send(...answered('a1', 'Sono le nove e mezza.'));
+    await steps;
     await expect.poll(() => provider.ended).toEqual(['rtc_1']);
   });
 });

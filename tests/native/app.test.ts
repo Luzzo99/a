@@ -8,9 +8,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Harness, PASSWORD, type TestUser } from '../../apps/backend/tests/support/harness';
 import { callTool } from '../../apps/backend/tests/support/model';
 import { answered, asks, FakeProvider, said } from '../support/provider';
-import { Device, type Step } from './device';
+import { Device, next, watchServer, type Step } from './device';
 
 const device = new Device();
+const log = watchServer();
 const provider = new FakeProvider();
 const EMAIL = 'giulia@example.com';
 let server: Harness;
@@ -20,7 +21,7 @@ let typed: { displayName: string; email: string; password: string } | undefined;
 
 beforeAll(async () => {
   await provider.start();
-  server = await Harness.start({ overrides: { realtime: provider } });
+  server = await Harness.start({ log, overrides: { realtime: provider } });
 }, 120_000);
 
 afterAll(async () => {
@@ -28,7 +29,7 @@ afterAll(async () => {
   await provider.close();
 });
 
-const see = (text: string, timeout = 20_000): Step => ({
+const see = (text: string, timeout = 60_000): Step => ({
   extendedWaitUntil: { visible: text, timeout },
 });
 /** The keyboard may cover what comes next, which can always be reached. */
@@ -56,12 +57,16 @@ const allowVoice: Step[] =
       ]
     : [{ tapOn: 'Consenti|OK|Allow' }];
 
+/** An iPhone reads the whole notification as one text. */
+const RINGING =
+  device.platform === 'ios' ? '.*Prendi la pastiglia blu.*' : 'Prendi la pastiglia blu';
+
 describe('the app on the phone', () => {
   it('finds the server at home, creates the account and keeps it', async () => {
     const register = vi.spyOn(server.container.auth, 'register');
     await device.use('1-account', [
       { launchApp: { clearState: true, clearKeychain: true } },
-      see('Accedi', 60_000),
+      see('Accedi', 120_000),
       picture('1-accesso'),
       { tapOn: 'Server: .*' },
       see('Indirizzo del server'),
@@ -71,19 +76,19 @@ describe('the app on the phone', () => {
       ...reach('.*Crea account'),
       see('Il tuo nome'),
       { tapOn: 'Il tuo nome' },
-      // The key of the keyboard goes from each field to the next, and from the last one ahead.
       { inputText: 'Giulia' },
-      { pressKey: 'Enter' },
+      ...next,
       { inputText: EMAIL },
-      { pressKey: 'Enter' },
+      ...next,
       { inputText: PASSWORD },
       { tapOn: 'Mostra la password' },
       picture('2-account'),
+      // From the last field the key goes ahead.
       { pressKey: 'Enter' },
-      see('Buon.*, Giulia'),
+      see('Buon.*, Giulia', 90_000),
       picture('3-home'),
       'launchApp',
-      see('Buon.*, Giulia', 60_000),
+      see('Buon.*, Giulia', 120_000),
     ]);
     typed = register.mock.calls[0]?.[0];
     const other = { name: 'Computer', platform: 'web' } as const;
@@ -104,7 +109,7 @@ describe('the app on the phone', () => {
     );
     await device.use('2-chat', [
       'launchApp',
-      see('Buon.*, Giulia', 60_000),
+      see('Buon.*, Giulia', 120_000),
       ...say('Segna di chiamare Anna'),
       see('Approva'),
       picture('4-conferma'),
@@ -119,32 +124,33 @@ describe('the app on the phone', () => {
 
   it('talks with JARVIS', async () => {
     const permissions = { all: 'allow', microphone: 'unset', bluetooth: 'unset' };
-    await device.use('3-voice', [
+    const steps = device.use('3-voice', [
       { launchApp: { permissions } },
-      see('Buon.*, Giulia', 60_000),
+      see('Buon.*, Giulia', 120_000),
       { tapOn: 'Parla con JARVIS' },
       ...allowVoice,
-      see('Ti ascolto', 40_000),
+      see('Ti ascolto'),
       picture('6-voce'),
-    ]);
-    await provider.send({ type: 'input_audio_buffer.speech_stopped' }, said('u1', 'Che ore sono?'));
-    await provider.send({ type: 'response.created' }, asks('todo_list', {}));
-    await expect
-      .poll(async () => (await provider.received()).map(({ type }) => type))
-      .toEqual(['conversation.item.create', 'response.create']);
-    await provider.send(...answered('a1', 'Sono le nove e mezza.'));
-    await device.use('4-voice', [
       see('Che ore sono\\?'),
       see('Sono le nove e mezza\\.'),
       picture('7-voce'),
       { tapOn: 'Chiudi la conversazione' },
       see('Buon.*, Giulia'),
     ]);
+    await device.pictured(`${device.platform}-6-voce`, steps);
+    await provider.send({ type: 'input_audio_buffer.speech_stopped' }, said('u1', 'Che ore sono?'));
+    await provider.send({ type: 'response.created' }, asks('todo_list', {}));
+    await expect
+      .poll(async () => (await provider.received()).map(({ type }) => type))
+      .toEqual(['conversation.item.create', 'response.create']);
+    await provider.send(...answered('a1', 'Sono le nove e mezza.'));
+    await steps;
     await expect.poll(() => provider.ended).toEqual(['rtc_1']);
   });
 
   it('rings by itself for a reminder, and opens it', async () => {
-    const at = new Date(Date.now() + 3 * 60_000);
+    const isIphone = device.platform === 'ios';
+    const at = new Date(Date.now() + (isIphone ? 8 : 3) * 60_000);
     at.setSeconds(0, 0);
     await user.api.call(API.createAutomation, {
       body: {
@@ -153,23 +159,25 @@ describe('the app on the phone', () => {
         action: { type: 'reminder', message: 'Prendi la pastiglia blu' },
       },
     });
-    await device.use('5-reminder', [
+    await device.use('4-reminder', [
       'launchApp',
-      see('Buon.*, Giulia', 60_000),
-      { scrollUntilVisible: { element: 'Medicina', timeout: 30_000 } },
+      see('Buon.*, Giulia', 120_000),
+      { scrollUntilVisible: { element: 'Medicina', timeout: 120_000 } },
       { runFlow: { when: { visible: 'Attiva le notifiche' }, commands: allowNotifications } },
       picture('8-promemoria'),
       // The phone prepares the reminders a moment after it has read them.
       { waitForAnimationToEnd: { timeout: 5_000 } },
       { pressKey: 'Home' },
     ]);
-    await sleep(at.getTime() - Date.now() - (device.platform === 'ios' ? 25_000 : -5_000));
-    if (device.platform === 'android') await device.shell('cmd statusbar expand-notifications');
-    await device.use('6-reminder', [
+    await sleep(at.getTime() - Date.now() + 5_000);
+    // From the top edge of the screen come those that have already rung.
+    if (!isIphone) await device.shell('cmd statusbar expand-notifications');
+    await device.use('5-reminder', [
+      ...(isIphone ? [{ swipe: { start: '50%, 0%', end: '50%, 80%' } }] : []),
       // Without a special permission Android can be late: https://developer.android.com/develop/background-work/services/alarms
-      see('Prendi la pastiglia blu', 150_000),
+      see(RINGING, 240_000),
       picture('9-notifica'),
-      { tapOn: 'Prendi la pastiglia blu' },
+      { tapOn: RINGING },
       // The button of the list of the automations, where the notification leads.
       see('Nuova automazione'),
       picture('10-aperto'),

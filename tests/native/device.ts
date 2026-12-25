@@ -1,8 +1,10 @@
 import { execFile } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { afterEach, beforeEach } from 'vitest';
 
 const run = promisify(execFile);
 
@@ -11,6 +13,25 @@ const RESULTS = fileURLToPath(new URL('../results', import.meta.url));
 
 /** One instruction for Maestro: https://docs.maestro.dev/reference/commands-available */
 export type Step = string | Record<string, unknown>;
+
+/** Receives what the server writes in its log, and tells it when a test fails. */
+export function watchServer(): (line: string) => void {
+  let lines: string[] = [];
+  beforeEach(() => {
+    lines = [];
+  });
+  afterEach(({ task }) => {
+    if (task.result?.state !== 'fail') return;
+    process.stdout.write(`The server:\n${lines.slice(-80).join('')}\n`);
+  });
+  return (line) => void lines.push(line);
+}
+
+/**
+ * The key that goes from a field to the next. The keyboard changes too, and what is typed meanwhile
+ * can end up in another order.
+ */
+export const next: Step[] = [{ pressKey: 'Enter' }, { waitForAnimationToEnd: { timeout: 3_000 } }];
 
 interface Element {
   attributes?: Record<string, string>;
@@ -37,8 +58,15 @@ export class Device {
     return this.platform === 'android' ? url.replace('127.0.0.1', '10.0.2.2') : url;
   }
 
-  /** Uses the app as a person would. Fails at the first thing that is not on the screen. */
+  /**
+   * Uses the app as a person would. Fails at the first thing that is not on the screen.
+   * On an iPhone it starts by opening an app of its own, that takes a minute and hides the others.
+   */
   async use(name: string, steps: Step[]): Promise<void> {
+    for (const step of steps) {
+      if (typeof step === 'string' || !('takeScreenshot' in step)) continue;
+      rmSync(join(RESULTS, `${String(step.takeScreenshot)}.png`), { force: true });
+    }
     const file = join(RESULTS, `${name}.yaml`);
     // JSON is YAML too.
     writeFileSync(
@@ -64,6 +92,17 @@ export class Device {
         { cause: error },
       );
     }
+  }
+
+  /** Waits until `steps`, which are still going on, have taken that picture. */
+  async pictured(name: string, steps: Promise<void>): Promise<void> {
+    const file = join(RESULTS, `${name}.png`);
+    let over = false;
+    const end = () => void (over = true);
+    steps.then(end, end);
+    while (!over && !existsSync(file)) await sleep(500);
+    // Fails for the same reason as they did.
+    if (over) await steps;
   }
 
   /** What the phone tells to those who cannot see the screen, one element a line. */
