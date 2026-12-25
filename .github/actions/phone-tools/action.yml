@@ -7,25 +7,6 @@ runs:
       env:
         MAESTRO_VERSION: 2.13.0
       run: |
-        curl -fsSL https://get.maestro.mobile.dev | bash
+        curl -fsSL --retry 5 --retry-all-errors https://get.maestro.mobile.dev | bash
         echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
         pnpm --filter @jarvis/tests exec playwright install --with-deps --only-shell chromium
-
-    - name: Reach the screen of the iPhone
-      if: runner.os == 'macOS'
-      shell: bash
-      env:
-        MAESTRO_CLI_NO_ANALYTICS: 1
-        MAESTRO_DISABLE_UPDATE_CHECK: true
-        # Ten minutes instead of two: these computers are slow.
-        MAESTRO_DRIVER_STARTUP_TIMEOUT: 600000
-      run: |
-        echo "MAESTRO_DRIVER_STARTUP_TIMEOUT=$MAESTRO_DRIVER_STARTUP_TIMEOUT" >> "$GITHUB_ENV"
-        # Left running for the tests, which start at once.
-        time maestro hierarchy --no-reinstall-driver > /dev/null || {
-          find ~/.maestro/tests ~/Library/Logs/maestro -name '*.log' -print -exec tail -60 {} \;
-          exit 1
-        }
-        time maestro hierarchy --no-reinstall-driver > /dev/null
-        # What keeps the computer busy, for when it is too slow.
-        top -l 2 -n 10 -o cpu -stats command,cpu | tail -12

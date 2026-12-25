@@ -28,10 +28,6 @@ runs:
         mkdir -p "$preferences"
         defaults write "$preferences/.GlobalPreferences.plist" AppleLanguages -array it-IT
         defaults write "$preferences/.GlobalPreferences.plist" AppleLocale -string it_IT
-        # Without a graphics card, every movement and transparency is drawn by a processor already busy.
-        defaults write "$preferences/com.apple.Accessibility.plist" ReduceMotionEnabled -bool true
-        defaults write "$preferences/com.apple.Accessibility.plist" EnhancedBackgroundContrastEnabled \
-          -bool true
         start
         language() { xcrun simctl spawn "$phone" defaults "$@" 2>&1; }
         if ! language read 'Apple Global Domain' AppleLanguages | grep it-IT; then
@@ -40,7 +36,28 @@ runs:
           xcrun simctl shutdown "$phone"
           start
         fi
-        xcrun simctl spawn "$phone" defaults read com.apple.Accessibility | grep -i reduce || true
+        # Without a graphics card, every movement and transparency is drawn by a processor already busy.
+        # The first start writes its own choices; the apps read them when they open.
+        for less in ReduceMotionEnabled EnhancedBackgroundContrastEnabled; do
+          xcrun simctl spawn "$phone" defaults write com.apple.Accessibility "$less" -bool true
+          xcrun simctl spawn "$phone" defaults read com.apple.Accessibility "$less"
+        done
         xcrun simctl list devices booted
-        # Those of the Mac: the simulated iPhone speaks and listens through them.
-        system_profiler SPAudioDataType
+
+    - name: Reach its screen
+      shell: bash
+      env:
+        MAESTRO_CLI_NO_ANALYTICS: 1
+        MAESTRO_DISABLE_UPDATE_CHECK: true
+        # Ten minutes instead of two: these computers are slow.
+        MAESTRO_DRIVER_STARTUP_TIMEOUT: 600000
+      run: |
+        echo "MAESTRO_DRIVER_STARTUP_TIMEOUT=$MAESTRO_DRIVER_STARTUP_TIMEOUT" >> "$GITHUB_ENV"
+        # Left running for the tests, which start at once.
+        time maestro hierarchy --no-reinstall-driver > /dev/null || {
+          find ~/.maestro/tests ~/Library/Logs/maestro -name '*.log' -print -exec tail -60 {} \;
+          exit 1
+        }
+        time maestro hierarchy --no-reinstall-driver > /dev/null
+        # What keeps the computer busy, for when it is too slow.
+        top -l 2 -n 10 -o cpu -stats command,cpu | tail -12

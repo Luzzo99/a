@@ -186,11 +186,11 @@ jobs:
             --entry-file index.ts --bundle-output "$app/main.jsbundle" --assets-dest "$app"
           codesign --force --sign - --preserve-metadata=identifier,entitlements "$app"
 
+      - uses: ./.github/actions/phone-tools
       - uses: ./.github/actions/iphone
         with:
           version: 26
       - run: xcrun simctl install booted JARVISDev.app
-      - uses: ./.github/actions/phone-tools
       - run: pnpm --filter @jarvis/tests test:native
 
       - name: Messages of the app

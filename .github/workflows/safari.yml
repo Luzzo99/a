@@ -38,10 +38,10 @@ jobs:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
       - run: pnpm --filter @jarvis/mobile build:web
+      - uses: ./.github/actions/phone-tools
       - uses: ./.github/actions/iphone
         with:
           version: ${{ matrix.version }}
-      - uses: ./.github/actions/phone-tools
       - run: pnpm --filter @jarvis/tests test:safari
       - uses: ./.github/actions/pictures
         if: always()
