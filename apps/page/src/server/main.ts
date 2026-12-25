@@ -43,6 +43,7 @@ async function start({ files, keep }: Extract<ToServer, { type: 'start' }>): Pro
     return response;
   };
   const source = {
+    module: (name: string) => WebAssembly.compileStreaming(fetchFile(name)),
     bytes: async (name: string) => (await fetchFile(name)).arrayBuffer(),
     json: async <T>(name: string, schema: z.ZodType<T>) =>
       schema.parse(await (await fetchFile(name)).json()),

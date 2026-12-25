@@ -24,7 +24,10 @@ beforeEach(async () => {
   context = await browser.newContext({ ...PHONE, locale: 'it-IT', timezoneId: 'Europe/Rome' });
   context.on('weberror', (error) => problems.push(error.error().stack ?? error.error().message));
   context.on('console', (message) => {
-    if (message.type() === 'error') problems.push(message.text());
+    const text = message.text();
+    // Safari does not know yet this part of the page's declaration, and says so.
+    if (text.includes('"interactive-widget" not recognized')) return;
+    if (message.type() === 'error') problems.push(text);
   });
   await claude.enter(context);
 });
@@ -53,7 +56,10 @@ async function open(): Promise<Page> {
 }
 /** Opens the page for the first time and says yes to Claude. */
 async function begin(name = 'Luca'): Promise<Page> {
+  const started = performance.now();
   const page = await open();
+  await see(page, 'Come ti chiami?').waitFor({ timeout: 60_000 });
+  process.stdout.write(`Page opened in ${Math.round(performance.now() - started)} ms\n`);
   await type(page, 'Il tuo nome', name);
   await press(page, 'Inizia');
   await see(page, 'Per risponderti usa Claude').waitFor();
@@ -182,7 +188,7 @@ describe('the page', () => {
     await press(page, 'Acconsento');
     await see(page, /^Buon.*, Sara$/).waitFor();
     await tab(page, 'Chat');
-    await see(page, 'Nessuna conversazione').waitFor();
+    await see(page, 'Le conversazioni con JARVIS compariranno qui').waitFor();
   });
 
   it('says why Claude does not answer, and asks again only when told to', async () => {

@@ -70,6 +70,8 @@ class Opening {
   private readonly server = new ServerLink(this.post);
   private readonly claude = new ClaudeLink(this.post);
   private settled: { resolve: () => void; reject: (error: Error) => void } | undefined;
+  private tellReady: () => void = () => {};
+  private readonly ready = new Promise<void>((resolve) => (this.tellReady = resolve));
 
   constructor(
     private readonly files: string,
@@ -82,6 +84,7 @@ class Opening {
       wait(texts.preparing, 0);
       try {
         await this.open({ type: 'start', files: this.files, keep: this.keep });
+        this.tellReady();
         return;
       } catch {
         await this.repair();
@@ -136,7 +139,10 @@ class Opening {
     }
   }
 
-  /** The app believes that it is talking with a server at the address of the page. */
+  /**
+   * The app believes that it is talking with a server at the address of the page. What it asks before
+   * that server is ready waits.
+   */
   redirectRequests(onAnswer: (path: string) => void): void {
     const native = window.fetch.bind(window);
     window.fetch = async (input, init) => {
@@ -144,6 +150,7 @@ class Opening {
       if (url.origin !== window.location.origin || !url.pathname.startsWith('/v1/')) {
         return native(input, init);
       }
+      await this.ready;
       const response = await this.server.fetch(url, init);
       onAnswer(url.pathname);
       return response;
@@ -183,12 +190,12 @@ async function main(): Promise<void> {
   const keep = await canKeepData();
   if (!keep) await ask(texts.forgetful, { goOn: texts.goOn });
   const page = new Opening(files, keep);
-  await page.start();
   page.redirectRequests((path) => {
     if (path !== FIRST) setTimeout(leave, 100);
   });
-  setTimeout(leave, LATEST_MS);
   startApp();
+  await page.start();
+  setTimeout(leave, LATEST_MS);
 }
 
 void main();
