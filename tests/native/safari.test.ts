@@ -109,7 +109,7 @@ describe('JARVIS in Safari', () => {
       picture('9-voce'),
       { tapOn: 'Chiudi la conversazione' },
     ]);
-    await safari.pictured('safari-8-voce', steps);
+    await safari.pictured('safari-4-voice', 'safari-8-voce', steps);
     await provider.send({ type: 'input_audio_buffer.speech_stopped' }, said('u1', 'Che ore sono?'));
     await provider.send(...answered('a1', 'Sono le nove e mezza.'));
     await steps;

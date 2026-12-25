@@ -149,11 +149,11 @@ describe('the app on the phone', () => {
       { tapOn: 'Chiudi la conversazione' },
       see('Buon.*, Giulia'),
     ]);
-    await device.pictured(`${device.platform}-6-voce`, steps);
+    await device.pictured('3-voice', `${device.platform}-6-voce`, steps);
     await provider.send({ type: 'input_audio_buffer.speech_stopped' }, said('u1', 'Che ore sono?'));
     await provider.send({ type: 'response.created' }, asks('todo_list', {}));
     await expect
-      .poll(async () => (await provider.received()).map(({ type }) => type))
+      .poll(async () => (await provider.received()).map(({ type }) => type), { timeout: 60_000 })
       .toEqual(['conversation.item.create', 'response.create']);
     await provider.send(...answered('a1', 'Sono le nove e mezza.'));
     await steps;
@@ -161,7 +161,8 @@ describe('the app on the phone', () => {
   });
 
   it('rings by itself for a reminder, and opens it', async () => {
-    const at = new Date(Date.now() + (isIphone ? 8 : 3) * 60_000);
+    // Later than what comes before it, which on the simulated iPhone takes minutes.
+    const at = new Date(Date.now() + (isIphone ? 15 : 4) * 60_000);
     at.setSeconds(0, 0);
     await user.api.call(API.createAutomation, {
       body: {

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -10,6 +10,9 @@ const run = promisify(execFile);
 
 /** Pictures of the screens and what was asked to do, kept for who wants to look at them. */
 const RESULTS = fileURLToPath(new URL('../results', import.meta.url));
+
+/** What takes longer is stuck: less than a test may take, to tell where. */
+const LIMIT = 35 * 60_000;
 
 /** One instruction for Maestro: https://docs.maestro.dev/reference/commands-available */
 export type Step = string | Record<string, unknown>;
@@ -60,10 +63,8 @@ export class Device {
 
   /** Uses the app as a person would. Fails at the first thing that is not on the screen. */
   async use(name: string, steps: Step[]): Promise<void> {
-    for (const step of steps) {
-      if (typeof step === 'string' || !('takeScreenshot' in step)) continue;
-      rmSync(join(RESULTS, `${String(step.takeScreenshot)}.png`), { force: true });
-    }
+    const details = this.details(name);
+    rmSync(details, { recursive: true, force: true });
     const file = join(RESULTS, `${name}.yaml`);
     // JSON is YAML too.
     writeFileSync(
@@ -71,7 +72,7 @@ export class Device {
       `${JSON.stringify({ appId: this.app })}\n---\n${JSON.stringify(steps, null, 2)}\n`,
     );
     try {
-      await this.maestro('test', '--debug-output', join(RESULTS, `${name}-details`), file);
+      await this.maestro('test', '--debug-output', details, file);
     } catch (error) {
       await this.photograph(`${name}-failed`).catch(() => undefined);
       const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string };
@@ -88,6 +89,7 @@ export class Device {
     if (this.platform === 'ios') options.unshift('--no-reinstall-driver');
     return run('maestro', [command, ...options], {
       cwd: RESULTS,
+      timeout: LIMIT,
       env: {
         ...process.env,
         MAESTRO_CLI_NO_ANALYTICS: '1',
@@ -97,13 +99,24 @@ export class Device {
     });
   }
 
-  /** Waits until `steps`, which are still going on, have taken that picture. */
-  async pictured(name: string, steps: Promise<void>): Promise<void> {
-    const file = join(RESULTS, `${name}.png`);
+  /** Where Maestro leaves the pictures and the log of what `use` was asked to do. */
+  private details(name: string): string {
+    return join(RESULTS, `${name}-details`);
+  }
+
+  /** Waits until the steps of `name`, which are still going on, have taken that picture. */
+  async pictured(name: string, picture: string, steps: Promise<void>): Promise<void> {
+    const details = this.details(name);
+    // In a folder of its own, named after the time.
+    const taken = () =>
+      existsSync(details) &&
+      readdirSync(details, { recursive: true, encoding: 'utf8' }).some(
+        (path) => basename(path) === `${picture}.png`,
+      );
     let over = false;
     const end = () => void (over = true);
     steps.then(end, end);
-    while (!over && !existsSync(file)) await sleep(500);
+    while (!over && !taken()) await sleep(500);
     // Fails for the same reason as they did.
     if (over) await steps;
   }
