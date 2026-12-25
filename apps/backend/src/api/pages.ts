@@ -62,7 +62,9 @@ const TEXT = {
   en: { title: 'New password', intro: 'Continue in the app or choose the new password here.',
     open: 'Open the JARVIS app', label: 'New password (at least 10 characters)', save: 'Save',
     done: 'Password changed. You can now sign in from the app.', missing: 'The link is incomplete.',
-    offline: 'Connection failed. Try again.' },
+    offline: 'Connection failed. Try again.', failed: 'Something went wrong. Try again.',
+    unauthenticated: 'The link has expired or was already used.', rate_limited: 'Too many attempts. Try later.',
+    validation_error: 'This password is too easy to guess: avoid sequences, common words and your email.' },
 };
 const language = navigator.language.startsWith('it') ? 'it' : 'en';
 const text = TEXT[language];
@@ -94,7 +96,9 @@ element('form').addEventListener('submit', async (event) => {
       status.textContent = text.done;
       return;
     }
-    status.textContent = (await response.json()).error.message;
+    // The errors of the server are written in Italian.
+    const { code, message } = (await response.json()).error;
+    status.textContent = language === 'it' ? message : (text[code] ?? text.failed);
   } catch {
     status.textContent = text.offline;
   }

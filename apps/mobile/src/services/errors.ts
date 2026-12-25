@@ -12,6 +12,8 @@ export function describeError(error: unknown): string {
   if (name === 'NotAllowedError' || name === 'SecurityError') return t('voice.noMicrophone');
   if (name === 'NotFoundError') return t('voice.missingMicrophone');
   if (!isAppError(error)) return t('errors.unknown');
+  const { field } = (error.details ?? {}) as { field?: unknown };
+  if (field === 'password') return t('errors.weakPassword');
   // The server explains itself in Italian, with more detail than a fixed text.
   return i18n.language === 'it' ? error.message : t(`errors.codes.${error.code}`);
 }

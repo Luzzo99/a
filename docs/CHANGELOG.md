@@ -49,7 +49,7 @@ Difetti trovati dalle prove del sistema intero:
   delle attività, gli importi, gli interruttori della Home. Ora ogni pagina si controlla anche a 320 punti.
 - Su Android i tocchi vicino alla barra in basso andavano persi.
 - Chi usa JARVIS in inglese riceveva in italiano le notifiche, l'email per la password, le descrizioni degli
-  agenti e i motivi di un errore.
+  agenti e i motivi di un errore, compreso quello di una password nuova rifiutata.
 - Un campo compilato dal browser con una password salvata diventava chiaro.
 - Una password resa visibile, una chiave o un indirizzo potevano essere corretti dalla tastiera, o mandati
   dal browser al suo correttore ortografico. Su Android la password compariva anche tra i suggerimenti.

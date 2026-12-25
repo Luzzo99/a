@@ -132,7 +132,30 @@ describe('the account', () => {
     await page.reload();
     await page.locator('#password').fill('una-nuova-password-lunga');
     await page.locator('#save').click();
-    await page.getByText(/scadut|valid/i).waitFor();
+    await page.getByText('Il link è scaduto o è già stato usato').waitFor();
+    app.takeProblems();
+  });
+
+  it('explains it in the language of the browser', async () => {
+    const { user } = await app.server.signUp({ locale: 'en' });
+    await app.server.client().call(API.forgotPassword, { body: { email: user.email } });
+    await expect.poll(() => app.server.mailer.sent.length).toBeGreaterThan(0);
+    const { subject, text } = app.server.mailer.sent.at(-1)!;
+    expect(subject).toBe('Reset your JARVIS password');
+    const token = /#token=([\w-]+)/.exec(text)?.[1];
+    const page = await app.open(`/reset-password#token=${token}`, undefined, { locale: 'en-US' });
+    const save = async (password: string) => {
+      await page.getByLabel('New password').fill(password);
+      await page.getByRole('button', { name: 'Save' }).click();
+    };
+    await save('aaaaaaaaaa');
+    await page.getByText('This password is too easy to guess').waitFor();
+    await save('a-new-long-password');
+    await page.getByText('Password changed').waitFor();
+    await page.goto(`${app.server.url}/reset-password#token=${token}`);
+    await page.reload();
+    await save('another-long-password');
+    await page.getByText('The link has expired or was already used').waitFor();
     app.takeProblems();
   });
 

@@ -82,8 +82,8 @@ export class FakeServer {
       return json(200, await this.answers.get(endpoint)?.(received));
     } catch (error) {
       if (!isAppError(error)) throw error;
-      const { code, message, status } = error as AppError;
-      return json(status, { error: { code, message } });
+      const { code, message, status, details } = error as AppError;
+      return json(status, { error: { code, message, details } });
     }
   }
 }

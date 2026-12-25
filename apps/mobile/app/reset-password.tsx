@@ -1,3 +1,4 @@
+import { isAppError } from '@jarvis/shared';
 import { API, PASSWORD_MIN_LENGTH } from '@jarvis/types';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -7,6 +8,7 @@ import { Field } from '@/components/form';
 import { Text } from '@/components/text';
 import { useAuthForm } from '@/hooks/use-auth-form';
 import { useTranslation } from '@/i18n';
+import { UserError } from '@/services/errors';
 import { endSession, publicApi } from '@/services/session';
 import { showToast } from '@/stores/feedback';
 
@@ -20,7 +22,12 @@ export default function ResetPassword() {
 
   const submit = () =>
     form.submit(password.length >= PASSWORD_MIN_LENGTH && token != null, async () => {
-      await publicApi.call(API.resetPassword, { body: { token: token ?? '', password } });
+      try {
+        await publicApi.call(API.resetPassword, { body: { token: token ?? '', password } });
+      } catch (error) {
+        const expired = isAppError(error) && error.code === 'unauthenticated';
+        throw expired ? new UserError(t('auth.resetExpired')) : error;
+      }
       // The server has closed every session, the one on this phone included.
       await endSession();
       showToast(t('auth.resetDone'), { tone: 'success' });

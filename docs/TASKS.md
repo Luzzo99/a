@@ -88,8 +88,8 @@ sostengono in [TESTING.md](TESTING.md).
 
 | Dove                        | Stato         | Note                                                                                           |
 | --------------------------- | ------------- | ---------------------------------------------------------------------------------------------- |
-| Browser con motore Chrome   | Completata    | 71 prove su 71                                                                                 |
-| Browser con motore Safari   | Completata    | 49 prove; 9 chiedono cose che quella versione non ha, come microfono e notifiche               |
+| Browser con motore Chrome   | Completata    | 72 prove su 72                                                                                 |
+| Browser con motore Safari   | Completata    | 62 prove; 10 chiedono cose che quella versione non ha, come microfono e notifiche              |
 | Android                     | Da verificare | 5 prove su 5 con Android 14 emulato; manca un telefono vero                                    |
 | iPhone                      | In corso      | Si costruisce e si apre su un iPhone simulato; il file per un iPhone vero è pronto, da firmare |
 | Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero                                       |

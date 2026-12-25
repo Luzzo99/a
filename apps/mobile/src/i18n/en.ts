@@ -28,6 +28,8 @@ export const en: Dictionary = {
     offline: 'The server is not responding. Check your connection.',
     offlineTitle: 'You are offline',
     unknown: 'Something went wrong. Try again.',
+    weakPassword:
+      'This password is too easy to guess: avoid sequences, common words and your email.',
     screen: 'This screen stopped working',
     notFound: 'Page not found',
     toHome: 'Back to the home screen',
@@ -80,6 +82,7 @@ export const en: Dictionary = {
     resetText: 'Afterwards every connected device will have to sign in again.',
     resetDone: 'Password changed. You can sign in now.',
     resetInvalid: 'The link is incomplete. Open the one you received by email.',
+    resetExpired: 'The link has expired or was already used. Ask for another one.',
     newPassword: 'New password',
     noAccount: 'No account yet?',
     haveAccount: 'Already have an account?',

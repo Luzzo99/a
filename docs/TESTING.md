@@ -11,8 +11,8 @@ OpenAI o Google.
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti       |       |
 | `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   186 |
 | `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         |   734 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   431 |
-| `pnpm test:e2e`                               | L'app nel browser contro il server                         |    71 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   435 |
+| `pnpm test:e2e`                               | L'app nel browser contro il server                         |    72 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
 | `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker             |    10 |

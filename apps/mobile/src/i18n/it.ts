@@ -26,6 +26,8 @@ export const it = {
     offline: 'Il server non risponde. Controlla la connessione.',
     offlineTitle: 'Sei offline',
     unknown: 'Qualcosa non ha funzionato. Riprova.',
+    weakPassword:
+      'Password troppo facile da indovinare: evita sequenze, parole comuni e la tua email.',
     screen: 'Questa schermata si è bloccata',
     notFound: 'Pagina non trovata',
     toHome: 'Torna alla schermata principale',
@@ -78,6 +80,7 @@ export const it = {
     resetText: 'Al termine tutti i dispositivi collegati dovranno accedere di nuovo.',
     resetDone: 'Password cambiata. Ora puoi accedere.',
     resetInvalid: 'Il link non è completo. Apri quello ricevuto via email.',
+    resetExpired: 'Il link è scaduto o è già stato usato. Chiedine un altro.',
     newPassword: 'Nuova password',
     noAccount: 'Non hai un account?',
     haveAccount: 'Hai già un account?',
