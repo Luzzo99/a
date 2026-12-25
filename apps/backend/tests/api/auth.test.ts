@@ -4,6 +4,8 @@ import { codeOf, eventually, failure } from '../support/errors';
 import { Harness, PASSWORD, type TestUser, randomAddress } from '../support/harness';
 
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 const device = { name: 'Pixel', platform: 'android' as const };
 
 let server: Harness;
@@ -145,22 +147,41 @@ describe('sessions', () => {
     expect(await server.asUser(again).api.call(API.getMe)).toMatchObject({ id: user.user.id });
   });
 
-  it('closes the session when a refresh token is used twice', async () => {
+  it('keeps the session of a phone that lost the answer and comes back days later', async () => {
     const own = await Harness.start();
     const user = await own.signUp();
-    const thief = await own
-      .client()
-      .call(API.refresh, { body: { refreshToken: user.tokens.refreshToken } });
-    own.clock.advance(MINUTE);
-    const reuse = own
-      .client()
-      .call(API.refresh, { body: { refreshToken: user.tokens.refreshToken } });
-    expect(await codeOf(reuse)).toBe('session_revoked');
-    expect(await codeOf(own.asUser(thief).api.call(API.getMe))).toBe('session_revoked');
-    const stolen = own
-      .client()
-      .call(API.refresh, { body: { refreshToken: thief.tokens.refreshToken } });
-    expect(['session_revoked', 'unauthenticated']).toContain(await codeOf(stolen));
+    const renew = (token: string) =>
+      own.client().call(API.refresh, { body: { refreshToken: token } });
+    for (let lost = 0; lost < 2; lost += 1) {
+      await renew(user.tokens.refreshToken);
+      own.clock.advance(5 * DAY);
+    }
+    const back = await renew(user.tokens.refreshToken);
+    own.clock.advance(HOUR);
+    const next = own.asUser(await renew(back.tokens.refreshToken));
+    expect(await next.api.call(API.getMe)).toMatchObject({ id: user.user.id });
+    const inbox = await next.api.call(API.listNotifications, { query: {} });
+    expect(inbox.items).toEqual([]);
+    await own.close();
+  });
+
+  it.each([
+    ['the owner comes back after the thief', ['thief', 'thief', 'owner']],
+    ['the thief comes back after the owner', ['thief', 'owner', 'thief']],
+  ] as const)('closes a session in two hands: %s', async (_name, [first, second, last]) => {
+    const own = await Harness.start();
+    const user = await own.signUp();
+    const hands = { owner: user.tokens.refreshToken, thief: user.tokens.refreshToken };
+    const renew = async (who: keyof typeof hands) => {
+      const body = { refreshToken: hands[who] };
+      hands[who] = (await own.client().call(API.refresh, { body })).tokens.refreshToken;
+      own.clock.advance(MINUTE);
+    };
+    await renew(first);
+    await renew(second);
+    expect(await codeOf(renew(last))).toBe('session_revoked');
+    expect(['session_revoked', 'unauthenticated']).toContain(await codeOf(renew(second)));
+    expect(await codeOf(user.api.call(API.getMe))).toBe('session_revoked');
 
     const back = own.asUser(
       await own.client().call(API.login, {

@@ -96,6 +96,32 @@ describe('the renewal of the tokens', () => {
     expect(server.received(API.getMe)[0]?.token).toBe('other-access');
   });
 
+  it('never puts back older tokens, when a page wakes up with an old answer', async () => {
+    await signIn('old', -1);
+    server.on(API.refresh, () => {
+      // Meanwhile another page has gone on.
+      kept.set('jarvis-session', { value: JSON.stringify(tokens('latest', 20)), options: null });
+      return session('late', 15);
+    });
+    await api.call(API.getMe);
+    expect(server.received(API.getMe)[0]?.token).toBe('latest-access');
+    expect(stored().refreshToken).toBe('latest-refresh');
+  });
+
+  it('does not open again the session of who has left meanwhile', async () => {
+    await signIn('old', -1);
+    server.on(API.refresh, async () => {
+      await endSession();
+      return session('late');
+    });
+    server.on(API.getMe, () => {
+      throw new AppError('unauthenticated', 'Accedi');
+    });
+    await expect(api.call(API.getMe)).rejects.toMatchObject({ code: 'unauthenticated' });
+    expect(kept.size).toBe(0);
+    expect(useSession.getState().status).toBe('signedOut');
+  });
+
   it('closes the session when the server no longer accepts it', async () => {
     await signIn('old', -1);
     server.on(API.refresh, () => {

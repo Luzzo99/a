@@ -5,10 +5,14 @@ import type { AuditLog } from '../security/audit';
 
 /** Deletes what is no longer needed. Durations are described in docs/SECURITY.md. */
 export async function cleanUp(db: Database, audit: AuditLog): Promise<void> {
-  // Used refresh tokens are kept for a while to recognise a stolen one.
+  // Used refresh tokens are kept for a while to recognise a stolen one, and for as long as the phone
+  // may still need them because it has not shown a later one.
   await db.query(
-    `delete from refresh_tokens
-     where expires_at < now() or used_at < now() - interval '7 days'`,
+    `delete from refresh_tokens t
+     where expires_at < now() or used_at < now() - interval '7 days' and exists (
+       select 1 from refresh_tokens later where later.session_id = t.session_id
+         and later.created_at > t.created_at and later.used_at is not null
+     )`,
   );
   await db.query(
     `delete from sessions where revoked_at < now() - interval '30 days'

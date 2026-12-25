@@ -46,11 +46,11 @@ async function read(): Promise<TokenPair | null> {
   }
 }
 
+const expiry = (pair: TokenPair) => Date.parse(pair.accessTokenExpiresAt);
+
 async function accessToken(rejected: string | null): Promise<string | null> {
   const usable = (pair: TokenPair | null) =>
-    pair &&
-    pair.accessToken !== rejected &&
-    Date.parse(pair.accessTokenExpiresAt) - EARLY_MS > Date.now();
+    pair && pair.accessToken !== rejected && expiry(pair) - EARLY_MS > Date.now();
   if (!tokens) return null;
   if (usable(tokens)) return tokens.accessToken;
   renewal ??= renew(usable).finally(() => {
@@ -64,17 +64,23 @@ async function renew(usable: (pair: TokenPair | null) => unknown): Promise<Token
   const stored = await read();
   if (stored) tokens = stored;
   if (!tokens || usable(tokens)) return tokens;
+  const spent = tokens;
   try {
     const renewed = await publicApi.call(API.refresh, {
-      body: { refreshToken: tokens.refreshToken },
+      body: { refreshToken: spent.refreshToken },
     });
+    const latest = await read();
+    // Meanwhile the user has left.
+    if (tokens !== spent) return tokens;
+    // A page that the browser had put to sleep receives its answer after another one has gone on.
+    if (latest && expiry(latest) > expiry(renewed.tokens)) return (tokens = latest);
     tokens = renewed.tokens;
     await secureStorage.set(KEY, JSON.stringify(tokens));
     useSession.setState({ user: renewed.user });
     return tokens;
   } catch (error) {
     // A server that cannot be reached is not a reason to sign the user out.
-    if (isAppError(error) && error.status === 401) {
+    if (tokens === spent && isAppError(error) && error.status === 401) {
       await endSession({ expired: true });
       return null;
     }

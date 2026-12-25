@@ -22,7 +22,7 @@ import type { RateLimiter } from './rate-limiter';
 const DAY_MS = 86_400_000;
 const REFRESH_TOKEN_DAYS = 60;
 const RESET_TOKEN_MINUTES = 30;
-/** A phone that loses the answer to a refresh retries with the same token. */
+/** Two pages of the same browser may renew the session together. */
 const REUSE_GRACE_MS = 30_000;
 const LAST_SEEN_INTERVAL_MS = 5 * 60_000;
 /** Any number different from the one of the migrations. */
@@ -184,12 +184,19 @@ export class AuthService {
         UserRow & {
           session_id: string;
           expires_at: Date;
+          issued_at: Date;
           used_at: Date | null;
+          superseded_at: Date | null;
+          followed: boolean;
           revoked_at: Date | null;
           device_name: string;
         }
       >(
-        `select t.session_id, t.expires_at, t.used_at, s.revoked_at, s.device_name, u.*
+        `select u.*, t.session_id, t.expires_at, t.created_at as issued_at, t.used_at,
+           t.superseded_at, s.revoked_at, s.device_name, exists (
+             select 1 from refresh_tokens later where later.session_id = t.session_id
+               and later.created_at > t.created_at and later.used_at is not null
+           ) as followed
          from refresh_tokens t
          join sessions s on s.id = t.session_id
          join users u on u.id = s.user_id
@@ -201,7 +208,8 @@ export class AuthService {
         return new AppError('unauthenticated', 'La sessione è scaduta: accedi di nuovo');
       }
       if (row.revoked_at) return sessionRevoked();
-      if (row.used_at && now.getTime() - row.used_at.getTime() > REUSE_GRACE_MS) {
+      const returned = row.used_at && now.getTime() - row.used_at.getTime() > REUSE_GRACE_MS;
+      if (row.superseded_at || (returned && row.followed)) {
         await this.closeSessions(tx, row.id, { only: row.session_id });
         await audit.record(
           {
@@ -231,6 +239,15 @@ export class AuthService {
         'update refresh_tokens set used_at = coalesce(used_at, $2) where token_hash = $1',
         [tokenHash, now],
       );
+      // Nobody has ever shown a later token: the answer that carried it got lost, as happens to a
+      // phone locked in that moment. If somebody shows it from now on, two people have the session.
+      if (returned) {
+        await tx.query(
+          `update refresh_tokens set superseded_at = $3
+           where session_id = $1 and created_at > $2 and superseded_at is null`,
+          [row.session_id, row.issued_at, now],
+        );
+      }
       const tokens = await this.issueTokens(tx, row.id, row.session_id);
       await tx.query('update sessions set last_seen_at = $2, ip = $3 where id = $1', [
         row.session_id,
