@@ -1,6 +1,8 @@
 import { API, DEVICE_COMMANDS, type DeviceCommand } from '@jarvis/types';
 import { i18n } from '@/i18n';
 import { allowDevice, runDeviceCommands } from '@/services/device-bridge';
+import { followUserEvents } from '@/services/events';
+import { api } from '@/services/session';
 import { phone } from './fakes/phone-data';
 import { signIn } from './support';
 
@@ -135,6 +137,22 @@ describe('a command', () => {
     const late = command('contacts.search', { query: 'Marco' }, -1);
     expect(await answers(valid, valid, late)).toHaveLength(1);
     expect(phone.searches).toHaveLength(1);
+  });
+
+  it('that could not arrive is looked for at each new connection', async () => {
+    jest.useFakeTimers();
+    let lose = () => {};
+    const stream = jest
+      .spyOn(api, 'stream')
+      .mockImplementation(() => new Promise((resolve) => (lose = resolve)));
+    const stop = followUserEvents();
+    lose();
+    server.on(API.listDeviceCommands, { items: [command('contacts.search', { query: 'Marco' })] });
+    await jest.advanceTimersByTimeAsync(1_100);
+    expect(phone.searches).toHaveLength(1);
+    stop();
+    stream.mockRestore();
+    jest.useRealTimers();
   });
 
   it('with unexpected arguments does nothing', async () => {

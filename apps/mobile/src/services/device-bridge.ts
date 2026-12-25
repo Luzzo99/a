@@ -11,7 +11,7 @@ import {
 import * as Calendar from 'expo-calendar';
 import { Contact, ContactField, getPermissionsAsync, requestPermissionsAsync } from 'expo-contacts';
 import { t } from '@/i18n';
-import { onUserEvent } from './events';
+import { onReconnect, onUserEvent } from './events';
 import { refresh } from './query';
 import { api } from './session';
 
@@ -117,7 +117,7 @@ async function run(command: DeviceCommand): Promise<void> {
   }
 }
 
-/** Runs what the server is waiting for. Called when the app comes to the foreground. */
+/** Runs what the server is waiting for, and could not say while the app was away. */
 export async function runDeviceCommands(): Promise<void> {
   const pending = await api.call(API.listDeviceCommands).catch(() => null);
   for (const command of pending?.items ?? []) await run(command);
@@ -126,3 +126,4 @@ export async function runDeviceCommands(): Promise<void> {
 onUserEvent((event) => {
   if (event.type === 'device.command') void run(event.command);
 });
+onReconnect(() => void runDeviceCommands());

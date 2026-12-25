@@ -171,7 +171,10 @@ export class AuthService {
     });
   }
 
-  /** Exchanges a refresh token for new tokens. Each one works once: a second use closes the session. */
+  /**
+   * Exchanges a refresh token for new tokens. One that comes back after a later one has been shown is
+   * in the hands of two people: the session closes.
+   */
   async refresh(refreshToken: string, { ip }: Origin): Promise<AuthResponse> {
     const { db, limiter, clock, audit, notifications } = this.options;
     await limiter.consume('refresh', ip ?? 'unknown', { limit: 120, windowSeconds: 60 });

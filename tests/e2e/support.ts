@@ -97,6 +97,14 @@ export class App {
       const text = message.text();
       // Safari says so of every property of the page that only other browsers have.
       if (text.includes('"interactive-widget" not recognized')) return;
+      // And so of a request to the server of the page, interrupted because the page is being left.
+      if (
+        /^Fetch API cannot load (\S+) due to access control checks/
+          .exec(text)?.[1]
+          ?.startsWith(origin)
+      ) {
+        return;
+      }
       if (message.type() === 'error') report(text);
     });
     await page.goto(origin + path);

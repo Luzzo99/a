@@ -50,11 +50,9 @@ export function SignedIn() {
     [router],
   );
   useEffect(() => {
-    const wake = () => {
-      void runDeviceCommands();
-      void syncReminders().catch(() => undefined);
-    };
+    const wake = () => void syncReminders().catch(() => undefined);
     wake();
+    void runDeviceCommands();
     void startBackgroundRefresh().catch(() => undefined);
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') wake();
