@@ -15,6 +15,7 @@ runs:
     - shell: bash
       run: |
         [ -d tests/results ] || exit 0
+        find tests/results -maxdepth 1 -name '*-failed.txt' -exec cat {} \;
         command -v sips > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null
         find tests/results -name '*.png' | sort | while read -r picture; do
           small="$RUNNER_TEMP/small.jpg"

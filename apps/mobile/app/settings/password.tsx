@@ -44,7 +44,6 @@ export default function ChangePassword() {
         onChangeText={setCurrent}
         secure
         autoComplete="current-password"
-        textContentType="password"
         maxLength={PASSWORD_MAX_LENGTH}
         autoFocus
       />
@@ -56,7 +55,6 @@ export default function ChangePassword() {
         onChangeText={setNew}
         secure
         autoComplete="new-password"
-        textContentType="newPassword"
         maxLength={PASSWORD_MAX_LENGTH}
       />
       {change.error ? (

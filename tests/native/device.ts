@@ -88,7 +88,10 @@ export class Device {
       const log = this.kept(name, 'maestro.log');
       const last = log ? readFileSync(log, 'utf8').split('\n').slice(-40).join('\n') : '';
       const screen = await this.describe().catch(String);
-      throw new Error(`${name}\n${String(error)}\n${last}\nOn the screen:\n${screen}`);
+      const report = `${name}\n${String(error)}\n${last}\nOn the screen:\n${screen}`;
+      // A busy computer can lose the last things printed by a program that ends.
+      writeFileSync(join(RESULTS, `${name}-failed.txt`), report);
+      throw new Error(report);
     }
   }
 

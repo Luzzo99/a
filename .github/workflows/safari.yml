@@ -27,6 +27,8 @@ jobs:
     name: Safari (iOS ${{ matrix.version }})
     strategy:
       fail-fast: false
+      # GitHub has few of these computers: a job that finds none is cancelled after a quarter of an hour.
+      max-parallel: 1
       matrix:
         include:
           - { version: 26, runner: macos-26-intel }

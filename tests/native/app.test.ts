@@ -48,9 +48,9 @@ const say = (text: string): Step[] => [
 
 const isIphone = device.platform === 'ios';
 /**
- * Of what a program writes in the box of a new password, iOS keeps only the last letter, because of
- * the passwords it suggests: https://docs.maestro.dev/troubleshooting/known-issues
- * Its keys are touched one by one, as people do.
+ * On an iPhone the keys are touched one by one, as people do. iOS can take the keyboard away from the
+ * box of a password, and of what a program writes there keep only the last letter:
+ * https://docs.maestro.dev/troubleshooting/known-issues
  */
 const typePassword: Step[] = isIphone
   ? [...PASSWORD].map((key) => ({ tapOn: { text: key, waitToSettleTimeoutMs: 300 } }))

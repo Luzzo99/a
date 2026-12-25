@@ -61,6 +61,9 @@ export function Field({
           keyboardAppearance="dark"
           multiline={multiline}
           secureTextEntry={secure && !visible}
+          // An iPhone proposes strong passwords only to the app of a website. This one has no address of
+          // its own: asked all the same, iOS can take the keyboard away and put nothing in its place.
+          textContentType={props.autoComplete === 'new-password' ? 'password' : undefined}
           {...(next && {
             returnKeyType: 'next',
             submitBehavior: 'submit',
