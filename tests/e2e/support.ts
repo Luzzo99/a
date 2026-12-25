@@ -97,6 +97,8 @@ export class App {
     const page = await context.newPage();
     this.pages.push(page);
     page.setDefaultTimeout(8_000);
+    // How fast the server is, the tests of the load say: here other browsers may keep the computer busy.
+    page.setDefaultNavigationTimeout(30_000);
     const report = (problem: string) => {
       // What Safari says of a request to the server of the page when the page is left meanwhile.
       const refused = /Fetch API cannot load (\S+) due to access control checks/.exec(problem)?.[1];

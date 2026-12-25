@@ -11,8 +11,8 @@ OpenAI o Google.
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti       |       |
 | `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   186 |
 | `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         |   729 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   399 |
-| `pnpm test:e2e`                               | L'app nel browser contro il server                         |    64 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   407 |
+| `pnpm test:e2e`                               | L'app nel browser contro il server                         |    66 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
 | `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker             |    10 |
@@ -93,7 +93,9 @@ pagina deve aprirsi senza errori e superare i controlli di accessibilità di axe
 funzionare con la sola tastiera. La chiamata vocale passa da un vero collegamento WebRTC con un fornitore
 simulato, che ascolta e parla. Le notifiche arrivano al browser con la pagina chiusa; solo il servizio che le
 consegna è simulato. `network.test.ts` mette tra browser e server una rete difettosa: tace senza
-chiudere i collegamenti, oppure consegna le risposte solo quando sono complete.
+chiudere i collegamenti, oppure consegna le risposte solo quando sono complete. `chat-end.test.ts` guarda che
+cosa si vede davvero nella chat, perché il programma che tocca i pulsanti scorre da solo fino a quelli
+nascosti.
 
 **Installazione** (`tests/deployment`). Avvia i servizi di produzione con `https`, sostituisce il server
 mentre arrivano richieste, crea una copia di sicurezza, cancella i dati e li ripristina, controlla avvisi e

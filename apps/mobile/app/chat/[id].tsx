@@ -2,7 +2,7 @@ import { plainText } from '@jarvis/shared';
 import { API, type Message } from '@jarvis/types';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { AudioLines, ChevronDown, CircleAlert, Ellipsis } from '@/components/icons';
+import { ArrowDown, AudioLines, ChevronDown, CircleAlert, Ellipsis } from '@/components/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -17,6 +17,7 @@ import { Activities, MessageItem, UserBubble } from '@/components/message';
 import { Header, useBack } from '@/components/screen';
 import { Sign } from '@/components/surface';
 import { Text } from '@/components/text';
+import { useEnd } from '@/hooks/use-end';
 import { useTranslation } from '@/i18n';
 import { announce } from '@/services/announce';
 import { useCapabilities } from '@/services/capabilities';
@@ -145,12 +146,17 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
   );
 }
 
+/** What is being written is the last thing of the list: under the list it would not be kept in view. */
+type Entry = Message | LiveRun;
+const isLive = (entry: Entry): entry is LiveRun => 'phase' in entry;
+
 function Conversation({ id }: { id: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const goBack = useBack();
   const agents = useAgents();
-  const list = useRef<FlashListRef<Message>>(null);
+  const list = useRef<FlashListRef<Entry>>(null);
+  const { away, toEnd, watch } = useEnd(list);
   const [text, setText] = useState('');
   const conversation = useApi(API.getConversation, { params: { id } });
   const messages = usePages(API.listMessages, { params: { id }, query: {} });
@@ -173,7 +179,7 @@ function Conversation({ id }: { id: string }) {
   const submit = (message: string) => {
     setText('');
     void send(id, message);
-    requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
+    requestAnimationFrame(toEnd);
   };
   const agent = agents.find((item) => item.id === conversation.data?.agentId);
   return (
@@ -217,20 +223,24 @@ function Conversation({ id }: { id: string }) {
     >
       <Loaded query={{ ...messages, refetch: messages.refetch }}>
         {() => (
-          <FlashList
+          <FlashList<Entry>
             ref={list}
-            data={messages.items.slice().reverse()}
-            keyExtractor={(message) => message.id}
+            data={[...messages.items.slice().reverse(), ...(live ? [live] : [])]}
+            keyExtractor={(entry) => (isLive(entry) ? 'live' : entry.id)}
+            getItemType={(entry) => (isLive(entry) ? 'live' : 'message')}
             renderItem={({ item }) => (
               <View style={styles.item}>
-                <MessageItem message={item} />
+                {isLive(item) ? (
+                  <Live id={id} live={item} onCorrect={setText} />
+                ) : (
+                  <MessageItem message={item} />
+                )}
               </View>
             )}
-            maintainVisibleContentPosition={{
-              startRenderingFromBottom: true,
-              autoscrollToBottomThreshold: 0.25,
-              animateAutoScrollToBottom: false,
-            }}
+            maintainVisibleContentPosition={{ startRenderingFromBottom: true }}
+            // From the end of the last message, not from its beginning.
+            initialScrollIndexParams={{ viewOffset: 1e6 }}
+            {...watch}
             onStartReached={() => {
               if (messages.hasNextPage && !messages.isFetchingNextPage)
                 void messages.fetchNextPage();
@@ -238,19 +248,21 @@ function Conversation({ id }: { id: string }) {
             ListHeaderComponent={
               messages.isFetchingNextPage ? <ActivityIndicator color={colors.cyan} /> : null
             }
-            ListFooterComponent={
-              live ? (
-                <View style={styles.item}>
-                  <Live id={id} live={live} onCorrect={setText} />
-                </View>
-              ) : null
-            }
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
           />
         )}
       </Loaded>
+      {away && (
+        <Button
+          small
+          icon={ArrowDown}
+          label={t(live?.phase === 'awaiting_approval' ? 'chat.waiting' : 'chat.toEnd')}
+          onPress={toEnd}
+          style={styles.toEnd}
+        />
+      )}
     </Page>
   );
 }
@@ -382,6 +394,7 @@ const styles = StyleSheet.create({
     paddingTop: space.sm,
   },
   list: { paddingVertical: space.md },
+  toEnd: { position: 'absolute', bottom: space.sm, alignSelf: 'center' },
   item: {
     width: '100%',
     maxWidth: MAX_WIDTH,

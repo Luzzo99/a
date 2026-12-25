@@ -150,6 +150,7 @@ export const en: Dictionary = {
     transcribing: 'Transcribing…',
     thinking: 'Thinking…',
     waiting: 'Waiting for your decision',
+    toEnd: 'Go to the end',
     voiceCall: 'Talk instead',
     listen: 'Listen',
     stopListening: 'Stop reading',

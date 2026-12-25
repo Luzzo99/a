@@ -148,6 +148,7 @@ export const it = {
     transcribing: 'Trascrivo…',
     thinking: 'Sto pensando…',
     waiting: 'In attesa della tua decisione',
+    toEnd: 'Vai alla fine',
     voiceCall: 'Parla a voce',
     listen: 'Ascolta',
     stopListening: 'Ferma la lettura',

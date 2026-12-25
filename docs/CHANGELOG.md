@@ -40,6 +40,9 @@ Difetti trovati dalle prove del sistema intero:
 - Nell'app la tastiera copriva una parte del campo in cui si scriveva, il suo suggerimento e, su iPhone,
   l'occhio della password. Copriva anche «Salva», e su iPhone non sempre c'è un tasto per chiuderla. Nella
   Home poteva coprire la casella dei messaggi con il suo pulsante.
+- Nel browser la richiesta di una conferma compariva sotto lo schermo, e JARVIS sembrava fermo. Lo stesso
+  accadeva alla prima risposta di una conversazione, se era lunga. Ora la chat segue ciò che viene scritto,
+  si ferma per chi torna su a leggere e gli offre «Vai alla fine».
 - Un campo compilato dal browser con una password salvata diventava chiaro.
 - Una password resa visibile, una chiave o un indirizzo potevano essere corretti dalla tastiera, o mandati
   dal browser al suo correttore ortografico.

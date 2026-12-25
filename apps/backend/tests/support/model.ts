@@ -19,11 +19,16 @@ export function textIn(
 type Reply =
   ScriptedReply | string | ((request: GenerateRequest) => ScriptedReply | string) | HeldModel;
 
-/** Writes the beginning of an answer and stops there until it is released or cancelled. */
+/**
+ * Writes the beginning of an answer and stops there until it is released or cancelled. In the meantime
+ * `write` adds to it.
+ */
 class HeldModel implements ChatModel {
   readonly provider = 'held';
-  private readonly gate = Promise.withResolvers<void>();
   private readonly reached = Promise.withResolvers<void>();
+  private readonly added: string[] = [];
+  private released = false;
+  private news = Promise.withResolvers<void>();
   /** Resolves when the beginning has been written. */
   readonly started = this.reached.promise;
 
@@ -32,8 +37,14 @@ class HeldModel implements ChatModel {
     private readonly ending: string,
   ) {}
 
+  write(text: string): void {
+    this.added.push(text);
+    this.news.resolve();
+  }
+
   release(): void {
-    this.gate.resolve();
+    this.released = true;
+    this.news.resolve();
   }
 
   generate(): never {
@@ -41,19 +52,27 @@ class HeldModel implements ChatModel {
   }
 
   async *stream(request: GenerateRequest): AsyncGenerator<ModelEvent> {
-    yield { type: 'text_delta', text: this.beginning };
+    let text = this.beginning;
+    yield { type: 'text_delta', text };
     this.reached.resolve();
     const cancelled = new Promise<never>((_resolve, reject) => {
       const stop = () => reject(request.signal?.reason as Error);
       if (request.signal?.aborted) stop();
       request.signal?.addEventListener('abort', stop, { once: true });
     });
-    await Promise.race([this.gate.promise, cancelled]);
-    yield { type: 'text_delta', text: this.ending };
+    for (;;) {
+      await Promise.race([this.news.promise, cancelled]);
+      this.news = Promise.withResolvers();
+      const last = this.released;
+      const more = this.added.splice(0).join('') + (last ? this.ending : '');
+      text += more;
+      yield { type: 'text_delta', text: more };
+      if (last) break;
+    }
     yield {
       type: 'completed',
       result: {
-        text: this.beginning + this.ending,
+        text,
         toolCalls: [],
         finish: 'stop',
         usage: { inputTokens: 10, cachedInputTokens: 0, outputTokens: 5 },
