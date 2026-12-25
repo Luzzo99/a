@@ -38,6 +38,8 @@ const see = (text: string, timeout = 60_000): Step => ({
   extendedWaitUntil: { visible: text, timeout },
 });
 const picture = (name: string): Step => ({ takeScreenshot: `safari-${name}` });
+/** Taken only if the keyboard closes when the password is shown. */
+const CLOSED = 'chiusa';
 /** Something that Safari may ask, depending on its version. */
 const ifAsked = (text: string): Step => ({ tapOn: { text, optional: true } });
 
@@ -58,7 +60,10 @@ describe('JARVIS in Safari', () => {
       // Of what a program writes in the box of a hidden password an iPhone can lose all or almost all.
       { tapOn: 'Mostra la password' },
       picture('2-tastiera'),
-      { tapOn: 'Password' },
+      // Above an open keyboard iOS writes that name too.
+      {
+        runFlow: { when: { notVisible: 'q' }, commands: [picture(CLOSED), { tapOn: 'Password' }] },
+      },
       { inputText: PASSWORD },
       { pressKey: 'Enter' },
       ifAsked('Non ora|Non adesso|Not Now'),
@@ -117,5 +122,10 @@ describe('JARVIS in Safari', () => {
     await provider.send(...answered('a1', 'Sono le nove e mezza.'));
     await steps;
     await expect.poll(() => provider.ended).toEqual(['rtc_1']);
+  });
+
+  // The last one, so that it does not hide all the rest.
+  it('goes on with a password after a look at it', () => {
+    expect(safari.took('safari-1-login', `safari-${CLOSED}`)).toBe(false);
   });
 });

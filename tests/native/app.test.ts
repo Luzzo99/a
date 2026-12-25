@@ -123,7 +123,10 @@ describe('the app on the phone', () => {
       see('Buon.*, Giulia', 120_000),
     ]);
     for (const field of ['Email', 'Password']) {
-      if (await device.explain('1-account', `ios-${CLOSED}-${field}`)) missed.push(field);
+      const closed = `ios-${CLOSED}-${field}`;
+      if (!device.took('1-account', closed)) continue;
+      missed.push(field);
+      await device.explain('1-account', closed);
     }
     typed = register.mock.calls[0]?.[0];
     const other = { name: 'Computer', platform: 'web' } as const;

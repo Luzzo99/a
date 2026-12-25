@@ -16,8 +16,8 @@ OpenAI o Google.
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
 | `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker             |    10 |
-| `pnpm --filter @jarvis/tests test:native`     | L'app installata su un telefono Android o iPhone           |     5 |
-| `pnpm --filter @jarvis/tests test:safari`     | La versione web nel Safari di un iPhone                    |     4 |
+| `pnpm --filter @jarvis/tests test:native`     | L'app installata su un telefono Android o iPhone           |     6 |
+| `pnpm --filter @jarvis/tests test:safari`     | La versione web nel Safari di un iPhone                    |     5 |
 | `pnpm security:deps`                          | Difetti noti delle librerie                                |       |
 | `pnpm security:secrets`                       | Chiavi e password finite per errore nei file               |       |
 

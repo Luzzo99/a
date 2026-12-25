@@ -172,13 +172,16 @@ export class Device {
     return `On the screen:\n${screen}\n${log && `What the iPhone wrote about its keyboard:\n${log}`}`;
   }
 
-  /** When the steps of `name` have taken that picture, tells what led an iPhone there. */
-  async explain(name: string, picture: string): Promise<boolean> {
-    const file = this.kept(name, `${picture}.png`);
-    if (!file) return false;
-    const log = await this.keyboardLog(statSync(file).mtime, 60).catch(String);
+  /** Whether the steps of `name`, which are over, have taken that picture. */
+  took(name: string, picture: string): boolean {
+    return this.kept(name, `${picture}.png`) !== undefined;
+  }
+
+  /** What an iPhone wrote about its keyboard in the minute before that picture. */
+  async explain(name: string, picture: string): Promise<void> {
+    const { mtime } = statSync(this.kept(name, `${picture}.png`) ?? '');
+    const log = await this.keyboardLog(mtime, 60).catch(String);
     process.stdout.write(`\n===== ${picture}\n${log}\n`);
-    return true;
   }
 
   /** What an iPhone wrote in its log about fields and keyboards in the seconds before a moment. */
