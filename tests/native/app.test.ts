@@ -20,6 +20,8 @@ let server: Harness;
 let user: TestUser;
 /** What the page of the registration sent. */
 let typed: { displayName: string; email: string; password: string } | undefined;
+/** The fields that were not reached with the key of the keyboard. */
+const missed: string[] = [];
 
 beforeAll(async () => {
   await provider.start();
@@ -52,6 +54,28 @@ const isIphone = device.platform === 'ios';
  * only the last letter, https://docs.maestro.dev/troubleshooting/known-issues
  */
 const typePassword: Step[] = [{ tapOn: 'Mostra la password' }, { inputText: PASSWORD }];
+/** Taken only if the keyboard of an iPhone closes instead of going to that field. */
+const CLOSED = 'chiusa';
+/** The key that goes ahead, by its name or by its place. */
+const AHEAD = 'avanti|successivo|next';
+/**
+ * Goes to the next field with the key that people touch: for an iPhone the keys of a program are those of
+ * a keyboard attached to it.
+ */
+const goTo = (field: string): Step[] =>
+  isIphone
+    ? [
+        { runFlow: { when: { notVisible: AHEAD }, commands: [{ tapOn: { point: '87%, 89%' } }] } },
+        { runFlow: { when: { visible: AHEAD }, commands: [{ tapOn: AHEAD }] } },
+        { waitForAnimationToEnd: { timeout: 3_000 } },
+        {
+          runFlow: {
+            when: { notVisible: 'q' },
+            commands: [picture(`${CLOSED}-${field}`), { tapOn: field }],
+          },
+        },
+      ]
+    : next;
 /** An iPhone can offer to remember the password. */
 const neverMind: Step = { tapOn: { text: 'Non ora|Non adesso|Not Now', optional: true } };
 const allowNotifications: Step[] = [
@@ -85,9 +109,9 @@ describe('the app on the phone', () => {
       see('Il tuo nome'),
       { tapOn: 'Il tuo nome' },
       { inputText: 'Giulia' },
-      ...next,
+      ...goTo('Email'),
       { inputText: EMAIL },
-      ...next,
+      ...goTo('Password'),
       ...typePassword,
       picture('2-account'),
       // From the last field the key goes ahead.
@@ -98,6 +122,9 @@ describe('the app on the phone', () => {
       'launchApp',
       see('Buon.*, Giulia', 120_000),
     ]);
+    for (const field of ['Email', 'Password']) {
+      if (await device.explain('1-account', `ios-${CLOSED}-${field}`)) missed.push(field);
+    }
     typed = register.mock.calls[0]?.[0];
     const other = { name: 'Computer', platform: 'web' } as const;
     const body = { email: EMAIL, password: typed?.password ?? '', device: other };
@@ -114,7 +141,7 @@ describe('the app on the phone', () => {
       see('Password dimenticata\\?'),
       { tapOn: 'Email' },
       { inputText: EMAIL },
-      ...next,
+      ...goTo('Password'),
       ...typePassword,
       picture('4-rientro'),
       { pressKey: 'Enter' },
@@ -208,10 +235,11 @@ describe('the app on the phone', () => {
     ]);
   });
 
-  // The last one, so that a keyboard that writes something else does not hide all the rest.
-  it('sends what was typed', async () => {
+  // The last one, so that a keyboard that closes or writes something else does not hide all the rest.
+  it('goes from a field to the next, and sends what was typed', async () => {
     process.stdout.write(`\nThe password arrived as ${typed?.password}\n`);
     expect(typed).toMatchObject({ displayName: 'Giulia', email: EMAIL });
+    expect(missed).toEqual([]);
     const device = { name: 'Tablet', platform: 'web' } as const;
     const body = { email: EMAIL, password: PASSWORD, device };
     await server.client().call(API.login, { body });

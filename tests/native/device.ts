@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -171,21 +172,44 @@ export class Device {
     return `On the screen:\n${screen}\n${log && `What the iPhone wrote about its keyboard:\n${log}`}`;
   }
 
-  /** What an iPhone wrote in its log about fields and keyboards in the last minutes. */
-  private async keyboardLog(): Promise<string> {
+  /** When the steps of `name` have taken that picture, tells what led an iPhone there. */
+  async explain(name: string, picture: string): Promise<boolean> {
+    const file = this.kept(name, `${picture}.png`);
+    if (!file) return false;
+    const log = await this.keyboardLog(statSync(file).mtime, 60).catch(String);
+    process.stdout.write(`\n===== ${picture}\n${log}\n`);
+    return true;
+  }
+
+  /** What an iPhone wrote in its log about fields and keyboards in the seconds before a moment. */
+  private async keyboardLog(until = new Date(), seconds = 240): Promise<string> {
     const about = ['keyboard', 'responder', 'autofill', 'inputview']
       .flatMap((word) => [`eventMessage CONTAINS[c] "${word}"`, `category CONTAINS[c] "${word}"`])
       .join(' OR ');
+    const app = 'process CONTAINS "JARVIS" AND NOT (subsystem CONTAINS "xctest")';
+    const minutes = Math.ceil((Date.now() - until.getTime()) / 60_000 + seconds / 60);
     const { stdout } = await run(
       'xcrun',
       [
-        ...['simctl', 'spawn', 'booted', 'log', 'show', '--last', '4m', '--style', 'compact'],
-        ...['--info', '--predicate', `process CONTAINS "JARVIS" AND (${about})`],
+        ...['simctl', 'spawn', 'booted', 'log', 'show', '--last', `${minutes}m`],
+        ...['--style', 'compact', '--info', '--predicate', `${app} AND (${about})`],
       ],
-      { maxBuffer: 1e8, timeout: 240_000 },
+      { maxBuffer: 1e8, timeout: 300_000 },
     );
-    const lines = stdout.split('\n').map((line) => line.slice(0, 280));
-    return lines.slice(-120).join('\n');
+    // Written as in the log: 2026-12-25 09:00:38.
+    const [from, to] = [until.getTime() - seconds * 1_000, until.getTime()].map((time) =>
+      new Date(time).toLocaleString('sv-SE'),
+    ) as [string, string];
+    let inside = false;
+    const lines = stdout.split('\n').filter((line) => {
+      const time = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/.exec(line)?.[0];
+      if (time) inside = time >= from && time <= to;
+      return inside;
+    });
+    return lines
+      .slice(-240)
+      .map((line) => line.slice(0, 280))
+      .join('\n');
   }
 
   /** What the phone tells to those who cannot see the screen, one element a line. */

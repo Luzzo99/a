@@ -55,8 +55,11 @@ describe('JARVIS in Safari', () => {
       { inputText: user.user.email },
       // The box of the password is behind the keyboard, whose key leads there.
       ...next,
-      { inputText: PASSWORD },
+      // Of what a program writes in the box of a hidden password an iPhone can lose all or almost all.
+      { tapOn: 'Mostra la password' },
       picture('2-tastiera'),
+      { tapOn: 'Password' },
+      { inputText: PASSWORD },
       { pressKey: 'Enter' },
       ifAsked('Non ora|Non adesso|Not Now'),
       see('Buon.*, Mario'),
