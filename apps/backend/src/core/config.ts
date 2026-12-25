@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import type { ChatModel, WebSearchProvider } from '@jarvis/ai-engine';
 import { z } from 'zod';
 
 const flag = (fallback: boolean) =>
@@ -109,6 +110,8 @@ export interface Config {
   port: number;
   publicUrl: string;
   role: Env['ROLE'];
+  /** True only for the server that runs inside the page of the app: see `apps/page`. */
+  standalone: boolean;
   logLevel: Env['LOG_LEVEL'];
   trustedProxies: string[];
   corsOrigins: string[];
@@ -120,6 +123,8 @@ export interface Config {
   encryptionKeys: { id: string; key: Buffer }[];
   ai:
     | { provider: 'demo' }
+    /** Reached only through the page that holds the server, which brings the model with it. */
+    | { provider: 'claude'; model: ChatModel; webSearch: WebSearchProvider | null }
     | {
         provider: 'openai';
         apiKey: string;
@@ -303,6 +308,7 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
     port: env.PORT,
     publicUrl: publicUrl.replace(/\/+$/, ''),
     role: env.ROLE,
+    standalone: false,
     logLevel: env.LOG_LEVEL,
     trustedProxies: list(env.TRUSTED_PROXIES),
     corsOrigins: list(env.CORS_ORIGINS),

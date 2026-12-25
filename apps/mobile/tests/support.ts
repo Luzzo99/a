@@ -16,6 +16,7 @@ export const user: User = {
 export const capabilities: ServerCapabilities = {
   version: '1',
   ai: 'demo',
+  standalone: false,
   voiceRealtime: false,
   speech: false,
   webSearch: false,

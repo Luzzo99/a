@@ -7,9 +7,10 @@ import { AuthPage } from '@/components/auth-page';
 import { Button } from '@/components/button';
 import { Field } from '@/components/form';
 import { Text } from '@/components/text';
+import { Welcome } from '@/components/welcome';
 import { useAuthForm } from '@/hooks/use-auth-form';
 import { useTranslation } from '@/i18n';
-import { useCapabilities } from '@/services/capabilities';
+import { useCapabilities, useStandalone } from '@/services/capabilities';
 import { deviceInfo } from '@/services/device';
 import { parseServerUrl, server } from '@/services/server';
 import { publicApi, startSession, useSession } from '@/services/session';
@@ -17,6 +18,10 @@ import { prompt, showToast } from '@/stores/feedback';
 import { space } from '@/theme';
 
 export default function Login() {
+  return useStandalone() ? <Welcome /> : <SignIn />;
+}
+
+function SignIn() {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

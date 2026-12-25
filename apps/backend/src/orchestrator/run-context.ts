@@ -27,6 +27,12 @@ const VOICE_RULES = `Stai parlando a voce con l'utente, in tempo reale.
 - Se l'utente ti interrompe, fermati e ascolta.
 - Ripeti e fatti confermare numeri, date e nomi importanti prima di usarli.`;
 
+/** For the server inside a page: without them the model would promise what the full app does. */
+const STANDALONE_RULES = `L'utente sta provando JARVIS dentro una pagina web, che non può fare tutto.
+- Da qui non si raggiungono calendario, email, contatti, casa e altri servizi, e non si può aprire una pagina web indicata dall'utente. Se servono, di' che con questa prova non è possibile e che l'app completa può farlo dopo averli collegati.
+- I promemoria suonano solo mentre la pagina è aperta: quando ne crei uno, dillo.
+- Tutto resta in questo browser, che può cancellarlo quando la pagina si chiude.`;
+
 const PROVIDER_TEXT: Record<IntegrationProvider, string> = {
   google: 'Google (calendario, Gmail, contatti, Drive)',
   home_assistant: 'Home Assistant (casa)',
@@ -55,6 +61,7 @@ export class RunContextBuilder {
       integrations: IntegrationService;
       work: WorkRepository;
       memory: MemoryEngine;
+      standalone: boolean;
       clock: Clock;
       logger: Logger;
     },
@@ -94,6 +101,7 @@ export class RunContextBuilder {
       channel: [
         input.channel === 'background' ? BACKGROUND_RULES : '',
         input.channel === 'voice' ? VOICE_RULES : '',
+        this.options.standalone ? STANDALONE_RULES : '',
         project
           ? `Questa conversazione fa parte del progetto "${project.name}" (id ${project.id}). ${project.description}`.trim()
           : '',

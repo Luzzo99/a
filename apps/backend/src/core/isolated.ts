@@ -2,7 +2,7 @@ import { Worker } from 'node:worker_threads';
 import { AppError, isAppError, Semaphore, withTimeout } from '@jarvis/shared';
 import type { ExtractedText, IsolatedReply, IsolatedTask, ScriptResult } from './isolated-worker';
 
-export type { ExtractedText, ScriptResult } from './isolated-worker';
+export type { ExtractedText, IsolatedReply, IsolatedTask, ScriptResult } from './isolated-worker';
 export type TextFormat = Extract<IsolatedTask, { type: 'extract' }>['format'];
 
 const WORKER_URL = new URL(
@@ -19,12 +19,43 @@ const START_MS = 5_000;
  */
 const HEAP_MB: Record<IsolatedTask['type'], number> = { extract: 192, javascript: 64 };
 
+/** A thread that does one task. */
+export interface IsolatedThread {
+  /** Null when the thread dies, for example because it used too much memory. */
+  reply: Promise<IsolatedReply | null>;
+  end(): Promise<unknown>;
+}
+
+function startThread(task: IsolatedTask): IsolatedThread {
+  const worker = new Worker(WORKER_URL, {
+    workerData: task,
+    env: {},
+    execArgv: [],
+    stdout: true,
+    stderr: true,
+    resourceLimits: {
+      maxOldGenerationSizeMb: HEAP_MB[task.type],
+      maxYoungGenerationSizeMb: 32,
+    },
+  });
+  return {
+    reply: new Promise((resolve) => {
+      worker.once('message', (reply: IsolatedReply) => resolve(reply));
+      worker.once('error', () => resolve(null));
+      worker.once('exit', () => resolve(null));
+    }),
+    end: () => worker.terminate(),
+  };
+}
+
 /** Runs risky work away from the server's thread, a few tasks at a time. */
 export class IsolatedRunner {
   private readonly slots: Record<IsolatedTask['type'], Semaphore> = {
     extract: new Semaphore(2),
     javascript: new Semaphore(4),
   };
+
+  constructor(private readonly start: (task: IsolatedTask) => IsolatedThread = startThread) {}
 
   async extractText(
     format: TextFormat,
@@ -63,37 +94,17 @@ export class IsolatedRunner {
     }
   }
 
-  /** Returns null when the thread dies, for example because it used too much memory. */
   private run(
     task: IsolatedTask,
     timeoutMs: number,
     signal: AbortSignal | undefined,
   ): Promise<IsolatedReply | null> {
     return this.slots[task.type].run(async () => {
-      const worker = new Worker(WORKER_URL, {
-        workerData: task,
-        env: {},
-        execArgv: [],
-        stdout: true,
-        stderr: true,
-        resourceLimits: {
-          maxOldGenerationSizeMb: HEAP_MB[task.type],
-          maxYoungGenerationSizeMb: 32,
-        },
-      });
+      const thread = this.start(task);
       try {
-        return await withTimeout(
-          timeoutMs,
-          () =>
-            new Promise<IsolatedReply | null>((resolve) => {
-              worker.once('message', (reply: IsolatedReply) => resolve(reply));
-              worker.once('error', () => resolve(null));
-              worker.once('exit', () => resolve(null));
-            }),
-          signal,
-        );
+        return await withTimeout(timeoutMs, () => thread.reply, signal);
       } finally {
-        await worker.terminate();
+        await thread.end();
       }
     });
   }

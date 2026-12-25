@@ -14,3 +14,9 @@ const capabilities = () =>
 
 export const useCapabilities = () => useQuery(capabilities()).data;
 export const readCapabilities = () => queryClient.fetchQuery(capabilities());
+
+/** Whether the server lives inside this very page, for one person and with nothing around it. */
+export const useStandalone = () => useCapabilities()?.standalone ?? false;
+
+/** Who answers, for the texts that say where the words of a person go. */
+export const useAiName = () => (useCapabilities()?.ai === 'claude' ? 'Claude' : 'OpenAI');

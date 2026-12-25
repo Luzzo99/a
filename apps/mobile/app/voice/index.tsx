@@ -68,7 +68,7 @@ export default function Voice() {
           {t('voice.unavailable')}
         </Text>
         <Text tone="muted" align="center">
-          {t('voice.unavailableText')}
+          {t(capabilities.standalone ? 'standalone.voice' : 'voice.unavailableText')}
         </Text>
         <Button label={t('common.close')} onPress={goBack} />
       </View>

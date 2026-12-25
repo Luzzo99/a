@@ -80,6 +80,11 @@ export interface JobQueueOptions {
   pollMs?: number;
   leaseMs?: number;
   retryBaseMs?: number;
+  /**
+   * False where whoever is looking pays for every attempt, and is there to ask for another one. A job
+   * that was only interrupted is taken up again all the same.
+   */
+  repeatFailures?: boolean;
 }
 
 /**
@@ -96,6 +101,7 @@ export class JobQueue {
   private readonly pollMs: number;
   private readonly leaseMs: number;
   private readonly retryBaseMs: number;
+  private readonly repeatFailures: boolean;
   private timers: NodeJS.Timeout[] = [];
   private unsubscribe: Promise<() => void> | undefined;
   private started = false;
@@ -108,6 +114,7 @@ export class JobQueue {
     this.pollMs = options.pollMs ?? 1_000;
     this.leaseMs = options.leaseMs ?? 60_000;
     this.retryBaseMs = options.retryBaseMs ?? 2_000;
+    this.repeatFailures = options.repeatFailures ?? true;
   }
 
   register<T extends JobType>(type: T, handler: JobHandler<T>): void {
@@ -216,7 +223,7 @@ export class JobQueue {
     const handler = this.handlers.get(job.type) as JobHandler<never>;
     const stopTimer = metrics.jobDuration.startTimer({ type: job.type });
     // A job taken over too many times has probably crashed the process every time.
-    const lastAttempt = job.attempts >= job.max_attempts;
+    const lastAttempt = !this.repeatFailures || job.attempts >= job.max_attempts;
     try {
       if (job.attempts > job.max_attempts) {
         throw new AppError('internal_error', 'Il lavoro si è interrotto troppe volte', {
@@ -239,7 +246,7 @@ export class JobQueue {
       }
       const known = isAppError(error);
       const retryable = known ? error.retryable : true;
-      const retry = retryable && !lastAttempt && job.attempts < job.max_attempts;
+      const retry = retryable && !lastAttempt;
       stopTimer({ outcome: retry ? 'retried' : 'dead' });
       logger[known ? 'warn' : 'error'](
         { err: error, job: job.id, type: job.type, attempt: job.attempts, retry },

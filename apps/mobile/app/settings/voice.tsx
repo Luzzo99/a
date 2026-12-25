@@ -18,7 +18,7 @@ const SPEEDS = ['0.75', '1', '1.25', '1.5'] as const;
 export default function VoiceSettings() {
   const { t } = useTranslation();
   const { voice } = useSettings();
-  const speech = useCapabilities()?.speech ?? false;
+  const { speech = false, voiceRealtime = false } = useCapabilities() ?? {};
   const playing = useSpeech((state) => state.messageId);
   const save = (change: Partial<UserSettings['voice']>) =>
     void saveSettings({ voice: { ...voice, ...change } });
@@ -49,29 +49,31 @@ export default function VoiceSettings() {
           options={SPEEDS.map((value) => ({ value, label: `${formatNumber(Number(value))}×` }))}
         />
       </Labelled>
-      <Section title={t('voiceSettings.voice')} text={t('voiceSettings.voiceText')}>
-        {VoiceNameSchema.options.map((name, index) => (
-          <View key={name}>
-            {index > 0 && <Divider />}
-            <Row
-              title={capitalized(name)}
-              subtitle={name === voice.voice ? t('voiceSettings.selected') : null}
-              control={
-                speech ? (
-                  <IconButton
-                    icon={playing === `voice-${name}` ? Square : Play}
-                    label={t('voiceSettings.listen', { name: capitalized(name) })}
-                    color={colors.cyan}
-                    size={20}
-                    onPress={() => listen(name)}
-                  />
-                ) : null
-              }
-              onPress={() => save({ voice: name })}
-            />
-          </View>
-        ))}
-      </Section>
+      {(speech || voiceRealtime) && (
+        <Section title={t('voiceSettings.voice')} text={t('voiceSettings.voiceText')}>
+          {VoiceNameSchema.options.map((name, index) => (
+            <View key={name}>
+              {index > 0 && <Divider />}
+              <Row
+                title={capitalized(name)}
+                subtitle={name === voice.voice ? t('voiceSettings.selected') : null}
+                control={
+                  speech ? (
+                    <IconButton
+                      icon={playing === `voice-${name}` ? Square : Play}
+                      label={t('voiceSettings.listen', { name: capitalized(name) })}
+                      color={colors.cyan}
+                      size={20}
+                      onPress={() => listen(name)}
+                    />
+                  ) : null
+                }
+                onPress={() => save({ voice: name })}
+              />
+            </View>
+          ))}
+        </Section>
+      )}
       {!speech && (
         <Text variant="caption" tone="faint" style={styles.note}>
           {t('voiceSettings.deviceVoice')}

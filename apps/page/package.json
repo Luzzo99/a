@@ -1,0 +1,38 @@
+{
+  "name": "@jarvis/page",
+  "version": "0.1.0",
+  "private": true,
+  "description": "JARVIS tutto dentro una pagina: app, server e database nel browser, per provarlo",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@electric-sql/pglite-pgvector": "0.2.0",
+    "@jarvis/ai-engine": "workspace:*",
+    "@jarvis/shared": "workspace:*",
+    "@jarvis/types": "workspace:*",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
+    "buffer": "^6.0.3",
+    "fflate": "^0.8.4",
+    "mammoth": "^1.13.1",
+    "punycode": "^2.3.1",
+    "quickjs-emscripten": "^0.32.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@jarvis/backend": "workspace:*",
+    "@jarvis/mobile": "workspace:*",
+    "@types/node": "catalog:",
+    "esbuild": "^0.28.2",
+    "eslint": "catalog:",
+    "fastify": "^5.12.10",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

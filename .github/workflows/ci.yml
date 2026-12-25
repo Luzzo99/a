@@ -45,6 +45,7 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm test:unit
       - run: pnpm test:mobile
+      - run: pnpm test:page
 
   server:
     name: Server (database incorporato)
@@ -121,7 +122,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
-      - run: pnpm --filter @jarvis/mobile build:web
+      - run: pnpm build:page
       - run: pnpm --filter @jarvis/tests exec playwright install --with-deps ${{ matrix.engine }}
       - run: pnpm test:e2e
         env:

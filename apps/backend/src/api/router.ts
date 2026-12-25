@@ -1,5 +1,7 @@
 import { AppError, isAppError } from '@jarvis/shared';
 import type { Endpoint, EndpointEvent, EndpointOutput, EndpointResponse } from '@jarvis/types';
+// Adds `file` to the requests.
+import type {} from '@fastify/multipart';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AuthContext, AuthService } from '../security/auth-service';
@@ -56,7 +58,7 @@ type Watch<E extends Endpoint> = (
 ) => Promise<void>;
 
 export interface RouterOptions {
-  app: FastifyInstance;
+  app: Pick<FastifyInstance, 'route'>;
   auth: AuthService;
   limiter: RateLimiter;
   streams: EventStreams;
@@ -229,9 +231,28 @@ async function readFile(request: FastifyRequest, maxBytes: number): Promise<Uplo
 }
 
 /**
- * Makes Fastify use the Zod schemas of the contract, in both directions. What cannot be stored is
- * removed before the checks: a title made of nothing else must not pass them.
+ * Checks a part of a request. What cannot be stored is removed before: a title made of nothing else
+ * must not pass. The body has already lost it, when it was still a text.
  */
+export function readInput(
+  schema: z.ZodType,
+  part: string | undefined,
+  data: unknown,
+): { value: unknown } | { error: AppError } {
+  const result = schema.safeParse(
+    part === 'body' ? data : storableFields(data as Record<string, string | string[]>),
+  );
+  return result.success ? { value: result.data } : { error: invalidInput(result.error) };
+}
+
+/** Answers go through the contract too: a field that is not in it never leaves the server. */
+export function writeAnswer(schema: z.ZodType, url: string, data: unknown): string {
+  const result = schema.safeParse(data);
+  if (result.success) return JSON.stringify(result.data);
+  throw new Error(`Answer of ${url} not valid: ${z.prettifyError(result.error)}`);
+}
+
+/** Makes Fastify use the Zod schemas of the contract, in both directions. */
 export function useZod(app: FastifyInstance): void {
   z.config(z.locales.it());
   app.decorateRequest('auth', null);
@@ -239,16 +260,14 @@ export function useZod(app: FastifyInstance): void {
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) =>
     parseJson(request, storableJson(body as string), done),
   );
-  app.setValidatorCompiler<z.ZodType>(({ schema, httpPart }) => (data: unknown) => {
-    const result = schema.safeParse(
-      httpPart === 'body' ? data : storableFields(data as Record<string, string | string[]>),
-    );
-    return result.success ? { value: result.data } : { error: invalidInput(result.error) };
-  });
-  // Answers go through the contract too: a field that is not in it never leaves the server.
-  app.setSerializerCompiler<z.ZodType>(({ schema, url }) => (data) => {
-    const result = schema.safeParse(data);
-    if (result.success) return JSON.stringify(result.data);
-    throw new Error(`Answer of ${url} not valid: ${z.prettifyError(result.error)}`);
-  });
+  app.setValidatorCompiler<z.ZodType>(
+    ({ schema, httpPart }) =>
+      (data: unknown) =>
+        readInput(schema, httpPart, data),
+  );
+  app.setSerializerCompiler<z.ZodType>(
+    ({ schema, url }) =>
+      (data) =>
+        writeAnswer(schema, url, data),
+  );
 }

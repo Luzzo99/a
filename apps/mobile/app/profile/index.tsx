@@ -11,6 +11,7 @@ import { Text } from '@/components/text';
 import { UsageMeters } from '@/components/widgets';
 import { useTranslation } from '@/i18n';
 import { formatDate } from '@/i18n/format';
+import { useStandalone } from '@/services/capabilities';
 import { deviceTimezone } from '@/services/device';
 import { useAction, useApi } from '@/services/query';
 import { useSession } from '@/services/session';
@@ -25,6 +26,7 @@ export default function Profile() {
   const { t } = useTranslation();
   const goBack = useBack();
   const user = useSession((state) => state.user);
+  const standalone = useStandalone();
   const usage = useApi(API.getUsage);
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [locale, setLocale] = useState<Locale>(user?.locale ?? 'it');
@@ -98,9 +100,11 @@ export default function Profile() {
           <UsageMeters usage={usage.data} />
         </Labelled>
       )}
-      <Text variant="caption" tone="faint">
-        {user && t('profile.since', { email: user.email, date: formatDate(user.createdAt) })}
-      </Text>
+      {user && !standalone && (
+        <Text variant="caption" tone="faint">
+          {t('profile.since', { email: user.email, date: formatDate(user.createdAt) })}
+        </Text>
+      )}
     </Screen>
   );
 }

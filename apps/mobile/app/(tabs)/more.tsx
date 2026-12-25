@@ -27,7 +27,7 @@ import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
 import { server } from '@/services/server';
 import { signOut, useSession } from '@/services/session';
-import { useCapabilities } from '@/services/capabilities';
+import { useCapabilities, useStandalone } from '@/services/capabilities';
 import { confirm } from '@/stores/feedback';
 
 const GROUPS = [
@@ -67,11 +67,15 @@ const GROUPS = [
   rows: (readonly [string, Href, LucideIcon])[];
 }[];
 
+/** What makes no sense when the server lives inside the page. */
+const NOT_STANDALONE: readonly Href[] = ['/settings/integrations', '/settings/security'];
+
 export default function More() {
   const { t } = useTranslation();
   const router = useRouter();
   const user = useSession((state) => state.user);
   const version = useCapabilities()?.version;
+  const standalone = useStandalone();
   const askSignOut = async () => {
     const agreed = await confirm({
       title: t('more.signOut'),
@@ -81,29 +85,44 @@ export default function More() {
     if (agreed) await signOut();
   };
   return (
-    <Screen tabs header={<Header back="none" title={t('more.title')} subtitle={user?.email} />}>
+    <Screen
+      tabs
+      header={
+        <Header
+          back="none"
+          title={t('more.title')}
+          subtitle={standalone ? user?.displayName : user?.email}
+        />
+      }
+    >
       {GROUPS.map((group) => (
         <Section key={group.title} title={t(group.title)}>
-          {group.rows.map(([label, href, icon], index) => (
-            <View key={href}>
-              {index > 0 && <Divider />}
-              <Row icon={icon} title={t(label)} onPress={() => router.push(href)} />
-            </View>
-          ))}
+          {group.rows
+            .filter(([, href]) => !(standalone && NOT_STANDALONE.includes(href)))
+            .map(([label, href, icon], index) => (
+              <View key={href}>
+                {index > 0 && <Divider />}
+                <Row icon={icon} title={t(label)} onPress={() => router.push(href)} />
+              </View>
+            ))}
         </Section>
       ))}
       <OperatorSection />
-      <Section>
-        <Row
-          icon={LogOut}
-          title={t('more.signOut')}
-          tone="danger"
-          trailing={null}
-          onPress={() => void askSignOut()}
-        />
-      </Section>
+      {!standalone && (
+        <Section>
+          <Row
+            icon={LogOut}
+            title={t('more.signOut')}
+            tone="danger"
+            trailing={null}
+            onPress={() => void askSignOut()}
+          />
+        </Section>
+      )}
       <Text variant="caption" tone="faint" align="center">
-        {[`JARVIS ${version ?? ''}`.trim(), server.url.replace(/^https?:\/\//, '')].join(' · ')}
+        {standalone
+          ? `${t('standalone.welcomeText')} ${t('standalone.limits')}`
+          : [`JARVIS ${version ?? ''}`.trim(), server.url.replace(/^https?:\/\//, '')].join(' · ')}
       </Text>
     </Screen>
   );

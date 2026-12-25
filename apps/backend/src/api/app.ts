@@ -8,18 +8,8 @@ import type { Container } from '../container';
 import { sendError } from './errors';
 import { EventStreams } from './event-stream';
 import { Router, useZod } from './router';
-import { accountRoutes } from './routes/account';
-import { agentRoutes } from './routes/agents';
-import { authRoutes } from './routes/auth';
-import { chatRoutes } from './routes/chat';
-import { documentRoutes } from './routes/documents';
-import { goalRoutes } from './routes/goals';
-import { integrationRoutes } from './routes/integrations';
-import { memoryRoutes } from './routes/memories';
-import { notificationRoutes } from './routes/notifications';
-import { publicPages, systemRoutes } from './routes/system';
-import { voiceRoutes } from './routes/voice';
-import { workRoutes } from './routes/work';
+import { connectRoutes } from './routes';
+import { publicPages } from './routes/public-pages';
 import { sendScreen, serveWebApp } from './web-app';
 
 const JSON_LIMIT_BYTES = 256 * 1024;
@@ -103,18 +93,7 @@ export async function createApp(container: Container): Promise<FastifyInstance> 
     streams,
     requestsPerMinute: config.rateLimitPerMinute,
   });
-  authRoutes(router, container);
-  accountRoutes(router, container);
-  chatRoutes(router, container);
-  memoryRoutes(router, container);
-  workRoutes(router, container);
-  goalRoutes(router, container);
-  agentRoutes(router, container);
-  integrationRoutes(router, container);
-  documentRoutes(router, container);
-  voiceRoutes(router, container);
-  notificationRoutes(router, container);
-  systemRoutes(router, container);
+  connectRoutes(router, container);
   await app.register(publicPages(container));
   if (config.webDir) await serveWebApp(app, config.webDir);
   return app;

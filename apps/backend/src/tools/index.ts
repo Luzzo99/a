@@ -33,9 +33,26 @@ const ALL_TOOLS: JarvisTool[] = [
 
 export const TOOL_NAMES: ReadonlySet<string> = new Set(ALL_TOOLS.map((tool) => tool.name));
 
+/**
+ * What makes no sense for a server inside a page: it cannot reach other sites, nothing may be asked
+ * to the artificial intelligence while nobody is looking, and there is only one session.
+ */
+const NOT_STANDALONE: ReadonlySet<string> = new Set([
+  'web_fetch',
+  'exchange_rate',
+  'automation_create',
+  'security_revoke_session',
+]);
+
 /** Tools this server can really run: the others stay hidden from agents and users. */
-export function createToolRegistry(options: { webSearch: boolean }): ToolRegistry<ToolServices> {
+export function createToolRegistry(options: {
+  webSearch: boolean;
+  standalone?: boolean;
+}): ToolRegistry<ToolServices> {
   return new ToolRegistry<ToolServices>().register(
-    ...ALL_TOOLS.filter((tool) => options.webSearch || tool.name !== 'web_search'),
+    ...ALL_TOOLS.filter(({ name, provider }) => {
+      if (name === 'web_search') return options.webSearch;
+      return !options.standalone || (!provider && !NOT_STANDALONE.has(name));
+    }),
   );
 }

@@ -498,8 +498,7 @@ export const it = {
     selected: 'In uso',
     listen: 'Ascolta {{name}}',
     sample: 'Ciao, sono JARVIS. Questa è la mia voce.',
-    deviceVoice:
-      'Senza una chiave OpenAI sul server le risposte vengono lette con la voce del tuo dispositivo.',
+    deviceVoice: 'Le risposte vengono lette con la voce del tuo dispositivo.',
   },
   notificationSettings: {
     title: 'Notifiche',
@@ -579,7 +578,7 @@ export const it = {
     deleteForever: 'Elimina per sempre',
     continue: 'Continua',
     accountDeleted: 'Account eliminato',
-    note: 'Per rispondere, il server invia a OpenAI i messaggi e le parti di ricordi e documenti che servono. Le password e le chiavi dei servizi collegati non vengono mai inviate.',
+    note: 'Per rispondere, il server invia a {{ai}} i messaggi e le parti di ricordi e documenti che servono. Le password e le chiavi dei servizi collegati non vengono mai inviate.',
     noteDemo:
       'Questo server è in modalità demo: non invia nessun dato a servizi di intelligenza artificiale.',
   },
@@ -588,7 +587,7 @@ export const it = {
     text: 'Prima di iniziare, ecco che cosa succede a quello che gli dici.',
     ai: 'È un’intelligenza artificiale',
     aiText: 'Non è una persona e può sbagliare: controlla le informazioni importanti.',
-    provider: 'Per risponderti usa OpenAI',
+    provider: 'Per risponderti usa {{ai}}',
     providerText:
       'È un’altra azienda. Riceve i messaggi che scrivi, la tua voce quando parli con JARVIS, le parti di ricordi, documenti e servizi collegati che servono per risponderti, il tuo nome, la lingua e il fuso orario.',
     kept: 'Il resto non gli arriva',
@@ -601,12 +600,34 @@ export const it = {
     later: 'Non ora',
     needed: 'Per rispondere, JARVIS ha bisogno del tuo consenso.',
     read: 'Leggi e scegli',
-    setting: 'Risposte con OpenAI',
+    setting: 'Risposte con {{ai}}',
     settingText:
-      'JARVIS invia a OpenAI quello che serve per risponderti. Senza consenso non può farlo.',
+      'JARVIS invia a {{ai}} quello che serve per risponderti. Senza consenso non può farlo.',
     withdraw: 'Ritira il consenso',
     withdrawText:
-      'JARVIS non potrà più risponderti. Le risposte, gli obiettivi e le conversazioni a voce in corso si fermano subito. I tuoi dati restano sul server finché non li cancelli.',
+      'JARVIS non potrà più risponderti. Le risposte, gli obiettivi e le conversazioni a voce in corso si fermano subito. I tuoi dati restano finché non li cancelli.',
+  },
+  /** The version that runs inside a page, with the server in it. */
+  standalone: {
+    welcome: 'Come ti chiami?',
+    welcomeText: 'Questa è una prova di JARVIS che funziona tutta dentro la pagina.',
+    start: 'Inizia',
+    kept: 'Quello che fai si salva solo in questo browser, che può cancellarlo quando chiudi la pagina.',
+    limits:
+      'Mancano la conversazione a voce, le notifiche a pagina chiusa e i servizi collegati, come calendario ed email: ci sono nell’app completa.',
+    providerText:
+      'È l’intelligenza artificiale di Anthropic, la stessa dell’app Claude. Riceve i messaggi che scrivi, le parti di ricordi e documenti che servono per risponderti, il tuo nome, la lingua e il fuso orario. Le risposte contano nel tuo piano Claude, che la prima volta ti chiede il permesso.',
+    keptText:
+      'Conversazioni, ricordi e documenti si salvano solo in questo browser, che può cancellarli quando chiudi la pagina: non affidargli cose che vuoi conservare.',
+    voice:
+      'Una pagina non può usare il microfono: per parlare con JARVIS serve l’app completa. Qui puoi scrivere, e JARVIS può leggerti le risposte ad alta voce.',
+    reminders:
+      'Suona mentre la pagina è aperta. Se a quell’ora è chiusa, lo trovi quando la riapri.',
+    restart: 'Ricomincia da capo',
+    restartShort: 'Cancella per sempre tutto quello che hai fatto qui',
+    restartText:
+      'Verranno cancellati per sempre conversazioni, ricordi, documenti, obiettivi e promemoria. Non si può annullare.',
+    restarted: 'Tutto cancellato',
   },
   report: {
     action: 'Segnala',

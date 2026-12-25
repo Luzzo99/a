@@ -337,7 +337,13 @@ export type UserEvent = z.infer<typeof UserEventSchema>;
 
 export const ServerCapabilitiesSchema = z.object({
   version: z.string(),
-  ai: z.enum(['openai', 'demo']),
+  /** Who answers. `demo` stands for examples written in advance. */
+  ai: z.enum(['openai', 'claude', 'demo']),
+  /**
+   * The server runs inside the page of the app: one person, no other device, and no way to reach
+   * other services or to work while the page is closed.
+   */
+  standalone: z.boolean().default(false),
   voiceRealtime: z.boolean(),
   speech: z.boolean(),
   webSearch: z.boolean(),

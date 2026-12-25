@@ -82,7 +82,10 @@ interface Ai {
   webSearch: WebSearchProvider | null;
 }
 
-/** Replacements used by the tests: everything else is the code that runs in production. */
+/**
+ * Replacements used by the tests and by the server inside a page: everything else is the code that
+ * runs in production.
+ */
 export interface ContainerOverrides extends Partial<Ai> {
   logger?: AppLogger;
   clock?: Clock;
@@ -90,15 +93,28 @@ export interface ContainerOverrides extends Partial<Ai> {
   mailer?: Mailer;
   pushSenders?: PushServiceOptions['senders'];
   passwordCost?: ScryptCost;
+  isolated?: IsolatedRunner;
   fetcher?: SafeFetcher;
   googleUrls?: GoogleUrls;
   exchangeRatesUrl?: string;
-  jobs?: Pick<JobQueueOptions, 'concurrency' | 'pollMs' | 'leaseMs' | 'retryBaseMs'>;
+  jobs?: Pick<
+    JobQueueOptions,
+    'concurrency' | 'pollMs' | 'leaseMs' | 'retryBaseMs' | 'repeatFailures'
+  >;
   deviceWait?: { waitMs: number; notifyAfterMs: number };
   maintenanceDelayMs?: number;
 }
 
 function createAi({ ai: config, env }: Config): Ai {
+  if (config.provider === 'claude') {
+    return {
+      model: config.model,
+      embeddings: new HashEmbeddingModel(EMBEDDING_DIMENSIONS),
+      realtime: null,
+      speech: null,
+      webSearch: config.webSearch,
+    };
+  }
   if (config.provider === 'demo') {
     return {
       model: new DemoChatModel({ delayMs: env === 'test' ? 0 : 25 }),
@@ -162,7 +178,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   }
   const events = new UserEvents(bus, logger);
   const jobs = new JobQueue({ db, bus, logger, metrics, ...overrides.jobs });
-  const isolated = new IsolatedRunner();
+  const isolated = overrides.isolated ?? new IsolatedRunner();
   const box = new SecretBox(config.encryptionKeys);
   const fetcher = overrides.fetcher ?? new SafeFetcher();
 
@@ -229,6 +245,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
         clock,
       ),
     allowPrivate: config.allowPrivateIntegrations,
+    standalone: config.standalone,
     appScheme: config.appScheme,
     webOrigins: [...config.corsOrigins, ...(config.webDir ? [config.publicUrl] : [])],
     clock,
@@ -244,10 +261,13 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   });
 
   // Agents. The executor, the goals and the tools need each other: functions break the circle.
-  const registry = createToolRegistry({ webSearch: webSearch !== null });
+  const { standalone } = config;
+  const registry = createToolRegistry({ webSearch: webSearch !== null, standalone });
   const agents = new AgentService(
     db,
-    new AgentRegistry(TOOL_NAMES).register(...BUILTIN_AGENTS),
+    new AgentRegistry(TOOL_NAMES).register(
+      ...BUILTIN_AGENTS.filter((agent) => !(standalone && agent.provider)),
+    ),
     registry,
   );
   const runs = new RunRepository(db);
@@ -259,6 +279,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     integrations,
     work,
     memory,
+    standalone,
     clock,
     logger,
   });
@@ -306,7 +327,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const automations = new AutomationService({
     db,
     jobs,
-    goals: () => goals,
+    goals: standalone ? null : () => goals,
     notifications,
     audit,
     publicUrl: config.publicUrl,

@@ -498,8 +498,7 @@ export const en: Dictionary = {
     selected: 'In use',
     listen: 'Listen to {{name}}',
     sample: 'Hi, I am JARVIS. This is my voice.',
-    deviceVoice:
-      'Without an OpenAI key on the server, answers are read with the voice of your device.',
+    deviceVoice: 'Answers are read with the voice of your device.',
   },
   notificationSettings: {
     title: 'Notifications',
@@ -579,7 +578,7 @@ export const en: Dictionary = {
     deleteForever: 'Delete forever',
     continue: 'Continue',
     accountDeleted: 'Account deleted',
-    note: 'To answer, the server sends OpenAI your messages and the parts of memories and documents it needs. Passwords and keys of connected services are never sent.',
+    note: 'To answer, the server sends {{ai}} your messages and the parts of memories and documents it needs. Passwords and keys of connected services are never sent.',
     noteDemo: 'This server is in demo mode: it sends no data to artificial intelligence services.',
   },
   consent: {
@@ -587,7 +586,7 @@ export const en: Dictionary = {
     text: 'Before you start, here is what happens to what you tell it.',
     ai: 'It is an artificial intelligence',
     aiText: 'It is not a person and it can be wrong: check important information.',
-    provider: 'It uses OpenAI to answer you',
+    provider: 'It uses {{ai}} to answer you',
     providerText:
       'OpenAI is another company. It receives the messages you write, your voice when you talk to JARVIS, the parts of memories, documents and connected services needed to answer you, your name, language and time zone.',
     kept: 'The rest does not get there',
@@ -600,11 +599,32 @@ export const en: Dictionary = {
     later: 'Not now',
     needed: 'JARVIS needs your consent to answer you.',
     read: 'Read and choose',
-    setting: 'Answers with OpenAI',
-    settingText: 'JARVIS sends OpenAI what it needs to answer you. Without your consent it cannot.',
+    setting: 'Answers with {{ai}}',
+    settingText: 'JARVIS sends {{ai}} what it needs to answer you. Without your consent it cannot.',
     withdraw: 'Withdraw consent',
     withdrawText:
-      'JARVIS will no longer be able to answer you. Answers, goals and voice conversations in progress stop at once. Your data stays on the server until you delete it.',
+      'JARVIS will no longer be able to answer you. Answers, goals and voice conversations in progress stop at once. Your data stays until you delete it.',
+  },
+  standalone: {
+    welcome: 'What is your name?',
+    welcomeText: 'This is a trial of JARVIS that runs entirely inside the page.',
+    start: 'Start',
+    kept: 'What you do is saved only in this browser, which may delete it when you close the page.',
+    limits:
+      'Voice conversation, notifications while the page is closed and connected services such as calendar and email are missing here: the full app has them.',
+    providerText:
+      'It is the artificial intelligence of Anthropic, the same as in the Claude app. It receives the messages you write, the parts of memories and documents needed to answer you, your name, language and time zone. Answers count towards your own Claude plan, which asks for your permission the first time.',
+    keptText:
+      'Conversations, memories and documents are saved only in this browser, which may delete them when you close the page: do not trust it with things you want to keep.',
+    voice:
+      'A page cannot use the microphone: to talk to JARVIS you need the full app. Here you can write, and JARVIS can read its answers aloud.',
+    reminders:
+      'It rings while the page is open. If the page is closed at that time, you find it when you open it again.',
+    restart: 'Start over',
+    restartShort: 'Deletes everything you have done here, forever',
+    restartText:
+      'Conversations, memories, documents, goals and reminders will be deleted forever. This cannot be undone.',
+    restarted: 'Everything was deleted',
   },
   report: {
     action: 'Report',

@@ -147,10 +147,14 @@ function assertTrigger(trigger: AutomationTrigger, now: Date): void {
   }
 }
 
+const onlyReminders = () =>
+  new AppError('validation_error', 'Qui si possono programmare soltanto promemoria');
+
 export interface AutomationServiceOptions {
   db: Database;
   jobs: JobQueue;
-  goals: () => GoalService;
+  /** Null where nothing may be asked to the artificial intelligence while nobody is looking. */
+  goals: (() => GoalService) | null;
   notifications: NotificationService;
   audit: AuditLog;
   publicUrl: string;
@@ -212,6 +216,7 @@ export class AutomationService {
   ): Promise<AutomationCreated> {
     const { db, audit, clock } = this.options;
     const now = clock();
+    this.assertPossible(input);
     assertTrigger(input.trigger, now);
     const secret = input.trigger.type === 'webhook' ? randomToken() : null;
     return db.transaction(async (tx) => {
@@ -256,6 +261,12 @@ export class AutomationService {
     });
   }
 
+  /** Without the goals this server is a page: nobody can write to it either. */
+  private assertPossible({ trigger, action }: Partial<CreateAutomationRequest>): void {
+    if (this.options.goals || (trigger?.type !== 'webhook' && action?.type !== 'goal')) return;
+    throw onlyReminders();
+  }
+
   private webhookUrl(id: string, secret: string): string {
     return `${this.options.publicUrl}/v1/hooks/${id}/${secret}`;
   }
@@ -268,6 +279,7 @@ export class AutomationService {
   ): Promise<AutomationCreated> {
     const { db, audit, clock } = this.options;
     const now = clock();
+    this.assertPossible(patch);
     return db.transaction(async (tx) => {
       const current = await this.lock(tx, userId, id);
       const trigger = patch.trigger ?? current.trigger;
@@ -456,6 +468,8 @@ export class AutomationService {
       });
       return;
     }
+
+    if (!goals) return this.abandon(automationRunId, onlyReminders());
 
     const user = await getUser(db, run.user_id);
     try {

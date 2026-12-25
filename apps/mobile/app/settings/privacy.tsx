@@ -1,5 +1,5 @@
-import { API } from '@jarvis/types';
-import { BrainCircuit, Download, UserX } from '@/components/icons';
+import { API, STANDALONE_ACCOUNT } from '@jarvis/types';
+import { BrainCircuit, Download, RotateCw, UserX } from '@/components/icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator } from 'react-native';
@@ -8,7 +8,7 @@ import { Header, Screen } from '@/components/screen';
 import { Divider, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
-import { useCapabilities } from '@/services/capabilities';
+import { useAiName, useCapabilities, useStandalone } from '@/services/capabilities';
 import { setAiConsent } from '@/services/consent';
 import { saveFile } from '@/services/files';
 import { refresh, useAction, useApi } from '@/services/query';
@@ -22,6 +22,8 @@ export default function Privacy() {
   const router = useRouter();
   const { memoryEnabled } = useSettings();
   const externalAi = useCapabilities()?.ai !== 'demo';
+  const ai = useAiName();
+  const standalone = useStandalone();
   const agreed = useSession((state) => state.user?.aiConsentAt != null);
   const memories = useApi(API.listMemories, { query: { limit: 1 } }).data?.total ?? 0;
   const [exporting, setExporting] = useState(false);
@@ -31,7 +33,9 @@ export default function Privacy() {
   });
   const deleteAccount = useAction(API.deleteAccount, {
     onSuccess: () => {
-      showToast(t('privacy.accountDeleted'), { tone: 'success' });
+      showToast(t(standalone ? 'standalone.restarted' : 'privacy.accountDeleted'), {
+        tone: 'success',
+      });
       void endSession();
     },
   });
@@ -92,14 +96,24 @@ export default function Privacy() {
     });
     if (password) deleteAccount.mutate({ body: { password, confirm: 'ELIMINA' } });
   };
+  const askRestart = async () => {
+    const sure = await confirm({
+      title: t('standalone.restart'),
+      message: t('standalone.restartText'),
+      action: t('standalone.restart'),
+      destructive: true,
+    });
+    if (!sure) return;
+    deleteAccount.mutate({ body: { password: STANDALONE_ACCOUNT.password, confirm: 'ELIMINA' } });
+  };
   return (
     <Screen header={<Header title={t('privacy.title')} />}>
       <Section>
         {externalAi && (
           <>
             <Toggle
-              title={t('consent.setting')}
-              text={t('consent.settingText')}
+              title={t('consent.setting', { ai })}
+              text={t('consent.settingText', { ai })}
               value={agreed}
               onChange={(granted) => void changeConsent(granted)}
             />
@@ -136,17 +150,30 @@ export default function Privacy() {
           </>
         )}
         <Divider />
-        <Row
-          icon={UserX}
-          tone="danger"
-          title={t('privacy.deleteAccount')}
-          subtitle={t('privacy.deleteAccountShort')}
-          trailing={null}
-          onPress={() => void askDeleteAccount()}
-        />
+        {standalone ? (
+          <Row
+            icon={RotateCw}
+            tone="danger"
+            title={t('standalone.restart')}
+            subtitle={t('standalone.restartShort')}
+            trailing={null}
+            onPress={() => void askRestart()}
+          />
+        ) : (
+          <Row
+            icon={UserX}
+            tone="danger"
+            title={t('privacy.deleteAccount')}
+            subtitle={t('privacy.deleteAccountShort')}
+            trailing={null}
+            onPress={() => void askDeleteAccount()}
+          />
+        )}
       </Section>
       <Text variant="caption" tone="faint">
-        {t(externalAi ? 'privacy.note' : 'privacy.noteDemo')}
+        {standalone
+          ? t('standalone.kept')
+          : t(externalAi ? 'privacy.note' : 'privacy.noteDemo', { ai })}
       </Text>
     </Screen>
   );

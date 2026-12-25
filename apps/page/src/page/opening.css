@@ -1,0 +1,106 @@
+/* What is seen while the app is being prepared. The colours are those of the app. */
+#opening {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  box-sizing: border-box;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background: #050914;
+  color: #eaf2ff;
+  font:
+    16px/24px -apple-system,
+    system-ui,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  text-align: center;
+  transition: opacity 0.3s;
+}
+#opening.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+#opening h1 {
+  margin: 8px 0 0;
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 36px;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+}
+#opening p {
+  max-width: 360px;
+  min-height: 48px;
+  margin: 0;
+  color: #9badc9;
+}
+.nucleus {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #eaf2ff 0 5%, transparent 22%),
+    radial-gradient(circle, #49d9f8 0 14%, rgb(61 123 255 / 45%) 38%, transparent 68%);
+  animation: breathe 3.2s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.12);
+    opacity: 0.75;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nucleus {
+    animation: none;
+  }
+}
+#opening-progress {
+  width: min(240px, 70vw);
+  height: 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  appearance: none;
+  background: #121c31;
+}
+#opening-progress::-webkit-progress-bar {
+  background: #121c31;
+}
+#opening-progress::-webkit-progress-value {
+  border-radius: 2px;
+  background: linear-gradient(90deg, #3d7bff, #49d9f8);
+  transition: width 0.4s;
+}
+#opening-progress::-moz-progress-bar {
+  background: #49d9f8;
+}
+#opening-progress[hidden] {
+  display: none;
+}
+#opening-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(320px, 100%);
+}
+#opening-actions button {
+  min-height: 48px;
+  border: 1px solid rgb(125 175 255 / 30%);
+  border-radius: 14px;
+  background: transparent;
+  color: #eaf2ff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+#opening-actions button:first-child {
+  border-color: transparent;
+  background: #49d9f8;
+  color: #03131c;
+}

@@ -93,7 +93,10 @@ export interface GenerateResult {
 }
 
 export type ModelEvent =
-  { type: 'text_delta'; text: string } | { type: 'completed'; result: GenerateResult };
+  | { type: 'text_delta'; text: string }
+  /** The text of this call must not be seen any more: the provider refuses to stand by it. */
+  | { type: 'withdrawn' }
+  | { type: 'completed'; result: GenerateResult };
 
 export interface ChatModel {
   readonly provider: string;

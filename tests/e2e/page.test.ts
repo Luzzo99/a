@@ -1,0 +1,245 @@
+import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { Browser, BrowserContext, Page } from 'playwright';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { docx, pdf } from '../../apps/backend/tests/support/files';
+import { FakeClaude, PageHost } from '../support/claude-page';
+import { confirm, launchBrowser, PHONE, press, see, type } from './support';
+
+/** The page that somebody tries on claude.ai: app, server and database are all inside it. */
+
+const PICTURES = fileURLToPath(new URL('../failures', import.meta.url));
+let host: PageHost;
+let browser: Browser;
+let context: BrowserContext;
+let claude: FakeClaude;
+let problems: string[];
+
+beforeAll(async () => {
+  [host, browser] = await Promise.all([PageHost.start(), launchBrowser()]);
+});
+beforeEach(async () => {
+  claude = new FakeClaude();
+  problems = [];
+  context = await browser.newContext({ ...PHONE, locale: 'it-IT', timezoneId: 'Europe/Rome' });
+  context.on('weberror', (error) => problems.push(error.error().stack ?? error.error().message));
+  context.on('console', (message) => {
+    if (message.type() === 'error') problems.push(message.text());
+  });
+  await claude.enter(context);
+});
+afterEach(async ({ task }) => {
+  if (task.result?.state === 'fail') {
+    mkdirSync(PICTURES, { recursive: true });
+    for (const [index, page] of context.pages().entries()) {
+      const name = `page-${task.name.replace(/[^\w]+/g, '-')}-${index + 1}.png`;
+      await page.screenshot({ path: `${PICTURES}/${name}` }).catch(() => undefined);
+    }
+  }
+  await context.close();
+  host.missing.clear();
+  expect(problems).toEqual([]);
+});
+afterAll(async () => {
+  await browser.close();
+  await host.close();
+});
+
+async function open(): Promise<Page> {
+  const page = await context.newPage();
+  page.setDefaultTimeout(20_000);
+  await page.goto(host.url);
+  return page;
+}
+/** Opens the page for the first time and says yes to Claude. */
+async function begin(name = 'Luca'): Promise<Page> {
+  const page = await open();
+  await type(page, 'Il tuo nome', name);
+  await press(page, 'Inizia');
+  await see(page, 'Per risponderti usa Claude').waitFor();
+  await press(page, 'Acconsento');
+  await see(page, /^Buon.*, Luca$/).waitFor();
+  return page;
+}
+async function write(page: Page, text: string): Promise<void> {
+  await page
+    .getByPlaceholder(/Scrivi a JARVIS|Chiedi o affida/)
+    .filter({ visible: true })
+    .fill(text);
+  await page.keyboard.press('Enter');
+}
+const tab = (page: Page, name: string) =>
+  page.getByRole('tab', { name }).filter({ visible: true }).last().click();
+
+describe('the page', () => {
+  it('asks only for a name, answers with Claude and remembers it all', async () => {
+    const page = await begin();
+    claude.reply(
+      { name: 'todo_create', input: { title: 'Comprare il latte' } },
+      '**Fatto**, l’ho aggiunto alle cose da fare.',
+    );
+    await write(page, 'Segna il latte');
+    await see(page, 'l’ho aggiunto alle cose da fare').waitFor();
+    await see(page, '1 strumento usato').waitFor();
+    expect(claude.asked[0]?.tier).toBe('default');
+    await see(page, 'Una prova').waitFor();
+    await page.close();
+
+    const again = await open();
+    await see(again, /^Buon.*, Luca$/).waitFor();
+    await see(again, 'Comprare il latte').waitFor();
+    await see(again, 'Una prova').click();
+    await see(again, 'l’ho aggiunto alle cose da fare').waitFor();
+  });
+
+  it('reads documents and runs code', async () => {
+    const page = await begin();
+    await tab(page, 'Altro');
+    await press(page, /^Documenti/);
+    for (const [name, data] of [
+      ['Affitto.docx', docx(['Contratto di affitto', 'Il canone è di 700 euro al mese.'])],
+      ['Bolletta.pdf', pdf('Totale da pagare 84 euro')],
+    ] as const) {
+      const chooser = page.waitForEvent('filechooser');
+      await press(page, 'Carica un documento');
+      await (await chooser).setFiles({ name, mimeType: '', buffer: data });
+      await press(page, new RegExp(`^${name}`));
+      await see(page, /700 euro al mese|Totale da pagare 84 euro/).waitFor();
+      await press(page, 'Indietro');
+    }
+    claude.reply('Paghi **700 euro** ogni mese.');
+    await press(page, /^Affitto\.docx/);
+    await press(page, 'Riassumi con JARVIS');
+    await see(page, 'Paghi 700 euro ogni mese.').waitFor();
+    expect(JSON.stringify(claude.asked[0]?.turns)).toContain('Affitto.docx');
+
+    claude.reply(
+      { name: 'run_javascript', input: { code: '[3, 1, 2].sort().map((n) => n * 14).at(-1)' } },
+      'Il risultato è 42.',
+    );
+    for (let steps = 0; steps < 3; steps += 1) await press(page, 'Indietro');
+    await press(page, /^Agenti/);
+    await press(page, /^Coding/);
+    await press(page, 'Parla con questo agente');
+    await write(page, 'Quanto fa?');
+    await see(page, 'Il risultato è 42.').waitFor();
+    expect(claude.asked.map(({ turns }) => turns.at(-1)?.content).join()).toMatch(/"result":\s*42/);
+  });
+
+  it('carries on a goal, and rings a reminder while it is open', async () => {
+    const page = await begin();
+    const soon = new Date(Date.now() + 4_000).toISOString();
+    claude.json('steps', () => ({
+      steps: [
+        {
+          key: 'menu',
+          title: 'Scegliere il menu',
+          agentId: 'personal',
+          instructions: 'Proponi un menu',
+          dependsOn: [],
+          successCriteria: 'Il menu è completo',
+        },
+      ],
+    }));
+    claude.json('passed', () => ({ passed: true, issues: [] }));
+    claude.reply(
+      {
+        name: 'reminder_create',
+        input: { title: 'Forno', message: 'Spegni il forno', at: soon },
+      },
+      'Te lo ricordo.',
+    );
+    await write(page, 'Ricordami il forno');
+    await see(page, 'Te lo ricordo.').waitFor();
+    await press(page, 'Indietro');
+    await tab(page, 'Attività');
+    await press(page, 'Nuovo obiettivo');
+    await type(page, 'Cosa vuoi ottenere', 'Organizza una cena');
+    claude.reply('Ecco la **cena**: lasagne e tiramisù');
+    await press(page, 'Affida a JARVIS');
+    await see(page, /^Completato$/).waitFor();
+    await see(page, 'Ecco la cena: lasagne e tiramisù').waitFor();
+    await see(page, 'Spegni il forno').waitFor({ timeout: 30_000 });
+  });
+
+  it('saves the data in a file, and starts again from nothing', async () => {
+    const page = await begin();
+    claude.reply('Ciao Luca!');
+    await write(page, 'Ciao, sono qui');
+    await see(page, 'Ciao Luca!').waitFor();
+    await press(page, 'Indietro');
+    await tab(page, 'Altro');
+    await press(page, /^(Dati e privacy|Privacy)/);
+    await press(page, /^Scarica i tuoi dati/);
+    await expect.poll(() => claude.saved.length).toBe(1);
+    expect(claude.saved[0]?.filename).toBe('jarvis-dati.json');
+    expect(claude.saved[0]?.text).toContain('Ciao, sono qui');
+
+    await press(page, /^Ricomincia da capo/);
+    await confirm(page, 'Ricomincia da capo');
+    await type(page, 'Il tuo nome', 'Sara');
+    await press(page, 'Inizia');
+    await press(page, 'Acconsento');
+    await see(page, /^Buon.*, Sara$/).waitFor();
+    await tab(page, 'Chat');
+    await see(page, 'Nessuna conversazione').waitFor();
+  });
+
+  it('says why Claude does not answer, and asks again only when told to', async () => {
+    const page = await begin();
+    claude.reply({ error: 'not_granted' });
+    await write(page, 'Ciao');
+    await see(page, /permesso/).waitFor();
+    await page.waitForTimeout(3_000);
+    expect(claude.asked).toHaveLength(1);
+    claude.reply('Eccomi.');
+    await press(page, 'Riprova');
+    await see(page, 'Eccomi.').waitFor();
+  });
+});
+
+describe('when something is in the way', () => {
+  it('a second window waits for the first one', async () => {
+    const page = await begin();
+    const second = await open();
+    await see(second, /aperto in un’altra finestra/).waitFor();
+    await page.close();
+    await see(second, /^Buon.*, Luca$/).waitFor();
+  });
+
+  it('a browser that keeps nothing says so, and works all the same', async () => {
+    await context.addInitScript(() => {
+      const refuse = () => {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      };
+      for (const name of ['localStorage', 'indexedDB']) {
+        Object.defineProperty(window, name, { get: refuse, configurable: true });
+      }
+    });
+    const page = await open();
+    await see(page, /non permette di conservare i dati/).waitFor();
+    await press(page, 'Continua');
+    await type(page, 'Il tuo nome', 'Luca');
+    await press(page, 'Inizia');
+    await press(page, 'Acconsento');
+    claude.reply('Ciao Luca!');
+    await write(page, 'Ciao');
+    await see(page, 'Ciao Luca!').waitFor();
+  });
+
+  it('a file that does not arrive can be asked for again', async () => {
+    host.missing.add('server/postgres.wasm');
+    const page = await open();
+    await see(page, /non è riuscito ad aprirsi/).waitFor();
+    problems = [];
+    await press(page, 'Riprova');
+    await see(page, /non è riuscito ad aprirsi/).waitFor();
+    problems = [];
+    host.missing.clear();
+    await press(page, 'Riprova');
+    await type(page, 'Il tuo nome', 'Luca');
+    await press(page, 'Inizia');
+    await press(page, 'Acconsento');
+    await see(page, /^Buon.*, Luca$/).waitFor();
+  });
+});

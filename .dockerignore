@@ -9,6 +9,7 @@
 .git
 apps/mobile/android
 apps/mobile/ios
+apps/page
 docs
 tests
 **/backups

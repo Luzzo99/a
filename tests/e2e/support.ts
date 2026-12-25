@@ -42,6 +42,20 @@ export const EXTERNAL_AI: HarnessOptions = {
 export const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 export const DESKTOP = { viewport: { width: 1280, height: 800 } };
 
+/** `channel` chooses which version of Chromium. */
+export const launchBrowser = (channel?: string): Promise<Browser> =>
+  SAFARI
+    ? webkit.launch()
+    : chromium.launch({
+        ...(channel ? { channel } : {}),
+        args: [
+          '--use-angle=swiftshader',
+          '--enable-unsafe-swiftshader',
+          '--use-fake-device-for-media-stream',
+          '--use-fake-ui-for-media-stream',
+        ],
+      });
+
 /** The compiled app, in a real browser, with a real server behind it. Only the AI is simulated. */
 export class App {
   private problems: string[] = [];
@@ -52,7 +66,6 @@ export class App {
     private readonly browser: Browser,
   ) {}
 
-  /** `channel` chooses which version of Chromium. */
   static async start({
     env,
     channel,
@@ -63,17 +76,7 @@ export class App {
     }
     const [server, browser] = await Promise.all([
       Harness.start({ env: { WEB_DIR, ...env }, ...options }),
-      SAFARI
-        ? webkit.launch()
-        : chromium.launch({
-            ...(channel ? { channel } : {}),
-            args: [
-              '--use-angle=swiftshader',
-              '--enable-unsafe-swiftshader',
-              '--use-fake-device-for-media-stream',
-              '--use-fake-ui-for-media-stream',
-            ],
-          }),
+      launchBrowser(channel),
     ]);
     return new App(server, browser);
   }

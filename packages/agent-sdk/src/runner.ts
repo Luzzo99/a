@@ -79,7 +79,7 @@ export interface RunnerHooks<Services> {
   }): Promise<void>;
   onActivity?(activity: ToolActivity): void;
   onText?(text: string, offset: number): void;
-  /** The text after `length` is discarded because the model call is being repeated. */
+  /** The text after `length` is discarded: the call is being repeated, or was refused half-way. */
   onTextReset?(length: number): void;
   onInjection?(event: { tool: string; source: string; findings: string[] }): Promise<void>;
   /** Saves the state. A run that is interrupted continues from the last checkpoint. */
@@ -402,6 +402,11 @@ async function callModel<Services>(
   const { state, hooks, agent, model, signal } = options;
   const start = state.text.length;
 
+  const withdraw = () => {
+    if (state.text.length === start) return;
+    state.text = state.text.slice(0, start);
+    hooks.onTextReset?.(start);
+  };
   const attempt = async (): Promise<GenerateResult> => {
     let result: GenerateResult | undefined;
     const events = model.stream({
@@ -419,6 +424,8 @@ async function callModel<Services>(
     for await (const event of events) {
       if (event.type === 'completed') {
         result = event.result;
+      } else if (event.type === 'withdrawn') {
+        withdraw();
       } else if (event.text) {
         const separator = state.text.length === start && start > 0 ? '\n\n' : '';
         const delta = separator + event.text;
@@ -441,10 +448,7 @@ async function callModel<Services>(
         { err: error, runId: options.context.runId },
         'retrying model call',
       );
-      if (state.text.length > start) {
-        state.text = state.text.slice(0, start);
-        hooks.onTextReset?.(start);
-      }
+      withdraw();
     },
   });
 }

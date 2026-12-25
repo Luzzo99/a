@@ -7,6 +7,7 @@ import { Header, Screen, useBack } from '@/components/screen';
 import { Card } from '@/components/surface';
 import { Text, useLargeText } from '@/components/text';
 import { useTranslation } from '@/i18n';
+import { useAiName, useCapabilities } from '@/services/capabilities';
 import { setAiConsent } from '@/services/consent';
 import { showError } from '@/stores/feedback';
 import { colors, space } from '@/theme';
@@ -22,6 +23,9 @@ const POINTS = [
 export default function Consent() {
   const { t } = useTranslation();
   const goBack = useBack();
+  const ai = useAiName();
+  // The answers of Claude reach only the page that holds the server: other things are true there.
+  const inPage = useCapabilities()?.ai === 'claude';
   const [busy, setBusy] = useState(false);
   const large = useLargeText();
   const action = large ? null : styles.action;
@@ -56,9 +60,11 @@ export default function Consent() {
         <Card key={key} style={styles.point}>
           <Icon size={24} color={colors.cyan} strokeWidth={1.6} />
           <View style={styles.words}>
-            <Text variant="heading">{t(`consent.${key}`)}</Text>
+            <Text variant="heading">{t(`consent.${key}`, { ai })}</Text>
             <Text variant="callout" tone="muted">
-              {t(`consent.${key}Text`)}
+              {inPage && (key === 'provider' || key === 'kept')
+                ? t(`standalone.${key}Text`)
+                : t(`consent.${key}Text`)}
             </Text>
           </View>
         </Card>

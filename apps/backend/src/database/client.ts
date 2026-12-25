@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs';
+import type { PGlite } from '@electric-sql/pglite';
 import { retry, type Logger } from '@jarvis/shared';
 import pg from 'pg';
 import type { Config } from '../core/config';
@@ -30,7 +31,7 @@ const INT8 = 20;
 const DATE = 1082;
 
 /** 64-bit integers become numbers and dates stay `YYYY-MM-DD`, with both drivers. */
-const PARSERS: Record<number, (value: string) => unknown> = {
+export const PARSERS: Record<number, (value: string) => unknown> = {
   [INT8]: Number,
   [DATE]: (value) => value,
 };
@@ -132,6 +133,11 @@ async function openPglite(dir: string | null): Promise<Database> {
     extensions: { vector },
     parsers: PARSERS,
   });
+  return pgliteDatabase(db);
+}
+
+/** Wants a database opened with `PARSERS`. */
+export function pgliteDatabase(db: PGlite): Database {
   return {
     async query<T>(sql: string, params: unknown[] = []) {
       const result = await db.query<T>(sql, storable(params));

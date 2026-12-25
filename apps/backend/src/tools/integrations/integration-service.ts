@@ -103,6 +103,8 @@ export interface IntegrationServiceOptions {
   fetcher: SafeFetcher;
   google: GoogleOAuth | null;
   allowPrivate: boolean;
+  /** No other service can be reached from inside a page. */
+  standalone: boolean;
   /** Where the browser may go after an authorization. */
   appScheme: string;
   webOrigins: readonly string[];
@@ -118,6 +120,7 @@ export class IntegrationService {
   constructor(private readonly options: IntegrationServiceOptions) {}
 
   available(): IntegrationProvider[] {
+    if (this.options.standalone) return [];
     return (Object.keys(TEXT) as IntegrationProvider[]).filter(
       (provider) => provider !== 'google' || this.options.google !== null,
     );

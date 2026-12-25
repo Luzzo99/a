@@ -281,7 +281,7 @@ describe('demo provider', () => {
     };
     for await (const event of new DemoChatModel().stream(request)) {
       if (event.type === 'text_delta') streamed += event.text;
-      else expect(event.result.text).toBe(streamed);
+      else if (event.type === 'completed') expect(event.result.text).toBe(streamed);
     }
     const controller = new AbortController();
     const consume = async () => {

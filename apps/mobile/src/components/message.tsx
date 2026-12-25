@@ -15,7 +15,7 @@ import {
 import { memo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from '@/i18n';
-import { useCapabilities } from '@/services/capabilities';
+import { useCapabilities, useStandalone } from '@/services/capabilities';
 import { reportAnswer } from '@/services/reports';
 import { useSettings } from '@/services/settings';
 import { speak, stopSpeaking, useSpeech } from '@/services/speech';
@@ -103,6 +103,8 @@ export const MessageItem = memo(function MessageItem({ message }: { message: Mes
   const { t } = useTranslation();
   const speaking = useSpeech((state) => state.messageId === message.id);
   const serverVoice = useCapabilities()?.speech ?? false;
+  // A report has to reach somebody.
+  const canReport = !useStandalone();
   const { voice } = useSettings();
   if (message.role === 'user') return <UserBubble text={message.content} />;
   return (
@@ -133,14 +135,16 @@ export const MessageItem = memo(function MessageItem({ message }: { message: Mes
           }
           style={styles.tool}
         />
-        <IconButton
-          icon={Flag}
-          size={16}
-          color={colors.faint}
-          label={t('report.action')}
-          onPress={() => void reportAnswer('message', message.id)}
-          style={styles.tool}
-        />
+        {canReport && (
+          <IconButton
+            icon={Flag}
+            size={16}
+            color={colors.faint}
+            label={t('report.action')}
+            onPress={() => void reportAnswer('message', message.id)}
+            style={styles.tool}
+          />
+        )}
         {message.source !== 'text' && (
           <Text variant="caption" tone="faint">
             {t(message.source === 'voice' ? 'chat.fromVoice' : 'chat.fromGoal')}

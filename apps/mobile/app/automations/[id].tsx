@@ -13,6 +13,7 @@ import { Card, Chip, Divider, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
 import { formatMoment } from '@/i18n/format';
+import { useStandalone } from '@/services/capabilities';
 import { useAction, useApi } from '@/services/query';
 import {
   defaultSchedule,
@@ -62,6 +63,7 @@ function Editor({
   const router = useRouter();
   const goBack = useBack();
   const timezone = useSession((state) => state.user?.timezone) ?? 'Europe/Rome';
+  const standalone = useStandalone();
   const [kind, setKind] = useState<AutomationAction['type']>(automation?.action.type ?? 'reminder');
   const [name, setName] = useState(automation?.name ?? '');
   const [text, setText] = useState(
@@ -126,17 +128,19 @@ function Editor({
       }
     >
       {webhookUrl && <WebhookAddress url={webhookUrl} />}
-      <Labelled label={t('automations.action')}>
-        <Segmented
-          label={t('automations.action')}
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: 'reminder', label: t('automations.reminder') },
-            { value: 'goal', label: t('automations.goal') },
-          ]}
-        />
-      </Labelled>
+      {!standalone && (
+        <Labelled label={t('automations.action')}>
+          <Segmented
+            label={t('automations.action')}
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: 'reminder', label: t('automations.reminder') },
+              { value: 'goal', label: t('automations.goal') },
+            ]}
+          />
+        </Labelled>
+      )}
       <Field
         label={t(kind === 'reminder' ? 'automations.message' : 'automations.objective')}
         hint={kind === 'goal' ? t('automations.objectiveHint') : undefined}
@@ -153,6 +157,11 @@ function Editor({
         maxLength={120}
       />
       <When schedule={schedule} onChange={setSchedule} webhooks={kind === 'goal'} />
+      {standalone && (
+        <Text variant="caption" tone="muted">
+          {t('standalone.reminders')}
+        </Text>
+      )}
       {automation && <Manage automation={automation} onWebhook={onWebhook} onDeleted={goBack} />}
     </Screen>
   );

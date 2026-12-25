@@ -96,3 +96,12 @@ export const SessionSchema = z.object({
   current: z.boolean(),
 });
 export type Session = z.infer<typeof SessionSchema>;
+
+/**
+ * The only account of a server that runs inside the page of the app. Nobody else can reach that
+ * server, so the password protects nothing: it fills a field that every other server needs.
+ */
+export const STANDALONE_ACCOUNT = {
+  email: 'io@jarvis.invalid',
+  password: 'nessun-altro-arriva-qui',
+} as const;

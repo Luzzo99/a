@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <title>JARVIS</title>
+    <meta
+      name="claude:search"
+      content="Prova di JARVIS, assistente personale con chat, agenti, obiettivi, promemoria, spese, documenti e memoria. Funziona tutta dentro la pagina: risponde Claude, con l'account di chi la apre."
+    />
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#050914" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="stylesheet" href="page.css" />
+    <link rel="stylesheet" href="opening.css" />
+    <!-- app -->
+  </head>
+  <body>
+    <noscript>JARVIS ha bisogno di JavaScript.</noscript>
+    <div id="root"></div>
+    <main id="opening">
+      <div class="nucleus" aria-hidden="true"></div>
+      <h1>JARVIS</h1>
+      <p id="opening-text" role="status"></p>
+      <progress id="opening-progress" max="1" value="0"></progress>
+      <div id="opening-actions"></div>
+    </main>
+    <script src="start.js"></script>
+  </body>
+</html>

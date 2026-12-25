@@ -1,0 +1,30 @@
+import type { Container } from '../../container';
+import type { Router } from '../router';
+import { accountRoutes } from './account';
+import { agentRoutes } from './agents';
+import { authRoutes } from './auth';
+import { chatRoutes } from './chat';
+import { documentRoutes } from './documents';
+import { goalRoutes } from './goals';
+import { integrationRoutes } from './integrations';
+import { memoryRoutes } from './memories';
+import { notificationRoutes } from './notifications';
+import { systemRoutes } from './system';
+import { voiceRoutes } from './voice';
+import { workRoutes } from './work';
+
+/** Every endpoint of the contract of the app. */
+export function connectRoutes(router: Router, container: Container): void {
+  authRoutes(router, container);
+  accountRoutes(router, container);
+  chatRoutes(router, container);
+  memoryRoutes(router, container);
+  workRoutes(router, container);
+  goalRoutes(router, container);
+  agentRoutes(router, container);
+  integrationRoutes(router, container);
+  documentRoutes(router, container);
+  voiceRoutes(router, container);
+  notificationRoutes(router, container);
+  systemRoutes(router, container);
+}

@@ -23,6 +23,7 @@ import { Card, ProgressBar, Section, Sign } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
+import { useStandalone } from '@/services/capabilities';
 import { useAction, useApi } from '@/services/query';
 import { reportAnswer } from '@/services/reports';
 import { useSettings } from '@/services/settings';
@@ -89,6 +90,8 @@ function NewGoal() {
 
 function GoalDetail({ id }: { id: string }) {
   const { t } = useTranslation();
+  // A report has to reach somebody.
+  const canReport = !useStandalone();
   const router = useRouter();
   const goBack = useBack();
   const params = { id };
@@ -136,13 +139,15 @@ function GoalDetail({ id }: { id: string }) {
                   title={t('goals.result')}
                   plain
                   action={
-                    <IconButton
-                      icon={Flag}
-                      size={17}
-                      color={colors.faint}
-                      label={t('report.action')}
-                      onPress={() => void reportAnswer('goal', data.id)}
-                    />
+                    canReport && (
+                      <IconButton
+                        icon={Flag}
+                        size={17}
+                        color={colors.faint}
+                        label={t('report.action')}
+                        onPress={() => void reportAnswer('goal', data.id)}
+                      />
+                    )
                   }
                 >
                   <Card>
