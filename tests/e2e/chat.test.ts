@@ -144,7 +144,8 @@ describe('a conversation', () => {
     const asked: string[] = [];
     page.on('request', (request) => asked.push(request.url()));
     await write(page, 'Ciao');
-    await see(page, 'la banca').click();
+    // Its words are also in the sentence for the screen reader, which cannot be seen.
+    await page.getByRole('link', { name: 'la banca' }).click();
     await see(page, 'https://esempio.test/furto?dati=segreti').waitFor();
     await press(page, 'Annulla');
     expect(await page.evaluate(() => 'colpito' in window)).toBe(false);
