@@ -14,9 +14,10 @@ on:
       - tests/native/device.ts
   workflow_dispatch:
 
+# An app that has been building for an hour is not thrown away: the next run waits.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -147,6 +148,8 @@ jobs:
           key: >-
             iphone-native-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/app.config.ts',
             'apps/mobile/package.json', 'apps/mobile/assets/**') }}
+          # The one built before this key existed, with the same native part. To be removed.
+          restore-keys: iphone-ea791fa3f66c67935b2cfa3d0b597bc162a8c21f55b8d55ec65e938166c8eb9b
       - uses: ./.github/actions/setup
 
       - name: Choose the newest Xcode
@@ -156,7 +159,7 @@ jobs:
           xcodebuild -version
 
       - name: Build the app
-        if: *missing
+        if: steps.app.outputs.cache-matched-key == ''
         run: |
           cd apps/mobile
           pnpm exec expo prebuild --platform ios --no-install
@@ -175,7 +178,7 @@ jobs:
           key: ${{ steps.app.outputs.cache-primary-key }}
 
       - name: Put the JavaScript of today in the app
-        if: steps.app.outputs.cache-hit == 'true'
+        if: steps.app.outputs.cache-matched-key != ''
         run: |
           app="$GITHUB_WORKSPACE/JARVISDev.app"
           cd apps/mobile
