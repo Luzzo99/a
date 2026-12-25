@@ -95,10 +95,10 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
 
 ## Stato
 
-Versione 0.1.0. L'intero sistema è provato in automatico: oltre 1.300 prove su server, app, browser,
-sicurezza, carico e installazione. **Non è ancora stato provato con una chiave OpenAI vera né su un iPhone
-vero:** per farlo servono credenziali che ha solo chi possiede il progetto. Lo stato di ogni funzione è in
-[docs/TASKS.md](docs/TASKS.md).
+Versione 0.1.0. L'intero sistema è provato in automatico: oltre 1.400 prove su server, app, browser,
+sicurezza, carico e installazione. **Non è ancora stato provato con una chiave OpenAI vera né su un telefono
+vero:** per farlo servono una chiave e un telefono, che ha solo chi possiede il progetto. Lo stato di ogni
+funzione è in [docs/TASKS.md](docs/TASKS.md).
 
 ## Sviluppo
 
