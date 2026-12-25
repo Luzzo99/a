@@ -8,11 +8,11 @@ import {
   type RunEvent,
   type ToolActivity,
 } from '@jarvis/types';
-import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { describeError } from '@/services/errors';
 import { onReconnect, onUserEvent, streamsHeld } from '@/services/events';
 import { newId } from '@/services/id';
+import { onScreen } from '@/services/on-screen';
 import { editPages, refresh } from '@/services/query';
 import { api, onSessionEnd } from '@/services/session';
 
@@ -227,9 +227,9 @@ async function recover(conversationId: string, runId: string, attempt: number): 
   const delay = RECOVERY_MS[attempt];
   if (delay === undefined) return fail(conversationId, new ConnectionError(null));
   await pause(streamsHeld() ? Math.max(delay, POLL_MS) : delay);
+  // The system cuts the connections of apps that are not visible.
+  await onScreen();
   if (streams.has(conversationId) || liveOf(conversationId)?.runId !== runId) return;
-  // The system cuts connections of apps that are not visible: `resume` runs when it comes back.
-  if (AppState.currentState === 'background') return;
   await watch(conversationId, runId, attempt + 1);
 }
 

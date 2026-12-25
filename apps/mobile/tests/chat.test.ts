@@ -1,5 +1,6 @@
 import { ConnectionError } from '@jarvis/shared';
 import { API, type Endpoint, type Message, type RunEvent } from '@jarvis/types';
+import { AppState } from 'react-native';
 import type * as Events from '@/services/events';
 import { queryClient } from '@/services/query';
 import { api, endSession } from '@/services/session';
@@ -170,6 +171,22 @@ describe('an answer whose connection is lost', () => {
     last().end(lost());
     await wait(600);
     expect(last()).toMatchObject({ endpoint: API.watchRun, params: { id: ANOTHER_RUN } });
+  });
+
+  it('is not looked for while the app is not visible', async () => {
+    const before = AppState.currentState;
+    void send(CONVERSATION, 'Ciao');
+    last().say(started);
+    AppState.currentState = 'background';
+    last().end(lost());
+    await wait(3_600_000);
+    expect(lines).toHaveLength(1);
+    const [, comeBack] = jest.mocked(AppState.addEventListener).mock.calls.at(-1) ?? [];
+    AppState.currentState = 'active';
+    comeBack?.('active');
+    await wait();
+    expect(last().endpoint).toBe(API.watchRun);
+    AppState.currentState = before;
   });
 
   it('is being written also for who opens the conversation on a bad network', async () => {

@@ -1,5 +1,6 @@
 import { API, type UserEvent } from '@jarvis/types';
 import { AppState } from 'react-native';
+import { systemIsAsking } from './on-screen';
 import { queryClient, refresh } from './query';
 import { api } from './session';
 
@@ -85,7 +86,7 @@ export function followUserEvents(): () => void {
     if (state === 'active') {
       retryMs = FIRST_RETRY_MS;
       void connect();
-    } else if (state === 'background') {
+    } else if (state === 'background' && !systemIsAsking()) {
       disconnect();
     }
   });

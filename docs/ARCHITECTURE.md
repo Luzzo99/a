@@ -166,8 +166,8 @@ della chat. Chi parla può interrompere JARVIS in qualsiasi momento. La chiamata
 l'app tace da 75 secondi, dopo un'ora o quando finisce il tempo del giorno: a chiuderla è il server, anche
 se il telefono non risponde più.
 
-I permessi si chiedono prima di aprire la chiamata. Android, mentre li chiede, mette l'app in secondo piano:
-in quel momento la chiamata non si considera abbandonata.
+I permessi si chiedono prima di aprire la chiamata. Android, mentre chiede un permesso o il PIN, può mettere
+l'app in secondo piano: ciò che passa da `askSystem` (`services/on-screen.ts`) non conta come un abbandono.
 
 Dettatura e lettura ad alta voce passano invece dal server come normali richieste. Se il server non ha
 una voce, l'app usa quella del telefono.

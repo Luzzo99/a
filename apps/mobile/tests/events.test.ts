@@ -1,5 +1,6 @@
 import { AppState } from 'react-native';
 import { followUserEvents, onReconnect, streamsHeld } from '@/services/events';
+import { askSystem } from '@/services/on-screen';
 import { api, endSession } from '@/services/session';
 import { signIn } from './support';
 
@@ -67,8 +68,15 @@ it('closes when the app leaves the screen, and says so when it opens again', asy
   become('active');
   expect(channels).toHaveLength(2);
   expect(reconnected).toHaveBeenCalledTimes(1);
-  // The server closes it with the token: a new one opens after a moment.
+  // Android hides the app also when the system asks something for it.
   last().open();
+  let answer = () => {};
+  const asking = askSystem(() => new Promise<void>((resolve) => (answer = resolve)));
+  become('background');
+  expect(last().left).toBe(false);
+  answer();
+  await asking;
+  // The server closes it with the token: a new one opens after a moment.
   last().end();
   await wait(1_100);
   expect(channels).toHaveLength(3);

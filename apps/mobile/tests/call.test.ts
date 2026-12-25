@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { i18n } from '@/i18n';
 import type * as Events from '@/services/events';
 import { onUserEvent } from '@/services/events';
+import { askSystem } from '@/services/on-screen';
 import { endSession } from '@/services/session';
 import type { ProviderEvent } from '@/services/voice/audio-link';
 import { hangUp, interrupt, setMuted, startCall, useCall } from '@/services/voice/call';
@@ -37,10 +38,10 @@ interface Line {
 let mockLine: Line;
 let mockMicrophone = true;
 /** The system is still waiting for an answer about the earphones. */
-let mockQuestion: Promise<void> | undefined;
+let mockQuestion: () => Promise<void>;
 jest.mock('@/services/voice/platform', () => ({
   allowMicrophone: async () => mockMicrophone,
-  allowEarphones: () => mockQuestion,
+  allowEarphones: () => mockQuestion(),
   setSpeaker: () => undefined,
 }));
 jest.mock('@/services/voice/audio-link', () => ({
@@ -88,7 +89,7 @@ const wait = (ms = 0) => jest.advanceTimersByTimeAsync(ms);
 beforeEach(async () => {
   jest.useFakeTimers();
   mockMicrophone = true;
-  mockQuestion = undefined;
+  mockQuestion = async () => undefined;
   server.reset();
   server
     .on(API.createVoiceSession, () => ({
@@ -238,12 +239,14 @@ describe('the end of a call', () => {
     expect(call()).toMatchObject({ status: 'ended', reason: i18n.t('voice.lost') });
   });
 
-  it('does not come when Android hides the app to ask for a permission', async () => {
+  it('does not come when Android hides the app to ask for a permission or for the code', async () => {
     let answer = () => {};
-    mockQuestion = new Promise((resolve) => (answer = resolve));
+    const ask = () => askSystem(() => new Promise<void>((resolve) => (answer = resolve)));
+    const leave = () => appStateListeners.forEach((listener) => listener('background'));
+    mockQuestion = ask;
     const starting = startCall(null);
     await wait();
-    appStateListeners.forEach((listener) => listener('background'));
+    leave();
     expect(call().status).toBe('connecting');
     // Nothing is opened until the user has answered.
     expect(server.received(API.createVoiceSession)).toEqual([]);
@@ -251,7 +254,13 @@ describe('the end of a call', () => {
     await wait();
     await starting;
     mockLine.open();
+    void ask();
+    leave();
     expect(call().status).toBe('listening');
+    answer();
+    await wait();
+    leave();
+    expect(call().status).toBe('ended');
   });
 
   it('can come before the beginning', async () => {

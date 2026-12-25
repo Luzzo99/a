@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { t } from '@/i18n';
 import { UserError, describeError } from '../errors';
 import { onUserEvent, refreshAfterWork } from '../events';
+import { systemIsAsking } from '../on-screen';
 import { refresh } from '../query';
 import { api, onSessionEnd } from '../session';
 import { stopSpeaking } from '../speech';
@@ -50,8 +51,6 @@ export const useCall = create<CallState>(() => IDLE);
 export const callLevel = makeMutable(0);
 
 interface Call {
-  /** The system is asking for permissions. Android hides the app while it does. */
-  asking: boolean;
   sessionId: string | null;
   link: AudioLink | null;
   timers: ReturnType<typeof setInterval>[];
@@ -69,7 +68,6 @@ const set = (change: Partial<CallState>) => useCall.setState(change);
 export async function startCall(conversationId: string | null): Promise<void> {
   if (current) return;
   const call: Call = {
-    asking: true,
     sessionId: null,
     link: null,
     timers: [],
@@ -83,7 +81,6 @@ export async function startCall(conversationId: string | null): Promise<void> {
   try {
     if (!(await allowMicrophone())) throw new UserError(t('voice.noMicrophone'));
     await allowEarphones();
-    call.asking = false;
     if (call.ended) return;
     const session = await api.call(API.createVoiceSession, { body: { conversationId } });
     call.sessionId = session.id;
@@ -305,7 +302,7 @@ onUserEvent((event) => {
 
 // iOS and Android close the microphone of apps that are not on the screen.
 AppState.addEventListener('change', (state) => {
-  if (state === 'background' && current && !current.asking) {
+  if (state === 'background' && current && !systemIsAsking()) {
     finish(current, t('voice.background'));
   }
 });
