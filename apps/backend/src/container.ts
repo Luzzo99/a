@@ -376,6 +376,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     db,
     conversations,
     memory,
+    events,
     model,
     usage,
     secret: config.jwtSecret,

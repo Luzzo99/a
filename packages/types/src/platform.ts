@@ -329,6 +329,8 @@ export const UserEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('goal.updated'), goal: GoalSchema }),
   /** Written outside a run the app can follow, such as the result of a goal. */
   z.object({ type: z.literal('message.created'), message: MessageSchema }),
+  /** JARVIS has given it a title, or has learnt something from it. */
+  z.object({ type: z.literal('conversation.updated'), conversationId: IdSchema }),
   z.object({ type: z.literal('notification.created'), notification: NotificationSchema }),
   z.object({ type: z.literal('device.command'), command: DeviceCommandSchema }),
   z.object({ type: z.literal('document.updated'), document: DocumentSchema }),

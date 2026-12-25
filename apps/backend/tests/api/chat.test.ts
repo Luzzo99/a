@@ -479,10 +479,14 @@ describe('live updates', () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     const { runId, conversationId } = await server.say(user, 'Ciao');
     const updated = { type: 'run.updated', runId, conversationId } as const;
+    // The title and what JARVIS learns come later.
+    const known = { type: 'conversation.updated', conversationId } as const;
     await eventually(() =>
       expect(mine).toEqual([
         { ...updated, status: 'running' },
         { ...updated, status: 'completed' },
+        known,
+        known,
       ]),
     );
     expect(others).toEqual([]);

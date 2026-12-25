@@ -133,6 +133,9 @@ onUserEvent((event) => {
     case 'message.created':
       refresh(API.listConversations, API.getDashboard);
       break;
+    case 'conversation.updated':
+      refresh(API.listConversations, API.getConversation, API.listMemories, API.getDashboard);
+      break;
     case 'notification.created':
       refresh(API.listNotifications, API.getDashboard);
       // A reminder that has rung is no longer waiting.

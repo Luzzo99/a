@@ -107,3 +107,14 @@ it('reads the automations again when one of them has something to say', () => {
   notice({ screen: 'automations', automationId: '5d1a3f9e-6c0b-4b3e-9a55-000000000001' });
   expect(read).toHaveBeenCalledTimes(1);
 });
+
+it('shows the title and the memories that arrive after an answer', () => {
+  const read = [API.listConversations, API.getConversation, API.listMemories].map((endpoint) => {
+    const again = jest.fn();
+    onRefresh(endpoint, again);
+    return again;
+  });
+  const conversationId = '5d1a3f9e-6c0b-4b3e-9a55-000000000002';
+  last().say({ type: 'conversation.updated', conversationId });
+  for (const again of read) expect(again).toHaveBeenCalledTimes(1);
+});

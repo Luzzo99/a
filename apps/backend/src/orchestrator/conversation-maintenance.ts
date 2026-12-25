@@ -9,6 +9,7 @@ import {
 import { splitWindow, type MemoryEngine } from '@jarvis/memory-engine';
 import { collapseWhitespace, truncate } from '@jarvis/shared';
 import { z } from 'zod';
+import type { UserEvents } from '../core/events';
 import type { JobContext } from '../core/jobs';
 import type { Database } from '../database/client';
 import type {
@@ -38,6 +39,7 @@ export class ConversationMaintenance {
       db: Database;
       conversations: ConversationRepository;
       memory: MemoryEngine;
+      events: UserEvents;
       model: ChatModel;
       usage: UsageService;
       secret: Uint8Array;
@@ -97,6 +99,7 @@ export class ConversationMaintenance {
       conversation.id,
       truncate(collapseWhitespace(value.title), 80),
     ]);
+    this.tell(conversation);
   }
 
   private async summarize(
@@ -155,5 +158,10 @@ export class ConversationMaintenance {
       conversation.id,
       last.seq,
     ]);
+    this.tell(conversation);
+  }
+
+  private tell({ id, user_id }: ConversationRow): void {
+    this.options.events.publish(user_id, { type: 'conversation.updated', conversationId: id });
   }
 }

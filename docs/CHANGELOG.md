@@ -24,6 +24,8 @@ Prima versione completa, non ancora pubblicata sugli store.
 - **Modalità demo**, dichiarata, per provare tutto senza una chiave.
 - **Notifiche anche nella versione web**, a pagina chiusa e senza chiavi da configurare. Su iPhone arrivano a
   JARVIS aggiunto alla schermata Home.
+- **Tutta l'app in una pagina** da aprire su claude.ai, per provarla da un telefono senza installare nulla:
+  risponde Claude con l'account di chi la apre, e i dati restano nel suo browser.
 - **App per iPhone con la firma gratuita di Apple** (`APPLE_FREE_ACCOUNT`), senza notifiche push, e un file già
   pronto per chi non ha un Mac.
 
@@ -66,6 +68,7 @@ Difetti trovati dalle prove del sistema intero:
 - Nel browser la pagina lasciata cambiando scheda restava raggiungibile da VoiceOver e dal tasto Tab.
 - Il nucleo consumava batteria anche quando nessuno lo vedeva, e nel browser non tornava se il telefono gli
   aveva tolto il disegno.
+- Il titolo dato a una conversazione, e ciò che JARVIS ne imparava, comparivano solo più tardi.
 - Due avvisi ravvicinati si coprivano.
 - Senza notifiche push i promemoria non suonavano ad app chiusa: ora li programma il telefono.
 - Su Android un promemoria in ritardo si perdeva se nel frattempo si apriva l'app, e dopo aver suonato
