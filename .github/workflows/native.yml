@@ -139,13 +139,14 @@ jobs:
       NATIVE_PLATFORM: ios
     steps:
       - uses: actions/checkout@v6
+      # It takes an hour to build. When only the JavaScript changes, only that is put again in it.
       - id: app
         uses: actions/cache/restore@v5
         with:
           path: JARVISDev.app
           key: >-
-            iphone-${{ hashFiles('pnpm-lock.yaml', 'packages/*/src/**', 'apps/mobile/app/**',
-            'apps/mobile/src/**', 'apps/mobile/assets/**', 'apps/mobile/*.*') }}
+            iphone-native-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/app.config.ts',
+            'apps/mobile/package.json', 'apps/mobile/assets/**') }}
       - uses: ./.github/actions/setup
 
       - name: Choose the newest Xcode
@@ -172,6 +173,15 @@ jobs:
         with:
           path: JARVISDev.app
           key: ${{ steps.app.outputs.cache-primary-key }}
+
+      - name: Put the JavaScript of today in the app
+        if: steps.app.outputs.cache-hit == 'true'
+        run: |
+          app="$GITHUB_WORKSPACE/JARVISDev.app"
+          cd apps/mobile
+          pnpm exec expo export:embed --platform ios --dev false --minify false --bytecode \
+            --entry-file index.ts --bundle-output "$app/main.jsbundle" --assets-dest "$app"
+          codesign --force --sign - --preserve-metadata=identifier,entitlements "$app"
 
       - uses: ./.github/actions/iphone
         with:
