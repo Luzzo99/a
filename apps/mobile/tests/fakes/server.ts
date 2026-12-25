@@ -39,7 +39,9 @@ export class FakeServer {
   /** `answer` can throw an `AppError`, which arrives as the server would send it. */
   on<E extends Endpoint>(
     endpoint: E,
-    answer?: EndpointResponse<E> | ((request: Received) => EndpointResponse<E>),
+    answer?:
+      | EndpointResponse<E>
+      | ((request: Received) => EndpointResponse<E> | Promise<EndpointResponse<E>>),
   ): this {
     this.answers.set(endpoint, typeof answer === 'function' ? (answer as Answer) : () => answer);
     return this;

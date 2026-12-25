@@ -70,8 +70,12 @@ export class App {
     await this.server.close();
   }
 
-  /** Opens a page of the app, already signed in when there is a user. */
+  /**
+   * Opens a page of the app, already signed in when there is a user. `baseURL` is the address of the
+   * server for this page, when it is not the usual one.
+   */
   async open(path = '/', user?: TestUser, options: BrowserContextOptions = {}): Promise<Page> {
+    const { baseURL: origin = this.server.url } = options;
     const session = user && { name: 'jarvis-session', value: JSON.stringify(user.tokens) };
     const context = await this.browser.newContext({
       ...PHONE,
@@ -81,7 +85,7 @@ export class App {
       ...options,
       storageState: {
         cookies: [],
-        origins: session ? [{ origin: this.server.url, localStorage: [session] }] : [],
+        origins: session ? [{ origin, localStorage: [session] }] : [],
       },
     });
     const page = await context.newPage();
@@ -95,7 +99,7 @@ export class App {
       if (text.includes('"interactive-widget" not recognized')) return;
       if (message.type() === 'error') report(text);
     });
-    await page.goto(this.server.url + path);
+    await page.goto(origin + path);
     return page;
   }
 

@@ -1,0 +1,197 @@
+import { ConnectionError } from '@jarvis/shared';
+import { API, type Endpoint, type Message, type RunEvent } from '@jarvis/types';
+import type * as Events from '@/services/events';
+import { queryClient } from '@/services/query';
+import { api, endSession } from '@/services/session';
+import { retry, send, useChat, watchConversation } from '@/stores/chat';
+import { signIn } from './support';
+
+jest.mock('@/services/events', () => {
+  const network = { held: false, reconnect: () => {} };
+  return {
+    ...jest.requireActual<typeof Events>('@/services/events'),
+    streamsHeld: () => network.held,
+    onReconnect: (listener: () => void) => (network.reconnect = listener),
+    network,
+  };
+});
+const { network } = jest.requireMock<{ network: { held: boolean; reconnect: () => void } }>(
+  '@/services/events',
+);
+
+const CONVERSATION = '5d1a3f9e-6c0b-4b3e-9a55-0000000000bb';
+const RUN = '5d1a3f9e-6c0b-4b3e-9a55-0000000000ee';
+const message: Message = {
+  id: '5d1a3f9e-6c0b-4b3e-9a55-0000000000dd',
+  conversationId: CONVERSATION,
+  role: 'assistant',
+  content: 'Ecco qua.',
+  agentId: 'personal',
+  runId: RUN,
+  source: 'text',
+  activities: [],
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
+const started: RunEvent = {
+  type: 'run.started',
+  runId: RUN,
+  agentId: 'personal',
+  userMessage: null,
+};
+const written = (text: string): RunEvent => ({
+  type: 'run.snapshot',
+  runId: RUN,
+  status: 'running',
+  text,
+  activities: [],
+});
+const completed: RunEvent = { type: 'run.completed', runId: RUN, message };
+
+/** The connections the app has opened, as the server sees them. */
+interface Line {
+  endpoint: Endpoint;
+  query: { live: boolean };
+  body?: { content: string; clientMessageId: string };
+  say: (event: RunEvent) => void;
+  end: (error?: Error) => void;
+  left: boolean;
+}
+let lines: Line[];
+const last = () => lines.at(-1) as Line;
+const lost = () => new ConnectionError(new Error('lost'));
+const live = () => useChat.getState().live[CONVERSATION];
+const wait = (ms = 0) => jest.advanceTimersByTimeAsync(ms);
+
+beforeEach(async () => {
+  jest.useFakeTimers();
+  lines = [];
+  network.held = false;
+  server.reset();
+  server.on(API.getActiveRun, { run: null });
+  await signIn('first', 600);
+  jest.spyOn(api, 'stream').mockImplementation((endpoint, onEvent, ...[input, options]) => {
+    const { query, body } = input as unknown as Line;
+    return new Promise((resolve, reject) => {
+      const end = (error?: Error) => (error ? reject(error) : resolve());
+      const say = onEvent as Line['say'];
+      const line: Line = { endpoint, query, say, end, left: false, ...(body ? { body } : {}) };
+      options?.signal?.addEventListener('abort', () => {
+        line.left = true;
+        resolve();
+      });
+      lines.push(line);
+    });
+  });
+});
+afterEach(async () => {
+  await endSession();
+  queryClient.clear();
+  jest.useRealTimers();
+});
+
+describe('a message', () => {
+  it('that may not have arrived leaves again by itself, once, and is never written twice', async () => {
+    void send(CONVERSATION, 'Ciao');
+    last().end(lost());
+    await wait(600);
+    expect(lines).toHaveLength(2);
+    expect(last().endpoint).toBe(API.sendMessage);
+    last().end(lost());
+    await wait(60_000);
+    expect(lines).toHaveLength(2);
+    expect(live()).toMatchObject({ phase: 'failed', pending: { content: 'Ciao' } });
+
+    void retry(CONVERSATION);
+    expect(new Set(lines.map(({ body }) => body?.clientMessageId)).size).toBe(1);
+    last().say(started);
+    last().say(completed);
+    last().end();
+    await wait();
+    expect(live()).toBeUndefined();
+  });
+
+  it('is not lost when the app comes back while it waits to leave', async () => {
+    const leave = watchConversation(CONVERSATION);
+    void send(CONVERSATION, 'Ciao');
+    last().end(lost());
+    await wait(100);
+    network.reconnect();
+    await wait(1_000);
+    expect(live()).toMatchObject({ phase: 'sending', pending: { content: 'Ciao' } });
+    expect(last().body?.content).toBe('Ciao');
+    leave();
+  });
+});
+
+describe('an answer whose connection is lost', () => {
+  it('is read again, and never asked for a second time', async () => {
+    void send(CONVERSATION, 'Ciao');
+    last().say(started);
+    last().end(lost());
+    for (const pause of [500, 2_000, 5_000, 10_000, 20_000]) {
+      await wait(pause);
+      expect(last().endpoint).toBe(API.watchRun);
+      last().end(lost());
+    }
+    await wait();
+    expect(lines).toHaveLength(6);
+    expect(live()).toMatchObject({ phase: 'failed', error: { code: 'offline' } });
+
+    void retry(CONVERSATION);
+    expect(last().endpoint).toBe(API.watchRun);
+    last().say(written('Ecco'));
+    expect(live()).toMatchObject({ phase: 'running', text: 'Ecco', error: null });
+    last().say(completed);
+    last().end();
+    await wait();
+    expect(live()).toBeUndefined();
+    expect(useChat.getState().answered?.message).toEqual(message);
+  });
+
+  it('is over when the server says that nothing is being written', async () => {
+    const leave = watchConversation(CONVERSATION);
+    void send(CONVERSATION, 'Ciao');
+    last().say(started);
+    last().end(lost());
+    await wait(60);
+    network.reconnect();
+    await wait(60);
+    expect(live()).toBeUndefined();
+    leave();
+  });
+});
+
+describe('where streams are held back', () => {
+  it('the answer is read again and again until its end', async () => {
+    void send(CONVERSATION, 'Ciao');
+    expect(last().query).toEqual({ live: true });
+    // The channel of the user finds out, while the message has had no sign of life.
+    network.held = true;
+    network.reconnect();
+    expect(lines[0]?.left).toBe(true);
+    expect(last()).toMatchObject({
+      endpoint: API.sendMessage,
+      query: { live: false },
+      body: { clientMessageId: lines[0]?.body?.clientMessageId },
+    });
+    last().say(started);
+    for (const text of ['Ec', 'Ecco', 'Ecco qua']) {
+      last().say(written(text));
+      last().end();
+      expect(live()?.text).toBe(text);
+      await wait(1_900);
+      const before = lines.length;
+      await wait(200);
+      expect(lines).toHaveLength(before + 1);
+      expect(last()).toMatchObject({ endpoint: API.watchRun, query: { live: false } });
+    }
+    // A slow answer is not cut by a channel that opens again every few seconds.
+    network.reconnect();
+    expect(last().left).toBe(false);
+    last().say(completed);
+    last().end();
+    await wait(60_000);
+    expect(live()).toBeUndefined();
+    expect(last().left).toBe(false);
+  });
+});

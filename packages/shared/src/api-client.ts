@@ -39,6 +39,12 @@ export class ConnectionError extends Error {
   }
 }
 
+/** In a stream the server says something every 15 seconds, even when nothing happens. */
+const SILENCE_MS = 40_000;
+const ANSWER_MS = 60_000;
+/** A little more than what the server allows for a file to arrive. */
+const FILE_MS = 200_000;
+
 /** Not every 401: a wrong password must not look like a session to renew. */
 const REFUSED_TOKEN: ReadonlySet<ErrorCode> = new Set(['unauthenticated', 'session_revoked']);
 
@@ -52,20 +58,33 @@ export interface ApiClientOptions {
   accessToken?: (rejected: string | null) => Promise<string | null>;
 }
 
+type Part = 'params' | 'query' | 'body';
+type PartOf<E extends Endpoint> = {
+  [K in Part]: EndpointInput<E, K> extends undefined ? never : K;
+}[Part];
+/** A query with nothing compulsory in it can be left out. */
+type OptionalPart<E extends Endpoint> =
+  Record<never, never> extends EndpointInput<E, 'query'> ? 'query' : never;
 /** Everything an endpoint needs to be called. */
 export type EndpointRequest<E extends Endpoint> = {
-  [
-    K in 'params' | 'query' | 'body' as EndpointInput<E, K> extends undefined ? never : K
-  ]: EndpointInput<E, K>;
-};
+  [K in Exclude<PartOf<E>, OptionalPart<E>>]: EndpointInput<E, K>;
+} & { [K in OptionalPart<E>]?: EndpointInput<E, K> };
 interface Options {
   signal?: AbortSignal;
 }
-/** The input can be left out only when the endpoint takes none. */
-type Arguments<E extends Endpoint> =
+interface CallOptions extends Options {
+  /** For answers that can take longer than usual. */
+  timeoutMs?: number;
+}
+interface StreamOptions extends Options {
+  /** The first sign of life of the server, which comes at once. */
+  onOpen?: () => void;
+}
+/** The input can be left out only when there is nothing compulsory in it. */
+type Arguments<E extends Endpoint, O extends Options = Options> =
   Record<never, never> extends EndpointRequest<E>
-    ? [input?: EndpointRequest<E>, options?: Options]
-    : [input: EndpointRequest<E>, options?: Options];
+    ? [input?: EndpointRequest<E>, options?: O]
+    : [input: EndpointRequest<E>, options?: O];
 
 interface RawInput {
   params?: Record<string, unknown>;
@@ -73,16 +92,20 @@ interface RawInput {
   body?: unknown;
 }
 
-/** Calls the endpoints of the contract, with typed inputs and validated answers. */
+/**
+ * Calls the endpoints of the contract, with typed inputs and validated answers. Nothing waits for
+ * ever: a phone that changes network is often not told that its connections are dead.
+ */
 export class ApiClient {
   constructor(private readonly options: ApiClientOptions) {}
 
   async call<E extends Endpoint>(
     endpoint: E,
-    ...[input, options]: Arguments<E>
+    ...[input, options]: Arguments<E, CallOptions>
   ): Promise<EndpointResponse<E>> {
-    const response = await this.send(endpoint, input ?? {}, options);
-    return this.parse(endpoint, response);
+    return patiently(options?.timeoutMs ?? ANSWER_MS, options?.signal, async ({ signal }) =>
+      this.parse(endpoint, await this.send(endpoint, input ?? {}, signal)),
+    );
   }
 
   /** Sends a file. `form` is a `FormData` with one file in it. */
@@ -92,47 +115,56 @@ export class ApiClient {
     input: Omit<EndpointRequest<E>, 'body'> = {} as never,
     options?: Options,
   ): Promise<EndpointResponse<E>> {
-    return this.parse(endpoint, await this.send(endpoint, input, options, form));
+    return patiently(FILE_MS, options?.signal, async ({ signal }) =>
+      this.parse(endpoint, await this.send(endpoint, input, signal, form)),
+    );
   }
 
   async download<E extends Endpoint & { binary: true }>(
     endpoint: E,
     ...[input, options]: Arguments<E>
   ): Promise<{ data: ArrayBuffer; mimeType: string }> {
-    const response = await this.send(endpoint, input ?? {}, options);
-    return {
-      data: await response.arrayBuffer(),
-      mimeType: response.headers.get('content-type') ?? 'application/octet-stream',
-    };
+    return patiently(ANSWER_MS, options?.signal, async ({ signal, wait }) => {
+      const response = await this.send(endpoint, input ?? {}, signal);
+      wait(FILE_MS);
+      return {
+        data: await response.arrayBuffer(),
+        mimeType: response.headers.get('content-type') ?? 'application/octet-stream',
+      };
+    });
   }
 
   /** Delivers the events of a stream until it ends. Events it does not know are skipped. */
   async stream<E extends Endpoint>(
     endpoint: E,
     onEvent: (event: EndpointEvent<E>) => void,
-    ...[input, options]: Arguments<E>
+    ...[input, options]: Arguments<E, StreamOptions>
   ): Promise<void> {
-    const response = await this.send(endpoint, input ?? {}, options);
-    const reader = response.body?.getReader();
-    if (!reader) throw new ConnectionError(new Error('Streaming not supported'));
     const parser = new EventStreamParser((data) => {
       const event = endpoint.events?.safeParse(data);
       if (event?.success) onEvent(event.data as EndpointEvent<E>);
     });
-    const stop = () => void reader.cancel().catch(() => undefined);
-    options?.signal?.addEventListener('abort', stop, { once: true });
     try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) return;
-        if (value) parser.push(value);
-      }
+      await patiently(SILENCE_MS, options?.signal, async ({ signal, wait }) => {
+        const response = await this.send(endpoint, input ?? {}, signal);
+        const reader = response.body?.getReader();
+        if (!reader) throw new Error('Streaming not supported');
+        const stop = () => void reader.cancel().catch(() => undefined);
+        signal.addEventListener('abort', stop, { once: true });
+        try {
+          for (let first = true; ; first = false) {
+            const { done, value } = await reader.read();
+            if (done || signal.aborted) return;
+            wait(SILENCE_MS);
+            if (first) options?.onOpen?.();
+            if (value) parser.push(value);
+          }
+        } finally {
+          stop();
+        }
+      });
     } catch (error) {
-      if (options?.signal?.aborted) return;
-      throw new ConnectionError(error);
-    } finally {
-      options?.signal?.removeEventListener('abort', stop);
-      stop();
+      if (!options?.signal?.aborted) throw error;
     }
   }
 
@@ -151,50 +183,40 @@ export class ApiClient {
   private async send(
     endpoint: Endpoint,
     input: RawInput,
-    options: Options = {},
+    signal: AbortSignal,
     form?: unknown,
   ): Promise<HttpResponse> {
     const { accessToken } = this.options;
     const token = endpoint.public ? null : ((await accessToken?.(null)) ?? null);
     try {
-      return await this.sendOnce(endpoint, input, options, form, token);
+      return await this.sendOnce(endpoint, input, signal, form, token);
     } catch (error) {
       if (!token || !isAppError(error) || !REFUSED_TOKEN.has(error.code)) throw error;
       const renewed = (await accessToken?.(token)) ?? null;
       if (!renewed || renewed === token) throw error;
-      return this.sendOnce(endpoint, input, options, form, renewed);
+      return this.sendOnce(endpoint, input, signal, form, renewed);
     }
   }
 
   private async sendOnce(
     endpoint: Endpoint,
     input: RawInput,
-    options: Options,
+    signal: AbortSignal,
     form: unknown,
     token: string | null,
   ): Promise<HttpResponse> {
-    let response: HttpResponse;
-    try {
-      response = await this.options.fetch(
-        `${this.options.baseUrl()}${buildPath(endpoint.path, input)}`,
-        {
-          method: endpoint.method,
-          headers: {
-            accept: endpoint.events ? 'text/event-stream' : '*/*',
-            ...(token ? { authorization: `Bearer ${token}` } : {}),
-            ...(endpoint.body ? { 'content-type': 'application/json' } : {}),
-          },
-          ...(form ? { body: form } : {}),
-          ...(endpoint.body ? { body: JSON.stringify(input.body ?? {}) } : {}),
-          ...(options.signal ? { signal: options.signal } : {}),
-        },
-      );
-    } catch (error) {
-      if (options.signal?.aborted) {
-        throw new AppError('cancelled', 'Operazione annullata', { cause: error });
-      }
-      throw new ConnectionError(error);
-    }
+    const address = `${this.options.baseUrl()}${buildPath(endpoint.path, input)}`;
+    const response = await this.options.fetch(address, {
+      method: endpoint.method,
+      headers: {
+        accept: endpoint.events ? 'text/event-stream' : '*/*',
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(endpoint.body ? { 'content-type': 'application/json' } : {}),
+      },
+      ...(form ? { body: form } : {}),
+      ...(endpoint.body ? { body: JSON.stringify(input.body ?? {}) } : {}),
+      signal,
+    });
     if (response.ok) return response;
     const body = ApiErrorBodySchema.safeParse(parseJson(await response.text()));
     if (body.success) {
@@ -202,7 +224,49 @@ export class ApiClient {
       throw new AppError(code, message, { details });
     }
     // Something between the app and the server answered in its place, such as a proxy.
-    throw new ConnectionError(new Error(`HTTP ${response.status}`));
+    throw new Error(`HTTP ${response.status}`);
+  }
+}
+
+interface Waiting {
+  /** Aborted when the time is over, or when the caller gives up. */
+  signal: AbortSignal;
+  /** Starts to count again. */
+  wait: (ms: number) => void;
+}
+
+/** Runs a request. Whatever fails before the server has said what is wrong is a lost connection. */
+async function patiently<T>(
+  ms: number,
+  caller: AbortSignal | undefined,
+  request: (waiting: Waiting) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let giveUp: (error: Error) => void;
+  // Not every system interrupts a request at once: the wait ends anyway.
+  const silence = new Promise<never>((_resolve, reject) => (giveUp = reject));
+  const wait = (time: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      giveUp(new Error('The server says nothing'));
+      abort();
+    }, time);
+  };
+  if (caller?.aborted) abort();
+  caller?.addEventListener('abort', abort, { once: true });
+  wait(ms);
+  try {
+    return await Promise.race([request({ signal: controller.signal, wait }), silence]);
+  } catch (error) {
+    if (caller?.aborted) throw new AppError('cancelled', 'Operazione annullata', { cause: error });
+    throw isAppError(error) || error instanceof ConnectionError
+      ? error
+      : new ConnectionError(error);
+  } finally {
+    clearTimeout(timer);
+    caller?.removeEventListener('abort', abort);
   }
 }
 

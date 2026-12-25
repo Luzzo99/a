@@ -11,13 +11,17 @@ import {
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { describeError } from '@/services/errors';
-import { onUserEvent } from '@/services/events';
+import { onReconnect, onUserEvent, streamsHeld } from '@/services/events';
 import { newId } from '@/services/id';
 import { editPages, refresh } from '@/services/query';
 import { api, onSessionEnd } from '@/services/session';
 
 /** Pieces of text are shown together this often, so that long answers don't slow the phone down. */
 const FLUSH_MS = 60;
+/** Pauses before each new attempt, when nothing arrives. */
+const RECOVERY_MS = [500, 2_000, 5_000, 10_000, 20_000] as const;
+/** How often an answer is read again where it cannot be followed while it is written. */
+const POLL_MS = 2_000;
 
 export interface LiveRun {
   phase: 'sending' | 'running' | 'awaiting_approval' | 'failed';
@@ -26,6 +30,7 @@ export interface LiveRun {
   activities: ToolActivity[];
   /** What the user wrote, until the server confirms it. */
   pending: { id: string; content: string } | null;
+  /** When it is `offline` the answer may have been written all the same. */
   error: { code: ErrorCode | 'offline'; message: string } | null;
 }
 const IDLE: Omit<LiveRun, 'phase'> = {
@@ -44,7 +49,18 @@ interface ChatState {
 }
 export const useChat = create<ChatState>(() => ({ live: {}, answered: null }));
 
-const streams = new Map<string, AbortController>();
+type Open = (
+  onEvent: (event: RunEvent) => void,
+  options: { live: boolean; signal: AbortSignal },
+) => Promise<void>;
+interface Stream {
+  open: Open;
+  connection: AbortController;
+  /** Waits for what happens next, instead of only reading how things are. */
+  live: boolean;
+  heard: boolean;
+}
+const streams = new Map<string, Stream>();
 /** Conversations on the screen. */
 const watched = new Set<string>();
 /** The last run followed to its end, by conversation. */
@@ -127,6 +143,7 @@ function reader(conversationId: string) {
       case 'run.approval_required':
         flush();
         update(conversationId, { phase: 'awaiting_approval' });
+        refresh(API.listApprovals);
         break;
       case 'run.completed':
         if (timer) clearTimeout(timer);
@@ -151,65 +168,69 @@ function reader(conversationId: string) {
   return { onEvent, isFinished: () => finished };
 }
 
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /** Follows a stream to its end, and goes back to the run when the connection drops. */
-async function follow(
-  conversationId: string,
-  open: (onEvent: (event: RunEvent) => void, signal: AbortSignal) => Promise<void>,
-  attempt = 0,
-): Promise<void> {
-  streams.get(conversationId)?.abort();
+async function follow(conversationId: string, open: Open, attempt = 0): Promise<void> {
+  streams.get(conversationId)?.connection.abort();
   const connection = new AbortController();
-  streams.set(conversationId, connection);
+  const stream: Stream = { open, connection, live: !streamsHeld(), heard: false };
+  streams.set(conversationId, stream);
+  const { signal } = connection;
   const { onEvent, isFinished } = reader(conversationId);
   let failure: unknown = null;
-  let received = false;
   try {
-    await open((event) => {
-      received = true;
-      if (!connection.signal.aborted) onEvent(event);
-    }, connection.signal);
+    await open(
+      (event) => {
+        stream.heard = true;
+        if (!signal.aborted) onEvent(event);
+      },
+      { live: stream.live, signal },
+    );
   } catch (error) {
     failure = error;
   }
-  if (streams.get(conversationId) === connection) streams.delete(conversationId);
-  if (connection.signal.aborted || isFinished()) return;
+  if (streams.get(conversationId) === stream) streams.delete(conversationId);
+  if (signal.aborted || isFinished()) return;
+
   const live = liveOf(conversationId);
-  if (live?.runId && (!failure || failure instanceof ConnectionError)) {
+  const lost = !failure || failure instanceof ConnectionError;
+  if (lost && live?.runId) {
     // The answer goes on without us: the app asks for it again as soon as it can.
-    await recover(conversationId, received ? 0 : attempt);
-  } else if (failure) {
-    update(conversationId, {
-      phase: 'failed',
-      error: {
-        code: isAppError(failure) ? failure.code : 'offline',
-        message: describeError(failure),
-      },
-    });
+    await recover(conversationId, live.runId, stream.heard ? 0 : attempt);
+  } else if (lost && live?.pending && attempt === 0) {
+    // It may have arrived or not. With the same identifier the server never keeps two copies.
+    await pause(RECOVERY_MS[0]);
+    if (!streams.has(conversationId) && liveOf(conversationId)?.pending) {
+      await follow(conversationId, open, 1);
+    }
+  } else if (failure || live?.pending) {
+    fail(conversationId, failure ?? new ConnectionError(null));
   } else {
     update(conversationId, null);
   }
 }
 
-const RECOVERY_MS = [500, 2_000, 5_000, 10_000, 20_000];
+function fail(conversationId: string, error: unknown): void {
+  const code = isAppError(error) ? error.code : 'offline';
+  update(conversationId, { phase: 'failed', error: { code, message: describeError(error) } });
+}
 
-async function recover(conversationId: string, attempt: number): Promise<void> {
+async function recover(conversationId: string, runId: string, attempt: number): Promise<void> {
   const delay = RECOVERY_MS[attempt];
-  if (delay === undefined) {
-    const message = describeError(new ConnectionError(null));
-    update(conversationId, { phase: 'failed', error: { code: 'offline', message } });
-    return;
-  }
-  await new Promise((resolve) => setTimeout(resolve, delay));
-  if (streams.has(conversationId) || !liveOf(conversationId)) return;
+  if (delay === undefined) return fail(conversationId, new ConnectionError(null));
+  await pause(streamsHeld() ? Math.max(delay, POLL_MS) : delay);
+  if (streams.has(conversationId) || liveOf(conversationId)?.runId !== runId) return;
   // The system cuts connections of apps that are not visible: `resume` runs when it comes back.
   if (AppState.currentState === 'background') return;
-  if (!(await resume(conversationId, attempt + 1))) await recover(conversationId, attempt + 1);
+  await watch(conversationId, runId, attempt + 1);
 }
 
 const watch = (conversationId: string, runId: string, attempt = 0) =>
   follow(
     conversationId,
-    (onEvent, signal) => api.stream(API.watchRun, onEvent, { params: { id: runId } }, { signal }),
+    (onEvent, { live, signal }) =>
+      api.stream(API.watchRun, onEvent, { params: { id: runId }, query: { live } }, { signal }),
     attempt,
   );
 
@@ -219,51 +240,46 @@ export function watchConversation(id: string): () => void {
   void resume(id);
   return () => watched.delete(id);
 }
+export const isOnScreen = (conversationId: string): boolean => watched.has(conversationId);
 
-/** Connects to the answer being written, if there is one. False when the server is unreachable. */
-export async function resume(conversationId: string, attempt = 0): Promise<boolean> {
-  if (streams.has(conversationId)) return true;
-  let run;
-  try {
-    ({ run } = await api.call(API.getActiveRun, { params: { id: conversationId } }));
-  } catch {
-    return false;
-  }
-  if (streams.has(conversationId)) return true;
-  if (run) {
-    void watch(conversationId, run.id, attempt);
-  } else if (liveOf(conversationId) && liveOf(conversationId)?.phase !== 'failed') {
+/** Connects to the answer being written, if there is one. */
+export async function resume(conversationId: string): Promise<void> {
+  if (streams.has(conversationId)) return;
+  const active = await api
+    .call(API.getActiveRun, { params: { id: conversationId } })
+    .catch(() => null);
+  if (!active || streams.has(conversationId)) return;
+  const live = liveOf(conversationId);
+  if (active.run) {
+    void watch(conversationId, active.run.id);
+  } else if (live && !live.pending && (live.phase !== 'failed' || live.error?.code === 'offline')) {
     // It ended while we were away.
     update(conversationId, null);
     refresh(API.listMessages);
   }
-  return true;
 }
 
 export async function send(conversationId: string, content: string, id = newId()) {
   update(conversationId, { ...IDLE, phase: 'sending', pending: { id, content } });
-  await follow(conversationId, (onEvent, signal) =>
-    api.stream(
-      API.sendMessage,
-      onEvent,
-      { params: { id: conversationId }, body: { content, clientMessageId: id } },
-      { signal },
-    ),
+  const params = { id: conversationId };
+  const body = { content, clientMessageId: id };
+  await follow(conversationId, (onEvent, { live, signal }) =>
+    api.stream(API.sendMessage, onEvent, { params, query: { live }, body }, { signal }),
   );
 }
 
 /** Sends again what did not leave, or asks for another answer. */
 export async function retry(conversationId: string): Promise<void> {
-  const live = liveOf(conversationId);
-  if (!live) return;
-  // With the same identifier the server never keeps two copies of the message.
-  if (live.pending) return send(conversationId, live.pending.content, live.pending.id);
-  if (!live.runId) return;
-  const params = { id: live.runId };
+  const failed = liveOf(conversationId);
+  if (!failed) return;
+  if (failed.pending) return send(conversationId, failed.pending.content, failed.pending.id);
+  if (!failed.runId) return;
+  const params = { id: failed.runId };
   ended.delete(conversationId);
-  update(conversationId, { ...IDLE, phase: 'running', runId: live.runId });
-  await follow(conversationId, (onEvent, signal) =>
-    api.stream(API.retryRun, onEvent, { params }, { signal }),
+  update(conversationId, { ...IDLE, phase: 'running', runId: failed.runId });
+  if (failed.error?.code === 'offline') return watch(conversationId, failed.runId);
+  await follow(conversationId, (onEvent, { live, signal }) =>
+    api.stream(API.retryRun, onEvent, { params, query: { live } }, { signal }),
   );
 }
 
@@ -278,6 +294,16 @@ export function discard(conversationId: string): string {
   update(conversationId, null);
   return content;
 }
+
+onReconnect(() => {
+  // The channel has just found that streams are held back: those already open are of no use.
+  for (const [conversationId, { open, live, heard }] of [...streams]) {
+    if (!streamsHeld() || !live || heard) continue;
+    const runId = liveOf(conversationId)?.runId;
+    void (runId ? watch(conversationId, runId) : follow(conversationId, open));
+  }
+  watched.forEach((conversationId) => void resume(conversationId));
+});
 
 onUserEvent((event) => {
   if (event.type === 'message.created') insertMessage(event.message);
@@ -295,7 +321,7 @@ onUserEvent((event) => {
 });
 
 onSessionEnd(() => {
-  for (const connection of streams.values()) connection.abort();
+  for (const { connection } of streams.values()) connection.abort();
   streams.clear();
   ended.clear();
   useChat.setState({ live: {}, answered: null });

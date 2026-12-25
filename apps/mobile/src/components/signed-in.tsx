@@ -12,6 +12,7 @@ import { useApi } from '@/services/query';
 import { syncReminders } from '@/services/reminders';
 import { useSession } from '@/services/session';
 import { prepareSoundAtFirstPress } from '@/services/sound';
+import { isOnScreen } from '@/stores/chat';
 import { showToast } from '@/stores/feedback';
 
 /** What runs, without showing anything, for as long as somebody is signed in. */
@@ -31,6 +32,8 @@ export function SignedIn() {
       onUserEvent((event) => {
         if (event.type !== 'notification.created') return;
         const { title, body, data } = event.notification;
+        // The open conversation already shows what it is about.
+        if (data.conversationId && isOnScreen(data.conversationId)) return;
         const href = hrefOf(data);
         showToast(body ? `${title}\n${body}` : title, {
           ...(href ? { onPress: () => router.push(href) } : {}),

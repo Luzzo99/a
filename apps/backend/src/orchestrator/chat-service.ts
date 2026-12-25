@@ -210,14 +210,14 @@ export class ChatService {
   }
 
   /**
-   * Sends the current state of a run and then its live events, until it stops. Works at any moment:
-   * right after sending, after a lost connection or once the run is over.
+   * Sends the current state of a run and then, if they are wanted, its live events until it stops.
+   * Works at any moment: right after sending, after a lost connection or once the run is over.
    */
   async watch(
     userId: string,
     runId: string,
     send: (event: RunEvent) => void,
-    signal: AbortSignal,
+    { live: wantsMore, signal }: { live: boolean; signal: AbortSignal },
   ): Promise<void> {
     const { streams } = this.options;
     const queue: RunEvent[] = [];
@@ -242,10 +242,8 @@ export class ChatService {
         activities: live?.activities ?? run.activities,
       });
       const ending = await this.endingOf(run);
-      if (ending) {
-        send(ending);
-        return;
-      }
+      if (ending) send(ending);
+      if (ending || !wantsMore) return;
 
       while (!signal.aborted) {
         const event = queue.shift();

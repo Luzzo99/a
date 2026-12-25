@@ -1,5 +1,5 @@
 import { API, type RunEvent } from '@jarvis/types';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiClient,
   ConnectionError,
@@ -8,7 +8,7 @@ import {
   type HttpResponse,
 } from '../src/index';
 
-type Answer = HttpResponse | Error;
+type Answer = HttpResponse | Error | Promise<HttpResponse>;
 const PROJECT = '7e6c1c9e-6f0b-4d6a-9f5a-1a2b3c4d5e6f';
 
 let requests: { url: string; request: HttpRequest }[];
@@ -201,6 +201,83 @@ describe('ApiClient', () => {
     await expect(client.stream(API.watchEvents, () => undefined)).rejects.toBeInstanceOf(
       ConnectionError,
     );
+    // Half of an answer is not an answer.
+    answers.push(
+      new Response(
+        new ReadableStream<Uint8Array>({ pull: (stream) => stream.error(new Error('perso')) }),
+      ),
+    );
+    await expect(client.call(API.getMe)).rejects.toBeInstanceOf(ConnectionError);
+  });
+});
+
+describe('a server that says nothing more', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** How a request is going, without waiting for its end. */
+  const watch = (request: Promise<unknown>) => {
+    const state = { ending: 'waiting' };
+    request.then(
+      () => (state.ending = 'done'),
+      (error: unknown) => (state.ending = error instanceof ConnectionError ? 'lost' : 'failed'),
+    );
+    return state;
+  };
+  /** A stream in the hands of the test. */
+  const line = () => {
+    let writer!: ReadableStreamDefaultController<Uint8Array>;
+    const cancel = vi.fn();
+    const start = (controller: typeof writer) => void (writer = controller);
+    answers.push(new Response(new ReadableStream<Uint8Array>({ start, cancel })));
+    return { cancel, say: (text: string) => writer.enqueue(new TextEncoder().encode(text)) };
+  };
+  const never = () => new Promise<HttpResponse>(() => undefined);
+
+  it('is noticed in a stream, which lives as long as it gives signs of life', async () => {
+    const { say, cancel } = line();
+    const onOpen = vi.fn();
+    const state = watch(client.stream(API.watchEvents, () => undefined, {}, { onOpen }));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(onOpen).not.toHaveBeenCalled();
+    say(': ok\n\n');
+    for (let minute = 0; minute < 20; minute += 1) {
+      await vi.advanceTimersByTimeAsync(15_000);
+      say(': ping\n\n');
+    }
+    await vi.advanceTimersByTimeAsync(39_000);
+    expect(state.ending).toBe('waiting');
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(state.ending).toBe('lost');
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it('is noticed even when the system does not interrupt the request', async () => {
+    answers.push(never(), never(), never());
+    const plain = watch(client.call(API.getMe));
+    const slow = watch(client.call(API.getMe, {}, { timeoutMs: 100_000 }));
+    const stream = watch(client.stream(API.watchEvents, () => undefined));
+    await vi.advanceTimersByTimeAsync(39_000);
+    expect(stream.ending).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect([stream.ending, plain.ending]).toEqual(['lost', 'waiting']);
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect([plain.ending, slow.ending]).toEqual(['lost', 'waiting']);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(slow.ending).toBe('lost');
+    expect(requests.every(({ request }) => request.signal?.aborted)).toBe(true);
+  });
+
+  it('may do so while it sends a file, which is given more time', async () => {
+    const body = new ReadableStream<Uint8Array>({ pull: () => undefined });
+    answers.push(new Response(body), never());
+    const download = watch(client.download(API.exportData));
+    const upload = watch(client.upload(API.transcribe, new FormData()));
+    await vi.advanceTimersByTimeAsync(199_000);
+    expect([download.ending, upload.ending]).toEqual(['waiting', 'waiting']);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect([download.ending, upload.ending]).toEqual(['lost', 'lost']);
   });
 });
 

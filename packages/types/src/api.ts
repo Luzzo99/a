@@ -146,6 +146,8 @@ const ById = z.object({ id: IdSchema });
 const itemsOf = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item) });
 /** Booleans travel as text in a query string. */
 const QueryBoolean = z.union([z.boolean(), z.stringbool()]);
+/** Without `live` the answer is how things are now, and does not wait for what happens next. */
+const LiveQuery = z.object({ live: QueryBoolean.default(true) });
 const SearchQuery = z.object({
   q: z.string().trim().min(1).max(300),
   limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -312,6 +314,7 @@ export const API = {
     method: 'POST',
     path: '/v1/conversations/:id/messages',
     params: ById,
+    query: LiveQuery,
     body: SendMessageRequestSchema,
     events: RunEventSchema,
   }),
@@ -331,12 +334,14 @@ export const API = {
     method: 'GET',
     path: '/v1/runs/:id/events',
     params: ById,
+    query: LiveQuery,
     events: RunEventSchema,
   }),
   retryRun: endpoint({
     method: 'POST',
     path: '/v1/runs/:id/retry',
     params: ById,
+    query: LiveQuery,
     events: RunEventSchema,
   }),
   cancelRun: endpoint({ method: 'POST', path: '/v1/runs/:id/cancel', params: ById }),

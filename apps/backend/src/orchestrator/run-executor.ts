@@ -430,7 +430,11 @@ export class RunExecutor {
           kind: 'approval',
           title: 'JARVIS chiede la tua conferma',
           body: approval.summary,
-          data: { screen: 'approvals', approvalId: approval.id },
+          data: {
+            screen: 'approvals',
+            approvalId: approval.id,
+            ...(run.conversation_id ? { conversationId: run.conversation_id } : {}),
+          },
           dedupeKey: `approval:${approval.id}`,
         },
         tx,

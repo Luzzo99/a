@@ -8,6 +8,7 @@ import { formatMoment } from '@/i18n/format';
 import { confirmIdentity } from '@/services/biometrics';
 import { useAction } from '@/services/query';
 import { useSettings } from '@/services/settings';
+import { resume } from '@/stores/chat';
 import { showToast } from '@/stores/feedback';
 import { colors, radius, space } from '@/theme';
 import { Button } from './button';
@@ -26,6 +27,9 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
   const [remember, setRemember] = useState(false);
   const decide = useAction(API.decideApproval, {
     refreshes: [API.listApprovals, API.getDashboard, API.getGoal, API.listTools],
+    onSuccess: ({ conversationId }) => {
+      if (conversationId) void resume(conversationId);
+    },
   });
   const answer = async (decision: 'approve' | 'deny') => {
     if (decision === 'approve' && settings.biometricApprovals && !(await confirmIdentity())) {

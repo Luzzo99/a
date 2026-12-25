@@ -290,6 +290,44 @@ describe('when something goes wrong', () => {
     expect(typesOf(late)).toEqual(['run.snapshot', 'run.completed']);
   });
 
+  it('can be asked for how things are, without waiting for the rest', async () => {
+    const held = server.model.hold('Lavoro lungo');
+    const id = await newConversation();
+    const now = { live: false };
+    const body = { content: 'Fai una cosa lunga', clientMessageId: randomUUID() };
+    const send = async () => {
+      const events: RunEvent[] = [];
+      const input = { params: { id }, query: now, body };
+      await user.api.stream(API.sendMessage, (event) => events.push(event), input);
+      return events;
+    };
+    const [started, snapshot, ...more] = await send();
+    expect([started?.type, snapshot?.type, more.length]).toEqual([
+      'run.started',
+      'run.snapshot',
+      0,
+    ]);
+    await held.started;
+
+    const params = { id: started?.runId ?? '' };
+    const look = async () => {
+      const events: RunEvent[] = [];
+      await user.api.stream(API.watchRun, (event) => events.push(event), { params, query: now });
+      return events;
+    };
+    await eventually(async () =>
+      expect(await look()).toMatchObject([
+        { type: 'run.snapshot', status: 'running', text: 'Lavoro lungo' },
+      ]),
+    );
+    // Sent again by who does not know whether it has arrived: it is the same message.
+    expect(typesOf(await send())).toEqual(['run.started', 'run.snapshot']);
+    held.release();
+    await server.idle();
+    expect(answerOf((await look()).at(-1) as RunEvent).content).toBe('Lavoro lungo e ho finito.');
+    expect(await messagesOf(id)).toHaveLength(2);
+  });
+
   it('continues on another server without repeating what was done', async () => {
     const own = await Harness.start({ workers: false });
     const person = await own.signUp();

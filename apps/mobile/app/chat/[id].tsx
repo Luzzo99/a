@@ -4,7 +4,7 @@ import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { AudioLines, ChevronDown, CircleAlert, Ellipsis } from '@/components/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AgentIcon } from '@/components/agent-icon';
@@ -27,7 +27,6 @@ import { useSettings } from '@/services/settings';
 import { speak, stopSpeaking } from '@/services/speech';
 import {
   discard,
-  resume,
   retry,
   send,
   stop,
@@ -162,12 +161,8 @@ function Conversation({ id }: { id: string }) {
   useFocusEffect(
     useCallback(() => {
       const leave = watchConversation(id);
-      const subscription = AppState.addEventListener('change', (state) => {
-        if (state === 'active') void resume(id);
-      });
       return () => {
         leave();
-        subscription.remove();
         stopSpeaking();
       };
     }, [id]),

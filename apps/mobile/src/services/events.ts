@@ -5,6 +5,8 @@ import { api } from './session';
 
 const FIRST_RETRY_MS = 1_000;
 const LAST_RETRY_MS = 30_000;
+/** The server speaks as soon as a channel opens. */
+const FIRST_SIGN_MS = 10_000;
 
 const listeners = new Set<(event: UserEvent) => void>();
 /** Each part of the app reacts to the events it knows. */
@@ -12,6 +14,19 @@ export function onUserEvent(listener: (event: UserEvent) => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+
+const returns = new Set<() => void>();
+/** Runs at each new connection: nobody repeats what happened while there was none. */
+export function onReconnect(listener: () => void): void {
+  returns.add(listener);
+}
+
+let held = false;
+/**
+ * True where something on the way delivers an answer only once it is complete, as some proxies do.
+ * A stream says nothing there, so the app asks for how things are, again and again.
+ */
+export const streamsHeld = (): boolean => held;
 
 /**
  * Keeps the channel of the user open while the app is visible. The server closes it when the
@@ -29,21 +44,34 @@ export function followUserEvents(): () => void {
     if (stopped || connection || AppState.currentState === 'background') return;
     const attempt = new AbortController();
     connection = attempt;
-    // What happened while nobody was listening is not repeated.
-    if (opened) void queryClient.invalidateQueries();
+    if (opened) {
+      void queryClient.invalidateQueries();
+      returns.forEach((listener) => listener());
+    }
     opened = true;
     const startedAt = Date.now();
+    let silent = false;
+    const impatience = setTimeout(() => {
+      silent = true;
+      attempt.abort();
+    }, FIRST_SIGN_MS);
+    const onOpen = () => {
+      clearTimeout(impatience);
+      held = false;
+    };
     await api
       .stream(
         API.watchEvents,
         (event) => listeners.forEach((listener) => listener(event)),
         undefined,
-        { signal: attempt.signal },
+        { signal: attempt.signal, onOpen },
       )
       .catch(() => undefined);
+    clearTimeout(impatience);
     if (connection === attempt) connection = null;
-    if (stopped || attempt.signal.aborted) return;
-    retryMs = Date.now() - startedAt > LAST_RETRY_MS ? FIRST_RETRY_MS : retryMs;
+    if (stopped || (attempt.signal.aborted && !silent)) return;
+    if (silent) held = true;
+    retryMs = silent || Date.now() - startedAt > LAST_RETRY_MS ? FIRST_RETRY_MS : retryMs;
     timer = setTimeout(() => void connect(), retryMs);
     retryMs = Math.min(retryMs * 2, LAST_RETRY_MS);
   };

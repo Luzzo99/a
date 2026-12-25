@@ -30,29 +30,29 @@ export function chatRoutes(router: Router, container: Container): void {
 
   router.stream(
     API.sendMessage,
-    async ({ user, params, body }) => {
+    async ({ user, params, query: { live }, body }) => {
       const { run, userMessage } = await chat.send(user, params.id, body);
       return async (send, signal) => {
         send({ type: 'run.started', runId: run.id, agentId: run.agent_id, userMessage });
-        await chat.watch(user.id, run.id, send, signal);
+        await chat.watch(user.id, run.id, send, { live, signal });
       };
     },
     { limit: SEND_LIMIT },
   );
   router.stream(
     API.retryRun,
-    async ({ user, params }) => {
+    async ({ user, params, query: { live } }) => {
       const run = await chat.retry(user, params.id);
       return async (send, signal) => {
         send({ type: 'run.started', runId: run.id, agentId: run.agent_id, userMessage: null });
-        await chat.watch(user.id, run.id, send, signal);
+        await chat.watch(user.id, run.id, send, { live, signal });
       };
     },
     { limit: SEND_LIMIT },
   );
-  router.stream(API.watchRun, async ({ user, params }) => {
+  router.stream(API.watchRun, async ({ user, params, query: { live } }) => {
     await chat.getRun(user.id, params.id);
-    return (send, signal) => chat.watch(user.id, params.id, send, signal);
+    return (send, signal) => chat.watch(user.id, params.id, send, { live, signal });
   });
   router.on(API.cancelRun, ({ user, params }) => chat.cancel(user.id, params.id));
   router.on(API.getActiveRun, async ({ user, params }) => {
