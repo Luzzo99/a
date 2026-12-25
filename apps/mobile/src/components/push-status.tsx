@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
+import { Platform } from 'react-native';
 import { BellRing } from '@/components/icons';
 import { useTranslation } from '@/i18n';
 import { pushState, registerPush } from '@/services/push';
@@ -23,7 +24,7 @@ export function PushStatus({ forReminders = false }: { forReminders?: boolean })
   const { data } = useQuery({ queryKey: ['push'], queryFn: read, staleTime: 0 });
   if (!data || data.state === 'on') return null;
   const { state, exact } = data;
-  const silent = state === 'off' || state === 'blocked';
+  const silent = state === 'off' || state === 'blocked' || state === 'homeScreen';
   if (forReminders && !silent) return null;
   const approximate = state === 'reminders' && !exact;
   const change = async (action: () => Promise<unknown>) => {
@@ -68,7 +69,7 @@ export function PushStatus({ forReminders = false }: { forReminders?: boolean })
           onPress={() => void change(makeExact)}
         />
       )}
-      {state === 'blocked' && (
+      {state === 'blocked' && Platform.OS !== 'web' && (
         <Button small label={t('voice.openSettings')} onPress={() => void Linking.openSettings()} />
       )}
     </Card>

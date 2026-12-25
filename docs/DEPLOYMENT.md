@@ -91,7 +91,7 @@ L'utente di Grafana è `admin`, la password è `GRAFANA_PASSWORD` nel file `.env
 `docker compose up --build` nella cartella principale basta per il computer e per l'app installata sul
 telefono, sulla stessa rete. Per comandare Home Assistant dalla rete locale aggiungi
 `ALLOW_PRIVATE_INTEGRATIONS: 'true'` alle variabili del servizio `server` in `compose.yaml`. Dal browser del
-telefono la voce non funziona, perché i browser concedono il microfono solo a indirizzi `https`.
+telefono voce e notifiche non funzionano, perché i browser le concedono solo a indirizzi `https`.
 
 ## Render
 
@@ -136,8 +136,13 @@ e, per chi ne conserva i dati su un server,
 
 ### Notifiche push
 
-Senza configurazione i promemoria funzionano comunque: li programma il telefono. Le altre notifiche
-arrivano solo con l'app aperta.
+**Nel browser** funzionano senza configurare nulla, se `PUBLIC_URL` comincia con `https` e il server è acceso.
+Ognuno le attiva in Altro → Notifiche. Su iPhone servono iOS 16.4 e
+[JARVIS aggiunto alla schermata Home](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/),
+aperto da lì. _Da verificare: provate con Chrome, non ancora su un iPhone vero._
+
+**Nell'app installata** i promemoria suonano anche senza configurazione, perché li programma il telefono. Le
+altre notifiche arrivano solo con l'app aperta, finché non aggiungi le chiavi:
 
 - **iPhone:** crea una chiave APNs nel tuo account Apple Developer e compila `APNS_KEY` (il file `.p8` in
   base64), `APNS_KEY_ID`, `APNS_TEAM_ID` e `APNS_BUNDLE_ID`, l'identificativo dell'app.
@@ -152,13 +157,13 @@ token di accesso a lunga durata.
 
 ## L'app sul telefono
 
-| Modo                                        | iPhone | Android | Che cosa serve                                          | Notifiche push |
-| ------------------------------------------- | ------ | ------- | ------------------------------------------------------- | -------------- |
-| Browser, poi «Aggiungi alla schermata Home» | sì     | sì      | niente                                                  | no             |
-| App già pronta da GitHub                    | no     | sì      | un account GitHub                                       | no             |
-| App costruita con un Mac                    | sì     | sì      | Xcode 26.4 o successivo e un account Apple gratuito     | no             |
-| App costruita nel cloud con EAS             | sì     | sì      | un account Expo; per iPhone Apple Developer a pagamento | sì             |
-| App Store e Google Play                     | sì     | sì      | Apple Developer e Google Play Console                   | sì             |
+| Modo                                        | iPhone | Android | Che cosa serve                                          | Notifiche push  |
+| ------------------------------------------- | ------ | ------- | ------------------------------------------------------- | --------------- |
+| Browser, poi «Aggiungi alla schermata Home» | sì     | sì      | niente                                                  | sì, con `https` |
+| App già pronta da GitHub                    | no     | sì      | un account GitHub                                       | no              |
+| App costruita con un Mac                    | sì     | sì      | Xcode 26.4 o successivo e un account Apple gratuito     | no              |
+| App costruita nel cloud con EAS             | sì     | sì      | un account Expo; per iPhone Apple Developer a pagamento | sì              |
+| App Store e Google Play                     | sì     | sì      | Apple Developer e Google Play Console                   | sì              |
 
 Apple permette di installare un'app su un iPhone solo se è firmata con un account: per questo non esiste un
 file da scaricare come per Android. [Quello gratuito](https://developer.apple.com/support/compare-memberships/)
@@ -299,12 +304,12 @@ where d.day = current_date order by d.tokens desc;
 
 **Se qualcosa non va**
 
-| Che cosa vedi                                          | Che cosa controllare                                                                             |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Il browser dice che il certificato non è valido        | Il dominio punta al server? Le porte 80 e 443 sono aperte? `docker compose logs caddy`           |
-| Il server non parte                                    | `docker compose logs api`: l'ultima riga dice quale variabile manca o è sbagliata                |
-| «Il servizio di intelligenza artificiale non risponde» | Chiave, credito e limite di spesa nell'account OpenAI                                            |
-| Le risposte cominciano ma non finiscono                | `docker compose ps worker`: il processo che le scrive è acceso?                                  |
-| L'app non trova il server                              | L'indirizzo nella voce «Server», e che telefono e server siano sulla stessa rete                 |
-| La voce non parte dal browser del telefono             | L'indirizzo deve iniziare con `https`                                                            |
-| I promemoria non suonano                               | Altro → Notifiche mostra se il telefono le riceve; su Android anche il permesso «all'ora esatta» |
+| Che cosa vedi                                          | Che cosa controllare                                                                                     |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Il browser dice che il certificato non è valido        | Il dominio punta al server? Le porte 80 e 443 sono aperte? `docker compose logs caddy`                   |
+| Il server non parte                                    | `docker compose logs api`: l'ultima riga dice quale variabile manca o è sbagliata                        |
+| «Il servizio di intelligenza artificiale non risponde» | Chiave, credito e limite di spesa nell'account OpenAI                                                    |
+| Le risposte cominciano ma non finiscono                | `docker compose ps worker`: il processo che le scrive è acceso?                                          |
+| L'app non trova il server                              | L'indirizzo nella voce «Server», e che telefono e server siano sulla stessa rete                         |
+| Dal browser del telefono non vanno voce o notifiche    | L'indirizzo deve iniziare con `https`; per le notifiche su iPhone, JARVIS va aperto dalla schermata Home |
+| I promemoria non suonano                               | Altro → Notifiche mostra se il dispositivo le riceve; su Android anche il permesso «all'ora esatta»      |

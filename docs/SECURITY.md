@@ -46,6 +46,10 @@ un gettone di JARVIS valido 60 secondi e una volta sola.
 Le credenziali dei servizi collegati e gli indirizzi delle notifiche push sono cifrati nel database. Ogni
 valore è legato alla persona e allo scopo: copiato altrove non si apre.
 
+Una notifica per un browser è cifrata per quel browser: il servizio che la consegna non può leggerla. Il
+server accetta solo indirizzi dei servizi di Apple, Google, Mozilla e Microsoft, altrimenti chiunque potrebbe
+fargli mandare richieste altrove. La chiave con cui si presenta è ricavata da `JWT_SECRET`.
+
 **Cambiare la chiave di cifratura.** Metti la nuova davanti e lascia la vecchia:
 `ENCRYPTION_KEYS=k2:NUOVA,k1:VECCHIA`. I valori nuovi usano `k2`. Google e notifiche si ricifrano da soli
 con l'uso; Home Assistant e le API personalizzate quando li ricolleghi. Togli `k1` solo quando queste
@@ -160,7 +164,12 @@ chiamate e dettatura e i testi da leggere ad alta voce. Per la ricerca invia i t
 L'indirizzo email con cui accedi a JARVIS, le password e le credenziali dei servizi collegati non vengono
 inviati.
 
-In modalità demo nessun dato esce dal server.
+In modalità demo non parte nulla.
+
+### Che cosa vedono Apple e Google
+
+Le notifiche attive passano dai loro servizi. Quelle dell'app installata non sono cifrate: chi le consegna può
+leggerne titolo e testo. Quelle per i browser sì.
 
 ### Consenso
 

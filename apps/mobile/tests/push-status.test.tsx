@@ -47,7 +47,7 @@ it('says that the reminders would not ring, and has them ring after a yes', asyn
 it('sends to the settings of the phone who had said no', async () => {
   Object.assign(system, { canAskAgain: false });
   await show(true);
-  await screen.findByText(/bloccate nelle impostazioni del telefono/);
+  await screen.findByText(/bloccate nelle impostazioni di questo dispositivo/);
   screen.getByRole('button', { name: 'Apri le impostazioni' });
 });
 

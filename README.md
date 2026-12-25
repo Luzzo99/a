@@ -64,7 +64,8 @@ con un piano gratuito.
 3. In `OPENAI_API_KEY` incolla la chiave, oppure scrivi `demo` per provare senza.
 4. Conferma e aspetta che il servizio sia attivo, poi apri il suo indirizzo `https`.
 5. Crea subito il tuo account: è l'unico ammesso, dopo le iscrizioni si chiudono (`MAX_ACCOUNTS`).
-6. Su iPhone, da Safari: **Condividi**, poi **Aggiungi alla schermata Home**.
+6. Su iPhone, da Safari: **Condividi**, poi **Aggiungi alla schermata Home**. Aprilo da lì e in **Altro →
+   Notifiche** attiva le notifiche: i promemoria arrivano anche a JARVIS chiuso.
 
 Il piano gratuito basta per una prova, non per l'uso quotidiano: il server si addormenta dopo 15
 minuti senza visite, quindi promemoria e automazioni partono solo mentre è sveglio, e

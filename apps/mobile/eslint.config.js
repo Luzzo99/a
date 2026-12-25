@@ -5,6 +5,7 @@ module.exports = defineConfig([
   { ignores: ['dist/**', '.expo/**', 'android/**', 'ios/**', 'expo-env.d.ts'] },
   expo,
   { files: ['jest.config.js'], languageOptions: { globals: { __dirname: 'readonly' } } },
+  { files: ['public/sw.js'], languageOptions: { globals: { self: 'readonly' } } },
   {
     files: ['**/*.ts', '**/*.tsx'],
     rules: {

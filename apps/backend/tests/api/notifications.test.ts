@@ -7,7 +7,10 @@ import type {
   PushSender,
   PushTarget,
 } from '../../src/notifications/push';
+import { WebPushSender } from '../../src/notifications/web-push';
+import { codeOf } from '../support/errors';
 import { Harness, PASSWORD, type TestUser } from '../support/harness';
+import { FakeBrowser, FakePushService } from '../support/web-push';
 
 class FakeSender implements PushSender {
   sent: { target: PushTarget; message: PushMessage }[] = [];
@@ -24,10 +27,20 @@ class FakeSender implements PushSender {
 
 const apns = new FakeSender();
 const fcm = new FakeSender();
+const service = new FakePushService();
+const web = new WebPushSender({
+  config: {
+    jwtSecret: new TextEncoder().encode('un segreto lungo abbastanza per le prove'),
+    publicUrl: 'https://jarvis.example.com',
+    contacts: { privacyUrl: null, termsUrl: null, supportEmail: null },
+  },
+  fetcher: service,
+  clock: () => new Date(),
+});
 let server: Harness;
 let user: TestUser;
 beforeAll(async () => {
-  server = await Harness.start({ overrides: { pushSenders: { apns, fcm } } });
+  server = await Harness.start({ overrides: { pushSenders: { apns, fcm, web } } });
 });
 beforeEach(async () => {
   for (const sender of [apns, fcm]) Object.assign(sender, new FakeSender());
@@ -39,7 +52,7 @@ afterEach(async () => {
 });
 afterAll(() => server.close());
 
-const register = (owner: TestUser, provider: 'apns' | 'fcm', token: string) =>
+const register = (owner: TestUser, provider: 'apns' | 'fcm' | 'web', token: string) =>
   owner.api.call(API.registerPushDevice, { body: { provider, token } });
 const inbox = () => user.api.call(API.listNotifications, { query: {} });
 
@@ -69,7 +82,7 @@ const signIn = async () =>
 describe('a notification', () => {
   it('are possible on the phones that the server says it can reach', async () => {
     const { push } = await user.api.call(API.getCapabilities);
-    expect(push).toEqual({ ios: true, android: true });
+    expect(push).toEqual({ ios: true, android: true, web: web.publicKey });
   });
 
   it('reaches every phone of the user and waits in the app', async () => {
@@ -138,6 +151,30 @@ describe('a notification', () => {
     await notify('goal', 'Obiettivo');
     await notify('approval', 'Conferma');
     expect(apns.sent.map(({ message }) => message.title)).toEqual(['Conferma']);
+  });
+});
+
+describe('a browser', () => {
+  it('receives it encrypted, until it is gone', async () => {
+    const browser = new FakeBrowser();
+    await register(user, 'web', browser.subscription);
+    await notify('reminder', 'Medicina');
+    expect(service.received).toHaveLength(1);
+    expect(browser.read(service.received[0]!.body)).toEqual({
+      id: expect.any(String),
+      title: 'Medicina',
+      body: 'Testo',
+      data: { screen: 'home', kind: 'reminder', notificationId: expect.any(String) },
+    });
+    service.statuses.push(410);
+    await notify('reminder');
+    await notify('reminder');
+    expect(service.received).toHaveLength(2);
+  });
+
+  it('cannot make this server write to an address of its choice', async () => {
+    const { subscription } = new FakeBrowser('https://example.com/hook');
+    expect(await codeOf(register(user, 'web', subscription))).toBe('validation_error');
   });
 });
 

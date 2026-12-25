@@ -38,6 +38,7 @@ import { createMailer, type Mailer } from './notifications/mailer';
 import { NotificationService } from './notifications/notification-service';
 import { ApnsSender, FcmSender } from './notifications/push';
 import { PushService, type PushServiceOptions } from './notifications/push-service';
+import { WebPushSender } from './notifications/web-push';
 import { ApprovalService } from './orchestrator/approval-service';
 import { AutomationService } from './orchestrator/automation-service';
 import { ChatService } from './orchestrator/chat-service';
@@ -163,6 +164,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const jobs = new JobQueue({ db, bus, logger, metrics, ...overrides.jobs });
   const isolated = new IsolatedRunner();
   const box = new SecretBox(config.encryptionKeys);
+  const fetcher = overrides.fetcher ?? new SafeFetcher();
 
   // Security
   const audit = new AuditLog(db);
@@ -192,6 +194,10 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     senders: overrides.pushSenders ?? {
       ...(config.apns ? { apns: new ApnsSender(config.apns, clock) } : {}),
       ...(config.fcm ? { fcm: new FcmSender(config.fcm, clock) } : {}),
+      // The browsers receive them only for pages with an `https` address.
+      ...(config.webDir && config.publicUrl.startsWith('https://')
+        ? { web: new WebPushSender({ config, fetcher, clock }) }
+        : {}),
     },
     metrics,
     clock,
@@ -207,7 +213,6 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const documents = new DocumentService({ db, jobs, events, embeddings, isolated, work, usage });
 
   // Integrations
-  const fetcher = overrides.fetcher ?? new SafeFetcher();
   const integrations = new IntegrationService({
     db,
     kv,

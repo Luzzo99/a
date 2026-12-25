@@ -7,8 +7,11 @@ import { t } from '@/i18n';
 import { saidAlready } from './said';
 import { api, onSessionEnd, publicApi } from './session';
 
-/** `reminders`: the server cannot reach this phone, which rings by itself for the reminders. */
-export type PushState = 'on' | 'reminders' | 'off' | 'blocked' | 'unavailable';
+/**
+ * `reminders`: the server cannot reach this phone, which rings by itself for the reminders.
+ * `homeScreen`: this page would receive them if it was opened from the home screen of the phone.
+ */
+export type PushState = 'on' | 'reminders' | 'off' | 'blocked' | 'homeScreen' | 'unavailable';
 
 Notifications.setNotificationHandler({
   // With the app open, what the server sends is shown inside it, by its event. The reminders of

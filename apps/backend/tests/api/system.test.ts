@@ -170,6 +170,8 @@ describe('the web version of the app', () => {
     writeFileSync(join(folder, 'index.html'), '<title>JARVIS</title>');
     writeFileSync(join(folder, '_expo/static/js/app-1a2b.js'), 'app()');
     writeFileSync(join(folder, '_expo/static/js/app-1a2b.js.br'), brotliCompressSync('app()'));
+    writeFileSync(join(folder, 'sw.js'), 'worker()');
+    writeFileSync(join(folder, 'sw.js.br'), brotliCompressSync('worker()'));
     writeFileSync(join(folder, '.env'), 'SEGRETO=1');
     web = await Harness.start({ env: { WEB_DIR: folder }, workers: false });
   });
@@ -214,6 +216,13 @@ describe('the web version of the app', () => {
     expect(answer.headers.get('content-encoding')).toBe('br');
     expect(answer.headers.get('content-type')).toContain('javascript');
     expect(answer.headers.get('cache-control')).toContain('immutable');
+  });
+
+  it('lets the worker of the notifications show a picture, and always gives the last one', async () => {
+    const answer = await open('/sw.js', '*/*');
+    expect(await answer.text()).toBe('worker()');
+    expect(answer.headers.get('content-security-policy')).toContain("img-src 'self'");
+    expect(answer.headers.get('cache-control')).toBe('public, no-cache');
   });
 
   it('keeps the link between the two windows only while Google answers', async () => {

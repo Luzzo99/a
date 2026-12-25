@@ -15,7 +15,7 @@ const DELAY_MS = 1_500;
  */
 async function sync(): Promise<void> {
   const state = await registerPush({ ask: false });
-  if (state === 'off' || state === 'blocked' || state === 'unavailable') return;
+  if (state !== 'on' && state !== 'reminders') return;
   const items = state === 'on' ? [] : (await api.call(API.listUpcomingReminders)).items;
   // Those prepared without the permission to be exact are prepared again once it is given.
   const kind = `${PREFIX}:${(await areExact()) ? 'exact' : 'about'}`;

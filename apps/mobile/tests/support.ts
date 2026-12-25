@@ -24,7 +24,7 @@ export const capabilities: ServerCapabilities = {
   privacyUrl: null,
   termsUrl: null,
   supportEmail: null,
-  push: { ios: false, android: false },
+  push: { ios: false, android: false, web: null },
   integrations: [],
 };
 

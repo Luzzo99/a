@@ -45,7 +45,12 @@ export class App {
     private readonly browser: Browser,
   ) {}
 
-  static async start({ env, ...options }: HarnessOptions = {}): Promise<App> {
+  /** `channel` chooses which version of Chromium. */
+  static async start({
+    env,
+    channel,
+    ...options
+  }: HarnessOptions & { channel?: string } = {}): Promise<App> {
     if (!existsSync(`${WEB_DIR}/index.html`)) {
       throw new Error('The web app is missing: pnpm --filter @jarvis/mobile build:web');
     }
@@ -54,6 +59,7 @@ export class App {
       SAFARI
         ? webkit.launch()
         : chromium.launch({
+            ...(channel ? { channel } : {}),
             args: [
               '--use-angle=swiftshader',
               '--enable-unsafe-swiftshader',

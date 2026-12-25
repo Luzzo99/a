@@ -39,6 +39,8 @@ export async function serveWebApp(app: FastifyInstance, directory: string): Prom
         'cache-control',
         hashed ? 'public, max-age=31536000, immutable' : 'public, no-cache',
       );
+      // It runs apart from the page, by its own rules: its notifications have a picture.
+      if (path.includes(`${sep}sw.js`)) reply.header('content-security-policy', POLICY);
     },
   });
   app.get('/', (_request, reply) => sendPage(reply));

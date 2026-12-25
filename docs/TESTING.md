@@ -10,9 +10,9 @@ OpenAI o Google.
 | --------------------------------------------- | ---------------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti       |       |
 | `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   186 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         |   703 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         |   728 |
 | `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   375 |
-| `pnpm test:e2e`                               | L'app nel browser contro il server                         |    52 |
+| `pnpm test:e2e`                               | L'app nel browser contro il server                         |    57 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
 | `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker             |    10 |
@@ -30,10 +30,10 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (709 in tutto).
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (734 in tutto).
 - **`test:e2e`** usa la versione web dell'app: `pnpm --filter @jarvis/mobile build:web`, da ripetere dopo
-  ogni modifica all'app. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 4
-  prove, perché quella versione non ha un microfono. Le schermate delle prove non riuscite finiscono in
+  ogni modifica all'app. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 8
+  prove, perché quella versione non ha né microfono né notifiche. Le schermate delle prove non riuscite finiscono in
   `tests/failures`.
 - **`test:security` e `test:perf`** usano il server compilato (`pnpm --filter @jarvis/backend build`) e
   chiedono `TEST_DATABASE_URL` e `TEST_REDIS_URL`.
@@ -88,7 +88,8 @@ due volte: come iOS e come Android.
 **Browser** (`tests/e2e`). Una persona usa l'app dalla registrazione all'eliminazione dell'account. Ogni
 pagina deve aprirsi senza errori e superare i controlli di accessibilità di axe (WCAG 2.2 AA); l'app deve
 funzionare con la sola tastiera. La chiamata vocale passa da un vero collegamento WebRTC con un fornitore
-simulato, che ascolta e parla. `network.test.ts` mette tra browser e server una rete difettosa: tace senza
+simulato, che ascolta e parla. Le notifiche arrivano al browser con la pagina chiusa; solo il servizio che le
+consegna è simulato. `network.test.ts` mette tra browser e server una rete difettosa: tace senza
 chiudere i collegamenti, oppure consegna le risposte solo quando sono complete.
 
 **Installazione** (`tests/deployment`). Avvia i servizi di produzione con `https`, sostituisce il server
@@ -125,9 +126,10 @@ Queste parti sono complete e provate con servizi simulati, ma non dal vero. Lo s
 
 - **OpenAI.** Nessuna chiamata reale: serve una chiave. Il formato segue la libreria ufficiale e la
   documentazione, ma qualità delle risposte, voci e tempi non sono stati misurati.
-- **Google, APNs, FCM, tassi di cambio, posta elettronica.** Provati con server che ne imitano le risposte.
+- **Google, notifiche (APNs, FCM, servizi dei browser), tassi di cambio, posta elettronica.** Provati con
+  server che ne imitano le risposte.
 - **Un iPhone vero.** Provati il motore di Safari e l'app come iPhone in laboratorio. Mancano la mano, la
-  rete mobile, gli auricolari, i promemoria a telefono bloccato.
+  rete mobile, gli auricolari, i promemoria a telefono bloccato, le notifiche dalla schermata Home.
 - **Codespaces, Render e un dominio pubblico con Let's Encrypt.** Provati gli stessi comandi in ambienti
   equivalenti, non i servizi.
 

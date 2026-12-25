@@ -18,7 +18,7 @@ flowchart LR
   end
   ai["OpenAI<br/>testo, voce, embedding"]
   servizi["Google, Home Assistant,<br/>API tue, pagine web"]
-  push["APNs e FCM"]
+  push["Notifiche push:<br/>Apple, Google, browser"]
 
   app -- "https, JSON e SSE" --> api
   app -- "audio delle chiamate (WebRTC)" --- ai
@@ -139,8 +139,12 @@ arrivate all'ora prevista; le righe sono bloccate mentre vengono lette, quindi p
 volte la stessa.
 
 I promemoria arrivano come notifica push. Se il server non può raggiungere quel tipo di telefono, l'app
-li programma da sola sul telefono per i 14 giorni seguenti. Con l'app aperta si sente il primo dei due,
+installata li programma da sola sul telefono per i 14 giorni seguenti. Con l'app aperta si sente il primo dei due,
 telefono o server, e l'altro tace. Un promemoria che Android tarda a far suonare suona appena si apre l'app.
+
+Un browser non può programmarli, quindi vengono sempre dal server, anche con la pagina chiusa: la notifica
+passa dal servizio di chi produce il browser, che non può leggerla, e la mostra un piccolo programma che il
+browser avvia da solo (`apps/mobile/public/sw.js`).
 
 ## Voce
 
@@ -294,5 +298,6 @@ JARVIS non finge di poterlo fare:
 - **Promemoria al minuto esatto su Android 14 e successivi** richiedono un permesso che si concede dalle
   impostazioni: l'app lo spiega e lo apre. Senza, il promemoria può arrivare in ritardo.
 - **Leggere altre app, inviare SMS o messaggi WhatsApp, cambiare le impostazioni del telefono.**
-- **Nel browser** non ci sono notifiche push, contatti e calendario del telefono, e il microfono funziona
-  solo su indirizzi `https` o sul computer stesso.
+- **Nel browser** non ci sono contatti e calendario del telefono. Notifiche e microfono funzionano solo su
+  indirizzi `https` (il microfono anche sul computer stesso). Su iPhone le notifiche arrivano solo a JARVIS
+  aggiunto alla schermata Home, da iOS 16.4.

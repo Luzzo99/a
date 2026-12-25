@@ -51,7 +51,7 @@ export function isPublicAddress(address: string): boolean {
 export interface SafeFetchOptions {
   method?: string;
   headers?: Record<string, string>;
-  body?: string;
+  body?: string | Uint8Array;
   signal?: AbortSignal;
   timeoutMs?: number;
   maxBytes?: number;

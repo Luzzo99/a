@@ -3,16 +3,18 @@ import type {
   NotificationKind,
   NotificationSettings,
   RegisterPushDeviceRequest,
+  ServerCapabilities,
 } from '@jarvis/types';
 import type { Metrics } from '../core/metrics';
 import type { Database } from '../database/client';
 import { findUser, getSettings } from '../database/users';
 import { hashToken, type SecretBox } from '../security/crypto';
 import type { PushSender } from './push';
+import { readSubscription } from './web-push';
 
 interface DeviceRow {
   id: string;
-  provider: 'apns' | 'fcm';
+  provider: RegisterPushDeviceRequest['provider'];
   environment: 'development' | 'production';
   token: string;
 }
@@ -20,7 +22,7 @@ interface DeviceRow {
 export interface PushServiceOptions {
   db: Database;
   box: SecretBox;
-  senders: Partial<Record<DeviceRow['provider'], PushSender>>;
+  senders: { apns?: PushSender; fcm?: PushSender; web?: PushSender & { publicKey: string } };
   metrics: Metrics;
   clock: Clock;
   logger: Logger;
@@ -55,12 +57,16 @@ export function isQuietTime(
 }
 
 export class PushService {
-  /** The phones it can reach. */
-  readonly platforms: { ios: boolean; android: boolean };
+  /** What it can reach. */
+  readonly platforms: ServerCapabilities['push'];
 
   constructor(private readonly options: PushServiceOptions) {
-    const { apns, fcm } = options.senders;
-    this.platforms = { ios: apns !== undefined, android: fcm !== undefined };
+    const { apns, fcm, web } = options.senders;
+    this.platforms = {
+      ios: apns !== undefined,
+      android: fcm !== undefined,
+      web: web?.publicKey ?? null,
+    };
   }
 
   async register(
@@ -69,6 +75,7 @@ export class PushService {
     device: Required<RegisterPushDeviceRequest>,
   ): Promise<void> {
     const { db, box } = this.options;
+    if (device.provider === 'web') readSubscription(device.token);
     const tokenHash = hashToken(`${device.provider}:${device.token}`);
     await db.transaction(async (tx) => {
       // One token for each session. A phone that changes account moves to the new one.

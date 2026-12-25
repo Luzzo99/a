@@ -509,7 +509,7 @@ export const en: Dictionary = {
     securityText: 'New sign-ins and unusual activity.',
     quiet: 'Quiet hours',
     quietText:
-      'During these hours the phone receives no notifications, except reminders and security. You find the others in the app.',
+      'During these hours you receive no notifications, except reminders and security. You find the others in the app.',
     from: 'From',
     to: 'To',
     turnOn: 'Turn notifications on',
@@ -517,11 +517,13 @@ export const en: Dictionary = {
     approximate: 'Android may ring a few minutes late.',
     makeExact: 'Ring at the exact time',
     push: {
-      on: 'Notifications are on for this phone.',
+      on: 'Notifications are on for this device.',
       reminders:
         'This phone rings for the reminders even when JARVIS is closed. The other notifications arrive only while JARVIS is open.',
-      off: 'Notifications are off for this phone.',
-      blocked: 'Notifications are blocked in the settings of the phone.',
+      off: 'Notifications are off for this device.',
+      blocked: 'Notifications are blocked in the settings of this device.',
+      homeScreen:
+        'On iPhone and iPad notifications arrive only if you open JARVIS from the Home Screen: in Safari tap Share, then “Add to Home Screen”.',
       unavailable: 'Here notifications arrive only while JARVIS is open.',
     },
   },

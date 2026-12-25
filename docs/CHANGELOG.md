@@ -22,6 +22,8 @@ Prima versione completa, non ancora pubblicata sugli store.
 - **Installazione:** `npm start`, Docker, GitHub Codespaces, Render, server con dominio e `https`
   automatico, copie di sicurezza cifrate, monitoraggio e avvisi.
 - **Modalità demo**, dichiarata, per provare tutto senza una chiave.
+- **Notifiche anche nella versione web**, a pagina chiusa e senza chiavi da configurare. Su iPhone arrivano a
+  JARVIS aggiunto alla schermata Home.
 - **App per iPhone con la firma gratuita di Apple** (`APPLE_FREE_ACCOUNT`), senza notifiche push.
 
 ### Corretto prima della pubblicazione

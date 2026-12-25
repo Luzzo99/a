@@ -176,7 +176,8 @@ export const SpeakRequestSchema = z.object({
 // --- Notifications and device bridge ----------------------------------------------------
 
 export const RegisterPushDeviceRequestSchema = z.object({
-  provider: z.enum(['apns', 'fcm']),
+  provider: z.enum(['apns', 'fcm', 'web']),
+  /** Of a browser, its `PushSubscription` written as JSON. */
   token: z.string().trim().min(10).max(4_096),
   /** APNs tokens are valid only for the environment the app was signed for. */
   environment: z.enum(['development', 'production']).default('production'),
@@ -346,8 +347,11 @@ export const ServerCapabilitiesSchema = z.object({
   privacyUrl: z.string().nullable(),
   termsUrl: z.string().nullable(),
   supportEmail: z.string().nullable(),
-  /** Whether it can reach the phones through Apple and Google while the app is closed. */
-  push: z.object({ ios: z.boolean(), android: z.boolean() }),
+  /**
+   * Whether it can reach the phones through Apple and Google while the app is closed, and the key
+   * with which it writes to the browsers, null when it cannot.
+   */
+  push: z.object({ ios: z.boolean(), android: z.boolean(), web: z.string().nullable() }),
   integrations: z.array(IntegrationProviderSchema),
 });
 export type ServerCapabilities = z.infer<typeof ServerCapabilitiesSchema>;

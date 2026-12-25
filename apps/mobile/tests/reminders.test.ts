@@ -21,7 +21,10 @@ const reminder = (automationId: string, hours: number, message = 'È ora'): Upco
   message,
   at: new Date(Date.now() + hours * 3_600_000).toISOString(),
 });
-const reaching = (ios: boolean, android: boolean) => ({ ...capabilities, push: { ios, android } });
+const reaching = (ios: boolean, android: boolean) => ({
+  ...capabilities,
+  push: { ios, android, web: null },
+});
 const waiting = () =>
   [...system.scheduled.values()].map(({ content, trigger }) => [
     content.title,

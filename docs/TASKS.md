@@ -50,14 +50,15 @@ sostengono in [TESTING.md](TESTING.md).
 
 ## Automazioni
 
-| Funzione                                               | Stato         | Note                                  |
-| ------------------------------------------------------ | ------------- | ------------------------------------- |
-| Promemoria a un'ora o ripetuti                         | Completata    |                                       |
-| Promemoria che suonano sul telefono anche senza server | Da verificare | Su telefoni veri                      |
-| Obiettivi programmati                                  | Completata    |                                       |
-| Avvio da un altro servizio (webhook)                   | Completata    |                                       |
-| Notifiche push APNs e FCM                              | Da verificare | Servono le chiavi di Apple e Firebase |
-| Aggiornamento periodico in sottofondo                  | Da verificare | Decide il sistema quando eseguirlo    |
+| Funzione                                               | Stato         | Note                                      |
+| ------------------------------------------------------ | ------------- | ----------------------------------------- |
+| Promemoria a un'ora o ripetuti                         | Completata    |                                           |
+| Promemoria che suonano sul telefono anche senza server | Da verificare | Su telefoni veri                          |
+| Obiettivi programmati                                  | Completata    |                                           |
+| Avvio da un altro servizio (webhook)                   | Completata    |                                           |
+| Notifiche nella versione web, a pagina chiusa          | Da verificare | Provate con Chrome, non su un iPhone vero |
+| Notifiche push APNs e FCM                              | Da verificare | Servono le chiavi di Apple e Firebase     |
+| Aggiornamento periodico in sottofondo                  | Da verificare | Decide il sistema quando eseguirlo        |
 
 ## Strumenti e servizi
 
@@ -86,13 +87,13 @@ sostengono in [TESTING.md](TESTING.md).
 
 ## Piattaforme
 
-| Dove                        | Stato         | Note                                                         |
-| --------------------------- | ------------- | ------------------------------------------------------------ |
-| Browser con motore Chrome   | Completata    | 52 prove su 52                                               |
-| Browser con motore Safari   | Completata    | 48 prove; 4 chiedono un microfono che quella versione non ha |
-| Android                     | In corso      | L'app si costruisce, si installa e si apre                   |
-| iPhone                      | Bloccata      | Il codice compila per iOS; manca un Mac per costruire l'app  |
-| Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero     |
-| GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio        |
-| Render                      | Da verificare | Mai provato sul servizio                                     |
-| Avvio con `npm start`       | Completata    | Linux e Windows. Il Mac è in coda su GitHub                  |
+| Dove                        | Stato         | Note                                                                   |
+| --------------------------- | ------------- | ---------------------------------------------------------------------- |
+| Browser con motore Chrome   | Completata    | 57 prove su 57                                                         |
+| Browser con motore Safari   | Completata    | 49 prove; 8 chiedono microfono o notifiche, che quella versione non ha |
+| Android                     | In corso      | L'app si costruisce, si installa e si apre                             |
+| iPhone                      | Bloccata      | Il codice compila per iOS; manca un Mac per costruire l'app            |
+| Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero               |
+| GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio                  |
+| Render                      | Da verificare | Mai provato sul servizio                                               |
+| Avvio con `npm start`       | Completata    | Linux e Windows. Il Mac è in coda su GitHub                            |

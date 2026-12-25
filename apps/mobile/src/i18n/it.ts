@@ -509,7 +509,7 @@ export const it = {
     securityText: 'Nuovi accessi e attività insolite.',
     quiet: 'Ore di silenzio',
     quietText:
-      'In queste ore il telefono non riceve notifiche, tranne promemoria e sicurezza. Le altre le trovi nell’app.',
+      'In queste ore non ricevi notifiche, tranne promemoria e sicurezza. Le altre le trovi nell’app.',
     from: 'Dalle',
     to: 'Alle',
     turnOn: 'Attiva le notifiche',
@@ -517,11 +517,13 @@ export const it = {
     approximate: 'Android può farli suonare con qualche minuto di ritardo.',
     makeExact: 'Suona all’ora esatta',
     push: {
-      on: 'Le notifiche sono attive su questo telefono.',
+      on: 'Le notifiche sono attive su questo dispositivo.',
       reminders:
         'Questo telefono suona per i promemoria anche con JARVIS chiuso. Le altre notifiche arrivano solo con JARVIS aperto.',
-      off: 'Su questo telefono le notifiche non sono attive.',
-      blocked: 'Le notifiche sono bloccate nelle impostazioni del telefono.',
+      off: 'Su questo dispositivo le notifiche non sono attive.',
+      blocked: 'Le notifiche sono bloccate nelle impostazioni di questo dispositivo.',
+      homeScreen:
+        'Su iPhone e iPad le notifiche arrivano solo se apri JARVIS dalla schermata Home: in Safari tocca Condividi, poi «Aggiungi alla schermata Home».',
       unavailable: 'Qui le notifiche arrivano solo con JARVIS aperto.',
     },
   },
