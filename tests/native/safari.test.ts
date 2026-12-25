@@ -32,7 +32,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await server.close();
   await provider.close();
-});
+}, 120_000);
 
 const see = (text: string, timeout = 60_000): Step => ({
   extendedWaitUntil: { visible: text, timeout },

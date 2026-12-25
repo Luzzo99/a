@@ -42,3 +42,5 @@ runs:
         fi
         xcrun simctl spawn "$phone" defaults read com.apple.Accessibility | grep -i reduce || true
         xcrun simctl list devices booted
+        # Those of the Mac: the simulated iPhone speaks and listens through them.
+        system_profiler SPAudioDataType

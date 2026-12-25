@@ -1,5 +1,15 @@
-import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -75,28 +85,40 @@ export class Device {
       await this.maestro('test', '--debug-output', details, file);
     } catch (error) {
       await this.photograph(`${name}-failed`).catch(() => undefined);
-      const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string };
+      const log = this.kept(name, 'maestro.log');
+      const last = log ? readFileSync(log, 'utf8').split('\n').slice(-40).join('\n') : '';
       const screen = await this.describe().catch(String);
-      throw new Error(
-        `${name}\n${stdout.slice(-4_000)}\n${stderr.slice(-2_000)}\nOn the screen:\n${screen}`,
-        { cause: error },
-      );
+      throw new Error(`${name}\n${String(error)}\n${last}\nOn the screen:\n${screen}`);
     }
   }
 
-  private maestro(command: string, ...options: string[]) {
-    // What it installs on an iPhone takes minutes to start: it is left there for the next time.
+  /**
+   * Gives back what it printed. That goes to a file, because a pipe would stay open as long as what it
+   * leaves running on an iPhone.
+   */
+  private async maestro(command: string, ...options: string[]): Promise<string> {
+    // It takes minutes to start: it is left there for the next time.
     if (this.platform === 'ios') options.unshift('--no-reinstall-driver');
-    return run('maestro', [command, ...options], {
+    const [printed, complained] = ['printed.txt', 'complained.txt'].map((file) =>
+      join(RESULTS, file),
+    ) as [string, string];
+    const files = [openSync(printed, 'w'), openSync(complained, 'w')] as const;
+    const tool = spawn('maestro', [command, ...options], {
       cwd: RESULTS,
+      stdio: ['ignore', ...files],
       timeout: LIMIT,
       env: {
         ...process.env,
         MAESTRO_CLI_NO_ANALYTICS: '1',
         MAESTRO_DISABLE_UPDATE_CHECK: 'true',
       },
-      maxBuffer: 1e8,
     });
+    const [code, signal] = (await once(tool, 'exit')) as [number | null, string | null];
+    files.forEach(closeSync);
+    const output = readFileSync(printed, 'utf8');
+    if (code === 0) return output;
+    const complaint = readFileSync(complained, 'utf8').slice(-2_000);
+    throw new Error(`${signal ?? `code ${code}`}\n${output.slice(-4_000)}\n${complaint}`);
   }
 
   /** Where Maestro leaves the pictures and the log of what `use` was asked to do. */
@@ -104,26 +126,28 @@ export class Device {
     return join(RESULTS, `${name}-details`);
   }
 
+  /** A file that Maestro has kept, in a folder of its own named after the time. */
+  private kept(name: string, file: string): string | undefined {
+    const details = this.details(name);
+    if (!existsSync(details)) return undefined;
+    const paths = readdirSync(details, { recursive: true, encoding: 'utf8' });
+    const path = paths.find((each) => basename(each) === file);
+    return path && join(details, path);
+  }
+
   /** Waits until the steps of `name`, which are still going on, have taken that picture. */
   async pictured(name: string, picture: string, steps: Promise<void>): Promise<void> {
-    const details = this.details(name);
-    // In a folder of its own, named after the time.
-    const taken = () =>
-      existsSync(details) &&
-      readdirSync(details, { recursive: true, encoding: 'utf8' }).some(
-        (path) => basename(path) === `${picture}.png`,
-      );
     let over = false;
     const end = () => void (over = true);
     steps.then(end, end);
-    while (!over && !taken()) await sleep(500);
+    while (!over && !this.kept(name, `${picture}.png`)) await sleep(500);
     // Fails for the same reason as they did.
     if (over) await steps;
   }
 
   /** What the phone tells to those who cannot see the screen, one element a line. */
   private async describe(): Promise<string> {
-    const { stdout } = await this.maestro('hierarchy');
+    const output = await this.maestro('hierarchy');
     const lines: string[] = [];
     const visit = ({ attributes = {}, children = [] }: Element) => {
       const { accessibilityText, text, hintText, value, bounds } = attributes;
@@ -131,7 +155,7 @@ export class Device {
       if (words.length > 0) lines.push(`${bounds ?? ''} ${[...new Set(words)].join(' | ')}`);
       children.forEach(visit);
     };
-    visit(JSON.parse(stdout.slice(stdout.indexOf('{'))) as Element);
+    visit(JSON.parse(output.slice(output.indexOf('{'))) as Element);
     return lines.join('\n').slice(0, 8_000);
   }
 
