@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
+import { withEntitlementsPlist, type ConfigPlugin } from 'expo/config-plugins';
 import { version } from './package.json';
 
 /** `development` can be installed next to the store version, because its identifier differs. */
@@ -107,4 +108,12 @@ const config: ExpoConfig = {
   experiments: { typedRoutes: true, reactCompiler: true },
 };
 
-export default config;
+/** Without push notifications the phone rings by itself for the reminders. */
+const withoutPush: ConfigPlugin = (app) =>
+  withEntitlementsPlist(app, (file) => {
+    delete file.modResults['aps-environment'];
+    return file;
+  });
+
+// A free Apple account cannot sign an app that receives push notifications.
+export default process.env.APPLE_FREE_ACCOUNT ? withoutPush(config) : config;
