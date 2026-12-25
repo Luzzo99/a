@@ -23,21 +23,15 @@ runs:
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone" -b
         }
-        # Written before the first start, which takes minutes, the language does not need a second one.
-        preferences="$HOME/Library/Developer/CoreSimulator/Devices/$phone/data/Library/Preferences"
-        mkdir -p "$preferences"
-        defaults write "$preferences/.GlobalPreferences.plist" AppleLanguages -array it-IT
-        defaults write "$preferences/.GlobalPreferences.plist" AppleLocale -string it_IT
+        # The first start writes its own choices, over those that it finds. A language needs another one.
         start
-        language() { xcrun simctl spawn "$phone" defaults "$@" 2>&1; }
-        if ! language read 'Apple Global Domain' AppleLanguages | grep it-IT; then
-          language write 'Apple Global Domain' AppleLanguages -array it-IT
-          language write 'Apple Global Domain' AppleLocale -string it_IT
-          xcrun simctl shutdown "$phone"
-          start
-        fi
+        language() { xcrun simctl spawn "$phone" defaults write 'Apple Global Domain' "$@"; }
+        language AppleLanguages -array it-IT
+        language AppleLocale -string it_IT
+        xcrun simctl shutdown "$phone"
+        start
         # Without a graphics card, every movement and transparency is drawn by a processor already busy.
-        # The first start writes its own choices; the apps read them when they open.
+        # The apps read these when they open.
         for less in ReduceMotionEnabled EnhancedBackgroundContrastEnabled; do
           xcrun simctl spawn "$phone" defaults write com.apple.Accessibility "$less" -bool true
           xcrun simctl spawn "$phone" defaults read com.apple.Accessibility "$less"
@@ -49,15 +43,17 @@ runs:
       env:
         MAESTRO_CLI_NO_ANALYTICS: 1
         MAESTRO_DISABLE_UPDATE_CHECK: true
-        # Ten minutes instead of two: these computers are slow.
-        MAESTRO_DRIVER_STARTUP_TIMEOUT: 600000
+        # A quarter of an hour instead of two minutes: these computers are slow.
+        MAESTRO_DRIVER_STARTUP_TIMEOUT: 900000
       run: |
         echo "MAESTRO_DRIVER_STARTUP_TIMEOUT=$MAESTRO_DRIVER_STARTUP_TIMEOUT" >> "$GITHUB_ENV"
         # Left running for the tests, which start at once.
-        time maestro hierarchy --no-reinstall-driver > /dev/null || {
+        reach() { time maestro hierarchy --no-reinstall-driver > /dev/null; }
+        # When it was too slow, the phone has less to do the second time.
+        reach || reach || {
           find ~/.maestro/tests ~/Library/Logs/maestro -name '*.log' -print -exec tail -60 {} \;
           exit 1
         }
-        time maestro hierarchy --no-reinstall-driver > /dev/null
+        reach
         # What keeps the computer busy, for when it is too slow.
         top -l 2 -n 10 -o cpu -stats command,cpu | tail -12

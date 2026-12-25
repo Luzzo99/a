@@ -4,11 +4,21 @@
  */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { API } from '@jarvis/types';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Harness, type TestUser } from '../../apps/backend/tests/support/harness';
 import { callTool } from '../../apps/backend/tests/support/model';
 import { answered, asks, FakeProvider, said } from '../support/provider';
-import { Device, lasting, LETTER, next, reopen, watchServer, type Step } from './device';
+import {
+  Device,
+  lasting,
+  LETTER,
+  next,
+  reopen,
+  touch,
+  watchServer,
+  write,
+  type Step,
+} from './device';
 
 const device = new Device();
 const log = watchServer();
@@ -22,6 +32,8 @@ let user: TestUser;
 let typed: { displayName: string; email: string; password: string } | undefined;
 /** Where the keyboard of an iPhone closed instead of waiting for what follows. */
 const closed: string[] = [];
+/** What Android was told about a password that is shown. */
+let kinds: number[] = [];
 
 beforeAll(async () => {
   await provider.start();
@@ -46,15 +58,15 @@ const picture = (name: string): Step => ({ takeScreenshot: `${device.platform}-$
 const isIphone = device.platform === 'ios';
 /** The keyboard that waits for a text: on an iPhone what is typed without it goes lost. */
 const ready = (field: string): Step[] => (isIphone ? [reopen(field)] : []);
-/**
- * Shown before it is typed: of what a program writes in the box of a hidden password an iPhone can keep
- * only the last letter, https://docs.maestro.dev/troubleshooting/known-issues
- */
+/** Shown before it is typed, to see what arrives. */
 const typePassword: Step[] = [
   { tapOn: 'Mostra la password' },
-  ...ready('Password'),
-  { inputText: PASSWORD },
+  ...(isIphone
+    ? [reopen('Password'), ...touch(PASSWORD), see('cavallo(--|—|–)blu')]
+    : [{ waitForAnimationToEnd: { timeout: 3_000 } }, ...write(PASSWORD, 'Password')]),
 ];
+/** The key of the last field, which goes ahead. */
+const go: Step = isIphone ? { tapOn: 'vai|go' } : { pressKey: 'Enter' };
 /**
  * Goes to the next field with the key that people touch: for an iPhone the keys of a program are those of
  * a keyboard attached to it.
@@ -75,6 +87,8 @@ const allowVoice: Step[] = isIphone
       { tapOn: { id: '.*permission_allow_button' } },
     ];
 
+const BOX = 'Chiedi o affida qualcosa a JARVIS';
+const NOTES = 'Note \\(facoltativo\\)';
 /** An iPhone reads the whole notification as one text. */
 const RINGING = isIphone ? '.*Prendi la pastiglia blu.*' : 'Prendi la pastiglia blu';
 
@@ -88,19 +102,22 @@ describe('the app on the phone', () => {
       { tapOn: 'Server: .*' },
       see('Indirizzo del server'),
       { eraseText: 60 },
-      { inputText: device.reach(server.url).replace('http://', '') },
+      ...write(device.reach(server.url).replace('http://', ''), 'Indirizzo del server'),
       { tapOn: 'Salva' },
       ...reach('.*Crea account'),
       see('Il tuo nome'),
       { tapOn: 'Il tuo nome' },
-      { inputText: 'Giulia' },
+      ...write('Giulia', 'Il tuo nome'),
       ...goTo('Email'),
-      { inputText: EMAIL },
+      ...write(EMAIL, 'Email'),
       ...goTo('Password'),
       ...typePassword,
       picture('2-account'),
-      // From the last field the key goes ahead.
-      { pressKey: 'Enter' },
+    ]);
+    if (!isIphone) kinds = await device.inputTypes();
+    await device.use('1-home', [
+      ...ready('Password'),
+      go,
       ...(isIphone ? [neverMind] : []),
       see('Buon.*, Giulia', 90_000),
       picture('3-home'),
@@ -123,11 +140,11 @@ describe('the app on the phone', () => {
       { tapOn: { text: 'Esci', below: 'Dovrai accedere di nuovo su questo dispositivo\\.' } },
       see('Password dimenticata\\?'),
       { tapOn: 'Email' },
-      { inputText: EMAIL },
+      ...write(EMAIL, 'Email'),
       ...goTo('Password'),
       ...typePassword,
       picture('4-rientro'),
-      { pressKey: 'Enter' },
+      go,
       ...(isIphone ? [neverMind] : []),
       see('Buon.*, Giulia', 90_000),
     ]);
@@ -143,10 +160,11 @@ describe('the app on the phone', () => {
     await device.use('2-chat', [
       'launchApp',
       see('Buon.*, Giulia', 120_000),
-      { tapOn: 'Chiedi o affida qualcosa a JARVIS' },
-      ...ready('Chiedi o affida qualcosa a JARVIS'),
+      { tapOn: BOX },
+      ...ready(BOX),
       // More than one line: the box grows, and its button must stay above the keyboard.
-      { inputText: 'Segna di chiamare Anna domani mattina, prima di uscire' },
+      ...write('Segna di chiamare Anna domani mattina, prima di uscire', BOX),
+      ...ready(BOX),
       picture('4-scritto'),
       { tapOn: 'Invia' },
       see('Approva'),
@@ -233,10 +251,11 @@ describe('the app on the phone', () => {
       { tapOn: 'Nuova cosa da fare' },
       see('Cosa c’è da fare'),
       ...ready('Cosa c’è da fare'),
-      { inputText: 'Comprare il latte' },
+      ...write('Comprare il latte', 'Cosa c’è da fare'),
       // On the keyboard of a long text an iPhone has no key that closes it.
-      { tapOn: 'Note \\(facoltativo\\)' },
-      { inputText: 'Intero' },
+      { tapOn: NOTES },
+      ...write('Intero', NOTES),
+      ...ready(NOTES),
       picture('12-modulo'),
       { tapOn: 'Aggiungi' },
       see('Comprare il latte'),
@@ -247,11 +266,34 @@ describe('the app on the phone', () => {
     );
   });
 
+  it('can be used with the largest characters', async () => {
+    await device.enlarge(true);
+    onTestFinished(() => device.enlarge(false));
+    await device.use('7-large', [
+      'launchApp',
+      see('Buon.*, Giulia', 120_000),
+      picture('13-home-grande'),
+      { tapOn: 'Attività' },
+      { tapOn: 'Cose da fare' },
+      see('Comprare il latte'),
+      picture('14-attivita-grande'),
+      { tapOn: 'Chat' },
+      ...reach('.*Segna di chiamare Anna.*'),
+      see('Scrivi a JARVIS'),
+      see('.*l’ho aggiunto alle cose da fare.*'),
+      { tapOn: 'Scrivi a JARVIS' },
+      ...ready('Scrivi a JARVIS'),
+      picture('15-chat-grande'),
+    ]);
+  });
+
   // The last one, so that a keyboard that closes or writes something else does not hide all the rest.
   it('goes from a field to the next, and sends what was typed', async () => {
     process.stdout.write(`\nThe password arrived as ${typed?.password}\n`);
     expect(typed).toMatchObject({ displayName: 'Giulia', email: EMAIL });
     expect(closed).toEqual([]);
+    // The keyboard of Android would suggest, and learn, a password that is not said to be one.
+    if (!isIphone) expect(kinds.map((kind) => (kind & 0xff0).toString(16))).toContain('90');
     const device = { name: 'Tablet', platform: 'web' } as const;
     const body = { email: EMAIL, password: PASSWORD, device };
     await server.client().call(API.login, { body });

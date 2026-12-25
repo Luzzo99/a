@@ -6,10 +6,20 @@
 import { fileURLToPath } from 'node:url';
 import { API } from '@jarvis/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Harness, PASSWORD, type TestUser } from '../../apps/backend/tests/support/harness';
+import { Harness, type TestUser } from '../../apps/backend/tests/support/harness';
 import { answered, FakeProvider, said } from '../support/provider';
 import { FakeSpeech } from '../support/speech';
-import { Device, lasting, LETTER, next, reopen, watchServer, type Step } from './device';
+import {
+  Device,
+  lasting,
+  LETTER,
+  next,
+  reopen,
+  touch,
+  watchServer,
+  write,
+  type Step,
+} from './device';
 
 const safari = new Device('com.apple.mobilesafari', 'ios');
 const log = watchServer();
@@ -18,6 +28,8 @@ const provider = new FakeProvider();
 const speech = new FakeSpeech(120, 3_000);
 let server: Harness;
 let user: TestUser;
+/** Letters of the keyboard on the screen, which are touched one by one. */
+const PASSWORD = 'cavalloblu';
 /** Whether the keyboard closed when the password was shown. */
 let closed: boolean;
 
@@ -28,7 +40,7 @@ beforeAll(async () => {
     env: { WEB_DIR: fileURLToPath(new URL('../../apps/mobile/dist', import.meta.url)) },
     overrides: { realtime: provider, speech },
   });
-  user = lasting(server, await server.signUp());
+  user = lasting(server, await server.signUp({ password: PASSWORD }));
 }, 120_000);
 
 afterAll(async () => {
@@ -61,15 +73,16 @@ describe('JARVIS in Safari', () => {
       see('Il tuo assistente personale', 120_000),
       picture('1-accesso'),
       { tapOn: 'Email' },
-      { inputText: user.user.email },
+      ...write(user.user.email, 'Email'),
       // The box of the password is behind the keyboard, whose key leads there.
       ...next,
-      // Of what a program writes in the box of a hidden password an iPhone can lose all or almost all.
+      reopen('Password', 'w'),
       { tapOn: 'Mostra la password' },
       picture('2-tastiera'),
       reopen('Password'),
-      { inputText: PASSWORD },
-      { pressKey: 'Enter' },
+      ...touch(PASSWORD),
+      see(PASSWORD),
+      { tapOn: 'vai|go' },
       ifAsked('Non ora|Non adesso|Not Now'),
       see('Buon.*, Mario'),
       picture('3-home'),
@@ -84,12 +97,14 @@ describe('JARVIS in Safari', () => {
     server.model.reply('Oggi a Genova c’è il **sole**.');
     await safari.use('safari-2-chat', [
       { tapOn: 'Chiedi o affida qualcosa a JARVIS' },
-      { inputText: 'Ciao' },
+      reopen('Chiedi o affida qualcosa a JARVIS'),
+      ...touch('ciao'),
       { tapOn: 'Invia' },
       see('Ti ascolto volentieri\\.'),
       picture('4-chat'),
       { tapOn: 'Scrivi a JARVIS' },
-      { inputText: 'Che tempo fa a Genova?' },
+      reopen('Scrivi a JARVIS'),
+      ...touch('meteo'),
       picture('5-chat-tastiera'),
       // Behind the keyboard this would write a letter.
       { tapOn: 'Invia' },

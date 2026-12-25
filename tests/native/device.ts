@@ -68,15 +68,42 @@ export const next: Step[] = [{ pressKey: 'Enter' }, { waitForAnimationToEnd: { t
 export const LETTER = 'q';
 /**
  * Touches a field whose keyboard should have stayed open: only if it has closed, not in the instant in which
- * another takes its place. `Device.missing` tells whether it was needed.
+ * another takes its place. `Device.missing` tells whether it was needed, by the letter that was looked for.
  */
-export const reopen = (field: string): Step => {
+export const reopen = (field: string, letter = LETTER): Step => {
   const ifClosed = (...commands: Step[]): Step => ({
-    runFlow: { when: { notVisible: LETTER }, commands },
+    runFlow: { when: { notVisible: letter }, commands },
   });
-  const back = { visible: LETTER, timeout: 20_000, optional: true };
+  const back = { visible: letter, timeout: 20_000, optional: true };
   return ifClosed({ extendedWaitUntil: back }, ifClosed({ tapOn: field }));
 };
+
+/** Writes in the field in use, and once more if some keys went lost or arrived in another order. */
+export const write = (text: string, field: string): Step[] => {
+  const written = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const again: Step[] = [{ tapOn: field }, { eraseText: text.length + 10 }, { inputText: text }];
+  return [
+    { inputText: text },
+    { runFlow: { when: { notVisible: written }, commands: again } },
+    { extendedWaitUntil: { visible: written, timeout: 20_000 } },
+  ];
+};
+
+/**
+ * Touches the keys on the screen of an iPhone, as people do. What a program types comes instead from a
+ * keyboard attached to the phone: iOS can close its own meanwhile, and lose the rest. The second letter must
+ * differ from the first, which is also the name of a field that holds nothing else.
+ */
+export function touch(text: string): Step[] {
+  let letters = true;
+  return [...text].flatMap((key) => {
+    const isLetter = /[a-z]/.test(key);
+    const others = { tapOn: isLetter ? 'lettere|letters' : 'cifre|numbers' };
+    const steps = isLetter === letters ? [{ tapOn: key }] : [others, { tapOn: key }];
+    letters = isLetter;
+    return steps;
+  });
+}
 
 interface Element {
   attributes?: Record<string, string>;
@@ -257,6 +284,24 @@ export class Device {
       maxBuffer: 1e8,
     });
     writeFileSync(file, stdout);
+  }
+
+  /** The kind of text that the fields in use have asked for to the keyboard of an Android phone. */
+  async inputTypes(): Promise<number[]> {
+    const state = await this.shell('dumpsys input_method');
+    return [...state.matchAll(/inputType=0x([0-9a-f]+)/g)].map(([, type = '']) =>
+      Number.parseInt(type, 16),
+    );
+  }
+
+  /** Has the phone write larger: as much as an app follows, or as usual. */
+  async enlarge(larger: boolean): Promise<void> {
+    if (this.platform === 'android') {
+      await this.shell(`settings put system font_scale ${larger ? 2 : 1}`);
+      return;
+    }
+    const size = larger ? 'accessibility-extra-large' : 'large';
+    await run('xcrun', ['simctl', 'ui', 'booted', 'content_size', size]);
   }
 
   /** Runs a command on the Android phone. */

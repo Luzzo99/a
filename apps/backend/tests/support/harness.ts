@@ -221,9 +221,11 @@ export class Harness {
 
   async signUp({
     consent = true,
+    password = PASSWORD,
     ...input
   }: {
     email?: string;
+    password?: string;
     displayName?: string;
     timezone?: string;
     locale?: 'it' | 'en';
@@ -235,12 +237,12 @@ export class Harness {
       body: {
         email: `${randomUUID()}@example.com`,
         displayName: 'Mario',
-        password: PASSWORD,
+        password,
         device: { name: 'iPhone di prova', platform: 'ios' },
         ...input,
       },
     });
-    const person = this.asUser(answer);
+    const person = this.asUser(answer, password);
     if (consent && this.container.usage.externalAi) {
       person.user = await person.api.call(API.setAiConsent, { body: { granted: true } });
     }
