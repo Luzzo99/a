@@ -1,7 +1,8 @@
 interface Request {
   identifier: string;
   content: { title: string; body: string; data: Record<string, string> };
-  trigger: { type: string; date: Date; channelId: string };
+  /** Without a date it rings at once. */
+  trigger: { type?: string; date?: Date; channelId: string };
 }
 
 /** The notifications of the system: what the user allowed and what is waiting for its time. */
@@ -12,6 +13,7 @@ export const system = {
   answer: true,
   exact: true,
   scheduled: new Map<string, Request>(),
+  rung: [] as Request[],
   channels: [] as string[],
   badge: 0,
   shown: 0,
@@ -24,6 +26,7 @@ export const system = {
       canAskAgain: true,
       answer: true,
       exact: true,
+      rung: [],
       channels: [],
       badge: 0,
       shown: 0,
@@ -64,7 +67,8 @@ export const getDevicePushTokenAsync = async () => {
 };
 export const getAllScheduledNotificationsAsync = async () => [...system.scheduled.values()];
 export const scheduleNotificationAsync = async (request: Request) => {
-  system.scheduled.set(request.identifier, request);
+  if (request.trigger.date) system.scheduled.set(request.identifier, request);
+  else system.rung.push(request);
   return request.identifier;
 };
 export const cancelScheduledNotificationAsync = async (identifier: string) =>

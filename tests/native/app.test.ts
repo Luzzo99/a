@@ -170,7 +170,8 @@ describe('the app on the phone', () => {
       see('Prendi la pastiglia blu', 150_000),
       picture('9-notifica'),
       { tapOn: 'Prendi la pastiglia blu' },
-      see('Promemoria'),
+      // The button of the list of the automations, where the notification leads.
+      see('Nuova automazione'),
       picture('10-aperto'),
     ]);
   });

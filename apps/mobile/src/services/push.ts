@@ -1,24 +1,25 @@
 import { API } from '@jarvis/types';
-import { onlineManager } from '@tanstack/react-query';
 import * as Application from 'expo-application';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { t } from '@/i18n';
+import { saidAlready } from './said';
 import { api, onSessionEnd, publicApi } from './session';
 
 /** `reminders`: the server cannot reach this phone, which rings by itself for the reminders. */
 export type PushState = 'on' | 'reminders' | 'off' | 'blocked' | 'unavailable';
 
 Notifications.setNotificationHandler({
-  // With the app open the same notification is shown inside it, by the event of the server. Only
-  // without a network is this phone the one that must say it.
+  // With the app open, what the server sends is shown inside it, by its event. The reminders of
+  // this phone ring, unless that event has been quicker.
   handleNotification: async ({ request }) => {
-    const alone = request.content.data?.onPhone === 'true' && !onlineManager.isOnline();
+    const { onPhone, automationId } = request.content.data ?? {};
+    const rings = onPhone === 'true' && !saidAlready(String(automationId), 'phone');
     return {
-      shouldShowBanner: alone,
+      shouldShowBanner: rings,
       shouldShowList: true,
-      shouldPlaySound: alone,
+      shouldPlaySound: rings,
       shouldSetBadge: true,
     };
   },

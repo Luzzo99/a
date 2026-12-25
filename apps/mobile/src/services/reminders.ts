@@ -1,7 +1,8 @@
-import { API } from '@jarvis/types';
+import { API, type UpcomingReminder } from '@jarvis/types';
 import * as Notifications from 'expo-notifications';
 import { registerPush } from './push';
 import { onRefresh } from './query';
+import { saidSince } from './said';
 import { api, onSessionEnd } from './session';
 
 const PREFIX = 'reminder';
@@ -24,26 +25,38 @@ async function sync(): Promise<void> {
     const item = missing.get(identifier);
     if (item && item.title === content.title && item.message === content.body) {
       missing.delete(identifier);
-    } else {
-      await Notifications.cancelScheduledNotificationAsync(identifier);
+      continue;
+    }
+    await Notifications.cancelScheduledNotificationAsync(identifier);
+    const { automationId = '', at = '' } = content.data as Partial<Record<string, string>>;
+    const time = Date.parse(at);
+    // Android can be late by minutes: who opens the app in the meantime must hear it all the same.
+    if (time <= Date.now() && !saidSince(automationId, time)) {
+      const { title, body } = content;
+      await ring(identifier, { automationId, title: title ?? '', message: body ?? '', at });
     }
   }
-  for (const [identifier, { automationId, title, message, at }] of missing) {
-    await Notifications.scheduleNotificationAsync({
-      identifier,
-      content: {
-        title,
-        body: message,
-        sound: true,
-        data: { screen: 'automations', automationId, onPhone: 'true' },
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: new Date(at),
-        channelId: 'default',
-      },
-    });
-  }
+  for (const [identifier, item] of missing) await ring(identifier, item);
+}
+
+/** At its time, or now if it has passed. */
+async function ring(identifier: string, reminder: UpcomingReminder): Promise<void> {
+  const { automationId, title, message, at } = reminder;
+  const channelId = 'default';
+  const date = new Date(at);
+  await Notifications.scheduleNotificationAsync({
+    identifier,
+    content: {
+      title,
+      body: message,
+      sound: true,
+      data: { screen: 'automations', automationId, at, onPhone: 'true' },
+    },
+    trigger:
+      date.getTime() > Date.now()
+        ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId }
+        : { channelId },
+  });
 }
 
 /** Android rings at the exact minute only for the apps that the user allows to. */

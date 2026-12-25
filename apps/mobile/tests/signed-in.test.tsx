@@ -5,6 +5,7 @@ import { act, render } from '@testing-library/react-native';
 import { SignedIn } from '@/components/signed-in';
 import type * as Events from '@/services/events';
 import { queryClient } from '@/services/query';
+import { saidAlready } from '@/services/said';
 import { watchConversation } from '@/stores/chat';
 import { useFeedback } from '@/stores/feedback';
 import { capabilities, signIn } from './support';
@@ -30,11 +31,16 @@ jest.mock('@/services/events', () => {
 const { arrive } = jest.requireMock<{ arrive: Listener }>('@/services/events');
 
 const CONVERSATION = '5d1a3f9e-6c0b-4b3e-9a55-0000000000bb';
-const notice = (data: Record<string, string>): Notification => ({
+const MEDICINE = '5d1a3f9e-6c0b-4b3e-9a55-000000000001';
+const PLANTS = '5d1a3f9e-6c0b-4b3e-9a55-000000000002';
+const notice = (
+  data: Record<string, string>,
+  kind: Notification['kind'] = 'approval',
+): Notification => ({
   id: '5d1a3f9e-6c0b-4b3e-9a55-0000000000cc',
-  kind: 'approval',
-  title: 'JARVIS chiede la tua conferma',
-  body: 'Aggiungere «Chiamare Anna»',
+  kind,
+  title: kind === 'reminder' ? 'Medicina' : 'JARVIS chiede la tua conferma',
+  body: kind === 'reminder' ? '' : 'Aggiungere «Chiamare Anna»',
   data,
   readAt: null,
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -44,7 +50,7 @@ const toasts = () => useFeedback.getState().toasts;
 beforeAll(() => signIn());
 afterAll(() => queryClient.clear());
 
-it('says what happens elsewhere, not what the open conversation already shows', async () => {
+it('says what happens elsewhere, not what is already in front of the user', async () => {
   server
     .on(API.getCapabilities, capabilities)
     .on(API.getSettings, DEFAULT_SETTINGS)
@@ -57,8 +63,8 @@ it('says what happens elsewhere, not what the open conversation already shows', 
       <SignedIn />
     </QueryClientProvider>,
   );
-  const say = (data: Record<string, string>) =>
-    act(() => arrive({ type: 'notification.created', notification: notice(data) }));
+  const say = (...args: Parameters<typeof notice>) =>
+    act(() => arrive({ type: 'notification.created', notification: notice(...args) }));
   const data = { screen: 'approvals', conversationId: CONVERSATION };
 
   const leave = watchConversation(CONVERSATION);
@@ -72,4 +78,11 @@ it('says what happens elsewhere, not what the open conversation already shows', 
   ]);
   toasts()[0]?.onPress?.();
   expect(mockRouter.push).toHaveBeenCalledWith('/approvals');
+
+  // This phone has rung for it by itself, on time: the server comes up to a quarter of a minute later.
+  saidAlready(MEDICINE, 'phone');
+  await say({ screen: 'automations', automationId: MEDICINE }, 'reminder');
+  expect(toasts()).toHaveLength(1);
+  await say({ screen: 'automations', automationId: PLANTS }, 'reminder');
+  expect(toasts().map(({ text }) => text)).toContain('Medicina');
 });

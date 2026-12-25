@@ -139,7 +139,8 @@ arrivate all'ora prevista; le righe sono bloccate mentre vengono lette, quindi p
 volte la stessa.
 
 I promemoria arrivano come notifica push. Se il server non può raggiungere quel tipo di telefono, l'app
-li programma da sola sul telefono per i 14 giorni seguenti.
+li programma da sola sul telefono per i 14 giorni seguenti. Con l'app aperta si sente il primo dei due,
+telefono o server, e l'altro tace. Un promemoria che Android tarda a far suonare suona appena si apre l'app.
 
 ## Voce
 

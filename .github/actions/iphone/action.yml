@@ -19,13 +19,21 @@ runs:
               | select(.name | test("^iPhone 1[67]$"))][-1].identifier)"')"
         phone="$(xcrun simctl create JARVIS "$model" "$system")"
         defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-        restart() {
+        start() {
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone" -b
         }
-        restart
-        xcrun simctl spawn "$phone" defaults write 'Apple Global Domain' AppleLanguages -array it-IT
-        xcrun simctl spawn "$phone" defaults write 'Apple Global Domain' AppleLocale -string it_IT
-        xcrun simctl shutdown "$phone"
-        restart
+        # Written before the first start, which takes minutes, the language does not need a second one.
+        preferences="$HOME/Library/Developer/CoreSimulator/Devices/$phone/data/Library/Preferences"
+        mkdir -p "$preferences"
+        defaults write "$preferences/.GlobalPreferences.plist" AppleLanguages -array it-IT
+        defaults write "$preferences/.GlobalPreferences.plist" AppleLocale -string it_IT
+        start
+        language() { xcrun simctl spawn "$phone" defaults "$@" 2>&1; }
+        if ! language read 'Apple Global Domain' AppleLanguages | grep it-IT; then
+          language write 'Apple Global Domain' AppleLanguages -array it-IT
+          language write 'Apple Global Domain' AppleLocale -string it_IT
+          xcrun simctl shutdown "$phone"
+          start
+        fi
         xcrun simctl list devices booted

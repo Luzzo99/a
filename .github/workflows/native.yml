@@ -132,8 +132,9 @@ jobs:
 
   ios:
     name: iPhone
-    runs-on: macos-26
-    timeout-minutes: 120
+    # Slower than those with a processor of Apple, for which GitHub has a long queue.
+    runs-on: macos-26-intel
+    timeout-minutes: 180
     env:
       NATIVE_PLATFORM: ios
     steps:
@@ -162,7 +163,7 @@ jobs:
           pod install
           xcodebuild -workspace JARVISDev.xcworkspace -scheme JARVISDev -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO > "$RUNNER_TEMP/build.log" 2>&1 ||
+            ARCHS=x86_64 COMPILER_INDEX_STORE_ENABLE=NO > "$RUNNER_TEMP/build.log" 2>&1 ||
             { grep -E 'error:|FAILED' -A 4 "$RUNNER_TEMP/build.log" | head -80; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
           mv build/Build/Products/Release-iphonesimulator/JARVISDev.app "$GITHUB_WORKSPACE"
 

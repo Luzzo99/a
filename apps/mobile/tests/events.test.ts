@@ -1,11 +1,14 @@
+import { API, type UserEvent } from '@jarvis/types';
 import { AppState } from 'react-native';
 import { followUserEvents, onReconnect, streamsHeld } from '@/services/events';
 import { askSystem } from '@/services/on-screen';
+import { onRefresh } from '@/services/query';
 import { api, endSession } from '@/services/session';
 import { signIn } from './support';
 
 /** The channels the app has opened: what each one would call at the first sign of life. */
-let channels: { open: () => void; end: () => void; left: boolean }[];
+type Say = (event: UserEvent) => void;
+let channels: { open: () => void; say: Say; end: () => void; left: boolean }[];
 const last = () => channels.at(-1) as (typeof channels)[number];
 const reconnected = jest.fn();
 onReconnect(reconnected);
@@ -21,9 +24,10 @@ beforeEach(async () => {
   reconnected.mockClear();
   change.mockClear();
   await signIn('first', 600);
-  jest.spyOn(api, 'stream').mockImplementation((_endpoint, _onEvent, ...[, options]) => {
+  jest.spyOn(api, 'stream').mockImplementation((_endpoint, say, ...[, options]) => {
     return new Promise((resolve) => {
-      const channel = { open: () => options?.onOpen?.(), end: resolve, left: false };
+      const open = () => options?.onOpen?.();
+      const channel = { open, say: say as Say, end: resolve, left: false };
       options?.signal?.addEventListener('abort', () => {
         channel.left = true;
         resolve();
@@ -80,4 +84,26 @@ it('closes when the app leaves the screen, and says so when it opens again', asy
   last().end();
   await wait(1_100);
   expect(channels).toHaveLength(3);
+});
+
+it('reads the automations again when one of them has something to say', () => {
+  const read = jest.fn();
+  onRefresh(API.listAutomations, read);
+  const notice = (data: Record<string, string>) =>
+    last().say({
+      type: 'notification.created',
+      notification: {
+        id: '5d1a3f9e-6c0b-4b3e-9a55-0000000000cc',
+        kind: 'reminder',
+        title: 'Medicina',
+        body: 'Prendi la pastiglia blu',
+        data,
+        readAt: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    });
+  notice({ screen: 'approvals' });
+  expect(read).not.toHaveBeenCalled();
+  notice({ screen: 'automations', automationId: '5d1a3f9e-6c0b-4b3e-9a55-000000000001' });
+  expect(read).toHaveBeenCalledTimes(1);
 });

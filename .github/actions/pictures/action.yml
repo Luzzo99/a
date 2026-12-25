@@ -28,3 +28,5 @@ runs:
           echo
           echo '::endgroup::'
         done
+        # A busy computer loses the last lines of a step that ends at once.
+        sleep 5

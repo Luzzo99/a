@@ -131,6 +131,8 @@ onUserEvent((event) => {
       break;
     case 'notification.created':
       refresh(API.listNotifications, API.getDashboard);
+      // A reminder that has rung is no longer waiting.
+      if (event.notification.data.automationId) refresh(API.listAutomations);
       break;
     case 'document.updated':
       refresh(API.listDocuments);

@@ -36,6 +36,8 @@ Difetti trovati dalle prove del sistema intero:
 - Su iPhone la pagina si ingrandiva toccando un campo e la tastiera copriva il messaggio.
 - Due avvisi ravvicinati si coprivano.
 - Senza notifiche push i promemoria non suonavano ad app chiusa: ora li programma il telefono.
+- Su Android un promemoria in ritardo si perdeva se nel frattempo si apriva l'app, e dopo aver suonato
+  restava acceso nell'elenco.
 - Su Android la conversazione vocale si chiudeva appena iniziata, mentre il telefono chiedeva i permessi, e
   poteva chiudersi confermando un'azione con il PIN.
 - Un collegamento perso in silenzio lasciava una risposta a metà per sempre, e dove un intermediario

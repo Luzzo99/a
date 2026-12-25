@@ -1,9 +1,9 @@
-import { onlineManager } from '@tanstack/react-query';
 import { API, type UpcomingReminder } from '@jarvis/types';
 import { Platform } from 'react-native';
 import { pushState, registerPush, setBadge } from '@/services/push';
 import { refresh } from '@/services/query';
 import { makeExact, syncReminders } from '@/services/reminders';
+import { saidAlready } from '@/services/said';
 import { endSession } from '@/services/session';
 import { system } from './fakes/notifications';
 import { capabilities, settle, signIn } from './support';
@@ -25,7 +25,7 @@ const reaching = (ios: boolean, android: boolean) => ({ ...capabilities, push: {
 const waiting = () =>
   [...system.scheduled.values()].map(({ content, trigger }) => [
     content.title,
-    trigger.date.toISOString(),
+    trigger.date?.toISOString(),
   ]);
 
 let upcoming: UpcomingReminder[];
@@ -44,7 +44,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   jest.useRealTimers();
-  onlineManager.setOnline(true);
 });
 
 describe('a phone the server cannot reach', () => {
@@ -112,13 +111,43 @@ describe('a phone the server cannot reach', () => {
     expect([...system.scheduled.keys()]).not.toContain(first);
   });
 
-  it('with JARVIS open stays silent, unless the network is missing', async () => {
+  it('rings with JARVIS open too, unless the server has just said the same', async () => {
+    jest.useFakeTimers();
     await syncReminders();
-    const [request] = system.scheduled.values();
-    const shown = () => system.handler?.({ request: request! });
-    expect(await shown()).toMatchObject({ shouldShowBanner: false, shouldPlaySound: false });
-    onlineManager.setOnline(false);
-    expect(await shown()).toMatchObject({ shouldShowBanner: true, shouldPlaySound: true });
+    const [plants, pills] = system.scheduled.values();
+    const ring = (request: typeof plants) => system.handler?.({ request: request! });
+    expect(await ring(plants)).toMatchObject({ shouldShowBanner: true, shouldPlaySound: true });
+    expect(saidAlready(PLANTS, 'server')).toBe(true);
+
+    expect(saidAlready(PILLS, 'server')).toBe(false);
+    expect(await ring(pills)).toMatchObject({ shouldShowBanner: false, shouldPlaySound: false });
+    // The next day it is another reminder.
+    jest.setSystemTime(Date.now() + 24 * 3_600_000);
+    expect(await ring(pills)).toMatchObject({ shouldShowBanner: true, shouldPlaySound: true });
+  });
+
+  it('rings when JARVIS opens for what Android has not said yet', async () => {
+    jest.useFakeTimers();
+    upcoming = [reminder(PLANTS, 0.01), reminder(PILLS, 0.02), reminder(PLANTS, 24)];
+    await syncReminders();
+    const [plants, , tomorrow] = upcoming;
+    jest.setSystemTime(Date.now() + 120_000);
+    // It has already appeared inside the app.
+    saidAlready(PILLS, 'server');
+    upcoming = [tomorrow!];
+    await syncReminders();
+    await syncReminders();
+    expect(system.rung).toEqual([
+      expect.objectContaining({
+        content: expect.objectContaining({
+          title: 'Piante',
+          body: 'È ora',
+          data: { screen: 'automations', automationId: PLANTS, at: plants!.at, onPhone: 'true' },
+        }),
+        trigger: { channelId: 'default' },
+      }),
+    ]);
+    expect(waiting()).toEqual([['Piante', tomorrow!.at]]);
   });
 });
 
@@ -142,6 +171,7 @@ describe('a phone the server can reach', () => {
     expect(await pushState()).toBe('on');
     // Otherwise it would ring twice.
     expect(waiting()).toEqual([]);
+    expect(system.rung).toEqual([]);
   });
 
   it('rings by itself when the app was built without the files of Apple or Google', async () => {

@@ -9,4 +9,21 @@ runs:
       run: |
         curl -fsSL https://get.maestro.mobile.dev | bash
         echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-        pnpm --filter @jarvis/tests exec playwright install --with-deps chromium
+        pnpm --filter @jarvis/tests exec playwright install --with-deps --only-shell chromium
+
+    - name: Reach the screen of the iPhone
+      if: runner.os == 'macOS'
+      shell: bash
+      env:
+        MAESTRO_CLI_NO_ANALYTICS: 1
+        MAESTRO_DISABLE_UPDATE_CHECK: true
+        # Ten minutes instead of two: the first time is slow on these computers.
+        MAESTRO_DRIVER_STARTUP_TIMEOUT: 600000
+      run: |
+        echo "MAESTRO_DRIVER_STARTUP_TIMEOUT=$MAESTRO_DRIVER_STARTUP_TIMEOUT" >> "$GITHUB_ENV"
+        maestro test --help | grep -i -A 2 driver || true
+        time maestro hierarchy > /dev/null || {
+          find ~/.maestro/tests ~/Library/Logs/maestro -name '*.log' -print -exec tail -60 {} \;
+          exit 1
+        }
+        time maestro hierarchy > /dev/null

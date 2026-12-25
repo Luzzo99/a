@@ -171,9 +171,10 @@ indirizzi locali.
 
 ### Android, pronta
 
-Nella pagina [Actions](https://github.com/Luzzo99/a/actions/workflows/native.yml) apri l'ultima esecuzione
-riuscita di «App per Android e iPhone» e scarica `jarvis-dev-android` in fondo alla pagina. Resta
-disponibile 14 giorni. È firmata per le prove, non per lo store.
+Nella pagina [Actions](https://github.com/Luzzo99/a/actions/workflows/native.yml) apri l'esecuzione più
+recente in cui i lavori «App Android» e «Android» sono riusciti (quello dell'iPhone può mancare) e scarica
+`jarvis-dev-android` in fondo alla pagina. Resta disponibile 14 giorni. È firmata per le prove, non per lo
+store.
 
 ### iPhone, con un Mac
 

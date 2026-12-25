@@ -10,6 +10,7 @@ import { hrefOf } from '@/services/links';
 import { onNotificationTap, setBadge } from '@/services/push';
 import { useApi } from '@/services/query';
 import { syncReminders } from '@/services/reminders';
+import { saidAlready } from '@/services/said';
 import { useSession } from '@/services/session';
 import { prepareSoundAtFirstPress } from '@/services/sound';
 import { isOnScreen } from '@/stores/chat';
@@ -31,9 +32,10 @@ export function SignedIn() {
     () =>
       onUserEvent((event) => {
         if (event.type !== 'notification.created') return;
-        const { title, body, data } = event.notification;
+        const { kind, title, body, data } = event.notification;
         // The open conversation already shows what it is about.
         if (data.conversationId && isOnScreen(data.conversationId)) return;
+        if (kind === 'reminder' && saidAlready(data.automationId ?? '', 'server')) return;
         const href = hrefOf(data);
         showToast(body ? `${title}\n${body}` : title, {
           ...(href ? { onPress: () => router.push(href) } : {}),

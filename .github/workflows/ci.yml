@@ -163,7 +163,7 @@ jobs:
             image: mcr.microsoft.com/devcontainers/javascript-node:22
           # With the version of Node.js that nodejs.org gives today.
           - { computer: Windows, runner: windows-2025, node: 26 }
-          - { computer: Mac, runner: macos-26, node: 26 }
+          - { computer: Mac, runner: macos-26-intel, node: 26 }
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.image }}
     timeout-minutes: 30
