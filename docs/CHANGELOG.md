@@ -40,6 +40,8 @@ Difetti trovati dalle prove del sistema intero:
 - Un campo compilato dal browser con una password salvata diventava chiaro.
 - Una password resa visibile, una chiave o un indirizzo potevano essere corretti dalla tastiera, o mandati
   dal browser al suo correttore ortografico.
+- Le virgolette e i doppi trattini di una password, che un iPhone può cambiare da solo in quelli
+  tipografici, ora valgono come quelli semplici: altrimenti non si riusciva più ad accedere.
 - Nel browser la pagina lasciata cambiando scheda restava raggiungibile da VoiceOver e dal tasto Tab.
 - Il nucleo consumava batteria anche quando nessuno lo vedeva, e nel browser non tornava se il telefono gli
   aveva tolto il disegno.

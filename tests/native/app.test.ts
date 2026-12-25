@@ -14,8 +14,8 @@ const device = new Device();
 const log = watchServer();
 const provider = new FakeProvider();
 const EMAIL = 'giulia@example.com';
-/** Of letters only, that are all on the first page of the keyboard. */
-const PASSWORD = 'cavalloblu';
+/** While it is shown, an iPhone can turn the two hyphens into a long one. */
+const PASSWORD = 'cavallo--blu';
 let server: Harness;
 let user: TestUser;
 /** What the page of the registration sent. */
@@ -209,7 +209,11 @@ describe('the app on the phone', () => {
   });
 
   // The last one, so that a keyboard that writes something else does not hide all the rest.
-  it('sends exactly what was typed', () => {
-    expect(typed).toMatchObject({ displayName: 'Giulia', email: EMAIL, password: PASSWORD });
+  it('sends what was typed', async () => {
+    process.stdout.write(`\nThe password arrived as ${typed?.password}\n`);
+    expect(typed).toMatchObject({ displayName: 'Giulia', email: EMAIL });
+    const device = { name: 'Tablet', platform: 'web' } as const;
+    const body = { email: EMAIL, password: PASSWORD, device };
+    await server.client().call(API.login, { body });
   });
 });

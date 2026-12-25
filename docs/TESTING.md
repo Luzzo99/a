@@ -10,7 +10,7 @@ OpenAI o Google.
 | --------------------------------------------- | ---------------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti       |       |
 | `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   186 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         |   728 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         |   729 |
 | `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   385 |
 | `pnpm test:e2e`                               | L'app nel browser contro il server                         |    63 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
@@ -30,7 +30,7 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (734 in tutto).
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (735 in tutto).
 - **`test:e2e`** usa la versione web dell'app: `pnpm --filter @jarvis/mobile build:web`, da ripetere dopo
   ogni modifica all'app. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 9
   prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non

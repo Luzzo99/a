@@ -64,6 +64,12 @@ describe('PasswordHasher', () => {
     expect((await hasher.verify('x', 'formato-sconosciuto')).valid).toBe(false);
   });
 
+  it('recognizes the quotes and the hyphens that an iPhone has changed by itself', async () => {
+    const stored = await hasher.hash('l’“orto”—blu');
+    expect((await hasher.verify(`l'"orto"--blu`, stored)).valid).toBe(true);
+    expect((await hasher.verify(`l'"orto"-blu`, stored)).valid).toBe(false);
+  });
+
   it('reports hashes made with a lower cost', async () => {
     const stored = await hasher.hash('una password');
     const stronger = new PasswordHasher({ logN: 11, r: 8, p: 1 });

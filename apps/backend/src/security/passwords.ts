@@ -14,6 +14,17 @@ export interface ScryptCost {
 
 const DEFAULT_COST: ScryptCost = { logN: 17, r: 8, p: 1 };
 
+/**
+ * The same password on every device. While it is shown, an iPhone turns its quotes and double hyphens
+ * into the typographic ones; while it is hidden it does not.
+ */
+const canonical = (password: string) =>
+  password
+    .normalize('NFKC')
+    .replace(/[‘’‚‛]/g, "'")
+    .replace(/[“”„‟«»]/g, '"')
+    .replace(/[–—]/g, '--');
+
 function derive(password: string, salt: Buffer, cost: ScryptCost): Promise<Buffer> {
   const options: ScryptOptions = {
     N: 2 ** cost.logN,
@@ -22,7 +33,7 @@ function derive(password: string, salt: Buffer, cost: ScryptCost): Promise<Buffe
     maxmem: 256 * 2 ** cost.logN * cost.r,
   };
   return new Promise((resolve, reject) => {
-    scrypt(password.normalize('NFKC'), salt, KEY_LENGTH, options, (error, key) =>
+    scrypt(canonical(password), salt, KEY_LENGTH, options, (error, key) =>
       error ? reject(error) : resolve(key),
     );
   });
