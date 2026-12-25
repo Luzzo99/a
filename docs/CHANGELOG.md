@@ -24,7 +24,8 @@ Prima versione completa, non ancora pubblicata sugli store.
 - **Modalità demo**, dichiarata, per provare tutto senza una chiave.
 - **Notifiche anche nella versione web**, a pagina chiusa e senza chiavi da configurare. Su iPhone arrivano a
   JARVIS aggiunto alla schermata Home.
-- **App per iPhone con la firma gratuita di Apple** (`APPLE_FREE_ACCOUNT`), senza notifiche push.
+- **App per iPhone con la firma gratuita di Apple** (`APPLE_FREE_ACCOUNT`), senza notifiche push, e un file già
+  pronto per chi non ha un Mac.
 
 ### Corretto prima della pubblicazione
 

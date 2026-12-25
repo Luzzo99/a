@@ -1,0 +1,87 @@
+# Makes the file of the iPhone app, for who installs it without a Mac. It is not signed: a phone accepts
+# it only after a program such as AltStore has signed it with the Apple account of its owner.
+name: File dell'app per iPhone
+
+on:
+  push:
+    paths:
+      - .github/workflows/iphone-app.yml
+      - apps/mobile/app.config.ts
+      - apps/mobile/assets/**
+      - apps/mobile/package.json
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  EXPO_NO_TELEMETRY: 1
+  EXPO_NO_GIT_STATUS: 1
+  # Without the push notifications, that a free account cannot sign.
+  APPLE_FREE_ACCOUNT: 1
+
+jobs:
+  app:
+    name: App iPhone
+    runs-on: macos-26-intel
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v6
+      # As in native.yml: an hour for the native part, a minute for the JavaScript.
+      - id: app
+        uses: actions/cache/restore@v5
+        with:
+          path: JARVISDev.app
+          key: >-
+            iphone-device-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/app.config.ts',
+            'apps/mobile/package.json', 'apps/mobile/assets/**') }}
+      - uses: ./.github/actions/setup
+
+      - name: Build the app
+        if: &missing steps.app.outputs.cache-hit != 'true'
+        run: |
+          sudo xcode-select --switch "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          cd apps/mobile
+          pnpm exec expo prebuild --platform ios --no-install
+          cd ios
+          pod install
+          xcodebuild -workspace JARVISDev.xcworkspace -scheme JARVISDev -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$RUNNER_TEMP/build.log" 2>&1 ||
+            { grep -E 'error:|FAILED' -A 4 "$RUNNER_TEMP/build.log" | head -80; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
+          mv build/Build/Products/Release-iphoneos/JARVISDev.app "$GITHUB_WORKSPACE"
+
+      - uses: actions/cache/save@v5
+        if: *missing
+        with:
+          path: JARVISDev.app
+          key: ${{ steps.app.outputs.cache-primary-key }}
+
+      - name: Put the JavaScript of today in the app
+        if: steps.app.outputs.cache-hit == 'true'
+        run: |
+          app="$GITHUB_WORKSPACE/JARVISDev.app"
+          cd apps/mobile
+          pnpm exec expo export:embed --platform ios --dev false --minify false --bytecode \
+            --entry-file index.ts --bundle-output "$app/main.jsbundle" --assets-dest "$app"
+
+      - name: Pack
+        run: |
+          mkdir Payload
+          mv JARVISDev.app Payload
+          app=Payload/JARVISDev.app
+          plutil -p $app/Info.plist | grep -E 'Bundle(Identifier|DisplayName|ShortVersion)|MinimumOS'
+          lipo -archs $app/JARVISDev | grep -w arm64
+          test -s $app/main.jsbundle
+          zip -qry jarvis-dev.ipa Payload
+          ls -lh jarvis-dev.ipa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jarvis-dev-iphone
+          path: jarvis-dev.ipa
+          retention-days: 90

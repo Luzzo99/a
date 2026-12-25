@@ -66,8 +66,8 @@ database seguendo [`render.yaml`](render.yaml). Si fa tutto dal browser, anche q
 3. Conferma e aspetta che il servizio sia attivo, poi apri il suo indirizzo `https`.
 4. Crea subito il tuo account: è l'unico ammesso, dopo le iscrizioni si chiudono (`MAX_ACCOUNTS`).
 5. Su iPhone, da Safari: **Condividi** (nelle versioni recenti è nel menu **•••**), poi **Aggiungi alla
-   schermata Home**. Aprilo da lì e in **Altro → Notifiche** attiva le notifiche: i promemoria arrivano anche
-   a JARVIS chiuso.
+   schermata Home**. Aprilo da lì, accedi di nuovo e in **Altro → Notifiche** attiva le notifiche: i promemoria
+   arrivano anche a JARVIS chiuso.
 
 Il piano gratuito basta per una prova, non per l'uso quotidiano: il server si addormenta dopo 15
 minuti senza visite, quindi promemoria e automazioni partono solo mentre è sveglio, e

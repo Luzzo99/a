@@ -65,7 +65,7 @@ jobs:
         with:
           name: jarvis-dev-android
           path: app-release.apk
-          retention-days: 14
+          retention-days: 90
 
   android:
     name: Android

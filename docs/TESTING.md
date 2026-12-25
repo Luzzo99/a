@@ -57,8 +57,11 @@ export TEST_REDIS_URL=redis://127.0.0.1:6379
   il server anche con PostgreSQL e Redis; il browser anche con il motore di Safari; l'avvio con un solo
   comando su Codespaces, Windows e Mac.
 - **App per Android e iPhone** (`native.yml`), quando cambia la parte nativa: costruisce le app vere, le
-  installa su un Android emulato e su un iPhone simulato e le usa. L'app Android resta scaricabile per 14
+  installa su un Android emulato e su un iPhone simulato e le usa. L'app Android resta scaricabile per 90
   giorni.
+- **File dell'app per iPhone** (`iphone-app.yml`), negli stessi casi: costruisce per un iPhone vero il file da
+  installare senza Mac, che resta scaricabile per 90 giorni. Su un Mac di GitHub la prima costruzione dura
+  un'ora; poi si sostituisce solo il codice JavaScript.
 - **Safari su iPhone** (`safari.yml`), quando cambia ciò che riguarda il browser: la versione web nel Safari
   di iOS 18 e di iOS 26.
 

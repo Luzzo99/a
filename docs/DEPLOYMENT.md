@@ -160,16 +160,16 @@ token di accesso a lunga durata.
 | Modo                                        | iPhone | Android | Che cosa serve                                          | Notifiche push  |
 | ------------------------------------------- | ------ | ------- | ------------------------------------------------------- | --------------- |
 | Browser, poi «Aggiungi alla schermata Home» | sì     | sì      | niente                                                  | sì, con `https` |
-| App già pronta da GitHub                    | no     | sì      | un account GitHub                                       | no              |
+| App già pronta da GitHub                    | sì     | sì      | un account GitHub; per iPhone un programma che la firmi | no              |
 | App costruita con un Mac                    | sì     | sì      | Xcode 26.4 o successivo e un account Apple gratuito     | no              |
 | App costruita nel cloud con EAS             | sì     | sì      | un account Expo; per iPhone Apple Developer a pagamento | sì              |
 | App Store e Google Play                     | sì     | sì      | Apple Developer e Google Play Console                   | sì              |
 
-Apple permette di installare un'app su un iPhone solo se è firmata con un account: per questo non esiste un
-file da scaricare come per Android. [Quello gratuito](https://developer.apple.com/support/compare-memberships/)
-funziona solo con Xcode su un Mac e la firma dura 7 giorni, poi si ripete l'installazione. Senza Mac serve
+Apple permette di installare un'app su un iPhone solo se è firmata con un account. Con
+[quello gratuito](https://developer.apple.com/support/compare-memberships/) si firma da Xcode su un Mac e la
+firma dura 7 giorni, poi si ripete l'installazione. Senza Mac Apple prevede solo
 [quello a pagamento](https://expo.dev/blog/apple-developer-program-explained-free-vs-paid), 99 dollari
-all'anno.
+all'anno; in alternativa esistono programmi di terzi, descritti sotto.
 
 L'indirizzo del server si scrive nella pagina di accesso, alla voce «Server». L'app accetta `http` solo per
 indirizzi locali.
@@ -178,8 +178,28 @@ indirizzi locali.
 
 Nella pagina [Actions](https://github.com/Luzzo99/a/actions/workflows/native.yml) apri l'esecuzione più
 recente in cui i lavori «App Android» e «Android» sono riusciti (quello dell'iPhone può mancare) e scarica
-`jarvis-dev-android` in fondo alla pagina. Resta disponibile 14 giorni. È firmata per le prove, non per lo
+`jarvis-dev-android` in fondo alla pagina. Resta disponibile 90 giorni. È firmata per le prove, non per lo
 store.
+
+### iPhone, senza Mac
+
+GitHub costruisce anche il file dell'app per iPhone, ma non può firmarlo: lo fa, con un account Apple gratuito,
+un programma come [AltStore](https://faq.altstore.io/altstore-classic).
+
+> AltStore non è di Apple e gli affidi un account Apple con la sua password: usane uno creato apposta, non
+> quello che usi tutti i giorni.
+
+1. Nella pagina [Actions](https://github.com/Luzzo99/a/actions/workflows/iphone-app.yml) apri l'esecuzione più
+   recente riuscita, scarica `jarvis-dev-iphone` ed estrai `jarvis-dev.ipa`.
+2. Installa AltStore Classic: [con un PC Windows](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows)
+   oppure, da iOS 27 e nell'Unione europea,
+   [solo con l'iPhone](https://onejailbreak.com/blog/altstore-classic-2-3-adds-sideloading-without-a-computer/).
+3. In AltStore, alla voce **My Apps**, premi **+** e scegli il file.
+4. Attiva **Impostazioni → Privacy e sicurezza → Modalità sviluppatore** e apri JARVIS Dev.
+5. Nella pagina di accesso scrivi in «Server» l'indirizzo del tuo server.
+
+Anche questa firma dura 7 giorni; AltStore la rinnova se lo apri prima. _Da verificare: il file viene
+costruito e controllato, l'installazione non è mai stata provata._
 
 ### iPhone, con un Mac
 
