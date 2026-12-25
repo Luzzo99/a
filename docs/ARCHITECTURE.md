@@ -90,8 +90,8 @@ La risposta si scrive sul server, quindi una rete difettosa non la interrompe. L
   ogni 15 secondi: dopo 40 di silenzio l'app considera perso il collegamento e ne apre un altro.
 - **Un intermediario consegna le risposte solo quando sono complete**, come fanno alcune reti aziendali e
   alcuni antivirus. L'app se ne accorge in 10 secondi e da quel momento chiede lo stato ogni 2 (`live=false`).
-- **Non si sa se un messaggio è arrivato.** Viene rimandato una volta, da solo, con lo stesso identificativo:
-  il server lo riconosce e non lo scrive due volte.
+- **Non si sa se una richiesta è arrivata**, che sia un messaggio o un «Riprova». Viene rimandata una volta, da
+  sola: il server la riconosce e non la esegue due volte.
 
 ### Quando serve la tua conferma
 

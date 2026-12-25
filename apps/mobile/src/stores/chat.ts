@@ -58,6 +58,8 @@ interface Stream {
   connection: AbortController;
   /** Waits for what happens next, instead of only reading how things are. */
   live: boolean;
+  /** Null until the server answers a request that begins one. */
+  runId: string | null;
   heard: boolean;
 }
 const streams = new Map<string, Stream>();
@@ -171,10 +173,15 @@ function reader(conversationId: string) {
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Follows a stream to its end, and goes back to the run when the connection drops. */
-async function follow(conversationId: string, open: Open, attempt = 0): Promise<void> {
+async function follow(
+  conversationId: string,
+  open: Open,
+  runId: string | null = null,
+  attempt = 0,
+): Promise<void> {
   streams.get(conversationId)?.connection.abort();
   const connection = new AbortController();
-  const stream: Stream = { open, connection, live: !streamsHeld(), heard: false };
+  const stream: Stream = { open, connection, live: !streamsHeld(), runId, heard: false };
   streams.set(conversationId, stream);
   const { signal } = connection;
   const { onEvent, isFinished } = reader(conversationId);
@@ -183,6 +190,7 @@ async function follow(conversationId: string, open: Open, attempt = 0): Promise<
     await open(
       (event) => {
         stream.heard = true;
+        stream.runId = event.runId;
         if (!signal.aborted) onEvent(event);
       },
       { live: stream.live, signal },
@@ -193,21 +201,20 @@ async function follow(conversationId: string, open: Open, attempt = 0): Promise<
   if (streams.get(conversationId) === stream) streams.delete(conversationId);
   if (signal.aborted || isFinished()) return;
 
-  const live = liveOf(conversationId);
-  const lost = !failure || failure instanceof ConnectionError;
-  if (lost && live?.runId) {
+  if (failure && !(failure instanceof ConnectionError)) {
+    fail(conversationId, failure);
+  } else if (stream.runId) {
     // The answer goes on without us: the app asks for it again as soon as it can.
-    await recover(conversationId, live.runId, stream.heard ? 0 : attempt);
-  } else if (lost && live?.pending && attempt === 0) {
-    // It may have arrived or not. With the same identifier the server never keeps two copies.
+    await recover(conversationId, stream.runId, stream.heard ? 0 : attempt);
+  } else if (attempt === 0) {
+    // The request may have arrived or not. The server recognises it and never does it twice.
+    const live = liveOf(conversationId);
     await pause(RECOVERY_MS[0]);
-    if (!streams.has(conversationId) && liveOf(conversationId)?.pending) {
-      await follow(conversationId, open, 1);
+    if (!streams.has(conversationId) && live && liveOf(conversationId) === live) {
+      await follow(conversationId, open, null, 1);
     }
-  } else if (failure || live?.pending) {
-    fail(conversationId, failure ?? new ConnectionError(null));
   } else {
-    update(conversationId, null);
+    fail(conversationId, failure ?? new ConnectionError(null));
   }
 }
 
@@ -226,13 +233,21 @@ async function recover(conversationId: string, runId: string, attempt: number): 
   await watch(conversationId, runId, attempt + 1);
 }
 
-const watch = (conversationId: string, runId: string, attempt = 0) =>
-  follow(
+async function watch(conversationId: string, runId: string, attempt = 0): Promise<void> {
+  const current = liveOf(conversationId);
+  if (current?.runId !== runId) {
+    const pending = current?.pending ?? null;
+    update(conversationId, { ...IDLE, phase: 'running', runId, pending });
+  }
+  const params = { id: runId };
+  await follow(
     conversationId,
     (onEvent, { live, signal }) =>
-      api.stream(API.watchRun, onEvent, { params: { id: runId }, query: { live } }, { signal }),
+      api.stream(API.watchRun, onEvent, { params, query: { live } }, { signal }),
+    runId,
     attempt,
   );
+}
 
 /** Keeps a conversation on the screen up to date, also when another device writes in it. */
 export function watchConversation(id: string): () => void {
@@ -297,10 +312,8 @@ export function discard(conversationId: string): string {
 
 onReconnect(() => {
   // The channel has just found that streams are held back: those already open are of no use.
-  for (const [conversationId, { open, live, heard }] of [...streams]) {
-    if (!streamsHeld() || !live || heard) continue;
-    const runId = liveOf(conversationId)?.runId;
-    void (runId ? watch(conversationId, runId) : follow(conversationId, open));
+  for (const [conversationId, { open, live, runId, heard }] of [...streams]) {
+    if (streamsHeld() && live && !heard) void follow(conversationId, open, runId);
   }
   watched.forEach((conversationId) => void resume(conversationId));
 });

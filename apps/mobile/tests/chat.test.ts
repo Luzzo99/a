@@ -21,6 +21,8 @@ const { network } = jest.requireMock<{ network: { held: boolean; reconnect: () =
 
 const CONVERSATION = '5d1a3f9e-6c0b-4b3e-9a55-0000000000bb';
 const RUN = '5d1a3f9e-6c0b-4b3e-9a55-0000000000ee';
+const ANOTHER_RUN = '5d1a3f9e-6c0b-4b3e-9a55-0000000000ff';
+const BUSY = { code: 'ai_unavailable', message: 'Servizio occupato' } as const;
 const message: Message = {
   id: '5d1a3f9e-6c0b-4b3e-9a55-0000000000dd',
   conversationId: CONVERSATION,
@@ -50,6 +52,7 @@ const completed: RunEvent = { type: 'run.completed', runId: RUN, message };
 /** The connections the app has opened, as the server sees them. */
 interface Line {
   endpoint: Endpoint;
+  params: { id: string };
   query: { live: boolean };
   body?: { content: string; clientMessageId: string };
   say: (event: RunEvent) => void;
@@ -70,11 +73,12 @@ beforeEach(async () => {
   server.on(API.getActiveRun, { run: null });
   await signIn('first', 600);
   jest.spyOn(api, 'stream').mockImplementation((endpoint, onEvent, ...[input, options]) => {
-    const { query, body } = input as unknown as Line;
+    const { params, query, body } = input as unknown as Line;
     return new Promise((resolve, reject) => {
       const end = (error?: Error) => (error ? reject(error) : resolve());
       const say = onEvent as Line['say'];
-      const line: Line = { endpoint, query, say, end, left: false, ...(body ? { body } : {}) };
+      const line: Line = { endpoint, params, query, say, end, left: false };
+      if (body) line.body = body;
       options?.signal?.addEventListener('abort', () => {
         line.left = true;
         resolve();
@@ -146,6 +150,39 @@ describe('an answer whose connection is lost', () => {
     await wait();
     expect(live()).toBeUndefined();
     expect(useChat.getState().answered?.message).toEqual(message);
+  });
+
+  it('can be asked for again after a failure, and the new request does not get lost', async () => {
+    const failed = () => last().say({ type: 'run.failed', runId: RUN, error: BUSY });
+    void send(CONVERSATION, 'Ciao');
+    last().say(started);
+    failed();
+    last().end();
+    await wait();
+    expect(live()).toMatchObject({ phase: 'failed', error: BUSY });
+
+    void retry(CONVERSATION);
+    last().end(lost());
+    await wait(600);
+    // Watching the answer that failed would only say again that it failed.
+    expect(lines.map(({ endpoint }) => endpoint).slice(1)).toEqual([API.retryRun, API.retryRun]);
+    last().say({ ...started, runId: ANOTHER_RUN });
+    last().end(lost());
+    await wait(600);
+    expect(last()).toMatchObject({ endpoint: API.watchRun, params: { id: ANOTHER_RUN } });
+  });
+
+  it('is being written also for who opens the conversation on a bad network', async () => {
+    server.on(API.getActiveRun, { run: { id: RUN, status: 'running' } });
+    const leave = watchConversation(CONVERSATION);
+    await wait();
+    expect(live()).toMatchObject({ phase: 'running', runId: RUN });
+    last().end(lost());
+    await wait(600);
+    expect(lines).toHaveLength(2);
+    last().say(written('Ecco'));
+    expect(live()?.text).toBe('Ecco');
+    leave();
   });
 
   it('is over when the server says that nothing is being written', async () => {

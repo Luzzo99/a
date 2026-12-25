@@ -146,13 +146,18 @@ export class ChatService {
     return (await this.options.agents.find(userId, agentId)) ? agentId : DEFAULT_AGENT_ID;
   }
 
-  /** Answers again after a failure or an interruption, without repeating the question. */
+  /**
+   * Answers again after a failure or an interruption, without repeating the question. Asked twice, by
+   * a phone that has not heard the answer, it is done once.
+   */
   async retry(user: UserRow, runId: string): Promise<RunRow> {
     const { db, runs, usage, jobs } = this.options;
     const previous = await this.getRun(user.id, runId);
     if (previous.kind !== 'chat' || !['failed', 'cancelled'].includes(previous.status)) {
       throw new AppError('conflict', 'Questa risposta non si può ripetere');
     }
+    const existing = await this.findRetry(previous);
+    if (existing) return existing;
     await usage.assertTokens(user);
     const { autonomyMode } = await getSettings(db, user.id);
     const agentId = await this.agentOf(user.id, previous.agent_id);
@@ -175,8 +180,24 @@ export class ChatService {
       if (created) await jobs.enqueue(tx, 'run.execute', { runId: created.id });
       return created;
     });
-    if (!run) throw new AppError('conflict', 'La conversazione è già andata avanti');
-    return run;
+    const duplicate = run ?? (await this.findRetry(previous));
+    if (duplicate) return duplicate;
+    throw new AppError('conflict', 'La conversazione è già andata avanti');
+  }
+
+  /** The run that has taken the place of another, if nobody has written anything since. */
+  private async findRetry(previous: RunRow): Promise<RunRow | null> {
+    const { rows } = await this.options.db.query<RunRow>(
+      `select * from agent_runs r
+       where conversation_id = $1 and created_at > $2 and id <> $3 and kind = 'chat'
+         and not exists (
+           select 1 from messages m
+           where m.conversation_id = $1 and m.role = 'user' and m.created_at > $2
+         )
+       order by created_at desc limit 1`,
+      [previous.conversation_id, previous.created_at, previous.id],
+    );
+    return rows[0] ?? null;
   }
 
   async getRun(userId: string, runId: string): Promise<RunRow> {

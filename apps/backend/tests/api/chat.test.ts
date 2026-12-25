@@ -228,11 +228,16 @@ describe('when something goes wrong', () => {
     expect(answerOf(events.at(-1) as RunEvent).content).toBe('Adesso sì.');
     // The question is not repeated.
     expect(await messagesOf(failed.conversationId)).toHaveLength(2);
-    expect(
-      await codeOf(
-        user.api.stream(API.retryRun, () => undefined, { params: { id: failed.runId } }),
-      ),
-    ).toBe('conflict');
+
+    // Asked again by a phone that has not heard the answer, it is not done twice.
+    const again: RunEvent[] = [];
+    const input = { params: { id: failed.runId } };
+    await user.api.stream(API.retryRun, (event) => again.push(event), input);
+    expect(typesOf(again)).toEqual(['run.started', 'run.snapshot', 'run.completed']);
+    expect(again[0]?.runId).toBe(events[0]?.runId);
+
+    await server.say(user, 'Andiamo avanti', failed.conversationId);
+    expect(await codeOf(user.api.stream(API.retryRun, () => undefined, input))).toBe('conflict');
   });
 
   it('hides the detail of an unexpected error', async () => {
