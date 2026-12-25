@@ -38,7 +38,8 @@ Difetti trovati dalle prove del sistema intero:
 - La stessa sessione poteva aprire collegamenti in diretta senza limite.
 - Su iPhone la pagina si ingrandiva toccando un campo e la tastiera copriva il messaggio.
 - Nell'app la tastiera copriva una parte del campo in cui si scriveva, il suo suggerimento e, su iPhone,
-  l'occhio della password. Copriva anche «Salva», e su iPhone non sempre c'è un tasto per chiuderla.
+  l'occhio della password. Copriva anche «Salva», e su iPhone non sempre c'è un tasto per chiuderla. Nella
+  Home poteva coprire la casella dei messaggi con il suo pulsante.
 - Un campo compilato dal browser con una password salvata diventava chiaro.
 - Una password resa visibile, una chiave o un indirizzo potevano essere corretti dalla tastiera, o mandati
   dal browser al suo correttore ortografico.

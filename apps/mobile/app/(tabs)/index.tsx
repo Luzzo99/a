@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { Bell, Info, SlidersHorizontal } from '@/components/icons';
 import { useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -12,7 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, IconButton, tap } from '@/components/button';
-import { Composer } from '@/components/composer';
+import { Composer, UNDER_TEXT } from '@/components/composer';
 import { Loaded } from '@/components/feedback';
 import { Nucleus } from '@/components/nucleus';
 import { Text } from '@/components/text';
@@ -76,9 +77,9 @@ export default function Home() {
   const name = user?.displayName.split(' ')[0] ?? '';
   return (
     <View style={styles.page}>
-      <Animated.ScrollView
+      <KeyboardAwareScrollView
+        bottomOffset={UNDER_TEXT}
         onScroll={onScroll}
-        scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.content,
@@ -162,7 +163,7 @@ export default function Home() {
             </View>
           )}
         </Loaded>
-      </Animated.ScrollView>
+      </KeyboardAwareScrollView>
     </View>
   );
 }

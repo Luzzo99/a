@@ -348,6 +348,9 @@ describe('job queue', () => {
     await queue.enqueue(db, 'run.execute', { runId: 'a' });
     await queue.enqueue(db, 'document.process', { documentId: 'b' });
     await queue.enqueue(db, 'document.process', { documentId: 'c' });
-    expect(await queue.countWaiting()).toEqual({ interactive: 1, background: 0, documents: 2 });
+    // The clock of a computer can go back a little, and a job just written be in the future.
+    await eventually(async () =>
+      expect(await queue.countWaiting()).toEqual({ interactive: 1, background: 0, documents: 2 }),
+    );
   });
 });

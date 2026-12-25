@@ -42,11 +42,6 @@ const reach = (text: string): Step[] => [
   { tapOn: text },
 ];
 const picture = (name: string): Step => ({ takeScreenshot: `${device.platform}-${name}` });
-const say = (text: string): Step[] => [
-  { tapOn: 'Chiedi o affida qualcosa a JARVIS|Scrivi a JARVIS' },
-  { inputText: text },
-  { tapOn: 'Invia' },
-];
 
 const isIphone = device.platform === 'ios';
 /** The keyboard that waits for a text: on an iPhone what is typed without it goes lost. */
@@ -148,7 +143,12 @@ describe('the app on the phone', () => {
     await device.use('2-chat', [
       'launchApp',
       see('Buon.*, Giulia', 120_000),
-      ...say('Segna di chiamare Anna'),
+      { tapOn: 'Chiedi o affida qualcosa a JARVIS' },
+      ...ready('Chiedi o affida qualcosa a JARVIS'),
+      // More than one line: the box grows, and its button must stay above the keyboard.
+      { inputText: 'Segna di chiamare Anna domani mattina, prima di uscire' },
+      picture('4-scritto'),
+      { tapOn: 'Invia' },
       see('Approva'),
       picture('4-conferma'),
       { tapOn: 'Approva' },

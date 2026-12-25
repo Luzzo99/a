@@ -357,14 +357,17 @@ function Page({
   composer: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const insets = useSafeAreaInsets();
+  const underComposer = Math.max(useSafeAreaInsets().bottom, space.md);
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.page}>
+    <KeyboardAvoidingView
+      behavior="padding"
+      // Above the keyboard there is no edge of the screen to stay away from.
+      keyboardVerticalOffset={space.md - underComposer}
+      style={styles.page}
+    >
       {header}
       <View style={{ flex: 1 }}>{children}</View>
-      <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
-        {composer}
-      </View>
+      <View style={[styles.composer, { paddingBottom: underComposer }]}>{composer}</View>
     </KeyboardAvoidingView>
   );
 }

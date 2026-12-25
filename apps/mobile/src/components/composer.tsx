@@ -19,6 +19,8 @@ import { ConsentNotice } from './consent-notice';
 
 /** Height of the box with one line of text. */
 const LINE = 52;
+/** What a page keeps above the keyboard under the caret: the rest of the box, and a little air. */
+export const UNDER_TEXT = 44;
 
 interface ComposerProps {
   placeholder: string;
