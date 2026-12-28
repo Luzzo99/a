@@ -11,8 +11,8 @@
   box-sizing: border-box;
   padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
     max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
-  background: #050914;
-  color: #eaf2ff;
+  background: #03060c;
+  color: #e6f4ff;
   font:
     16px/24px -apple-system,
     system-ui,
@@ -38,25 +38,51 @@
   max-width: 360px;
   min-height: 48px;
   margin: 0;
-  color: #9badc9;
+  color: #94b1cd;
 }
 .nucleus {
-  width: 132px;
-  height: 132px;
+  position: relative;
+  width: 172px;
+  height: 172px;
   border-radius: 50%;
   background:
-    radial-gradient(circle, #eaf2ff 0 5%, transparent 22%),
-    radial-gradient(circle, #49d9f8 0 14%, rgb(61 123 255 / 45%) 38%, transparent 68%);
-  animation: breathe 3.2s ease-in-out infinite;
+    radial-gradient(circle, #e6f4ff 0 4%, transparent 15%),
+    radial-gradient(circle, #4fe3ff 0 10%, rgb(47 123 255 / 45%) 24%, transparent 42%);
 }
-@keyframes breathe {
-  50% {
-    transform: scale(1.12);
-    opacity: 0.75;
+/* The rings of the instrument around it. */
+.nucleus::before,
+.nucleus::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  animation: turn 9s linear infinite;
+}
+.nucleus::before {
+  inset: 0;
+  background: conic-gradient(
+    transparent 0 8%,
+    #4fe3ff 26%,
+    transparent 26% 50%,
+    rgb(47 123 255 / 80%) 50% 72%,
+    transparent 72%
+  );
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+}
+.nucleus::after {
+  inset: 17px;
+  background: repeating-conic-gradient(rgb(79 227 255 / 70%) 0 1.2deg, transparent 0 6deg);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  animation-duration: 24s;
+  animation-direction: reverse;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nucleus {
+  .nucleus::before,
+  .nucleus::after {
     animation: none;
   }
 }
@@ -67,18 +93,18 @@
   border: 0;
   border-radius: 2px;
   appearance: none;
-  background: #121c31;
+  background: #0c1b2f;
 }
 #opening-progress::-webkit-progress-bar {
-  background: #121c31;
+  background: #0c1b2f;
 }
 #opening-progress::-webkit-progress-value {
   border-radius: 2px;
-  background: linear-gradient(90deg, #3d7bff, #49d9f8);
+  background: linear-gradient(90deg, #2f7bff, #4fe3ff);
   transition: width 0.4s;
 }
 #opening-progress::-moz-progress-bar {
-  background: #49d9f8;
+  background: #4fe3ff;
 }
 #opening-progress[hidden] {
   display: none;
@@ -91,16 +117,16 @@
 }
 #opening-actions button {
   min-height: 48px;
-  border: 1px solid rgb(125 175 255 / 30%);
-  border-radius: 14px;
+  border: 1px solid rgb(84 190 255 / 36%);
+  border-radius: 8px;
   background: transparent;
-  color: #eaf2ff;
+  color: #e6f4ff;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 #opening-actions button:first-child {
   border-color: transparent;
-  background: #49d9f8;
-  color: #03131c;
+  background: #4fe3ff;
+  color: #02131c;
 }

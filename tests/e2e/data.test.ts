@@ -175,7 +175,7 @@ describe('the finances', () => {
     await page.getByRole('switch', { name: 'Finanze del mese' }).click();
     await press(page, 'Sposta su Finanze del mese');
     const layout = async () => (await user.api.call(API.getSettings)).dashboard;
-    await expect.poll(async () => (await layout())[5]).toEqual({ id: 'finance', visible: true });
+    await expect.poll(async () => (await layout())[7]).toEqual({ id: 'finance', visible: true });
     await page.goto(app.server.url);
     await see(page, 'Finanze del mese').waitFor();
     await see(page, /^2\.?000,00/).waitFor();

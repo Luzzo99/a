@@ -10,6 +10,8 @@ export interface KeyValueStore {
   /** Adds to a counter that resets `ttlSeconds` after its first increment. */
   increment(key: string, ttlSeconds: number): Promise<{ count: number; resetSeconds: number }>;
   delete(key: string): Promise<void>;
+  /** Deletes only what still holds this value, in one step. False when it was no longer there. */
+  release(key: string, value: string): Promise<boolean>;
   ping(): Promise<void>;
   close(): Promise<void>;
 }
@@ -70,6 +72,10 @@ export class MemoryKeyValueStore implements KeyValueStore {
     this.entries.delete(key);
   }
 
+  async release(key: string, value: string) {
+    return this.live(key)?.value === value && this.entries.delete(key);
+  }
+
   async ping() {
     return undefined;
   }
@@ -84,6 +90,10 @@ const INCREMENT_SCRIPT = `
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
 return { count, redis.call('TTL', KEYS[1]) }`;
+
+const RELEASE_SCRIPT = `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+return redis.call('DEL', KEYS[1])`;
 
 export class RedisKeyValueStore implements KeyValueStore {
   constructor(private readonly redis: Redis) {}
@@ -114,6 +124,10 @@ export class RedisKeyValueStore implements KeyValueStore {
 
   async delete(key: string) {
     await this.redis.del(key);
+  }
+
+  async release(key: string, value: string) {
+    return (await this.redis.eval(RELEASE_SCRIPT, 1, key, value)) === 1;
   }
 
   async ping() {

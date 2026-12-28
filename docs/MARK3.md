@@ -143,7 +143,7 @@ In ordine di valore. Ognuna finisce con prove, documenti e un invio.
 | 6   | Assistente quotidiano                     | «Organizzami la giornata», riepilogo del mattino, note vocali, sveglie, priorità                                        | Da iniziare |
 | 7   | Ricerca e allegati                        | Foto e file nei messaggi, prezzi a confronto, rapporti con fonti valutate                                               | Da iniziare |
 | 8   | Miglioramento                             | Lezioni dalle correzioni, errori ricorrenti, proposte                                                                   | Da iniziare |
-| 9   | Interfaccia MARK 3                        | Plancia olografica, attività in corso, progetti, voce a tutto schermo                                                   | Da iniziare |
+| 9   | Interfaccia MARK 3                        | Plancia olografica, attività in corso, progetti, voce a tutto schermo                                                   | Completata  |
 | 10  | Security Gateway                          | Una pagina sola per fermare, revocare e controllare; secondo fattore                                                    | Da iniziare |
 | 11  | Verifica finale                           | Prove intere, pagina e file per iPhone aggiornati                                                                       | Da iniziare |
 | 12  | Schermo del PC                            | JARVIS guarda lo schermo e usa mouse e tastiera, solo quando lo accendi tu                                              | Da iniziare |

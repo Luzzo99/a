@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, radius, space } from '@/theme';
 import { Choice } from './button';
+import { Corners } from './corners';
 import { Text, useLargeText } from './text';
 
 export function Card({
@@ -14,7 +15,14 @@ export function Card({
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
-  if (!onPress) return <View style={[styles.card, style]}>{children}</View>;
+  if (!onPress) {
+    return (
+      <View style={[styles.card, style]}>
+        {children}
+        <Corners />
+      </View>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"
@@ -22,6 +30,7 @@ export function Card({
       style={({ pressed }) => [styles.card, pressed && styles.pressed, style]}
     >
       {children}
+      <Corners />
     </Pressable>
   );
 }
@@ -45,9 +54,11 @@ export function Section({
     <View style={styles.section}>
       {title && (
         <View style={styles.sectionHead}>
-          <Text variant="heading" role="heading" style={styles.grow}>
+          <View style={styles.sectionMark} />
+          <Text variant="heading" role="heading" style={styles.shrink}>
             {title}
           </Text>
+          <View style={styles.sectionLine} />
           {action}
         </View>
       )}
@@ -56,7 +67,14 @@ export function Section({
           {text}
         </Text>
       )}
-      {plain ? children : <View style={styles.group}>{children}</View>}
+      {plain ? (
+        children
+      ) : (
+        <View style={styles.group}>
+          {children}
+          <Corners />
+        </View>
+      )}
     </View>
   );
 }
@@ -201,7 +219,16 @@ export function Chip({
   );
 }
 
-export function ProgressBar({ value, label }: { value: number; label: string }) {
+export function ProgressBar({
+  value,
+  label,
+  limit = false,
+}: {
+  value: number;
+  label: string;
+  /** Reaching the end is not good news. */
+  limit?: boolean;
+}) {
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
     <View
@@ -212,7 +239,9 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
       aria-valuenow={percent}
       style={styles.track}
     >
-      <View style={[styles.fill, { width: `${percent}%` }, percent >= 90 && styles.fillHigh]} />
+      <View
+        style={[styles.fill, { width: `${percent}%` }, limit && percent >= 90 && styles.fillHigh]}
+      />
     </View>
   );
 }
@@ -229,6 +258,13 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: colors.pressed },
   section: { gap: space.md },
   sectionHead: { flexDirection: 'row', alignItems: 'center', minHeight: 28, gap: space.sm },
+  sectionMark: { width: 3, height: 14, borderRadius: 1, backgroundColor: colors.cyan },
+  sectionLine: {
+    flex: 1,
+    minWidth: space.lg,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.lineStrong,
+  },
   sectionText: { marginTop: -space.xs },
   group: {
     backgroundColor: colors.surface,
@@ -251,7 +287,9 @@ const styles = StyleSheet.create({
   rowIcon: {
     width: 36,
     height: 36,
-    borderRadius: 11,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.accentSoft,
@@ -265,7 +303,7 @@ const styles = StyleSheet.create({
     minHeight: 38,
     paddingHorizontal: space.md + 2,
     paddingVertical: space.xs,
-    borderRadius: radius.full,
+    borderRadius: radius.sm,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.lineStrong,
@@ -273,7 +311,7 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.accentSoft, borderColor: colors.cyan },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
   shrink: { flexShrink: 1 },
-  track: { height: 6, borderRadius: 3, backgroundColor: colors.pressed, overflow: 'hidden' },
-  fill: { height: 6, borderRadius: 3, backgroundColor: colors.cyan },
+  track: { height: 4, borderRadius: 1, backgroundColor: colors.pressed, overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 1, backgroundColor: colors.cyan },
   fillHigh: { backgroundColor: colors.warning },
 });

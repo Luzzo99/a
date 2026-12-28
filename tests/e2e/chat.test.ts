@@ -49,7 +49,7 @@ describe('a conversation', () => {
     await user.api.call(API.updateSettings, { body: { autonomyMode: 'manual' } });
     const phone = await app.open('/', user);
     const other = await app.open('/', user);
-    await see(other, 'Obiettivi in corso').waitFor();
+    await see(other, 'Niente in corso').waitFor();
     app.server.model.reply(callTool('todo_create', { title: 'Chiamare Anna' }), 'Aggiunto.');
     await write(phone, 'Segna di chiamare Anna');
     await see(phone, 'In attesa della tua decisione').waitFor();

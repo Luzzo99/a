@@ -39,6 +39,7 @@ import { NotificationService } from './notifications/notification-service';
 import { ApnsSender, FcmSender } from './notifications/push';
 import { PushService, type PushServiceOptions } from './notifications/push-service';
 import { WebPushSender } from './notifications/web-push';
+import { ActivityService } from './orchestrator/activity-service';
 import { ApprovalService } from './orchestrator/approval-service';
 import { AutomationService } from './orchestrator/automation-service';
 import { ChatService } from './orchestrator/chat-service';
@@ -400,6 +401,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     jobs,
     voice,
   });
+  const activities = new ActivityService({ db, registry, chat, goals, computerTasks, audit });
   const maintenance = new ConversationMaintenance({
     db,
     conversations,
@@ -414,10 +416,8 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     auth,
     integrations,
     voice,
-    chat,
-    goals,
+    activities,
     computers,
-    computerTasks,
     streams,
     audit,
     clock,
@@ -556,6 +556,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     automations,
     approvals,
     chat,
+    activities,
     voice,
     toolServices,
     startWorkers(): void {

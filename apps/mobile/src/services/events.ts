@@ -106,6 +106,7 @@ export function followUserEvents(): () => void {
 export const refreshAfterWork = () =>
   refresh(
     API.getDashboard,
+    API.listActivities,
     API.listApprovals,
     API.listAutomations,
     API.listDocuments,
@@ -132,7 +133,8 @@ onUserEvent((event) => {
       break;
     case 'run.updated':
       refresh(API.listConversations);
-      if (event.status !== 'running') refreshAfterWork();
+      if (event.status === 'running') refresh(API.getDashboard);
+      else refreshAfterWork();
       break;
     case 'message.created':
       refresh(API.listConversations, API.getDashboard);
@@ -152,7 +154,8 @@ onUserEvent((event) => {
       refresh(API.listComputers, API.listComputerTasks, API.listIntegrations, API.listTools);
       break;
     case 'computer.task':
-      refresh(API.listComputerTasks);
+      refresh(API.listComputerTasks, API.getDashboard);
+      if (event.task.finishedAt) refresh(API.listActivities);
       break;
     case 'device.command':
       break;

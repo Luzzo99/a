@@ -17,18 +17,21 @@ const GLYPH = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill=
   <path d="M48 13a35 35 0 0 1 35 35M48 83a35 35 0 0 1-35-35"/>
   <path d="M27 27a30 30 0 0 0-8 13M69 69a30 30 0 0 0 8-13" stroke-width="5"/></svg>`;
 
+/** How far from the centre an icon goes on: in a small picture the outer rings are only noise. */
+const MARKS = 0.72;
+const PLATES = 0.605;
 // `scale` is the side of the nucleus compared with the side of the picture.
 const ICONS = [
-  { file: 'assets/icon.png', side: 1024, scale: 1.16, opaque: true },
-  { file: 'assets/adaptive-foreground.png', side: 1024, scale: 0.92 },
+  { file: 'assets/icon.png', side: 1024, scale: 1.22, cut: MARKS, opaque: true },
+  { file: 'assets/adaptive-foreground.png', side: 1024, scale: 0.86, cut: MARKS },
   { file: 'assets/adaptive-monochrome.png', side: 1024, scale: 0.5, glyph: true },
   { file: 'assets/splash.png', side: 720, scale: 1 },
-  { file: 'assets/favicon.png', side: 96, scale: 1.3 },
+  { file: 'assets/favicon.png', side: 96, scale: 1.6, cut: PLATES },
   { file: 'assets/notification.png', side: 96, scale: 1, glyph: true },
-  { file: 'public/apple-touch-icon.png', side: 180, scale: 1.16, opaque: true },
-  { file: 'public/icon-192.png', side: 192, scale: 1.16, opaque: true },
-  { file: 'public/icon-512.png', side: 512, scale: 1.16, opaque: true },
-  { file: 'public/icon-maskable-512.png', side: 512, scale: 0.92, opaque: true },
+  { file: 'public/apple-touch-icon.png', side: 180, scale: 1.22, cut: MARKS, opaque: true },
+  { file: 'public/icon-192.png', side: 192, scale: 1.22, cut: MARKS, opaque: true },
+  { file: 'public/icon-512.png', side: 512, scale: 1.22, cut: MARKS, opaque: true },
+  { file: 'public/icon-maskable-512.png', side: 512, scale: 1.02, cut: MARKS, opaque: true },
 ];
 
 const browser = await chromium.launch({
@@ -36,13 +39,15 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage();
 page.on('console', (message) => process.stderr.write(`${message.text()}\n`));
-for (const { file, side, scale, glyph, opaque } of ICONS) {
+for (const { file, side, scale, cut = 1, glyph, opaque } of ICONS) {
   const size = Math.round(side * scale);
   await page.setViewportSize({ width: side, height: side });
   await page.setContent(`<style>
-    body { margin: 0; height: 100vh; display: grid; place-items: center; overflow: hidden;
-      background: ${opaque ? 'radial-gradient(circle, #0d1a33, #050914 72%)' : 'transparent'} }
-    canvas, svg { width: ${size}px; height: ${size}px }
+    body { margin: 0; height: 100vh; overflow: hidden;
+      background: ${opaque ? 'radial-gradient(circle, #0a1c33, #03060c 72%)' : 'transparent'} }
+    canvas, svg { position: absolute; width: ${size}px; height: ${size}px;
+      left: ${(side - size) / 2}px; top: ${(side - size) / 2}px }
+    canvas { mask: radial-gradient(closest-side, #000 ${cut * 100 - 1}%, transparent ${cut * 100}%) }
   </style>${glyph ? GLYPH : `<canvas width="${size}" height="${size}"></canvas>`}`);
   if (!glyph) await page.evaluate(draw, WEBGL_SHADER);
   await page.screenshot({ path: `${app}${file}`, omitBackground: !opaque });
@@ -72,8 +77,10 @@ function draw(fragment) {
   const at = (name) => gl.getUniformLocation(program, name);
   gl.uniform2f(at('u_size'), canvas.width, canvas.height);
   gl.uniform1f(at('u_time'), 18);
-  gl.uniform1f(at('u_level'), 0.45);
+  gl.uniform1f(at('u_level'), 0.3);
   gl.uniform1f(at('u_energy'), 0.6);
+  gl.uniform1f(at('u_warmth'), 0);
   gl.uniform1f(at('u_opacity'), 1);
+  gl.uniform1f(at('u_opening'), 1);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }

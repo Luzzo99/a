@@ -109,10 +109,12 @@ function completeSettings(stored: Partial<UserSettings> | undefined): UserSettin
   const known = merged.dashboard.filter(
     (item) => DashboardWidgetIdSchema.safeParse(item.id).success,
   );
-  const missing = DEFAULT_SETTINGS.dashboard.filter(
-    (item) => !known.some((existing) => existing.id === item.id),
-  );
-  const parsed = UserSettingsSchema.safeParse({ ...merged, dashboard: [...known, ...missing] });
+  // A part of the screen that is new goes where it would have been.
+  DEFAULT_SETTINGS.dashboard.forEach((item, index, all) => {
+    if (known.some(({ id }) => id === item.id)) return;
+    known.splice(known.findIndex(({ id }) => id === all[index - 1]?.id) + 1, 0, item);
+  });
+  const parsed = UserSettingsSchema.safeParse({ ...merged, dashboard: known });
   return parsed.success ? parsed.data : DEFAULT_SETTINGS;
 }
 

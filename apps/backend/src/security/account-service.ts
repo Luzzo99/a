@@ -1,11 +1,9 @@
-import { AppError, isAppError, type Clock } from '@jarvis/shared';
+import { AppError, type Clock } from '@jarvis/shared';
 import type { Database } from '../database/client';
 import { getSettings, toUser, type UserRow } from '../database/users';
-import type { ChatService } from '../orchestrator/chat-service';
-import type { GoalService } from '../orchestrator/goal-service';
+import type { ActivityService } from '../orchestrator/activity-service';
 import type { RunStreams } from '../orchestrator/run-stream';
 import type { ComputerService } from '../tools/computers/computer-service';
-import type { ComputerTasks } from '../tools/computers/computer-tasks';
 import type { IntegrationService } from '../tools/integrations/integration-service';
 import type { VoiceService } from '../voice/voice-service';
 import type { AuditLog } from './audit';
@@ -164,10 +162,8 @@ export class AccountService {
       auth: AuthService;
       integrations: IntegrationService;
       voice: VoiceService;
-      chat: ChatService;
-      goals: GoalService;
+      activities: ActivityService;
       computers: ComputerService;
-      computerTasks: ComputerTasks;
       streams: RunStreams;
       audit: AuditLog;
       clock: Clock;
@@ -203,7 +199,7 @@ export class AccountService {
 
   /** Without consent nothing more may reach the AI, so what is in progress stops as well. */
   async setAiConsent(user: UserRow, granted: boolean, ip: string | null): Promise<UserRow> {
-    const { db, audit, clock } = this.options;
+    const { db, voice, activities, audit, clock } = this.options;
     if (granted === (user.ai_consent_at !== null)) return user;
     const updated = await db.transaction(async (tx) => {
       const { rows } = await tx.query<UserRow>(
@@ -214,26 +210,11 @@ export class AccountService {
       await audit.record({ userId: user.id, actor: 'user', action, ip }, tx);
       return rows[0] as UserRow;
     });
-    if (!granted) await this.stopWork(user.id);
-    return updated;
-  }
-
-  private async stopWork(userId: string): Promise<void> {
-    const { db, voice, goals, chat, computerTasks } = this.options;
-    const idsOf = async (sql: string) =>
-      (await db.query<{ id: string }>(sql, [userId])).rows.map(({ id }) => id);
-    /** It may end by itself just before it is stopped. */
-    const unlessEnded = (error: unknown) => {
-      if (!isAppError(error) || error.code !== 'conflict') throw error;
-    };
-    await voice.endAll(userId);
-    for (const id of await idsOf(
-      'select id from goals where user_id = $1 and finished_at is null',
-    )) {
-      await goals.cancel(userId, id).catch(unlessEnded);
+    if (!granted) {
+      await voice.endAll(user.id);
+      await activities.stopAll(user.id);
     }
-    for (const id of await idsOf(ACTIVE_RUNS)) await chat.cancel(userId, id);
-    await computerTasks.stopAll(userId);
+    return updated;
   }
 
   /** Deletes the account and, through the foreign keys, everything that refers to it. */

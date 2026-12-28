@@ -14,7 +14,7 @@ const config: ExpoConfig = {
   version,
   orientation: 'portrait',
   userInterfaceStyle: 'dark',
-  backgroundColor: '#050914',
+  backgroundColor: '#03060C',
   icon: './assets/icon.png',
   runtimeVersion: { policy: 'fingerprint' },
   ...(projectId
@@ -36,7 +36,7 @@ const config: ExpoConfig = {
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-foreground.png',
       monochromeImage: './assets/adaptive-monochrome.png',
-      backgroundColor: '#050914',
+      backgroundColor: '#03060C',
     },
     // Everything lives on the server: there is nothing to copy to the cloud of the phone.
     allowBackup: false,
@@ -68,11 +68,11 @@ const config: ExpoConfig = {
     ['expo-build-properties', { android: { usesCleartextTraffic: !production } }],
     [
       'expo-splash-screen',
-      { image: './assets/splash.png', imageWidth: 180, backgroundColor: '#050914' },
+      { image: './assets/splash.png', imageWidth: 180, backgroundColor: '#03060C' },
     ],
     [
       'expo-notifications',
-      { icon: './assets/notification.png', color: '#49D9F8', defaultChannel: 'default' },
+      { icon: './assets/notification.png', color: '#4FE3FF', defaultChannel: 'default' },
     ],
     [
       'expo-audio',

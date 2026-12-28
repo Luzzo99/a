@@ -1,8 +1,8 @@
 html,
 body {
   height: 100%;
-  background: #050914;
-  color: #eaf2ff;
+  background: #03060c;
+  color: #e6f4ff;
 }
 body {
   overflow: hidden;
@@ -17,7 +17,7 @@ body {
 }
 /* Only who moves with the keyboard needs to see where the focus is. */
 :focus-visible {
-  outline: 2px solid #49d9f8;
+  outline: 2px solid #4fe3ff;
   outline-offset: 2px;
 }
 /* The box around it already lights up. */
@@ -27,10 +27,10 @@ textarea:focus-visible {
 }
 /* A saved password, that the browser writes by itself in a light box. */
 input:autofill {
-  -webkit-text-fill-color: #eaf2ff;
-  box-shadow: inset 0 0 0 100px #0b1222;
+  -webkit-text-fill-color: #e6f4ff;
+  box-shadow: inset 0 0 0 100px #071120;
 }
 * {
   scrollbar-width: thin;
-  scrollbar-color: #24324d transparent;
+  scrollbar-color: #122842 transparent;
 }

@@ -19,6 +19,7 @@ interface ProjectRow {
   description: string;
   status: Project['status'];
   open_todos: number;
+  done_todos: number;
   created_at: Date;
 }
 
@@ -34,7 +35,8 @@ interface TodoRow {
 }
 
 const PROJECT_COLUMNS = `p.id, p.name, p.description, p.status, p.created_at,
-  (select count(*) from todos t where t.project_id = p.id and t.completed_at is null) as open_todos`;
+  (select count(*) from todos t where t.project_id = p.id and t.completed_at is null) as open_todos,
+  (select count(*) from todos t where t.project_id = p.id and t.completed_at is not null) as done_todos`;
 
 function toProject(row: ProjectRow): Project {
   return {
@@ -43,6 +45,7 @@ function toProject(row: ProjectRow): Project {
     description: row.description,
     status: row.status,
     openTodos: row.open_todos,
+    doneTodos: row.done_todos,
     createdAt: row.created_at.toISOString(),
   };
 }

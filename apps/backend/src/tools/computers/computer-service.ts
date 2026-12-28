@@ -297,8 +297,9 @@ export class ComputerService {
     });
     const key = presenceOf(computer.id);
     try {
-      await this.tell(computer.id, { type: 'taken', by: connection });
+      // In this order the channel that ends finds that the computer is already here.
       await kv.set(key, connection, PRESENCE_SECONDS);
+      await this.tell(computer.id, { type: 'taken', by: connection });
       await this.update(computer, profile);
       send({ type: 'ready' });
       await opened();
@@ -311,8 +312,7 @@ export class ComputerService {
       }
     } finally {
       unsubscribe();
-      if ((await kv.get(key)) === connection) {
-        await kv.delete(key);
+      if (await kv.release(key, connection)) {
         events.publish(computer.user_id, { type: 'computer.updated' });
       }
     }

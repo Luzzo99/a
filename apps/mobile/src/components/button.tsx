@@ -11,7 +11,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, space, typography } from '@/theme';
 import { FIXED_ROOM, Text } from './text';
 
 export function tap(): void {
@@ -93,7 +93,7 @@ export function Button({
     >
       {kind === 'primary' && (
         <LinearGradient
-          colors={['#7BE9FF', '#37B8F5']}
+          colors={['#86EEFF', '#2FB4F4']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   button: {
     minHeight: 50,
     paddingHorizontal: space.xl,
-    borderRadius: radius.full,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -198,11 +198,11 @@ const styles = StyleSheet.create({
   off: { opacity: 0.45 },
   content: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   words: { flexShrink: 1, paddingVertical: space.xs },
-  label: { fontSize: 16, lineHeight: 22 },
+  label: { ...typography.heading, fontWeight: undefined },
   icon: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -143,10 +143,12 @@ describe('what the server offers', () => {
     'changePassword',
     'deleteAccount',
   ];
+  const endOf = ([name, { method }]: [string, Endpoint]) =>
+    method === 'DELETE' ? 2 : Number(name === 'stopActivities');
   const endpoints = (Object.entries(API) as [string, Endpoint][])
     .filter(([name, endpoint]) => !endpoint.public && !LEFT_OUT.includes(name))
-    // What is deleted cannot be asked for any more.
-    .sort(([, a], [, b]) => Number(a.method === 'DELETE') - Number(b.method === 'DELETE'));
+    // What is stopped or deleted cannot be asked for any more.
+    .sort((one, other) => endOf(one) - endOf(other));
 
   let computer: FakeComputer;
 

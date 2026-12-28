@@ -1,6 +1,6 @@
-import { Sora_300Light } from '@expo-google-fonts/sora/300Light';
-import { Sora_400Regular } from '@expo-google-fonts/sora/400Regular';
-import { Sora_600SemiBold } from '@expo-google-fonts/sora/600SemiBold';
+import { SairaSemiCondensed_300Light } from '@expo-google-fonts/saira-semi-condensed/300Light';
+import { SairaSemiCondensed_500Medium } from '@expo-google-fonts/saira-semi-condensed/500Medium';
+import { SairaSemiCondensed_600SemiBold } from '@expo-google-fonts/saira-semi-condensed/600SemiBold';
 import NetInfo from '@react-native-community/netinfo';
 import { QueryClientProvider, focusManager, onlineManager } from '@tanstack/react-query';
 import { DarkTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
@@ -38,7 +38,11 @@ onlineManager.setEventListener((setOnline) =>
 );
 
 export default function RootLayout() {
-  const [fontsLoaded, fontsFailed] = useFonts({ Sora_300Light, Sora_400Regular, Sora_600SemiBold });
+  const [fontsLoaded, fontsFailed] = useFonts({
+    SairaSemiCondensed_300Light,
+    SairaSemiCondensed_500Medium,
+    SairaSemiCondensed_600SemiBold,
+  });
   const [started, setStarted] = useState(false);
   const { status, user } = useSession();
 

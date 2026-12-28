@@ -294,9 +294,9 @@ const styles = StyleSheet.create({
     minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.full,
+    borderRadius: radius.sm,
     paddingHorizontal: 6,
   },
   segmentLarge: { flexGrow: 0, minHeight: 46, paddingVertical: space.xs },
-  segmentOn: { backgroundColor: colors.pressed },
+  segmentOn: { backgroundColor: colors.pressed, boxShadow: `inset 0px -2px 0px ${colors.cyan}` },
 });

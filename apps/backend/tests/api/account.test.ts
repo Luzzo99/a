@@ -130,7 +130,7 @@ describe('the dashboard', () => {
       finance: { currency: 'EUR', expenseCents: 1_250 },
       reminders: [{ name: 'Sveglia' }],
       conversations: [{ agentId: 'personal' }],
-      goals: [{ objective: 'Organizza la festa' }],
+      activities: [{ kind: 'goal', title: 'Organizza la festa' }],
     });
     expect(dashboard.todos.map((todo) => todo.title).sort()).toEqual([
       'Comprare i fiori',

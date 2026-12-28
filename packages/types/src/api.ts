@@ -66,6 +66,7 @@ import {
   ConnectVoiceRequestSchema,
   ConnectVoiceResponseSchema,
   CreateVoiceSessionRequestSchema,
+  ActivitySchema,
   DashboardSchema,
   DeviceCommandResultRequestSchema,
   DeviceCommandSchema,
@@ -273,6 +274,19 @@ export const API = {
   }),
   getDashboard: endpoint({ method: 'GET', path: '/v1/dashboard', response: DashboardSchema }),
   watchEvents: endpoint({ method: 'GET', path: '/v1/events', events: UserEventSchema }),
+  /** What JARVIS has done, the most recent first. */
+  listActivities: endpoint({
+    method: 'GET',
+    path: '/v1/activities',
+    query: PageQuerySchema,
+    response: pageOf(ActivitySchema),
+  }),
+  /** Stops at once answers, goals and work on the computers. */
+  stopActivities: endpoint({
+    method: 'POST',
+    path: '/v1/activities/stop',
+    response: z.object({ stopped: z.number().int() }),
+  }),
   listAudit: endpoint({
     method: 'GET',
     path: '/v1/audit',

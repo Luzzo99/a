@@ -3,6 +3,29 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/) e le versioni il
 [versionamento semantico](https://semver.org/lang/it/).
 
+## [Non pubblicato]
+
+JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
+
+### Aggiunto
+
+- **Interfaccia nuova:** nero, blu elettrico e ciano, con i segni di uno strumento sui pannelli. Il nucleo è
+  una sfera di plasma fra gli anelli di uno strumento: si accende dal centro, le sue barre seguono la voce,
+  diventa ambra quando aspetta una tua conferma. Nella Home ha intorno autonomia, agenti, memoria e
+  strumenti, da toccare per aprirli, e sotto dice che cosa sta facendo.
+- **In corso e cronologia:** nella Home e in Attività vedi ogni risposta, obiettivo e lavoro sul computer mentre
+  si svolge, lo fermi da lì, o fermi tutto con un tocco. Sotto c'è che cosa JARVIS ha fatto, e com'è finita.
+- **Progetti nella Home**, con quante cose sono fatte.
+- **Voce a tutto schermo** con il microfono, la durata e lo stato.
+- **Computer collegato:** il server e il programma per Windows con cui JARVIS lavora sui tuoi progetti con Claude
+  Code, PowerShell e Git, in un account separato e solo nelle cartelle scelte. Mancano ancora l'installazione
+  guidata e la pagina nell'app.
+
+### Corretto
+
+- Le icone dell'app erano fuori centro.
+- La barra di un progetto o di un obiettivo quasi finito diventava ambra, come un limite che si esaurisce.
+
 ## [0.1.0] - 2026-12-25
 
 Prima versione completa, non ancora pubblicata sugli store.

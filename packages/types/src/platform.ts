@@ -4,7 +4,13 @@ import { IdSchema, TimestampSchema } from './common';
 import { ComputerTaskSchema } from './computer';
 import { ApprovalSchema, PermissionGrantSchema, ScopeSchema } from './permissions';
 import { VoiceNameSchema } from './settings';
-import { GoalSchema, TodoSchema, AutomationSchema, FinanceSummarySchema } from './work';
+import {
+  AutomationSchema,
+  FinanceSummarySchema,
+  GoalSchema,
+  ProjectSchema,
+  TodoSchema,
+} from './work';
 import { MemorySchema } from './memory';
 
 // --- Agents ------------------------------------------------------------------
@@ -303,16 +309,44 @@ export const UsageSchema = z.object({
 });
 export type Usage = z.infer<typeof UsageSchema>;
 
+// --- Activities ------------------------------------------------------------------------------
+
+/** Something that JARVIS is doing or has done, whichever part of it does the work. */
+export const ActivitySchema = z.object({
+  /** With this an answer, a goal or a task of a computer can be opened and stopped. */
+  id: IdSchema,
+  /** An answer in a chat, a goal, work on a computer, or one action of a tool. */
+  kind: z.enum(['answer', 'goal', 'computer', 'action']),
+  title: z.string(),
+  /** What is being done at this moment. */
+  detail: z.string().nullable(),
+  agentId: z.string().nullable(),
+  status: z.enum(['working', 'waiting', 'done', 'partial', 'failed', 'denied', 'stopped']),
+  progress: z.number().min(0).max(1).nullable(),
+  conversationId: IdSchema.nullable(),
+  goalId: IdSchema.nullable(),
+  startedAt: TimestampSchema,
+  finishedAt: TimestampSchema.nullable(),
+});
+export type Activity = z.infer<typeof ActivitySchema>;
+
 // --- Dashboard and live events ---------------------------------------------------------------
 
 export const DashboardSchema = z.object({
   approvals: z.array(ApprovalSchema),
-  goals: z.array(GoalSchema),
+  /** What is going on now. */
+  activities: z.array(ActivitySchema),
+  /** The last things done. */
+  history: z.array(ActivitySchema),
+  projects: z.array(ProjectSchema),
   reminders: z.array(AutomationSchema),
   todos: z.array(TodoSchema),
   conversations: z.array(ConversationSchema),
   memories: z.array(MemorySchema),
   memoryCount: z.number().int(),
+  /** The tools that JARVIS may use, without those that the user has turned off. */
+  toolCount: z.number().int(),
+  agentCount: z.number().int(),
   finance: FinanceSummarySchema.nullable(),
   usage: UsageSchema,
   unreadNotifications: z.number().int(),

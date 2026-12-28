@@ -24,9 +24,16 @@ const drawings = (page: Page) =>
     return times;
   });
 
-/** How bright the nucleus of the Home is at its brightest, up to 255. */
+/** How bright the heart of the nucleus of the Home is at its brightest, up to 255. */
 async function brightness(page: Page): Promise<number> {
-  const picture = await page.locator('canvas').first().screenshot();
+  const { x, y, width, height } = await page
+    .locator('canvas')
+    .first()
+    .evaluate((canvas) => canvas.getBoundingClientRect().toJSON() as DOMRect);
+  // On its corners there are the instruments, with their own text.
+  const picture = await page.screenshot({
+    clip: { x: x + width / 3, y: y + height / 3, width: width / 3, height: height / 3 },
+  });
   return page.evaluate(async (data) => {
     const image = new Image();
     image.src = `data:image/png;base64,${data}`;

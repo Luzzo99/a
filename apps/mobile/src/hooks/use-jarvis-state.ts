@@ -1,0 +1,17 @@
+import { API } from '@jarvis/types';
+import type { NucleusMood } from '@/components/nucleus';
+import { useTranslation } from '@/i18n';
+import { useApi } from '@/services/query';
+
+/** What JARVIS is doing, as the nucleus shows it and as it is written under it. */
+export function useJarvisState(busy = false): { mood: NucleusMood; text: string } {
+  const { t } = useTranslation();
+  const { data, isError } = useApi(API.getDashboard);
+  if (isError) return { mood: 'off', text: t('home.state.offline') };
+  if (busy) return { mood: 'thinking', text: t('home.state.busy') };
+  const waiting = data?.approvals.length ?? 0;
+  if (waiting > 0) return { mood: 'asking', text: t('home.state.asking', { count: waiting }) };
+  const working = data?.activities.filter(({ status }) => status === 'working').length ?? 0;
+  if (working > 0) return { mood: 'thinking', text: t('home.state.working', { count: working }) };
+  return { mood: 'idle', text: t('home.state.idle') };
+}

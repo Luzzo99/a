@@ -13,7 +13,7 @@ import {
 import { useTranslation } from '@/i18n';
 import { openLink } from '@/services/links';
 import { showToast } from '@/stores/feedback';
-import { colors, radius, space, typography } from '@/theme';
+import { colors, radius, space, titleLine, typography } from '@/theme';
 import { IconButton } from './button';
 import { MAX_SCALE, useTextScale } from './text';
 
@@ -211,7 +211,7 @@ const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 const styles = StyleSheet.create({
   blocks: { gap: space.md },
   text: { ...typography.body, color: colors.text },
-  title: { ...typography.title, fontSize: 19, color: colors.text, marginTop: space.xs },
+  title: { ...typography.title, ...titleLine(19), color: colors.text, marginTop: space.xs },
   heading: { ...typography.heading, color: colors.text, marginTop: space.xs },
   strong: { fontWeight: '700' },
   emphasis: { fontStyle: 'italic' },

@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@config-plugins/react-native-webrtc": "15.0.2",
-    "@expo-google-fonts/sora": "^0.4.2",
+    "@expo-google-fonts/saira-semi-condensed": "~0.4.2",
     "@expo/metro-runtime": "~58.0.19",
     "@jarvis/permissions": "workspace:*",
     "@jarvis/shared": "workspace:*",

@@ -27,7 +27,7 @@ async function reach(page: Page, role: Parameters<Page['getByRole']>[0], name: s
     const { outlineStyle, outlineColor } = getComputedStyle(element);
     return outlineStyle === 'none' ? 'nothing' : outlineColor;
   });
-  expect(color, `What shows that "${name}" is the current element`).toBe('rgb(73, 217, 248)');
+  expect(color, `What shows that "${name}" is the current element`).toBe('rgb(79, 227, 255)');
 }
 
 it('works with the keyboard alone', { timeout: 60_000 }, async () => {
@@ -42,7 +42,7 @@ it('works with the keyboard alone', { timeout: 60_000 }, async () => {
 
   await reach(page, 'tab', 'Attività');
   await page.keyboard.press('Space');
-  await reach(page, 'tab', 'Cose da fare');
+  await reach(page, 'tab', 'Da fare');
   await page.keyboard.press('Space');
   await reach(page, 'button', 'Nuova cosa da fare');
   await page.keyboard.press('Enter');

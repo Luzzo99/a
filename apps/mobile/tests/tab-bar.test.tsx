@@ -1,9 +1,13 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppError } from '@jarvis/shared';
+import { API } from '@jarvis/types';
 import TabsLayout from '../app/(tabs)/_layout';
 import { i18n } from '@/i18n';
+import { queryClient } from '@/services/query';
 
 const mockTabs = ['index', 'chats', 'activity', 'more'].map((name) => ({ key: name, name }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
@@ -26,17 +30,24 @@ function touchable(element: Element): Element[] {
   return [...(touches === 'box-none' ? [] : [element]), ...inside.flatMap(touchable)];
 }
 
+afterAll(() => queryClient.clear());
+
 it('takes only the touches on the bar: the page can be used all around it', async () => {
   await i18n.changeLanguage('it');
+  server.on(API.getDashboard, () => {
+    throw new AppError('forbidden', 'Non serve a questa prova');
+  });
   await render(
-    <SafeAreaProvider
-      initialMetrics={{
-        frame: { x: 0, y: 0, width: 393, height: 852 },
-        insets: { top: 59, bottom: 34, left: 0, right: 0 },
-      }}
-    >
-      <TabsLayout />
-    </SafeAreaProvider>,
+    <QueryClientProvider client={queryClient}>
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 393, height: 852 },
+          insets: { top: 59, bottom: 34, left: 0, right: 0 },
+        }}
+      >
+        <TabsLayout />
+      </SafeAreaProvider>
+    </QueryClientProvider>,
   );
   const area = screen.getByRole('button', { name: 'Parla con JARVIS' }).parent!.parent!;
   // It goes from side to side of the screen, and down to its end.

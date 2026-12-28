@@ -11,6 +11,7 @@ export const ProjectSchema = z.object({
   description: z.string(),
   status: z.enum(['active', 'completed', 'archived']),
   openTodos: z.number().int(),
+  doneTodos: z.number().int(),
   createdAt: TimestampSchema,
 });
 export type Project = z.infer<typeof ProjectSchema>;

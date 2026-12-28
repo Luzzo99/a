@@ -6,10 +6,12 @@ import { House, LayoutGrid, ListChecks, MessagesSquare, type LucideIcon } from '
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Choice, tap } from '@/components/button';
+import { Corners } from '@/components/corners';
 import { Nucleus } from '@/components/nucleus';
 import { FIXED_ROOM, Text } from '@/components/text';
+import { useJarvisState } from '@/hooks/use-jarvis-state';
 import { useTranslation } from '@/i18n';
-import { colors, radius, space } from '@/theme';
+import { colors, fonts, radius, space, titleLine } from '@/theme';
 
 const TABS = {
   index: { icon: House, label: 'tabs.home' },
@@ -17,6 +19,9 @@ const TABS = {
   activity: { icon: ListChecks, label: 'tabs.activity' },
   more: { icon: LayoutGrid, label: 'tabs.more' },
 } as const satisfies Record<string, { icon: LucideIcon; label: string }>;
+
+/** It comes out of the bar a little. */
+const NUCLEUS = 82;
 
 export default function TabsLayout() {
   return (
@@ -46,6 +51,7 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { mood } = useJarvisState();
   const pages = state.routes.map((route, index) => {
     const tab = TABS[route.name as keyof typeof TABS];
     const selected = state.index === index;
@@ -65,7 +71,8 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
         }}
         style={styles.tab}
       >
-        <tab.icon size={22} color={color} strokeWidth={selected ? 2.2 : 1.8} />
+        {selected && <View style={styles.lit} />}
+        <tab.icon size={22} color={color} strokeWidth={selected ? 2 : 1.7} />
         <Text maxFontSizeMultiplier={FIXED_ROOM} style={[styles.label, { color }]}>
           {t(tab.label)}
         </Text>
@@ -77,7 +84,7 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   return (
     <View style={[styles.area, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
       <LinearGradient
-        colors={['rgba(5, 9, 20, 0)', colors.background]}
+        colors={['rgba(3, 6, 12, 0)', colors.background]}
         locations={[0, 0.6]}
         style={[StyleSheet.absoluteFill, styles.shade]}
       />
@@ -94,8 +101,9 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
           }}
           style={({ pressed }) => [styles.nucleus, pressed && { opacity: 0.75 }]}
         >
-          <Nucleus size={74} />
+          <Nucleus size={NUCLEUS} mood={mood} />
         </Pressable>
+        <Corners />
       </View>
     </View>
   );
@@ -122,15 +130,23 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 460,
     height: 66,
-    borderRadius: radius.xl,
-    backgroundColor: '#0D1528',
+    borderRadius: radius.md,
+    backgroundColor: '#081424',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.lineStrong,
-    boxShadow: '0px 12px 32px rgba(0, 0, 0, 0.5)',
+    boxShadow: '0px 12px 32px rgba(0, 0, 0, 0.6), 0px 0px 24px rgba(47, 123, 255, 0.16)',
   },
   tab: { flex: 1, height: 66, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  label: { fontSize: 11, lineHeight: 14, fontWeight: '600' },
+  lit: {
+    position: 'absolute',
+    top: 0,
+    width: 26,
+    height: 2,
+    backgroundColor: colors.cyan,
+    boxShadow: `0px 0px 10px ${colors.cyan}`,
+  },
+  label: { fontFamily: fonts.regular, ...titleLine(12), letterSpacing: 0.5 },
   pages: { flexDirection: 'row', width: '100%' },
-  gap: { width: 74 },
-  nucleus: { position: 'absolute', width: 74, height: 74 },
+  gap: { width: NUCLEUS },
+  nucleus: { position: 'absolute', width: NUCLEUS, height: NUCLEUS },
 });

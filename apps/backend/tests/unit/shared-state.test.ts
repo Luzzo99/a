@@ -47,6 +47,17 @@ describe.each(stores)('key-value store %s', (_name, create) => {
     await kv.ping();
   });
 
+  it('releases only what still holds the same value', async () => {
+    const name = key();
+    await kv.set(name, 'mio', 60);
+    await kv.set(name, 'suo', 60);
+    expect(await kv.release(name, 'mio')).toBe(false);
+    expect(await kv.get(name)).toBe('suo');
+    expect(await kv.release(name, 'suo')).toBe(true);
+    expect(await kv.release(name, 'suo')).toBe(false);
+    expect(await kv.get(name)).toBeNull();
+  });
+
   it('forgets a value when its time is up', async () => {
     const name = key();
     await kv.set(name, 'breve', 1);

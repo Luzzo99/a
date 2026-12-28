@@ -11,6 +11,7 @@ import {
 } from '@/components/icons';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { PastActivity, RunningActivity, StopAll } from '@/components/activity';
 import { Button, IconButton } from '@/components/button';
 import { Empty, Loaded } from '@/components/feedback';
 import { Segmented, Switch } from '@/components/form';
@@ -18,6 +19,7 @@ import { GoalCard } from '@/components/goal-card';
 import { PushStatus } from '@/components/push-status';
 import { Header, Screen } from '@/components/screen';
 import { Chip, Divider, Row, Section } from '@/components/surface';
+import { Text } from '@/components/text';
 import { TodoRow } from '@/components/widgets';
 import { useTranslation } from '@/i18n';
 import { formatMoment } from '@/i18n/format';
@@ -26,20 +28,29 @@ import { useAction, useApi, usePages } from '@/services/query';
 import { describeTrigger } from '@/services/schedule';
 import { space } from '@/theme';
 
-const VIEWS = ['goals', 'automations', 'todos'] as const;
+const VIEWS = ['now', 'goals', 'automations', 'todos'] as const;
+/** Short: four of them stand in the width of a phone. */
+const LABELS = {
+  now: 'activities.title',
+  goals: 'goals.title',
+  automations: 'automations.title',
+  todos: 'todos.open',
+} as const;
 type Tab = (typeof VIEWS)[number];
 
 export default function Activity() {
   const { t } = useTranslation();
   const router = useRouter();
   const params = useLocalSearchParams<{ view?: Tab }>();
-  const view = VIEWS.find((item) => item === params.view) ?? 'goals';
+  const view = VIEWS.find((item) => item === params.view) ?? 'now';
+  /** What is going on is, for the most part, a goal: a new one is what can be added. */
+  const kind = view === 'now' ? 'goals' : view;
   const paths = {
     goals: '/goals/[id]',
     automations: '/automations/[id]',
     todos: '/todos/[id]',
   } as const;
-  const add = () => router.push({ pathname: paths[view], params: { id: 'new' } });
+  const add = () => router.push({ pathname: paths[kind], params: { id: 'new' } });
   return (
     <Screen
       tabs
@@ -47,7 +58,7 @@ export default function Activity() {
         <Header
           back="none"
           title={t('tabs.activity')}
-          actions={<IconButton icon={Plus} label={t(`${view}.new`)} onPress={add} size={25} />}
+          actions={<IconButton icon={Plus} label={t(`${kind}.new`)} onPress={add} size={25} />}
         />
       }
       contentStyle={{ gap: space.lg }}
@@ -56,12 +67,76 @@ export default function Activity() {
         label={t('tabs.activity')}
         value={view}
         onChange={(next) => router.setParams({ view: next })}
-        options={VIEWS.map((value) => ({ value, label: t(`${value}.title`) }))}
+        options={VIEWS.map((value) => ({
+          value,
+          label: t(LABELS[value]),
+        }))}
       />
+      {view === 'now' && <Now />}
       {view === 'goals' && <Goals onAdd={add} />}
       {view === 'automations' && <Automations onAdd={add} />}
       {view === 'todos' && <Todos onAdd={add} />}
     </Screen>
+  );
+}
+
+function Now() {
+  const { t } = useTranslation();
+  const dashboard = useApi(API.getDashboard);
+  const past = usePages(API.listActivities, { query: {} });
+  return (
+    <>
+      <Loaded query={dashboard}>
+        {({ activities }) =>
+          activities.length === 0 ? (
+            <Section title={t('widgets.goals')} plain>
+              <Text variant="callout" tone="muted">
+                {t('activities.noneText')}
+              </Text>
+            </Section>
+          ) : (
+            <>
+              <Section title={t('widgets.goals')}>
+                {activities.map((activity, index) => (
+                  <View key={activity.id}>
+                    {index > 0 && <Divider />}
+                    <RunningActivity activity={activity} />
+                  </View>
+                ))}
+              </Section>
+              <StopAll />
+            </>
+          )
+        }
+      </Loaded>
+      <Loaded query={past}>
+        {() => (
+          <Section title={t('widgets.history')} plain={past.items.length === 0}>
+            {past.items.length === 0 ? (
+              <Text variant="callout" tone="muted">
+                {t('activities.noHistory')}
+              </Text>
+            ) : (
+              past.items.map((activity, index) => (
+                <PastActivity
+                  key={activity.id}
+                  activity={activity}
+                  last={index === past.items.length - 1}
+                />
+              ))
+            )}
+          </Section>
+        )}
+      </Loaded>
+      {past.hasNextPage && (
+        <Button
+          small
+          label={t('common.loadMore')}
+          busy={past.isFetchingNextPage}
+          onPress={() => void past.fetchNextPage()}
+        />
+      )}
+    </>
   );
 }
 

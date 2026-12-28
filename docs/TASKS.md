@@ -1,6 +1,6 @@
 # Stato delle funzioni
 
-Aggiornato al 25 dicembre 2026. Il significato degli stati è nella [roadmap](ROADMAP.md), le prove che li
+Aggiornato al 28 dicembre 2026. Il significato degli stati è nella [roadmap](ROADMAP.md), le prove che li
 sostengono in [TESTING.md](TESTING.md).
 
 ## Da sbloccare
@@ -26,6 +26,15 @@ sostengono in [TESTING.md](TESTING.md).
 | Dettatura                                             | Da verificare | Come sopra                                                                |
 | Lettura ad alta voce                                  | Da verificare | Con la voce del telefono quando il server non ne ha una                   |
 | Consenso, avvisi e segnalazione delle risposte        | Completata    |                                                                           |
+
+## Interfaccia
+
+| Funzione                                                 | Stato         | Note                                                                |
+| -------------------------------------------------------- | ------------- | ------------------------------------------------------------------- |
+| Home con il nucleo, il suo stato e gli strumenti intorno | Completata    |                                                                     |
+| Attività in corso, fermata di una o di tutte, cronologia | Completata    |                                                                     |
+| Avanzamento dei progetti                                 | Completata    |                                                                     |
+| Voce a tutto schermo                                     | Da verificare | Sul disegno di iPhone e Android manca una prova su un telefono vero |
 
 ## Memoria
 

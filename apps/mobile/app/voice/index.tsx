@@ -1,16 +1,18 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Hand, Mic, MicOff, PhoneOff, Volume1, Volume2, type LucideIcon } from '@/components/icons';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApprovalCard } from '@/components/approval-card';
+import { Backdrop } from '@/components/backdrop';
 import { Button, tap } from '@/components/button';
 import { ConsentNotice } from '@/components/consent-notice';
+import { Reading, StateLine } from '@/components/instruments';
 import { Nucleus, type NucleusMood } from '@/components/nucleus';
 import { Header, useBack } from '@/components/screen';
-import { Text } from '@/components/text';
+import { Text, useLargeText } from '@/components/text';
 import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
 import { useCapabilities } from '@/services/capabilities';
@@ -26,7 +28,7 @@ import {
   type CallStatus,
 } from '@/services/voice/call';
 import { canChooseSpeaker } from '@/services/voice/platform';
-import { MAX_WIDTH, colors, space } from '@/theme';
+import { MAX_WIDTH, colors, radius, space } from '@/theme';
 
 const MOODS: Record<CallStatus, NucleusMood> = {
   idle: 'off',
@@ -40,6 +42,23 @@ const MOODS: Record<CallStatus, NucleusMood> = {
 const ASIDE = 0.4;
 /** The remaining time is shown only when it is about to matter. */
 const SHOW_REMAINING_BELOW = 5 * 60;
+/** The grid behind the pages where nobody is speaking. */
+const BACKDROP = 560;
+
+/** How long the conversation has been going on, as `2:07`. */
+function useDuration(running: boolean): string {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!running) return;
+    const start = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1_000)), 1_000);
+    return () => {
+      clearInterval(timer);
+      setSeconds(0);
+    };
+  }, [running]);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
 
 export default function Voice() {
   const { t } = useTranslation();
@@ -50,6 +69,7 @@ export default function Voice() {
   if (needsConsent) {
     return (
       <View style={styles.page}>
+        <Backdrop height={BACKDROP} />
         <Header back="close" />
         <View style={styles.unavailable}>
           <Nucleus size={220} mood="off" />
@@ -61,6 +81,7 @@ export default function Voice() {
   if (capabilities.voiceRealtime) return <Call />;
   return (
     <View style={styles.page}>
+      <Backdrop height={BACKDROP} />
       <Header back="close" />
       <View style={styles.unavailable}>
         <Nucleus size={220} mood="off" />
@@ -81,6 +102,7 @@ function Call() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
+  const large = useLargeText();
   const { conversationId } = useLocalSearchParams<{ conversationId?: string }>();
   const call = useCall();
   // What a goal asks, even one started by voice, is not in this page.
@@ -93,6 +115,8 @@ function Call() {
   }, [conversationId]);
 
   const ended = call.status === 'ended';
+  const running = !ended && call.status !== 'idle' && call.status !== 'connecting';
+  const duration = useDuration(running);
   const size = Math.min(window.width * 0.95, window.height * 0.5, 460);
   const asks = call.approvals.length > 0;
   const scale = useSharedValue(1);
@@ -104,16 +128,20 @@ function Call() {
   const minutes = Math.ceil((call.remainingSeconds ?? 0) / 60);
   const hint = ended
     ? (call.reason ?? t('voice.ended'))
-    : call.muted
-      ? t('voice.muted')
-      : call.status === 'idle'
-        ? t('voice.connecting')
-        : t(`voice.${call.status}`);
+    : asks
+      ? t('home.state.asking', { count: call.approvals.length })
+      : call.muted
+        ? t('voice.muted')
+        : call.status === 'idle'
+          ? t('voice.connecting')
+          : t(`voice.${call.status}`);
+  const mood = asks ? 'asking' : MOODS[call.status];
   return (
     <View
       style={[styles.page, { paddingTop: insets.top, paddingBottom: insets.bottom + space.lg }]}
     >
-      <View style={styles.stage}>
+      <Backdrop height={insets.top + size * 1.5} />
+      <View style={[styles.stage, { width: Math.min(window.width - 2 * space.lg, MAX_WIDTH) }]}>
         <Animated.View style={nucleus}>
           <Pressable
             accessibilityRole="button"
@@ -124,12 +152,20 @@ function Call() {
               interrupt();
             }}
           >
-            <Nucleus size={size} mood={MOODS[call.status]} level={callLevel} />
+            <Nucleus size={size} mood={mood} level={callLevel} opens />
           </Pressable>
         </Animated.View>
-        <Text variant="callout" tone="cyan" align="center" aria-live="polite">
-          {hint}
-        </Text>
+        {running && !large && (
+          <>
+            <Reading
+              place="topLeft"
+              label={t('voice.microphone')}
+              value={t(call.muted ? 'voice.off' : 'voice.on')}
+            />
+            <Reading place="topRight" label={t('voice.duration')} value={duration} />
+          </>
+        )}
+        <StateLine mood={mood} text={hint} />
         {!ended &&
           call.remainingSeconds !== null &&
           call.remainingSeconds < SHOW_REMAINING_BELOW && (
@@ -259,7 +295,7 @@ const styles = StyleSheet.create({
     maxWidth: 480,
     alignSelf: 'center',
   },
-  stage: { alignItems: 'center', gap: space.sm },
+  stage: { alignItems: 'center', alignSelf: 'center', gap: space.sm, marginTop: space.sm },
   words: { flex: 1 },
   wordsContent: {
     flexGrow: 1,
@@ -272,15 +308,17 @@ const styles = StyleSheet.create({
   answer: { fontSize: 18, lineHeight: 27 },
   controls: { flexDirection: 'row', justifyContent: 'center', gap: space.lg },
   control: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
+    width: 64,
+    height: 60,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.lineStrong,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.raised,
   },
   controlOn: { backgroundColor: colors.cyan },
-  controlDanger: { backgroundColor: '#D63B50' },
+  controlDanger: { backgroundColor: '#D63B50', borderColor: colors.danger },
   endActions: {
     gap: space.md,
     width: '100%',

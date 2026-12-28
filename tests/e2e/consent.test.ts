@@ -29,7 +29,7 @@ describe('the consent to the use of the AI', () => {
 
     await page.reload();
     await see(page, needed).waitFor();
-    await see(page, 'Obiettivi in corso').waitFor();
+    await see(page, 'Niente in corso').waitFor();
     expect(new URL(page.url()).pathname).toBe('/');
 
     // What needs an answer of JARVIS leads to the question.

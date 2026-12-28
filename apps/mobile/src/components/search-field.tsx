@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingLeft: space.lg,
     paddingRight: space.xs,
-    borderRadius: radius.full,
+    borderRadius: radius.md,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,

@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 import { WEBGL_SHADER } from './shader';
-import { ENERGY, OPACITY, START, type NucleusProps } from './types';
+import {
+  ENERGY,
+  OPACITY,
+  OPENING_MS,
+  START,
+  WARMTH,
+  type NucleusMood,
+  type NucleusProps,
+} from './types';
 
 const VERTEX = 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }';
-const NAMES = ['u_size', 'u_time', 'u_level', 'u_energy', 'u_opacity'] as const;
+const NAMES = ['size', 'time', 'level', 'energy', 'warmth', 'opacity', 'opening'] as const;
 
 function prepare(gl: WebGLRenderingContext) {
   const program = gl.createProgram();
@@ -26,17 +34,24 @@ function prepare(gl: WebGLRenderingContext) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const at = NAMES.map((name) => gl.getUniformLocation(program, name));
-  return { size: at[0], time: at[1], level: at[2], energy: at[3], opacity: at[4] };
+  return Object.fromEntries(
+    NAMES.map((name) => [name, gl.getUniformLocation(program, `u_${name}`)]),
+  ) as Record<(typeof NAMES)[number], WebGLUniformLocation | null>;
 }
 
+/** How it looks in a mood, reached a little at each drawing. */
+const lookOf = (mood: NucleusMood) => [ENERGY[mood], WARMTH(mood), OPACITY(mood)] as const;
+const PACE = [0.05, 0.06, 0.08] as const;
+
 /** The same drawing, made by WebGL: Skia would add eight megabytes to the page. */
-export function Nucleus({ size, mood = 'idle', level }: NucleusProps) {
+export function Nucleus({ size, mood = 'idle', level, opens = false }: NucleusProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pixels = Math.round(size * Math.min(2, window.devicePixelRatio || 1));
   const still = useReducedMotion();
   const target = useRef(mood);
   const resume = useRef<() => void>(undefined);
+  /** When it began to light up. */
+  const lit = useRef(opens && !still ? null : -OPENING_MS);
   useEffect(() => {
     target.current = mood;
     resume.current?.();
@@ -68,18 +83,21 @@ export function Nucleus({ size, mood = 'idle', level }: NucleusProps) {
     if (!element || !gl || !at) return;
     let frame = 0;
     let seen = false;
-    let energy = ENERGY[target.current];
-    let opacity = OPACITY(target.current);
+    const look = [...lookOf(target.current)];
     const draw = (now: number) => {
-      const missing = [ENERGY[target.current] - energy, OPACITY(target.current) - opacity] as const;
-      energy += missing[0] * 0.05;
-      opacity += missing[1] * 0.08;
+      const missing = lookOf(target.current).map((wanted, index) => wanted - look[index]!);
+      missing.forEach((much, index) => (look[index]! += much * PACE[index]!));
+      const [energy, warmth, opacity] = look as [number, number, number];
+      lit.current ??= now;
+      const dark = 1 - Math.min(1, (now - lit.current) / OPENING_MS);
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-      gl.uniform2f(at.size!, gl.drawingBufferWidth, gl.drawingBufferHeight);
-      gl.uniform1f(at.time!, still ? START : now / 1000);
-      gl.uniform1f(at.level!, level?.get() ?? 0);
-      gl.uniform1f(at.energy!, energy);
-      gl.uniform1f(at.opacity!, opacity);
+      gl.uniform2f(at.size, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      gl.uniform1f(at.time, still ? START : now / 1000);
+      gl.uniform1f(at.level, level?.get() ?? 0);
+      gl.uniform1f(at.energy, energy);
+      gl.uniform1f(at.warmth, warmth);
+      gl.uniform1f(at.opacity, opacity);
+      gl.uniform1f(at.opening, 1 - dark * dark);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       const changes = !still || !!level || missing.some((much) => Math.abs(much) > 0.005);
       frame = changes ? requestAnimationFrame(draw) : 0;

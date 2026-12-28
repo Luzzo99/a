@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts, space } from '@/theme';
+import { colors, fonts, space, titleLine } from '@/theme';
 import { useUnderCaret } from './form';
 import { Nucleus } from './nucleus';
 import { Text } from './text';
@@ -63,11 +63,10 @@ const styles = StyleSheet.create({
   brand: { alignItems: 'center' },
   name: {
     fontFamily: fonts.light,
-    fontSize: 24,
-    lineHeight: 30,
+    ...titleLine(24),
     letterSpacing: 10,
     marginRight: -10,
-    marginTop: -space.sm,
+    marginTop: -space.md,
     color: colors.text,
   },
   head: { gap: space.xs, marginBottom: space.xs },

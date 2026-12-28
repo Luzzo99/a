@@ -7,6 +7,7 @@ import { useTranslation } from '@/i18n';
 import { formatAgo, formatMoment, formatMoney, formatNumber, isPast } from '@/i18n/format';
 import { useAction } from '@/services/query';
 import { colors, space } from '@/theme';
+import { PastActivity, RunningActivity, StopAll } from './activity';
 import { AgentIcon } from './agent-icon';
 import { ApprovalCard } from './approval-card';
 import { Choice } from './button';
@@ -21,11 +22,15 @@ export function Widget({ id, data }: { id: DashboardWidgetId; data: Dashboard })
     case 'approvals':
       return <Approvals data={data} />;
     case 'goals':
-      return <Goals data={data} />;
+      return <Running data={data} />;
+    case 'history':
+      return <History data={data} />;
     case 'reminders':
       return <Reminders data={data} />;
     case 'todos':
       return <Todos data={data} />;
+    case 'projects':
+      return <Projects data={data} />;
     case 'conversations':
       return <Conversations data={data} />;
     case 'memory':
@@ -102,32 +107,74 @@ function Approvals({ data }: { data: Dashboard }) {
   );
 }
 
-function Goals({ data }: { data: Dashboard }) {
+function Running({ data }: { data: Dashboard }) {
+  const { t } = useTranslation();
+  const { activities } = data;
+  return (
+    <View style={styles.running}>
+      <Frame
+        id="goals"
+        href="/activity?view=now"
+        empty={activities.length === 0 && t('activities.none')}
+      >
+        {withDividers(
+          activities.map((activity) => <RunningActivity key={activity.id} activity={activity} />),
+        )}
+      </Frame>
+      {activities.length > 1 && <StopAll />}
+    </View>
+  );
+}
+
+function History({ data }: { data: Dashboard }) {
+  const { t } = useTranslation();
+  const { history } = data;
+  return (
+    <Frame
+      id="history"
+      href="/activity?view=now"
+      empty={history.length === 0 && t('activities.noHistory')}
+    >
+      {history.map((activity, index) => (
+        <PastActivity key={activity.id} activity={activity} last={index === history.length - 1} />
+      ))}
+    </Frame>
+  );
+}
+
+function Projects({ data }: { data: Dashboard }) {
   const { t } = useTranslation();
   const router = useRouter();
   return (
     <Frame
-      id="goals"
-      href="/activity?view=goals"
-      empty={data.goals.length === 0 && t('widgets.noGoals')}
+      id="projects"
+      href="/projects"
+      empty={data.projects.length === 0 && t('widgets.noProjects')}
     >
       {withDividers(
-        data.goals.map((goal) => (
-          <Pressable
-            key={goal.id}
-            accessibilityRole="button"
-            onPress={() => router.push({ pathname: '/goals/[id]', params: { id: goal.id } })}
-            style={({ pressed }) => [styles.goal, pressed && styles.pressed]}
-          >
-            <Text variant="callout" numberOfLines={2} style={styles.medium}>
-              {goal.objective}
-            </Text>
-            <ProgressBar value={goal.progress} label={goal.objective} />
-            <Text variant="caption" tone="muted">
-              {t(`goals.status.${goal.status}`)}
-            </Text>
-          </Pressable>
-        )),
+        data.projects.map(({ id, name, openTodos, doneTodos }) => {
+          const total = openTodos + doneTodos;
+          return (
+            <Pressable
+              key={id}
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/projects/[id]', params: { id } })}
+              style={({ pressed }) => [styles.project, pressed && styles.pressed]}
+            >
+              <View style={styles.meterHead}>
+                <Text variant="callout" numberOfLines={2} style={[styles.medium, styles.shrink]}>
+                  {name}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {total === 0
+                    ? t('projects.nothing')
+                    : t('projects.progress', { done: doneTodos, total })}
+                </Text>
+              </View>
+              {total > 0 && <ProgressBar value={doneTodos / total} label={name} />}
+            </Pressable>
+          );
+        }),
       )}
     </Frame>
   );
@@ -339,7 +386,7 @@ function Meter({ label, detail, value }: { label: string; detail: string; value:
           {detail}
         </Text>
       </View>
-      <ProgressBar value={value} label={`${label}: ${detail}`} />
+      <ProgressBar limit value={value} label={`${label}: ${detail}`} />
     </View>
   );
 }
@@ -359,7 +406,9 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   medium: { fontWeight: '500' },
   pressed: { backgroundColor: colors.pressed },
-  goal: { gap: space.sm, padding: space.lg },
+  shrink: { flexShrink: 1 },
+  running: { gap: space.md },
+  project: { gap: space.sm, padding: space.lg },
   todo: {
     flexDirection: 'row',
     alignItems: 'center',

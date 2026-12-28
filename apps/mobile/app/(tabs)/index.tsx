@@ -2,7 +2,7 @@ import { API } from '@jarvis/types';
 import { useRouter } from 'expo-router';
 import { Bell, Info, SlidersHorizontal } from '@/components/icons';
 import { useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, {
   Extrapolation,
@@ -12,10 +12,11 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, IconButton, tap } from '@/components/button';
+import { Backdrop } from '@/components/backdrop';
+import { Button, IconButton } from '@/components/button';
 import { Composer, UNDER_TEXT } from '@/components/composer';
+import { Deck } from '@/components/deck';
 import { Loaded } from '@/components/feedback';
-import { Nucleus } from '@/components/nucleus';
 import { Text, useLargeText } from '@/components/text';
 import { Widget } from '@/components/widgets';
 import { useTranslation } from '@/i18n';
@@ -53,7 +54,7 @@ export default function Home() {
   const onScroll = useAnimatedScrollHandler((event) => {
     scroll.set(event.contentOffset.y);
   });
-  const size = Math.min(window.width * 0.86, window.height * 0.4, 380);
+  const size = Math.min(window.width * 0.88, window.height * 0.42, 400);
   // The nucleus moves away more slowly than the page, and fades behind it.
   const receding = useAnimatedStyle(() => ({
     opacity: interpolate(scroll.get(), [0, size], [1, 0.15], Extrapolation.CLAMP),
@@ -78,6 +79,7 @@ export default function Home() {
   const name = user?.displayName.split(' ')[0] ?? '';
   return (
     <View style={styles.page}>
+      <Backdrop height={insets.top + size * 1.7} />
       <KeyboardAwareScrollView
         bottomOffset={UNDER_TEXT}
         onScroll={onScroll}
@@ -115,23 +117,8 @@ export default function Home() {
             onPress={() => router.push('/notifications')}
           />
         </View>
-        <Animated.View style={[styles.nucleus, receding]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('nucleus.talk')}
-            onPress={() => {
-              tap();
-              router.push('/voice');
-            }}
-            style={{ marginVertical: -size * 0.06 }}
-          >
-            <Nucleus size={size} mood={busy ? 'thinking' : 'idle'} />
-          </Pressable>
-          {capabilities?.voiceRealtime && (
-            <Text variant="caption" tone="faint">
-              {t('home.talk')}
-            </Text>
-          )}
+        <Animated.View style={receding}>
+          <Deck size={size} busy={busy} />
         </Animated.View>
         <Composer
           text={text}
@@ -185,7 +172,6 @@ const styles = StyleSheet.create({
   },
   grow: { flex: 1, minWidth: 0 },
   top: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
-  nucleus: { alignItems: 'center', gap: space.xs },
   demo: {
     flexDirection: 'row',
     gap: space.sm,
