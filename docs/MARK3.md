@@ -9,6 +9,91 @@ dove si parte, che cosa manca, con quali tecnologie e in quale ordine. Lo stato 
 Fatto il 28 dicembre 2026 leggendo il ramo `claude/fervent-johnson-sb79s5`. Su `main` c'è soltanto un titolo:
 chi guarda quel ramo vede un progetto vuoto.
 
+| Che cosa          | Com'è                                                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- |
+| Linguaggi         | TypeScript ovunque, `strict` e senza `any`; SQL per le migrazioni; qualche script per Docker                |
+| App               | Expo SDK 58, React Native 0.88, React 19: iPhone, Android e browser dagli stessi file                       |
+| Server            | Node.js 22, Fastify 5, code e dati in PostgreSQL 17 con pgvector (o PGlite, incorporato), Redis facoltativo |
+| Dimensioni        | Circa 39.000 righe di codice e 18.000 di prove; 8 agenti, 47 strumenti, una settantina di richieste API     |
+| Prove             | Circa 1.570, eseguite a ogni invio: server, app, browser, sicurezza, carico, installazione                  |
+| Debolezza         | Mai provato con un iPhone vero né con un modello vero dal server: servono telefono e credenziali            |
+| Che cosa si tiene | Tutto. L'architettura regge le richieste nuove: si aggiungono moduli, non si riscrive                       |
+
+### Le dodici richieste, una per una
+
+| Richiesta                 | C'è già                                                                                                   | Manca                                                                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 2. Cervello               | Piani a più passi, scelta degli strumenti, verifica dei risultati, memoria breve e lunga                  | Usare Claude o un modello locale dal server; dire apertamente se una richiesta è domanda, ricerca, comando o lavoro a più passi |
+| 3. Voce                   | Chiamata in tempo reale con interruzione, turni e viva voce (con una chiave OpenAI)                       | Conversazione a voce senza OpenAI; personalità e tono; comandi rapidi di iOS                                                    |
+| 4. Ricerca                | Ricerca web con le fonti, lettura di pagine, PDF e Word                                                   | Immagini e file allegati in chat, confronto di prezzi, giudizio sulle fonti, archivio delle ricerche                            |
+| 5. Programmatore          | Solo un interprete JavaScript isolato                                                                     | **Tutto il collegamento con il PC**: è la lacuna più grande                                                                     |
+| 6. Assistente             | Promemoria, calendario, attività, scadenze, notifiche                                                     | Agenda del giorno e della settimana, riepilogo del mattino, note vocali, sveglie                                                |
+| 7. Agenti                 | Personal, Research, Coding, Finance, Planning, Documents, Smart Home, Security, più quelli creati da te   | Computer, Memory, Data Analysis                                                                                                 |
+| 8. Interfaccia            | Tema scuro, nucleo animato che segue la voce, schermo intero durante le chiamate                          | Aspetto olografico, pannello delle attività in corso, plancia dei progetti                                                      |
+| 9. Sicurezza              | Accessi, sessioni revocabili, cifratura, permessi per ogni strumento, registro, conferme                  | Accesso cifrato al PC con Tailscale, gettoni per ogni computer, fermata immediata di tutto, secondo fattore                     |
+| 10. Miglioramento         | Preferenze e progetti ricordati, ripresa del lavoro interrotto                                            | Imparare dalle correzioni, riconoscere errori ricorrenti, proporre miglioramenti                                                |
+| 11–12. Tecnologie, metodo | Quasi tutto è open source; a pagamento solo il modello AI, sostituibile con uno locale compatibile OpenAI | Voce e ricerca senza servizi a pagamento; una guida unica per iPhone + PC                                                       |
+
+## Architettura
+
+Il centro resta il server; si aggiunge un programma che lavora sul PC con un account Windows tutto suo.
+
+```mermaid
+flowchart LR
+  subgraph iphone["iPhone"]
+    app["App JARVIS"]
+  end
+  subgraph tailnet["Rete cifrata Tailscale"]
+    https["https://pc.nome.ts.net"]
+  end
+  subgraph pc["MSI con Windows 11"]
+    server["Server JARVIS<br/>account LOCAL SERVICE"]
+    dati[("Dati e memoria<br/>solo del server")]
+    subgraph recinto["Account Windows «jarvis»"]
+      link["JARVIS Computer<br/>apps/computer"]
+      claude["Claude Code"]
+      shell["PowerShell, Git,<br/>prove e compilazione"]
+    end
+    cartelle["Cartelle autorizzate"]
+  end
+  app --> https --> server
+  server --- dati
+  link -- "esce verso il server,<br/>gettone revocabile" --> server
+  link --> claude --> cartelle
+  link --> shell --> cartelle
+```
+
+- **Il PC chiama, nessuno chiama il PC.** JARVIS Computer apre lui il collegamento verso il server e riceve i
+  lavori da lì: nessuna porta aperta, e funziona anche se il server sta altrove.
+- **Due account, due mondi.** Il server custodisce dati e chiavi con un account che non esegue mai comandi
+  scritti da un modello. Quelli girano come `jarvis`, che non può leggere né i dati del server né i tuoi file.
+- **La regola sta sul PC.** Cartelle, operazioni e limiti sono in un file che né il server né `jarvis` possono
+  modificare: anche con il server compromesso, il PC non concede di più.
+- **Un lavoro è una cosa vera.** Ha un nome, un'uscita che si legge mentre avviene, un inizio, una fine e un
+  pulsante per fermarlo. Se dura, la conversazione continua e il risultato arriva da solo.
+
+## Tecnologie scelte
+
+Confrontate per qualità, compatibilità, prestazioni e costo. In grassetto quella scelta.
+
+| Per                     | Alternative                                                    | Perché                                                                                                                                                                                                                                |
+| ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Programmare             | **Claude Code**, agenti scritti da noi, Aider                  | È già tuo, legge, scrive, prova e corregge da solo; `claude -p` si comanda da un programma e riprende le sessioni. Rifarlo darebbe meno a più costo                                                                                   |
+| Isolare                 | **Account Windows dedicato**, WSL 2, macchina virtuale, Docker | Claude Code non ha un recinto proprio su Windows. L'account usa i permessi NTFS, vede gli strumenti di Windows e non consuma memoria. Una macchina virtuale isola di più ma non compila per Windows                                   |
+| Raggiungere il PC       | **Tailscale Serve**, Cloudflare Tunnel, porta aperta           | Cifrato da un capo all'altro, `https` vero (che serve per microfono e notifiche), nulla esposto a Internet, gratuito per uso personale                                                                                                |
+| Collegare PC e server   | **SSE + POST**, WebSocket, SSH                                 | Sono gli stessi mezzi dell'app: stesse difese, stesso contratto tipizzato                                                                                                                                                             |
+| Cervello                | **Claude con il tuo piano, OpenAI, o un modello locale**       | Si sceglie con una riga. Claude non costa nulla in più a chi ha già un piano; un modello locale (Ollama) non fa uscire i dati ma ragiona meno e chiede una scheda video                                                               |
+| Voce in tempo reale     | **OpenAI Realtime**, altri servizi a consumo                   | La più naturale: il modello sente il tono e si lascia interrompere. A consumo                                                                                                                                                         |
+| Parlare senza spese     | **Supertonic 3 sul posto**, voce del telefono, Kokoro, Piper   | Voci naturali con lo stesso motore su iPhone e PC, senza scheda video, che si possono mescolare per farne una nuova. Kokoro è più pesante e in italiano ha un solo uomo; la voce italiana migliore di Piper vieta gli usi commerciali |
+| Ascoltare senza spese   | **Riconoscimento del telefono**, Whisper sul PC                | Su iPhone quello di sistema è veloce e in italiano. Whisper è open source e parla come OpenAI: chi ha una scheda video lo collega con un indirizzo                                                                                    |
+| Comandi rapidi di iOS   | **App Intents** (`expo-app-intents`)                           | L'unico modo ammesso da Apple per Siri, tasto Azione e Comandi Rapidi                                                                                                                                                                 |
+| Database, code, ricerca | **PostgreSQL + pgvector**                                      | Ci sono già e reggono: nessun motivo per cambiarli                                                                                                                                                                                    |
+
+### La voce di JARVIS
+
+Ha il carattere di quella del film, non la voce dell'attore: imitare una persona vera senza il suo consenso non è una
+scelta tecnica. È una voce nuova, fatta mescolando quelle di Supertonic 3 e scelta misurando:
+
 | Che cosa                                         | La voce di prima |              La voce di JARVIS |
 | ------------------------------------------------ | ---------------: | -----------------------------: |
 | Altezza media                                    |           100 Hz |                          94 Hz |
