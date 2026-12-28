@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { API } from '@jarvis/types';
+import { API, type ComputerFolder } from '@jarvis/types';
 import { knock } from './control';
 import { checkPath, exists, Folders, isInside, tooWide } from './folders';
 import { HookCallSchema, judge, refusal } from './hook';
@@ -12,9 +12,9 @@ import { Log } from './log';
 import { placesOf } from './places';
 import { OPERATIONS, PolicyFile, type Operation } from './policy';
 import { explain, invalid } from './problems';
-import { Programs } from './programs';
+import { Programs, useWhatCameWithJarvis } from './programs';
 import { SecretFiles } from './secret-files';
-import { profileOf, Service, VERSION } from './service';
+import { profileOf, Service, VERSION, type ServiceStatus } from './service';
 import { keepOut, letIn } from './windows';
 
 const HELP = `JARVIS Computer ${VERSION}: lavora su questo computer per JARVIS, solo dove è autorizzato.
@@ -24,7 +24,7 @@ const HELP = `JARVIS Computer ${VERSION}: lavora su questo computer per JARVIS, 
                               in Altro > Computer
   unlink                      scollega questo computer
   run                         resta in ascolto (di solito lo avvia Windows)
-  status                      dice com'è la situazione
+  status [--json]             dice com'è la situazione
   stop                        ferma subito tutti i lavori in corso
 
   folders                     elenca le cartelle autorizzate
@@ -33,6 +33,12 @@ const HELP = `JARVIS Computer ${VERSION}: lavora su questo computer per JARVIS, 
   folders remove <cartella>   le toglie l'autorizzazione, senza toccare i file
   allow <operazione>          accende un'operazione: write, commands, claude, push
   deny <operazione>           la spegne
+
+Usati da chi installa JARVIS:
+  configure [--account <nome>] [--claude <programma>] [--claude-folder <cartella>]
+            [--path <cartella>]…
+                              dice con quale account lavora e dove sono i suoi programmi
+  retire                      scollega il computer e restituisce le cartelle
 `;
 
 const print = (text: string) => void process.stdout.write(`${text}\n`);
@@ -79,11 +85,29 @@ async function unlink(): Promise<void> {
   links.forget();
 }
 
-async function status(): Promise<void> {
+async function status({ json }: { json?: boolean }): Promise<void> {
   const policy = rules.read();
   const known = links.read();
-  const running = (await knock(places, 'status')) as { connected: boolean; tasks: number } | null;
-  const { programs, account, isolated } = await profileOf(rules, new Programs(() => policy));
+  const running = (await knock(places, 'status')) as ServiceStatus | null;
+  const { programs, account, isolated } =
+    running?.profile ?? (await profileOf(rules, new Programs(() => policy)));
+  if (json) {
+    return print(
+      JSON.stringify({
+        version: VERSION,
+        server: known?.server ?? null,
+        owner: known?.owner ?? null,
+        running: running !== null,
+        connected: running?.connected ?? false,
+        tasks: running?.tasks ?? 0,
+        account,
+        isolated,
+        folders: policy.folders,
+        operations: policy.operations,
+        programs,
+      }),
+    );
+  }
   print(`JARVIS Computer ${VERSION}`);
   print(`Collegato a: ${known ? `${known.server} (${known.owner})` : 'nessun server'}`);
   print(
@@ -92,7 +116,7 @@ async function status(): Promise<void> {
       : 'Non è in funzione',
   );
   print(`Account di JARVIS: ${policy.account ?? `nessuno, usa il tuo (${account})`}`);
-  if (policy.account && !isolated) print(`Questo terminale usa l'account ${account}`);
+  if (running && policy.account && !isolated) print(`Attenzione: ora usa l'account ${account}`);
   printFolders();
   print(
     `Operazioni accese: ${OPERATIONS.filter((name) => policy.operations[name]).join(', ') || 'nessuna'}`,
@@ -122,13 +146,22 @@ async function addFolder(input: string, options: { read?: boolean; create?: bool
       `${folder} contiene il sistema o troppe cose tue: scegli una cartella più interna`,
     );
   }
-  const access = options.read ? 'read' : 'write';
-  const { account } = rules.change((policy) => ({
+  if (rules.read().account && folder.startsWith('\\\\')) {
+    throw invalid(`${folder} è in rete: JARVIS lavora solo sui dischi di questo computer`);
+  }
+  const added: ComputerFolder = { path: folder, access: options.read ? 'read' : 'write' };
+  const { account, folders } = rules.change((policy) => ({
     ...policy,
-    folders: [...policy.folders.filter((other) => other.path !== folder), { path: folder, access }],
+    folders: [...policy.folders.filter((other) => other.path !== folder), added],
   }));
-  await letIn(account, folder, access);
+  await letIn(account, added, folders);
   printFolders();
+  const { OneDrive, OneDriveConsumer, OneDriveCommercial } = process.env;
+  if ([OneDrive, OneDriveConsumer, OneDriveCommercial].some((c) => c && isInside(c, folder))) {
+    print(
+      'Attenzione: è una cartella di OneDrive. JARVIS non legge i file che stanno solo online, e ogni sua modifica viene caricata. Per i progetti è meglio una cartella fuori.',
+    );
+  }
 }
 
 async function removeFolder(input: string): Promise<void> {
@@ -136,12 +169,54 @@ async function removeFolder(input: string): Promise<void> {
   const same = (folder: { path: string }) =>
     isInside(folder.path, full) && isInside(full, folder.path);
   if (!rules.read().folders.some(same)) throw invalid(`Non è tra le cartelle autorizzate: ${full}`);
-  const { account } = rules.change((policy) => ({
+  const { account, folders } = rules.change((policy) => ({
     ...policy,
     folders: policy.folders.filter((folder) => !same(folder)),
   }));
-  await keepOut(account, full);
+  await keepOut(account, full, folders);
   printFolders();
+}
+
+/** Done for every folder, also when one of them cannot be reached. */
+async function forFolders(
+  folders: readonly ComputerFolder[],
+  act: (folder: ComputerFolder) => Promise<void>,
+): Promise<void> {
+  for (const folder of folders) {
+    try {
+      if (!(await exists(folder.path))) throw invalid('adesso non c’è');
+      await act(folder);
+    } catch (error) {
+      print(`${folder.path}: ${explain(error)}`);
+      process.exitCode = 1;
+    }
+  }
+}
+
+/** Repeated at each update: what the person has chosen stays as it is. */
+async function configure(options: {
+  account?: string;
+  claude?: string;
+  'claude-folder'?: string;
+  path?: string[];
+}): Promise<void> {
+  const { account, folders } = rules.change((policy) => ({
+    ...policy,
+    account: options.account ?? policy.account,
+    claude: options.claude ? [options.claude] : policy.claude,
+    claudeFolder: options['claude-folder'] ?? policy.claudeFolder,
+    path: options.path ?? policy.path,
+  }));
+  // For Windows an account made again is another one, also when its name is the same.
+  await forFolders(folders, (folder) => letIn(account, folder, folders));
+  print('Fatto.');
+}
+
+async function retire(): Promise<void> {
+  if (links.read()) await unlink();
+  const { account, folders } = rules.read();
+  await forFolders(folders, ({ path: folder }) => keepOut(account, folder, []));
+  print('Fatto.');
 }
 
 function setOperation(name: string | undefined, on: boolean): void {
@@ -191,11 +266,18 @@ async function main(): Promise<void> {
       name: { type: 'string' },
       read: { type: 'boolean' },
       create: { type: 'boolean' },
+      json: { type: 'boolean' },
+      account: { type: 'string' },
+      claude: { type: 'string' },
+      'claude-folder': { type: 'string' },
+      path: { type: 'string', multiple: true },
       help: { type: 'boolean', short: 'h' },
     },
   });
   const [command, ...rest] = positionals;
   if (values.help) return print(HELP);
+  // Claude Code gives the hook the same environment that it has.
+  if (command !== 'hook') useWhatCameWithJarvis(rules.read(), places);
   switch (command) {
     case 'link':
       return link(values);
@@ -204,7 +286,7 @@ async function main(): Promise<void> {
     case 'run':
       return run();
     case 'status':
-      return status();
+      return status(values);
     case 'stop': {
       const answer = (await knock(places, 'stop')) as { stopped: number } | null;
       return print(answer ? `Fermati: ${answer.stopped}` : 'JARVIS Computer non è in funzione');
@@ -216,6 +298,10 @@ async function main(): Promise<void> {
     case 'allow':
     case 'deny':
       return setOperation(rest[0], command === 'allow');
+    case 'configure':
+      return configure(values);
+    case 'retire':
+      return retire();
     case 'hook':
       return hook();
     case 'version':

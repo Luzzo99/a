@@ -7,7 +7,7 @@ import { concernsIn } from './hook';
 import type { Log } from './log';
 import type { Policy } from './policy';
 import { explain, invalid, refused } from './problems';
-import { claudeCommand } from './programs';
+import { claudeCommand, claudeVariables } from './programs';
 import { Reporter, type Deliver } from './reporter';
 import type { SecretFiles } from './secret-files';
 import { findShell, runCommand } from './shell';
@@ -277,9 +277,7 @@ export class Tasks {
     const { signal } = controller;
     const command = claudeCommand(policy());
     if (!command) {
-      throw invalid(
-        'Su questo computer Claude Code non c’è: si installa con l’installatore di JARVIS Computer',
-      );
+      throw invalid('Su questo computer Claude Code non c’è: si installa insieme a JARVIS');
     }
     const before = work.readOnly ? null : await this.photograph(folder, signal);
     let session = work.session;
@@ -289,6 +287,7 @@ export class Tasks {
     try {
       const outcome = await runClaude({
         command,
+        variables: claudeVariables(policy()),
         hook,
         home,
         folder,

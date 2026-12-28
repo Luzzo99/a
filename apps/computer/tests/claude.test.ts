@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { ClaudeReader, runClaude, type ClaudeRun } from '../src/claude';
-import { Programs } from '../src/programs';
+import { placesOf } from '../src/places';
+import { claudeVariables, Programs, useWhatCameWithJarvis } from '../src/programs';
 import { failure, PROGRAM, Workspace } from './support/workspace';
 
 const SESSION = '11111111-2222-4333-8444-555555555555';
@@ -30,6 +31,7 @@ async function work(
   const followed = follow();
   const outcome = await runClaude({
     command: computer.rules.read().claude ?? [],
+    variables: claudeVariables(computer.rules.read()),
     hook: { program: process.execPath, args: [PROGRAM, 'hook'] },
     home: computer.home,
     folder: computer.path('negozio'),
@@ -130,6 +132,21 @@ describe('following Claude Code', () => {
     expect(await readdir(path.join(computer.state, 'comandi'))).toEqual([]);
   });
 
+  it('has an access and a memory of its own, and its long results can be read again', async () => {
+    const computer = await Workspace.create();
+    await computer.repository();
+    const own = path.join(computer.home, 'claude');
+    computer.allow({ claudeFolder: own });
+    const report = path.join(computer.root, 'avvio.json');
+    const read = (file: string) => ({ tool: 'Read', input: { file_path: path.join(own, file) } });
+    const { refused } = await work(computer, {
+      steps: [{ report }, read('projects/negozio/risultato.txt'), read('.credentials.json')],
+    });
+    const { env } = JSON.parse(await readFile(report, 'utf8')) as { env: Record<string, string> };
+    expect(env).toMatchObject({ CLAUDE_CONFIG_DIR: own, DISABLE_UPDATES: '1' });
+    expect(refused).toEqual([expect.stringMatching(/^Legge .*\.credentials\.json/)]);
+  });
+
   it('only looks when it is asked to study', async () => {
     const computer = await Workspace.create();
     await computer.repository();
@@ -216,5 +233,32 @@ describe('the programs of a computer', () => {
     vi.unstubAllEnvs();
     computer.allow({ claude: [path.join(computer.root, 'assente.exe')] });
     expect(await list()).toMatchObject({ claude: null, claudeReady: false });
+  });
+
+  it('sees whether who installed it has signed in to the Claude Code of JARVIS', async () => {
+    const computer = await Workspace.create();
+    const own = path.join(computer.home, 'claude');
+    computer.allow({ claudeFolder: own });
+    const programs = () => new Programs(() => computer.rules.read()).list();
+    expect(await programs()).toMatchObject({ claude: '2.1.358', claudeReady: false });
+    await mkdir(own);
+    await writeFile(path.join(own, '.credentials.json'), '{}');
+    expect(await programs()).toMatchObject({ claudeReady: true });
+  });
+
+  it('uses those that came with JARVIS after those of the computer', async () => {
+    const computer = await Workspace.create();
+    const places = placesOf({ JARVIS_COMPUTER_HOME: computer.home });
+    computer.allow({ path: ['/jarvis/git', '/jarvis/node'] });
+    const env: NodeJS.ProcessEnv = { PATH: '/usr/bin' };
+    useWhatCameWithJarvis(computer.rules.read(), places, env);
+    expect(env).toEqual({ PATH: ['/usr/bin', '/jarvis/git', '/jarvis/node'].join(path.delimiter) });
+
+    await writeFile(places.git, '[user]\n  name = Anna\n');
+    useWhatCameWithJarvis(computer.rules.read(), places, env);
+    expect(env.GIT_CONFIG_GLOBAL).toBe(places.git);
+    const own = { PATH: '', GIT_CONFIG_GLOBAL: '/anna/.gitconfig' };
+    useWhatCameWithJarvis(computer.rules.read(), places, own);
+    expect(own.GIT_CONFIG_GLOBAL).toBe('/anna/.gitconfig');
   });
 });

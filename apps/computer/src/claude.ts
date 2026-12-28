@@ -104,6 +104,8 @@ export interface ClaudeRun {
   command: readonly string[];
   /** The program that looks at each action before it happens. */
   hook: { program: string; args: readonly string[] };
+  /** What Claude Code needs to know of this computer. */
+  variables: Record<string, string>;
   /** Where the hook finds the rules of this computer. */
   home: string;
   folder: string;
@@ -135,7 +137,7 @@ async function notesOf(folder: string): Promise<string> {
 }
 
 export async function runClaude(run: ClaudeRun): Promise<ClaudeOutcome> {
-  const { command, hook, home, folder, scripts, instructions, session, readOnly, signal } = run;
+  const { command, hook, variables, home, folder, scripts, session, readOnly, signal } = run;
   const [program = '', ...before] = command;
   const tools = readOnly ? LOOKS : WORKS;
   const settings = {
@@ -189,8 +191,12 @@ export async function runClaude(run: ClaudeRun): Promise<ClaudeOutcome> {
       program,
       args,
       cwd: folder,
-      env: childEnvironment({ JARVIS_COMPUTER_HOME: home, JARVIS_COMPUTER_TASK: folder }),
-      input: instructions,
+      env: childEnvironment({
+        ...variables,
+        JARVIS_COMPUTER_HOME: home,
+        JARVIS_COMPUTER_TASK: folder,
+      }),
+      input: run.instructions,
       signal,
       onOutput: (text) => reader.push(text),
       onError: (text) => {
@@ -343,7 +349,7 @@ export class ClaudeReader {
 function failureOf(words: string): string {
   const said = truncate(readable(words).trim().replace(/\s+/g, ' '), 600);
   if (/log ?in|authenticat|api key|oauth|credential/i.test(said)) {
-    return `Claude Code non ha un accesso valido su questo computer: va fatto una volta, dal computer, con l'account di JARVIS. Ha risposto: ${said}`;
+    return `Claude Code non ha un accesso valido su questo computer: va rifatto da lì. Su Windows basta aprire «JARVIS» dal menu Start. Ha risposto: ${said}`;
   }
   if (/limit/i.test(said)) return `Claude Code ha raggiunto un limite del tuo piano: ${said}`;
   return said ? `Claude Code si è fermato: ${said}` : 'Claude Code si è chiuso senza una risposta';

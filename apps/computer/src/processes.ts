@@ -184,6 +184,8 @@ export function childEnvironment(more: Record<string, string> = {}): NodeJS.Proc
     // The folders belong to the person, not to the account of JARVIS.
     'safe.directory': '*',
     'core.quotepath': 'false',
+    // Without it Git on Windows stops at 260 letters.
+    'core.longpaths': 'true',
   };
   return {
     ...Object.fromEntries(kept),

@@ -169,7 +169,7 @@ describe('what is written for a terminal', () => {
 it('adds its own settings for Git without touching those of the person', async () => {
   const computer = await Workspace.create();
   const env = childEnvironment();
-  expect(env.GIT_CONFIG_COUNT).toBe('2');
+  expect(env.GIT_CONFIG_COUNT).toBe('3');
   expect(env.GIT_TERMINAL_PROMPT).toBe('0');
   expect(await readFile(path.join(computer.root, 'gitconfig'), 'utf8')).not.toContain('safe');
 });

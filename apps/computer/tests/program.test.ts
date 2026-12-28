@@ -91,10 +91,52 @@ describe('typed on the computer', () => {
     expect(said).toContain('Non è in funzione');
     expect(said).toContain('Operazioni accese: write, commands, claude');
     expect(said).toContain('Claude Code 2.1.358');
+    expect(JSON.parse((await program.type('status', '--json')).said)).toMatchObject({
+      server: null,
+      running: false,
+      connected: false,
+    });
     expect((await program.type('stop')).said).toBe('JARVIS Computer non è in funzione');
     expect((await program.type('link')).status).toBe(1);
     expect((await program.type('unlink')).said).toBe('Questo computer non è collegato');
     expect((await program.type('--help')).said).toContain('folders add <cartella>');
+  });
+
+  it('is told by its installer what to use, and gives everything back when it goes away', async () => {
+    const program = await Program.create();
+    const { computer } = program;
+    const own = path.join(computer.home, 'claude');
+    const before = computer.rules.read();
+    // On Windows the name of an account that does not exist would be refused.
+    const account = WINDOWS ? [] : ['--account', 'jarvis'];
+    const { status, said } = await program.type(
+      ...['configure', ...account, '--claude', '/jarvis/claude.exe', '--claude-folder', own],
+      ...['--path', '/jarvis/git/cmd', '--path', '/jarvis/node'],
+    );
+    expect([status, said]).toEqual([0, 'Fatto.']);
+    expect(computer.rules.read()).toEqual({
+      ...before,
+      account: WINDOWS ? null : 'jarvis',
+      claude: ['/jarvis/claude.exe'],
+      claudeFolder: own,
+      path: ['/jarvis/git/cmd', '/jarvis/node'],
+    });
+    // At the next update only what changes is said.
+    await program.type('configure', '--claude', '/jarvis/2/claude.exe');
+    expect(computer.rules.read()).toMatchObject({
+      claude: ['/jarvis/2/claude.exe'],
+      claudeFolder: own,
+      folders: before.folders,
+    });
+
+    const lost = path.join(computer.root, 'Perso');
+    computer.allow({ folders: [{ path: lost, access: 'read' }, ...before.folders] });
+    expect(await program.type('retire')).toEqual({
+      status: 1,
+      said: `${lost}: adesso non c’è\nFatto.`,
+    });
+    // Who installs it again finds the choices of before.
+    expect(computer.rules.read().folders).toHaveLength(2);
   });
 
   it('refuses folders that hold too much', async () => {
@@ -185,6 +227,16 @@ describe('with a JARVIS server', () => {
       },
     });
     expect((await program.type('status')).said).toContain('In funzione: in contatto con il server');
+    expect(JSON.parse((await program.type('status', '--json')).said)).toMatchObject({
+      server: server.url,
+      owner: 'Mario',
+      running: true,
+      connected: true,
+      tasks: 0,
+      isolated: false,
+      folders: [{ path: program.computer.projects, access: 'write' }],
+      programs: { claude: '2.1.358', claudeReady: true },
+    });
 
     const read = await server.use(user, 'computer_read_file', { path: 'negozio/cart.ts' });
     expect(read.output).toContain('uno');

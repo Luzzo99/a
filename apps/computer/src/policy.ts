@@ -27,6 +27,10 @@ const PolicySchema = z.object({
   secretFiles: z.array(z.string().min(1).max(200)).max(100).default([]),
   /** How to start Claude Code, when it is not where its installer puts it. */
   claude: z.array(z.string().min(1)).min(1).nullable().default(null),
+  /** Where Claude Code keeps its access and its conversations, when it came with JARVIS. */
+  claudeFolder: z.string().min(1).nullable().default(null),
+  /** Where the programs that came with JARVIS are, for a computer that does not have its own. */
+  path: z.array(z.string().min(1)).max(20).default([]),
 });
 export type Policy = z.infer<typeof PolicySchema>;
 export type Operation = keyof Policy['operations'];

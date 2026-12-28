@@ -2,6 +2,7 @@ import { mkdir, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkPath, isInside } from '../src/folders';
+import { leadingTo } from '../src/windows';
 import { failure, Workspace } from './support/workspace';
 
 describe('where JARVIS can work', () => {
@@ -115,6 +116,16 @@ describe('where JARVIS can work', () => {
       /non è ancora autorizzata nessuna cartella/,
     );
   });
+});
+
+it('knows which folders lead to one, on Windows', () => {
+  const env = { SystemDrive: 'C:' };
+  expect(leadingTo('C:\\Progetti', env)).toEqual([]);
+  expect(leadingTo('D:\\Lavoro\\Siti\\negozio', env)).toEqual(['D:\\Lavoro\\Siti', 'D:\\Lavoro']);
+  expect(leadingTo('C:\\Users\\Anna\\Documenti\\Progetti', env)).toEqual([
+    'C:\\Users\\Anna\\Documenti',
+    'C:\\Users\\Anna',
+  ]);
 });
 
 describe('names that Windows reads in its own way', () => {

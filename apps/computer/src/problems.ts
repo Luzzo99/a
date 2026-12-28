@@ -1,11 +1,20 @@
 import { AppError, isAppError, redactSecrets, truncate } from '@jarvis/shared';
+import { WINDOWS } from './places';
+
+function notAllowed(place: string): string {
+  const problem = `L'account che usa JARVIS non ha il permesso su ${place}`;
+  // On Windows what is moved keeps the permissions of the place it comes from.
+  return WINDOWS
+    ? `${problem}. Se viene da un'altra cartella, chi amministra il computer deve autorizzare di nuovo quella in cui sta ora`
+    : problem;
+}
 
 const FILE_PROBLEMS: Record<string, (place: string) => string> = {
   ENOENT: (place) => `Non esiste: ${place}`,
   ENOTDIR: (place) => `Non è una cartella: ${place}`,
   EISDIR: (place) => `È una cartella: ${place}`,
-  EACCES: (place) => `L'account che usa JARVIS non ha il permesso su ${place}`,
-  EPERM: (place) => `L'account che usa JARVIS non ha il permesso su ${place}`,
+  EACCES: notAllowed,
+  EPERM: notAllowed,
   EBUSY: (place) => `È in uso da un altro programma: ${place}`,
   ENOTEMPTY: (place) => `La cartella non è vuota: ${place}`,
   ENOSPC: () => 'Sul disco non c’è più spazio',

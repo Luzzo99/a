@@ -1,7 +1,8 @@
+import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { ComputerPrograms } from '@jarvis/types';
-import { WINDOWS } from './places';
+import { WINDOWS, type Places } from './places';
 import type { Policy } from './policy';
 import { capture, childEnvironment } from './processes';
 import { findProgram, findShell } from './shell';
@@ -23,14 +24,40 @@ export function claudeCommand(policy: Policy): readonly string[] | null {
   return program ? [program] : null;
 }
 
-async function ask(command: readonly string[] | null, args: string[]) {
+/** What only Claude Code needs to know. */
+export function claudeVariables({ claudeFolder }: Policy): Record<string, string> {
+  const git = WINDOWS ? findProgram(['git.exe']) : null;
+  const bash = git && path.join(path.dirname(git), '..', 'bin', 'bash.exe');
+  return {
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    // The one that came with JARVIS is updated together with JARVIS.
+    ...(claudeFolder ? { CLAUDE_CONFIG_DIR: claudeFolder, DISABLE_UPDATES: '1' } : {}),
+    ...(bash && existsSync(bash) ? { CLAUDE_CODE_GIT_BASH_PATH: bash } : {}),
+  };
+}
+
+/** What came with JARVIS is used where the computer, or the account, does not have its own. */
+export function useWhatCameWithJarvis(
+  { path: folders }: Policy,
+  { git }: Places,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  env.PATH = [env.PATH, ...folders].filter(Boolean).join(path.delimiter);
+  if (existsSync(git)) env.GIT_CONFIG_GLOBAL ??= git;
+}
+
+async function ask(
+  command: readonly string[] | null,
+  args: string[],
+  variables: Record<string, string> = {},
+) {
   const [program, ...before] = command ?? [];
   if (!program) return null;
   return capture({
     program,
     args: [...before, ...args],
     cwd: os.tmpdir(),
-    env: childEnvironment(),
+    env: childEnvironment(variables),
     timeoutMs: VERSION_MS,
   }).catch(() => null);
 }
@@ -52,8 +79,10 @@ export class Programs {
   constructor(private readonly policy: () => Policy) {}
 
   async list(): Promise<ComputerPrograms> {
-    const claude = claudeCommand(this.policy());
-    const key = JSON.stringify(claude);
+    const policy = this.policy();
+    const claude = claudeCommand(policy);
+    const variables = claudeVariables(policy);
+    const key = JSON.stringify([claude, variables]);
     if (this.known && this.known.until > Date.now() && this.known.claude === key) {
       return this.known.programs;
     }
@@ -67,7 +96,7 @@ export class Programs {
         : null,
       versionOf(found('git')),
       versionOf(claude),
-      ask(claude, ['auth', 'status']),
+      ask(claude, ['auth', 'status'], variables),
       versionOf(found('node')),
       versionOf(found('python', 'python3')),
       versionOf(found('dotnet')),

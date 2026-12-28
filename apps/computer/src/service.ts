@@ -76,6 +76,13 @@ export async function profileOf(rules: PolicyFile, programs: Programs): Promise<
   };
 }
 
+export interface ServiceStatus {
+  connected: boolean;
+  tasks: number;
+  /** As its own account sees this computer. */
+  profile: ComputerProfile;
+}
+
 export interface ServiceOptions {
   places: Places;
   hook: ClaudeRun['hook'];
@@ -112,7 +119,7 @@ export class Service {
     const { places, log } = this.options;
     const door = await openDoor(places, (request) => {
       if (request === 'stop') return { stopped: this.tasks?.stopAll() ?? 0 };
-      return { connected: this.connected, tasks: this.tasks?.running.length ?? 0 };
+      return this.status();
     });
     log.write(`avviato, versione ${VERSION}`);
     const cleaning = setInterval(() => void this.cleanUp(), CLEAN_UP_MS);
@@ -130,6 +137,14 @@ export class Service {
       door.close();
       log.write('fermato');
     }
+  }
+
+  private async status(): Promise<ServiceStatus> {
+    return {
+      connected: this.connected,
+      tasks: this.tasks?.running.length ?? 0,
+      profile: await profileOf(this.rules, this.programs),
+    };
   }
 
   private async cleanUp(): Promise<void> {

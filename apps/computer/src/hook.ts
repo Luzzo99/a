@@ -59,9 +59,10 @@ export async function judge(
   if (!named) return null;
   const target = path.resolve(cwd, named);
   try {
-    if (await isWorkingSpace(target, write)) return null;
+    const real = await realPathOf(target);
+    secrets.refuse(real);
+    if (await isWorkingSpace(real, write)) return null;
     const { path: file } = await folders.resolve(target, write ? 'write' : 'read');
-    secrets.refuse(file);
     if (!write) return null;
     if (!isInside(await realPathOf(root), file)) {
       return `${file} è fuori dalla cartella di questo lavoro, ${root}: lascialo com'è, e scrivi alla fine che cosa andrebbe cambiato.`;
@@ -75,9 +76,9 @@ export async function judge(
 }
 
 /** Where Claude Code itself keeps long results, and its temporary files. */
-async function isWorkingSpace(target: string, write: boolean): Promise<boolean> {
-  const real = await realPathOf(target);
-  const spaces = [tmpdir(), ...(write ? [] : [path.join(homedir(), '.claude', 'projects')])];
+async function isWorkingSpace(real: string, write: boolean): Promise<boolean> {
+  const claude = process.env.CLAUDE_CONFIG_DIR ?? path.join(homedir(), '.claude');
+  const spaces = [tmpdir(), ...(write ? [] : [path.join(claude, 'projects')])];
   for (const space of spaces) {
     if (isInside(await realPathOf(space), real)) return true;
   }

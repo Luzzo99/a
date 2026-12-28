@@ -1,7 +1,7 @@
 // Stands in for Claude Code: the same options, the same lines on its output, the same call to the hook
 // before each action. What it does is written in the instructions, as a list of steps in JSON.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
@@ -9,7 +9,12 @@ if (args[0] === '--version') {
   process.stdout.write('2.1.358 (Claude Code)\n');
   process.exit(0);
 }
-if (args[0] === 'auth') process.exit(process.env.FAKE_CLAUDE_SIGNED_OUT ? 1 : 0);
+if (args[0] === 'auth') {
+  const folder = process.env.CLAUDE_CONFIG_DIR;
+  const access = folder && path.join(folder, '.credentials.json');
+  if (args[1] === 'login') writeFileSync(access, '{}');
+  process.exit(process.env.FAKE_CLAUDE_SIGNED_OUT || (access && !existsSync(access)) ? 1 : 0);
+}
 
 const option = (name) =>
   args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? null;
