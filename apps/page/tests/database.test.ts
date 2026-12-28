@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { tidyUp } from '../src/server/database';
+import { tidyUp } from '../../backend/src/database/upkeep';
 import { START_PARAMS } from '../src/server/settings';
 
 let db: PGlite;

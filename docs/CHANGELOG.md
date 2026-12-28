@@ -60,6 +60,9 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - **Il tuo piano Claude come cervello del server,** al posto di una chiave a pagamento: JARVIS usa il Claude Code
   installato sullo stesso computer, dove l'accesso lo fai tu. La prima parola arriva in circa un secondo, e se il piano
   finisce dice quando riprende. Solo per un server con un unico account.
+- **JARVIS sul tuo computer, senza altri programmi:** i dati stanno in una cartella, resistono a un'interruzione di
+  corrente e hanno una copia al giorno, riletta prima di fidarsene. Se si rovinano, torna da sola l'ultima copia buona e
+  JARVIS lo dice. Dal terminale si ferma, si copia, si ripristina e si sceglie una nuova password.
 - **Nella pagina risponde il modello di Claude che hai scelto,** e un avviso distingue chi fa troppe domande insieme da
   chi ha finito quelle del suo piano.
 - **Computer collegato:** il server e il programma per Windows con cui JARVIS lavora sui tuoi progetti con Claude

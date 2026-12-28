@@ -9,10 +9,10 @@ import { API, type AuthResponse } from '@jarvis/types';
 import { openDatabase, type Database } from '../../apps/backend/src/database/client';
 import { PASSWORD, randomAddress } from '../../apps/backend/tests/support/harness';
 
-const PROGRAM = fileURLToPath(new URL('../../apps/backend/dist/main.js', import.meta.url));
+export const PROGRAM = fileURLToPath(new URL('../../apps/backend/dist/main.js', import.meta.url));
 
 /** A free port of this computer. */
-async function freePort(): Promise<number> {
+export async function freePort(): Promise<number> {
   const probe = createServer().listen(0, '127.0.0.1');
   await new Promise((resolve) => probe.once('listening', resolve));
   const { port } = probe.address() as AddressInfo;

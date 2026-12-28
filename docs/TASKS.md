@@ -125,6 +125,7 @@ sostengono in [TESTING.md](TESTING.md).
 | Difese contro prompt injection e client ostili      | Completata    |                                                |
 | Limiti di uso, registro delle operazioni            | Completata    |                                                |
 | Esportazione ed eliminazione dei dati               | Completata    |                                                |
+| Copie dei dati ogni giorno, e ripristino            | Completata    | Con Docker e sul computer di una persona sola  |
 | Verifica di sicurezza indipendente                  | Da verificare | Da affidare a terzi prima dell'uso commerciale |
 
 ## Piattaforme
@@ -139,3 +140,4 @@ sostengono in [TESTING.md](TESTING.md).
 | GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio                                          |
 | Render                      | Da verificare | Mai provato sul servizio                                                                       |
 | Avvio con `npm start`       | Completata    | Linux, Windows e Mac                                                                           |
+| Computer di chi lo usa      | In corso      | Il server c'è, con copie e ripristino; manca l'installazione guidata per Windows               |

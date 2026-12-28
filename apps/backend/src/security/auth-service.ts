@@ -393,7 +393,7 @@ export class AuthService {
 
   /** Never reveals whether the address is registered. */
   async requestPasswordReset(email: string, { ip }: Origin): Promise<void> {
-    const { db, limiter, mailer, audit, clock, publicUrl, logger } = this.options;
+    const { db, limiter, mailer, audit, logger } = this.options;
     if (!mailer.available) {
       throw new AppError(
         'integration_not_configured',
@@ -405,23 +405,30 @@ export class AuthService {
     const user = await findUserByEmail(db, email);
     if (!user) return;
 
-    const token = randomToken();
-    await db.query(
-      'insert into password_resets (token_hash, user_id, expires_at) values ($1, $2, $3)',
-      [hashToken(token), user.id, new Date(clock().getTime() + RESET_TOKEN_MINUTES * 60_000)],
-    );
+    const { link } = await this.createResetLink(user.id);
     await audit.record({
       userId: user.id,
       actor: 'user',
       action: 'auth.password_reset_requested',
       ip,
     });
-    // After "#" the token stays in the browser: it never appears in the logs of a server.
-    const link = `${publicUrl}/reset-password#token=${token}`;
     // Sent in the background: waiting for it would reveal that the account exists.
     mailer
       .send({ to: user.email, ...resetEmail(user, link) })
       .catch((error: unknown) => logger.error({ err: error }, 'password reset email not sent'));
+  }
+
+  /** The page where a new password can be chosen, once. Whoever has the address can do it. */
+  async createResetLink(userId: string): Promise<{ link: string; expiresAt: Date }> {
+    const { db, clock, publicUrl } = this.options;
+    const token = randomToken();
+    const expiresAt = new Date(clock().getTime() + RESET_TOKEN_MINUTES * 60_000);
+    await db.query(
+      'insert into password_resets (token_hash, user_id, expires_at) values ($1, $2, $3)',
+      [hashToken(token), userId, expiresAt],
+    );
+    // After "#" the token stays in the browser: it never appears in the logs of a server.
+    return { link: `${publicUrl}/reset-password#token=${token}`, expiresAt };
   }
 
   async resetPassword(token: string, password: string, { ip }: Origin): Promise<void> {

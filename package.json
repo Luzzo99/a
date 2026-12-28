@@ -25,6 +25,7 @@
     "test:page": "pnpm --filter @jarvis/page test",
     "test:e2e": "pnpm --filter @jarvis/tests test:e2e",
     "test:perf": "pnpm --filter @jarvis/tests test:perf",
+    "test:personal": "pnpm --filter @jarvis/tests test:personal",
     "test:security": "pnpm --filter @jarvis/tests test:security",
     "security:secrets": "node scripts/scan-secrets.mjs",
     "security:deps": "pnpm audit --prod --audit-level high",

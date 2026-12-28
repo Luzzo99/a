@@ -25,6 +25,17 @@ export function readMigrations(dir = MIGRATIONS_DIR): Migration[] {
     });
 }
 
+/** True for a database that already has something inside, and is about to change. */
+export async function isBehind(db: Database, migrations = readMigrations()): Promise<boolean> {
+  const { rows } = await db.query<{ known: boolean }>(
+    "select to_regclass('schema_migrations') is not null as known",
+  );
+  if (!rows[0]?.known) return false;
+  const applied = await db.query<{ name: string }>('select name from schema_migrations');
+  const names = new Set(applied.rows.map(({ name }) => name));
+  return migrations.some(({ name }) => !names.has(name));
+}
+
 /**
  * Applies the missing migrations, each in its own transaction. The lock makes it safe to start
  * several instances at once, and checksums reveal files changed after being applied.

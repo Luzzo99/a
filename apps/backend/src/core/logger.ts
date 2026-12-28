@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { redactSecrets } from '@jarvis/shared';
-import { pino, type Logger as PinoLogger } from 'pino';
+import { pino, type DestinationStream, type Logger as PinoLogger, type LoggerOptions } from 'pino';
 import type { Config } from './config';
 
 export type AppLogger = PinoLogger;
@@ -16,8 +16,12 @@ function canPrettify(): boolean {
 }
 
 /** Structured logger. Bodies, headers and message texts are never logged. */
-export function createLogger(config: Pick<Config, 'logLevel' | 'env' | 'version'>): AppLogger {
-  return pino({
+export function createLogger(
+  config: Pick<Config, 'logLevel' | 'env' | 'version'>,
+  /** In place of the terminal. */
+  file?: DestinationStream,
+): AppLogger {
+  const options: LoggerOptions = {
     level: config.logLevel,
     base: { service: 'jarvis-backend', version: config.version },
     redact: {
@@ -45,6 +49,10 @@ export function createLogger(config: Pick<Config, 'logLevel' | 'env' | 'version'
         };
       },
     },
+  };
+  if (file) return pino(options, file);
+  return pino({
+    ...options,
     ...(config.env === 'development' && canPrettify()
       ? {
           transport: { target: 'pino-pretty', options: { ignore: 'pid,hostname,service,version' } },

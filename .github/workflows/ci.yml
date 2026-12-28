@@ -49,14 +49,18 @@ jobs:
       - run: pnpm test:computer
 
   computer:
-    name: Programma per il PC (Windows)
+    name: PC con Windows
     if: *outside
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
       - run: pnpm test:computer
+      - run: pnpm --filter @jarvis/shared test
+      - run: pnpm --filter @jarvis/backend exec vitest run tests/unit
+      - run: pnpm --filter @jarvis/backend build
+      - run: pnpm test:personal
 
   server:
     name: Server (database incorporato)
@@ -67,6 +71,8 @@ jobs:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
       - run: pnpm test:backend
+      - run: pnpm --filter @jarvis/backend build
+      - run: pnpm test:personal
 
   server-services:
     name: Server (PostgreSQL e Redis)

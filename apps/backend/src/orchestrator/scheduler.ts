@@ -15,9 +15,14 @@ export class Scheduler {
   private readonly active = new Map<string, Promise<void>>();
 
   constructor(
-    private readonly tasks: readonly ScheduledTask[],
+    private readonly tasks: ScheduledTask[],
     private readonly logger: Logger,
   ) {}
+
+  /** Before the start. */
+  add(...tasks: ScheduledTask[]): void {
+    this.tasks.push(...tasks);
+  }
 
   start(): void {
     if (this.timers.length > 0) return;

@@ -52,7 +52,8 @@ pnpm build:page && pnpm test:e2e  # l'app nel browser, anche nella versione in u
 - Ogni tabella con dati personali va in `SECTIONS` o in `NOT_EXPORTED` (`account-service.ts`): una prova lo
   controlla.
 - Una variabile d'ambiente nuova va in `config.ts` e in `.env.example`: una prova confronta i due elenchi.
-- Senza `DATABASE_URL` si usa PGlite, che accetta un processo alla volta.
+- Senza `DATABASE_URL` si usa PGlite, che accetta un processo alla volta: lo apre solo `database/keeper.ts`. Con
+  `pnpm dev:backend` acceso, `pnpm db:migrate` si rifiuta di partire.
 
 **App**
 

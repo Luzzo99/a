@@ -1,4 +1,3 @@
-import { mkdirSync } from 'node:fs';
 import type { PGlite } from '@electric-sql/pglite';
 import { retry, type Logger } from '@jarvis/shared';
 import pg from 'pg';
@@ -119,21 +118,15 @@ class PostgresDatabase implements Database {
 }
 
 /**
- * PostgreSQL compiled to WebAssembly, for development and tests without a database server. It runs
- * the same SQL, but on a single connection: production needs a real server.
+ * PostgreSQL compiled to WebAssembly, for the tests. It runs the same SQL, but on a single
+ * connection. The one that keeps its files is in `embedded.ts`.
  */
-async function openPglite(dir: string | null): Promise<Database> {
+async function openInMemory(): Promise<Database> {
   const [{ PGlite }, { vector }] = await Promise.all([
     import('@electric-sql/pglite'),
     import('@electric-sql/pglite-pgvector'),
   ]);
-  if (dir) mkdirSync(dir, { recursive: true });
-  const db = await PGlite.create({
-    ...(dir ? { dataDir: dir } : {}),
-    extensions: { vector },
-    parsers: PARSERS,
-  });
-  return pgliteDatabase(db);
+  return pgliteDatabase(await PGlite.create({ extensions: { vector }, parsers: PARSERS }));
 }
 
 /** Wants a database opened with `PARSERS`. */
@@ -173,8 +166,8 @@ export async function openDatabase(
   config: Config['database'] | { kind: 'memory' },
   logger: Logger,
 ): Promise<Database> {
-  if (config.kind === 'memory') return openPglite(null);
-  if (config.kind === 'pglite') return openPglite(config.dir);
+  if (config.kind === 'memory') return openInMemory();
+  if (config.kind === 'pglite') throw new Error('Only its keeper opens the embedded database');
   const pool = new pg.Pool({
     connectionString: config.url,
     max: config.pool,

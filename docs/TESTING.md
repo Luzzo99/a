@@ -9,14 +9,15 @@ OpenAI o Google.
 | Comando                                       | Che cosa prova                                             | Prove |
 | --------------------------------------------- | ---------------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti       |       |
-| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   402 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         | 1.240 |
+| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   413 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         | 1.270 |
 | `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   864 |
 | `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato        |    60 |
 | `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri          |   143 |
 | `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina        |   107 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
+| `pnpm test:personal`                          | Il server compilato sul computer di una persona sola       |    13 |
 | `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker             |    10 |
 | `pnpm --filter @jarvis/tests test:native`     | L'app installata su un telefono Android o iPhone           |     8 |
 | `pnpm --filter @jarvis/tests test:safari`     | La versione web nel Safari di un iPhone                    |     5 |
@@ -32,13 +33,14 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.247 in tutto).
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.277 in tutto).
 - **`test:e2e`** usa la versione web dell'app e quella in una pagina: `pnpm build:page` le costruisce tutt'e due, e
   va ripetuto dopo ogni modifica. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 12
   prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non
   riuscite finiscono in `tests/failures`.
 - **`test:security` e `test:perf`** usano il server compilato (`pnpm --filter @jarvis/backend build`) e
   chiedono `TEST_DATABASE_URL` e `TEST_REDIS_URL`.
+- **`test:personal`** usa il server compilato, senza altri programmi.
 - **`test:deployment`** chiede Docker e l'immagine:
   `docker build -f infrastructure/docker/Dockerfile -t jarvis:latest .`
 - **`test:native` e `test:safari`** chiedono un telefono emulato già acceso con l'app installata e
@@ -56,8 +58,8 @@ export TEST_REDIS_URL=redis://127.0.0.1:6379
 ## Controlli automatici su GitHub
 
 - **Controlli** (`ci.yml`), a ogni invio, in circa 5 minuti: tutte le suite della tabella tranne i telefoni;
-  il server anche con PostgreSQL e Redis; il browser anche con il motore di Safari; l'avvio con un solo
-  comando su Codespaces, Windows e Mac.
+  il server anche con PostgreSQL e Redis; il browser anche con il motore di Safari; il programma per il PC e il
+  server di una persona anche su Windows; l'avvio con un solo comando su Codespaces, Windows e Mac.
 - **App per Android e iPhone** (`native.yml`), quando cambia la parte nativa: costruisce le app vere, le
   installa su un Android emulato e su un iPhone simulato e le usa. L'app Android resta scaricabile per 90
   giorni.
@@ -86,6 +88,10 @@ entrano da soli.
 dell'app, richieste verso la rete interna, invii senza fine, tempi di risposta che rivelano chi ha un
 account, password provate fingendo tanti computer, programmi che cercano di uscire dall'isolamento, testi
 che bloccano le espressioni regolari, collegamenti lenti, segreti nei log.
+
+**Il server di una persona** (`tests/personal`). Il programma compilato, con i dati in una cartella che ha spazi e
+accenti: viene ucciso mentre scrive, trova i dati rovinati o spariti, riceve una copia che non è una copia, parte due
+volte. Nulla di ciò che ha detto di aver salvato può mancare. Gira anche su Windows.
 
 **App** (`apps/mobile/tests`). Servizi e componenti con un server finto che rispetta il contratto dell'API,
 due volte: come iOS e come Android. `large-text.test.tsx` usa i caratteri ingranditi dalle impostazioni del

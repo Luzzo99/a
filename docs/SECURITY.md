@@ -70,6 +70,11 @@ update sessions set revoked_at = now() where revoked_at is null;
 
 `pnpm security:secrets` cerca chiavi e password in tutti i file salvati nel repository.
 
+**Sul computer di chi lo usa.** I comandi locali del server (`status`, `password`, `code`…) passano da una porta che si
+apre solo da dentro il computer, per chi lo amministra e per l'account che lo fa girare. Chi bussa e chi risponde
+dimostrano di conoscere `JWT_SECRET` senza mai dirlo. Chi può leggere quel file può già tutto: è il computer a
+custodirlo. Le copie dei dati si leggono come il database, quindi vanno tenute dove solo tu puoi entrare.
+
 ## Permessi e conferme
 
 Ogni strumento dichiara il suo rischio. La regola è in `packages/permissions/src/policy.ts` e non dipende

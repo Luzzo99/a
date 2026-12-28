@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parseEnv } from 'node:util';
 import { ConfigError, ENV_NAMES, loadConfig } from '../../src/core/config';
@@ -101,6 +101,38 @@ describe('loadConfig', () => {
       command: [process.execPath, 'C:\\JARVIS\\cli.js'],
       models: { chosen: 'opus' },
     });
+  });
+
+  it('needs no other program for the server of one person', () => {
+    const { DATABASE_URL: _database, ...others } = PRODUCTION;
+    const personal = { ...others, MAX_ACCOUNTS: '1', DATA_DIR: dir, LOG_FILE: 'jarvis.log' };
+    expect(() => loadConfig({ ...personal, MAX_ACCOUNTS: '2' })).toThrow(/DATABASE_URL/);
+    expect(loadConfig(personal)).toMatchObject({
+      dataDir: dir,
+      database: { kind: 'pglite', dir: join(dir, 'pglite'), copies: join(dir, 'backups') },
+      logFile: resolve('jarvis.log'),
+    });
+    expect(loadConfig({ ...personal, BACKUP_DIR: '/altro/disco' }).database).toMatchObject({
+      copies: resolve('/altro/disco'),
+    });
+    // Inside the computer nobody can listen; outside anybody could.
+    for (const address of ['http://localhost:3000', 'http://127.0.0.1:3000']) {
+      expect(loadConfig({ ...personal, PUBLIC_URL: address }).publicUrl).toBe(address);
+      expect(() => loadConfig({ ...PRODUCTION, PUBLIC_URL: address })).toThrow(/https/);
+    }
+    for (const address of ['http://192.168.1.20:3000', 'http://localhost.example.com']) {
+      expect(() => loadConfig({ ...personal, PUBLIC_URL: address })).toThrow(/https/);
+    }
+  });
+
+  it('gives more room to who answers with a plan that is already paid', () => {
+    const claude = { AI_PROVIDER: 'claude', MAX_ACCOUNTS: '1', DATA_DIR: dir };
+    expect(loadConfig({ DATA_DIR: dir }).limits.free.tokens).toBe(300_000);
+    expect(loadConfig(claude).limits.free.tokens).toBe(10_000_000);
+    expect(loadConfig({ ...claude, FREE_DAILY_TOKENS: '500' }).limits.free.tokens).toBe(500);
+    expect(() => loadConfig({ ...claude, FREE_DAILY_TOKENS: 'tanti' })).toThrow(
+      /FREE_DAILY_TOKENS/,
+    );
   });
 
   it('never quotes a private key in an error', () => {

@@ -113,6 +113,7 @@ interface Ai {
 export interface ContainerOverrides extends Partial<Ai> {
   logger?: AppLogger;
   clock?: Clock;
+  /** Already open. The embedded one always is: see `keeper.ts`. */
   db?: Database;
   mailer?: Mailer;
   pushSenders?: PushServiceOptions['senders'];

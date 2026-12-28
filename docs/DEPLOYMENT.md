@@ -4,6 +4,7 @@ Per provare JARVIS bastano i passi del [README](../README.md#provalo). Questa gu
 sempre acceso, collegare i servizi e portare l'app sui telefoni.
 
 - [Un server con il tuo dominio](#un-server-con-il-tuo-dominio)
+- [Il tuo computer](#il-tuo-computer)
 - [Render](#render)
 - [JARVIS in una pagina](#jarvis-in-una-pagina)
 - [Servizi collegati](#servizi-collegati)
@@ -93,6 +94,45 @@ L'utente di Grafana è `admin`, la password è `GRAFANA_PASSWORD` nel file `.env
 telefono, sulla stessa rete. Per comandare Home Assistant dalla rete locale aggiungi
 `ALLOW_PRIVATE_INTEGRATIONS: 'true'` alle variabili del servizio `server` in `compose.yaml`. Dal browser del
 telefono voce e notifiche non funzionano, perché i browser le concedono solo a indirizzi `https`.
+
+## Il tuo computer
+
+JARVIS può stare sul computer di chi lo usa, senza Docker e senza PostgreSQL: i dati vanno in una cartella. Serve
+Node.js 22.18 o successivo. _L'installazione guidata per Windows è in lavorazione: questi sono i pezzi che userà._
+
+```bash
+pnpm install --frozen-lockfile && pnpm build
+node --env-file=jarvis.env apps/backend/dist/main.js
+```
+
+```ini
+# jarvis.env
+NODE_ENV=production
+MAX_ACCOUNTS=1
+HOST=127.0.0.1
+PUBLIC_URL=http://localhost:3000
+WEB_DIR=apps/mobile/dist
+DATA_DIR=/percorso/dei/dati
+LOG_FILE=/percorso/dei/dati/server.log
+JWT_SECRET=      # openssl rand -base64 48
+ENCRYPTION_KEYS= # openssl rand -base64 32
+AI_PROVIDER=claude
+```
+
+Lo stesso programma, con le stesse impostazioni e un comando in fondo, parla con il server acceso:
+
+| Comando          | Che cosa fa                                                                      |
+| ---------------- | -------------------------------------------------------------------------------- |
+| `status`         | Dice come sta: indirizzo, account, dati, copie                                   |
+| `stop`           | Lo ferma, dopo aver salvato tutto                                                |
+| `copy`           | Fa subito una copia dei dati                                                     |
+| `restore latest` | Torna all'ultima copia, o a quella del file indicato. I dati di prima restano    |
+| `code`           | Dà il codice per collegare un computer                                           |
+| `password`       | Dà un indirizzo per scegliere una nuova password: vale mezz'ora e una volta sola |
+
+**Copie.** Ce n'è una al giorno in `DATA_DIR/backups`. Per tenerle su un altro disco scrivi la sua cartella in
+`BACKUP_DIR`. Non sono cifrate: chi le legge, legge tutto. Conserva anche `jarvis.env`: senza `ENCRYPTION_KEYS` i
+servizi collegati vanno ricollegati.
 
 ## Render
 

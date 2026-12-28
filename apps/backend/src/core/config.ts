@@ -30,6 +30,8 @@ const EnvSchema = z.object({
   /** `api` serves requests, `worker` runs jobs, `all` does both. */
   ROLE: z.enum(['all', 'api', 'worker']).default('all'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
+  /** For a server without a terminal. Empty is the terminal. */
+  LOG_FILE: optional,
   /**
    * Addresses or networks of the reverse proxies in front of the server, separated by commas. Only
    * they may say who the client is. `uniquelocal` stands for the private networks.
@@ -48,6 +50,8 @@ const EnvSchema = z.object({
   DATABASE_POOL: integer(15, 1),
   REDIS_URL: optional,
   DATA_DIR: z.string().default('.data'),
+  /** Of the embedded database. Empty is a folder in `DATA_DIR`. */
+  BACKUP_DIR: optional,
 
   JWT_SECRET: optional,
   /** `id:base64key[,id:base64key]`. The first key encrypts, the others only decrypt. */
@@ -72,7 +76,8 @@ const EnvSchema = z.object({
   OPENAI_MODEL_SPEECH: z.string().default('gpt-4o-mini-tts'),
 
   MAX_ACCOUNTS: optional.pipe(z.coerce.number<string>().int().min(1).optional()),
-  FREE_DAILY_TOKENS: integer(300_000),
+  /** Empty depends on who pays: see `DAILY_TOKENS`. */
+  FREE_DAILY_TOKENS: optional.pipe(z.coerce.number<string>().int().min(0).optional()),
   FREE_DAILY_VOICE_SECONDS: integer(600),
   PRO_DAILY_TOKENS: integer(5_000_000),
   PRO_DAILY_VOICE_SECONDS: integer(7_200),
@@ -102,6 +107,12 @@ const EnvSchema = z.object({
   METRICS_TOKEN: optional,
 });
 
+/**
+ * What an account can use in a day. With the plan of a person there is nothing to pay, and the plan
+ * has its own limits: this one only stops a work that never ends.
+ */
+const DAILY_TOKENS = { openai: 300_000, demo: 300_000, claude: 10_000_000 };
+
 type Env = z.output<typeof EnvSchema>;
 export const ENV_NAMES = Object.keys(EnvSchema.shape);
 
@@ -120,11 +131,17 @@ export interface Config {
   /** True only for the server that runs inside the page of the app: see `apps/page`. */
   standalone: boolean;
   logLevel: Env['LOG_LEVEL'];
+  logFile: string | null;
   trustedProxies: string[];
   corsOrigins: string[];
   webDir: string | null;
   appScheme: string;
-  database: { kind: 'postgres'; url: string; pool: number } | { kind: 'pglite'; dir: string };
+  /** What the server writes on its own disk. */
+  dataDir: string;
+  database:
+    | { kind: 'postgres'; url: string; pool: number }
+    /** Embedded: it has its files in a folder, and its copies in another one. */
+    | { kind: 'pglite'; dir: string; copies: string };
   redisUrl: string | null;
   jwtSecret: Uint8Array;
   encryptionKeys: { id: string; key: Buffer }[];
@@ -247,6 +264,11 @@ function webApp(directory: string): string {
   return path;
 }
 
+/** The address of the computer itself, where nobody can listen to what is said. */
+function isLocal(address: string): boolean {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(address).hostname);
+}
+
 function aiConfig(env: Env, provider: Config['ai']['provider']): Config['ai'] {
   if (provider === 'demo') return { provider };
   if (provider === 'claude') {
@@ -289,13 +311,18 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
   const publicUrl = env.PUBLIC_URL ?? source.RENDER_EXTERNAL_URL ?? 'http://localhost:3000';
 
   if (production) {
-    const missing = (['DATABASE_URL', 'JWT_SECRET', 'ENCRYPTION_KEYS'] as const).filter(
-      (key) => !env[key],
-    );
+    const missing = (['JWT_SECRET', 'ENCRYPTION_KEYS'] as const).filter((key) => !env[key]);
     if (missing.length > 0) {
       throw new ConfigError(`In produzione mancano: ${missing.join(', ')}`);
     }
-    if (!publicUrl.startsWith('https://')) {
+    // The server of one person, on their own computer, needs no other program.
+    const personal = env.MAX_ACCOUNTS === 1;
+    if (!env.DATABASE_URL && !personal) {
+      throw new ConfigError(
+        'In produzione serve DATABASE_URL. Il database incorporato basta per una persona sola: MAX_ACCOUNTS=1',
+      );
+    }
+    if (!publicUrl.startsWith('https://') && !(personal && isLocal(publicUrl))) {
       throw new ConfigError('In produzione PUBLIC_URL deve usare https');
     }
   }
@@ -360,6 +387,7 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
     }
   }
 
+  const dataDir = resolve(env.DATA_DIR);
   return {
     env: env.NODE_ENV,
     version,
@@ -369,20 +397,29 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
     role: env.ROLE,
     standalone: false,
     logLevel: env.LOG_LEVEL,
+    logFile: env.LOG_FILE ? resolve(env.LOG_FILE) : null,
     trustedProxies: list(env.TRUSTED_PROXIES),
     corsOrigins: list(env.CORS_ORIGINS),
     webDir: env.WEB_DIR ? webApp(env.WEB_DIR) : null,
     appScheme: env.APP_SCHEME,
+    dataDir,
     database: env.DATABASE_URL
       ? { kind: 'postgres', url: env.DATABASE_URL, pool: env.DATABASE_POOL }
-      : { kind: 'pglite', dir: resolve(env.DATA_DIR, 'pglite') },
+      : {
+          kind: 'pglite',
+          dir: join(dataDir, 'pglite'),
+          copies: resolve(env.BACKUP_DIR ?? join(dataDir, 'backups')),
+        },
     redisUrl: env.REDIS_URL ?? null,
     jwtSecret: new TextEncoder().encode(jwtSecret),
     encryptionKeys: parseEncryptionKeys(env.ENCRYPTION_KEYS ?? development?.encryptionKeys ?? ''),
     ai: aiConfig(env, provider),
     maxAccounts: env.MAX_ACCOUNTS ?? null,
     limits: {
-      free: { tokens: env.FREE_DAILY_TOKENS, voiceSeconds: env.FREE_DAILY_VOICE_SECONDS },
+      free: {
+        tokens: env.FREE_DAILY_TOKENS ?? DAILY_TOKENS[provider],
+        voiceSeconds: env.FREE_DAILY_VOICE_SECONDS,
+      },
       pro: { tokens: env.PRO_DAILY_TOKENS, voiceSeconds: env.PRO_DAILY_VOICE_SECONDS },
     },
     rateLimitPerMinute: env.RATE_LIMIT_PER_MINUTE,

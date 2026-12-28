@@ -359,8 +359,29 @@ messaggi tra processi, e si può svuotare senza perdere nulla.
 | Gestione           | `jobs`, `usage_daily`, `audit_log`, `reports`, `backups`                                               |
 
 Le migrazioni sono file SQL numerati in `apps/backend/src/database/migrations`; il server applica quelle
-mancanti quando parte, un processo alla volta. Per lo sviluppo e per `npm start` senza Docker il server usa
-[PGlite](https://pglite.dev), PostgreSQL dentro il processo, con le stesse migrazioni.
+mancanti quando parte, un processo alla volta.
+
+### Il server di una persona sola
+
+Senza `DATABASE_URL` il server usa [PGlite](https://pglite.dev), PostgreSQL dentro il processo, con le stesse
+migrazioni e i dati in una cartella. Serve allo sviluppo, a `npm start` e a chi tiene JARVIS sul proprio computer: in
+produzione è ammesso soltanto con `MAX_ACCOUNTS=1`. Ciò che un vero PostgreSQL fa da sé, qui lo fa
+`database/keeper.ts`.
+
+- **Ciò che è salvato è sul disco.** PGlite non aspetta mai il disco: se mancasse la corrente si perderebbero gli
+  ultimi minuti, o tutto. `embedded.ts` gli fa aspettare ogni salvataggio. Se il disco non salva più, il processo
+  finisce subito e riparte: continuare vorrebbe dire promettere ciò che non è vero.
+- **Un processo alla volta.** Il server apre una «porta» che si raggiunge solo dall'interno del computer
+  (`packages/shared/src/door.ts`: una named pipe su Windows, un socket altrove). Chi la trova occupata non tocca i
+  dati. Le due parti dimostrano di conoscere lo stesso segreto, così nessun altro programma può mettersi in mezzo.
+- **Comandi di questo computer.** Dalla porta passano `status`, `stop`, `copy`, `code` e `password`
+  (`commands.ts`), per chi amministra il computer e per l'installazione.
+- **Una copia al giorno,** fatta mentre JARVIS lavora, con il metodo di PostgreSQL per le copie a caldo. È un archivio
+  `.tar.gz` qualsiasi. Vale solo dopo essere stata riaperta e letta fino in fondo, in un thread a parte. Restano
+  quelle dell'ultima settimana, poi una a settimana per un mese. Prima di una migrazione se ne fa un'altra.
+- **Dati rovinati.** Se il database non si apre, o è sparito, prende il suo posto la copia più recente che si apre, e
+  JARVIS lo dice con una notifica. I file di prima restano accanto, con la data nel nome. Un disco pieno o un file
+  occupato non sono dati rovinati: in quel caso il server si ferma e dice perché.
 
 ## Il cervello
 
@@ -495,7 +516,7 @@ codice conosce solo quelle e chiede un livello (`smart` o `fast`), mai un modell
 | Versione web servita dal server stesso       | Un solo indirizzo, nessuna configurazione, si prova da iPhone senza installare nulla        |
 | Versione in una pagina con gli stessi file   | Si prova in pochi secondi, e ogni correzione vale anche per lei                             |
 | Modalità demo dichiarata                     | Si prova tutto senza chiave e nessuno la scambia per intelligenza artificiale               |
-| Sviluppo con database incorporato            | `npm start` funziona senza installare PostgreSQL                                            |
+| Database incorporato per una persona sola    | JARVIS sta sul PC di chi lo usa senza installare e tenere aggiornato PostgreSQL             |
 
 ## Che cosa iOS e Android non permettono
 

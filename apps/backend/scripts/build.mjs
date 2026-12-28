@@ -14,6 +14,7 @@ await build({
     main: 'src/main.ts',
     migrate: 'src/migrate.ts',
     'isolated-worker': 'src/core/isolated-worker.ts',
+    'check-worker': 'src/database/check-worker.ts',
   },
   outdir: 'dist',
   bundle: true,

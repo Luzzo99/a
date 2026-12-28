@@ -1,7 +1,12 @@
+import { resolve } from 'node:path';
+import { isAppError } from '@jarvis/shared';
 import { createApp } from './api/app';
+import { attend, runCommand } from './commands';
 import { createContainer } from './container';
 import { ConfigError, loadConfig } from './core/config';
-import { createLogger } from './core/logger';
+import { LogFile } from './core/log-file';
+import { createLogger, type AppLogger } from './core/logger';
+import { keeperOf } from './database/keeper';
 import { migrate } from './database/migrator';
 
 /** After this time the process ends anyway: the platform would kill it. */
@@ -9,8 +14,12 @@ const SHUTDOWN_LIMIT_MS = 28_000;
 
 async function start(): Promise<void> {
   const config = loadConfig(process.env);
-  const logger = createLogger(config);
-  const container = await createContainer(config, { logger });
+  const logger = createLogger(config, config.logFile ? new LogFile(config.logFile) : undefined);
+  if (config.logFile) logSurprises(logger);
+
+  const keeper = keeperOf(config, logger);
+  const data = await keeper?.open();
+  const container = await createContainer(config, { logger, ...(data && { db: data }) });
   await migrate(container.db, logger);
 
   if (config.ai.provider === 'demo') {
@@ -19,23 +28,21 @@ async function start(): Promise<void> {
     );
   }
   const app = await createApp(container);
-  if (config.role !== 'api') container.startWorkers();
-  // A worker listens too: its health and metrics are read in the same way.
-  await app.listen({ host: config.host, port: config.port });
-  logger.info({ port: config.port, role: config.role, ai: config.ai.provider }, 'JARVIS is ready');
 
   let stopping = false;
-  const stop = (signal: string) => {
+  const stop = (reason: string) => {
     if (stopping) return;
     stopping = true;
-    logger.info({ signal }, 'shutting down');
+    logger.info({ reason }, 'shutting down');
     setTimeout(() => {
       logger.error('shutdown took too long');
       process.exit(1);
     }, SHUTDOWN_LIMIT_MS).unref();
+    keeper?.copies.stop();
     app
       .close()
       .then(() => container.close())
+      .then(() => keeper?.close())
       .then(
         () => process.exit(0),
         (error: unknown) => {
@@ -46,12 +53,45 @@ async function start(): Promise<void> {
   };
   process.on('SIGTERM', () => stop('SIGTERM'));
   process.on('SIGINT', () => stop('SIGINT'));
+
+  if (keeper && data) attend(keeper, data, container, () => stop('command'));
+  if (config.role !== 'api') container.startWorkers();
+  // A worker listens too: its health and metrics are read in the same way.
+  await app.listen({ host: config.host, port: config.port });
+  logger.info({ port: config.port, role: config.role, ai: config.ai.provider }, 'JARVIS is ready');
 }
 
-start().catch((error: unknown) => {
-  // The logger may not exist yet.
-  process.stderr.write(
-    `${error instanceof ConfigError ? error.message : String((error as Error).stack ?? error)}\n`,
-  );
+/** What ends the process is usually written in the terminal: here nobody would read it. */
+function logSurprises(logger: AppLogger): void {
+  process.on('uncaughtException', (error) => {
+    logger.fatal({ err: error }, 'unexpected error');
+    process.exit(1);
+  });
+}
+
+function fail(error: unknown): never {
+  const known = error instanceof ConfigError || isAppError(error);
+  process.stderr.write(`${known ? error.message : String((error as Error).stack ?? error)}\n`);
   process.exit(1);
-});
+}
+
+const words = process.argv.slice(2);
+if (words.length > 0) {
+  const text = await Promise.resolve()
+    .then(() => runCommand(loadConfig(process.env), words))
+    .catch(fail);
+  process.stdout.write(`${text}\n`, () => process.exit(0));
+} else {
+  await start().catch((error: unknown) => {
+    const { LOG_FILE: file, NODE_ENV } = process.env;
+    // The logger may not exist yet.
+    if (file) {
+      const env = NODE_ENV === 'production' ? 'production' : 'development';
+      createLogger({ logLevel: 'error', env, version: '' }, new LogFile(resolve(file))).fatal(
+        { err: error },
+        'JARVIS did not start',
+      );
+    }
+    fail(error);
+  });
+}
