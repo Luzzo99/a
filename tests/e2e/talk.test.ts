@@ -178,6 +178,113 @@ describe('talking with JARVIS', () => {
     expect((await user.api.call(API.listMemories, { query: {} })).items).toEqual([]);
   });
 
+  it('listens after one touch, and again after every answer', async () => {
+    const { model } = app.server;
+    const page = await app.open('/voice', user, { voice: 30, ears: 'open' });
+    const hear = async (words: string, settled = false) => {
+      await expect.poll(() => page.evaluate(() => window.listens())).toBe(true);
+      expect(
+        await page.evaluate(([words, settled]) => window.hear(words, settled), [
+          words,
+          settled,
+        ] as const),
+      ).toBe(true);
+    };
+    await see(page, 'Tocchi e parli').waitFor();
+    await see(page, /^Tocchi il nucleo e parli/).waitFor();
+    expect(await page.evaluate(() => window.listens())).toBe(false);
+    await press(page, 'Parla con JARVIS');
+    await see(page, 'La ascolto').waitFor();
+    model.reply('Domani a Torino piove. Porti l’ombrello.');
+    await hear('che tempo');
+    await see(page, 'che tempo').waitFor();
+    await hear('che tempo fa domani');
+    await expect.poll(() => texts(page)).toEqual(['Domani a Torino piove. Porti l’ombrello.']);
+    await see(page, 'Domani a Torino piove. Porti l’ombrello.').waitFor();
+
+    // Nobody has touched anything meanwhile, and what is not finished is waited for.
+    model.reply('Fatto, signore.');
+    await hear('ricordami domani alle', true);
+    await see(page, 'ricordami domani alle').waitFor();
+    await hear('ricordami domani alle nove di chiamare Anna', true);
+    await expect.poll(async () => (await texts(page)).at(-1)).toBe('Fatto, signore.');
+    expect(textIn(model.agentRequests.at(-1))).toBe('ricordami domani alle nove di chiamare Anna');
+    expect((await lastMessages()).map(({ role, source }) => [role, source])).toEqual([
+      ['assistant', 'text'],
+      ['user', 'voice'],
+      ['assistant', 'text'],
+      ['user', 'voice'],
+    ]);
+
+    await hear('basta così, grazie');
+    await see(page, 'Tocchi e parli').waitFor();
+    expect(await page.evaluate(() => window.listens())).toBe(false);
+    expect(await lastMessages()).toHaveLength(4);
+
+    // The next time it is not asked for: he says hello and listens, if the browser lets him speak first.
+    await page.getByRole('button', { name: 'Accendi il microfono' }).tap();
+    await see(page, 'La ascolto').waitFor();
+    await press(page, 'Chiudi');
+    await see(page, /^Buon.*, signore$/).waitFor();
+    expect(await page.evaluate(() => window.listens())).toBe(false);
+    await press(page, 'Parla con JARVIS');
+    await see(page, 'La ascolto').waitFor();
+  });
+
+  it('on a computer also hears who talks over him, and says why it cannot hear', async () => {
+    const { model } = app.server;
+    const computer = { ...DESKTOP, isMobile: false, hasTouch: false };
+    const page = await app.open('/voice', user, { ...computer, voice: 150, ears: 'open' });
+    const hear = (words: string) => page.evaluate((words) => window.hear(words), words);
+    await see(page, 'Per interrompermi basta parlare.').waitFor();
+    await press(page, 'Parla con JARVIS');
+    await see(page, 'La ascolto').waitFor();
+    model.reply('La carbonara vuole guanciale, uova e pecorino. Si comincia dal guanciale.');
+    await hear('come si fa la carbonara');
+    await see(page, 'Un tocco e mi fermo').waitFor();
+    await expect.poll(async () => (await spoken(page))[0]?.heard).toContain('guanciale,');
+    // The microphone hears the voice of JARVIS too.
+    expect(await hear('la carbonara vuole guanciale')).toBe(true);
+    await see(page, 'Un tocco e mi fermo').waitFor();
+    model.reply('Due a testa.');
+    expect(await hear('la carbonara vuole guanciale quante uova')).toBe(true);
+    await see(page, 'quante uova').waitFor();
+    await expect.poll(async () => (await texts(page)).at(-1)).toBe('Due a testa.');
+    expect(textIn(model.agentRequests.at(-1))).toContain('quante uova');
+
+    const deaf = await app.open('/voice', user, { voice: 30, ears: 'refused' });
+    await press(deaf, 'Parla con JARVIS');
+    await see(deaf, /^Il browser non mi lascia usare il microfono/).waitFor();
+    await see(deaf, /poi il microfono della tastiera/).waitFor();
+  });
+
+  it('is dictated in the chats too, with the words that come while they are said', async () => {
+    const { model } = app.server;
+    const page = await app.open('/', user, { ears: 'open' });
+    const hear = (words: string) => page.evaluate((words) => window.hear(words), words);
+    const composer = page.getByRole('textbox', { name: 'Chiedi a JARVIS' });
+    await press(page, 'Detta un messaggio');
+    await expect.poll(() => page.evaluate(() => window.listens())).toBe(true);
+    await hear('ricordami');
+    await expect.poll(() => composer.inputValue()).toBe('ricordami');
+    await hear('ricordami il pane');
+    await expect.poll(() => composer.inputValue()).toBe('ricordami il pane');
+    // The field is as tall as its text, up to a point.
+    const heights = () => composer.evaluate((field) => [field.clientHeight, field.scrollHeight]);
+    expect(await heights()).toEqual([52, 52]);
+    await hear('ricordami il pane e di chiamare il medico domani mattina presto');
+    await expect.poll(async () => (await heights())[0]).toBeGreaterThan(52);
+    const [shown, whole] = await heights();
+    expect(shown).toBe(whole);
+    await composer.fill('ricordami il pane');
+    expect(await heights()).toEqual([52, 52]);
+    model.reply('Fatto.');
+    await press(page, 'Invia');
+    await see(page, 'Fatto.').waitFor();
+    expect(await page.evaluate(() => window.listens())).toBe(false);
+    expect(textIn(model.agentRequests.at(-1))).toBe('ricordami il pane');
+  });
+
   it('is written with the keyboard on a computer', async () => {
     const page = await app.open('/voice', user, {
       ...DESKTOP,

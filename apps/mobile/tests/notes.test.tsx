@@ -22,11 +22,18 @@ jest.mock('expo-router', () => ({
   router: mockRouter,
   useLocalSearchParams: () => mockParams,
 }));
-let mockSay: (words: string) => void;
-jest.mock('@/hooks/use-dictation', () => ({
-  useDictation: (onText: (words: string) => void) => {
-    mockSay = onText;
-    return { phase: 'idle', toggle: jest.fn() };
+jest.mock('@/services/voice/platform', () => ({ allowMicrophone: jest.fn() }));
+/** The ears of a browser, which nobody has until a test gives them. */
+let mockCanHear = false;
+const mockHeard: { onWords: (words: string, settled: boolean) => void; close: jest.Mock }[] = [];
+jest.mock('@/services/voice/ears', () => ({
+  get canHear() {
+    return mockCanHear;
+  },
+  openEars: (_language: string, { onWords }: { onWords: (words: string) => void }) => {
+    const ears = { onWords, forget: jest.fn(), close: jest.fn() };
+    mockHeard.push(ears);
+    return ears;
   },
 }));
 
@@ -68,6 +75,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockCanHear = false;
   mockParams = {};
   queryClient.clear();
   useFeedback.setState({ toasts: [], dialog: null });
@@ -130,15 +138,17 @@ describe('a note that saves itself', () => {
 
 describe('the page of a note', () => {
   it('saves when it closes, with what was dictated', async () => {
-    server.on(API.getCapabilities, { ...capabilities, speech: true });
-    queryClient.clear();
-    await readCapabilities();
+    mockCanHear = true;
     mockParams = { id: 'new' };
     const { unmount } = await show(<NotePage />);
     await fireEvent.changeText(screen.getByLabelText('Nota'), 'Idea per la festa');
-    screen.getByRole('button', { name: 'Detta' });
-    await act(() => mockSay('palloncini blu'));
+    await press('Detta');
+    screen.getByRole('button', { name: 'Fine' });
+    await act(() => mockHeard.at(-1)?.onWords('palloncini', false));
+    await act(() => mockHeard.at(-1)?.onWords('palloncini blu', true));
+    expect(screen.getByLabelText('Nota').props.value).toBe('Idea per la festa\npalloncini blu');
     await unmount();
+    expect(mockHeard.at(-1)?.close).toHaveBeenCalled();
     await waitFor(() => expect(written()).toEqual([['new', 'Idea per la festa\npalloncini blu']]));
   });
 

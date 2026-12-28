@@ -9,10 +9,9 @@ import { Field } from '@/components/form';
 import { ProjectChooser } from '@/components/project-chooser';
 import { Header, Screen, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
-import { useDictation } from '@/hooks/use-dictation';
+import { useDictation, type Dictation } from '@/hooks/use-dictation';
 import { useTranslation } from '@/i18n';
 import { formatDate } from '@/i18n/format';
-import { useCapabilities } from '@/services/capabilities';
 import { NoteKeeper } from '@/services/notes';
 import { useAction, useApi } from '@/services/query';
 import { confirm } from '@/stores/feedback';
@@ -33,9 +32,9 @@ function Editor({ note, projectId }: { note: Note | null; projectId: string | nu
   const { t } = useTranslation();
   const goBack = useBack();
   const [text, setText] = useState(note?.text ?? '');
+  const dictation = useDictation(setText, '\n');
   const [project, setProject] = useState(note ? note.projectId : projectId);
   const [saving, setSaving] = useState(false);
-  const [height, setHeight] = useState(0);
   const keeper = useRef<NoteKeeper>(null);
   useEffect(() => {
     keeper.current ??= new NoteKeeper(note, projectId);
@@ -100,17 +99,16 @@ function Editor({ note, projectId }: { note: Note | null; projectId: string | nu
         label={t('notes.one')}
         hint={t('notes.savedAlone')}
         value={text}
-        onChangeText={setText}
+        onChangeText={(value) => {
+          dictation.stop();
+          setText(value);
+        }}
         multiline
         maxLength={NOTE_MAX_LENGTH}
         autoFocus={!note}
-        // On phones it grows by itself.
-        onContentSizeChange={({ nativeEvent }) => setHeight(nativeEvent.contentSize.height)}
-        style={[styles.text, Platform.OS === 'web' && { height: Math.max(MIN_HEIGHT, height) }]}
+        style={styles.text}
       />
-      <Dictation
-        onText={(words) => setText((now) => [now.trimEnd(), words].filter(Boolean).join('\n'))}
-      />
+      <DictationButton dictation={dictation} />
       <ProjectChooser value={project} onChange={setProject} />
       {note && (
         <Button
@@ -126,11 +124,9 @@ function Editor({ note, projectId }: { note: Note | null; projectId: string | nu
 }
 
 /** What is said is added to the note. Where nobody writes it down, the keyboard of a phone can. */
-function Dictation({ onText }: { onText: (words: string) => void }) {
+function DictationButton({ dictation: { available, phase, toggle } }: { dictation: Dictation }) {
   const { t } = useTranslation();
-  const speech = useCapabilities()?.speech ?? false;
-  const { phase, toggle } = useDictation(onText);
-  if (!speech) {
+  if (!available) {
     const touch = Platform.OS !== 'web' || matchMedia('(pointer: coarse)').matches;
     return touch ? (
       <Text variant="caption" tone="muted">
@@ -150,5 +146,4 @@ function Dictation({ onText }: { onText: (words: string) => void }) {
   );
 }
 
-const MIN_HEIGHT = 220;
-const styles = StyleSheet.create({ text: { minHeight: MIN_HEIGHT } });
+const styles = StyleSheet.create({ text: { minHeight: 220 } });

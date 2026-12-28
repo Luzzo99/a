@@ -200,8 +200,8 @@ L'indirizzo email con cui accedi a JARVIS, le password e le credenziali dei serv
 inviati.
 
 Con Claude restano fuori anche l'audio, che il server non tratta, e i testi per trovare ricordi e documenti, che si
-cercano sul posto. Anche ciò che leggono la voce naturale e quella del telefono resta dov'è. Valgono le condizioni del tuo piano Claude, compresa la scelta sull'uso delle conversazioni per
-migliorare i modelli.
+cercano sul posto. Anche ciò che leggono la voce naturale e quella del telefono resta dov'è. Valgono le condizioni del
+tuo piano Claude, compresa la scelta sull'uso delle conversazioni per migliorare i modelli.
 
 In modalità demo non parte nulla.
 
@@ -215,6 +215,11 @@ quell'account. Consenso, permessi, conferme e difese dai testi di terzi sono gli
 
 Le notifiche attive passano dai loro servizi. Quelle dell'app installata non sono cifrate: chi le consegna può
 leggerne titolo e testo. Quelle per i browser sì.
+
+Senza OpenAI, la voce di chi parla o detta diventa testo con il riconoscimento vocale del browser: quello di Safari è di
+Apple, quello di Chrome di Google, e può inviare l'audio a chi l'ha fatto. A JARVIS arrivano solo le parole. L'ascolto
+comincia con un tocco, si vede sempre sullo schermo, e finisce da solo dopo due minuti di silenzio o quando la pagina
+non è più davanti.
 
 ### Consenso
 

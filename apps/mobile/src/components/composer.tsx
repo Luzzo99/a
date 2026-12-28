@@ -1,17 +1,16 @@
 import { MESSAGE_MAX_LENGTH } from '@jarvis/types';
 import { ArrowUp, Mic, Plus, Square } from '@/components/icons';
-import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
   StyleSheet,
   TextInput,
   View,
-  type TextInputInstance,
   type TextInputKeyPressEvent,
 } from 'react-native';
 import { useDictation } from '@/hooks/use-dictation';
 import type { Draft } from '@/hooks/use-draft';
+import { useGrowingField } from '@/hooks/use-growing-field';
 import { usePastedFiles } from '@/hooks/use-pasted-files';
 import { useTranslation } from '@/i18n';
 import { useCapabilities } from '@/services/capabilities';
@@ -55,18 +54,20 @@ function Box({
 }: ComposerProps) {
   const { t } = useTranslation();
   const manners = useManners();
-  const field = useRef<TextInputInstance>(null);
-  const [height, setHeight] = useState(0);
-  const { speech = false, images = false } = useCapabilities() ?? {};
+  const { images = false } = useCapabilities() ?? {};
   const { text, setText, files } = draft;
-  const dictation = useDictation((words) => setText(text ? `${text.trimEnd()} ${words}` : words));
+  const field = useGrowingField(text);
+  const dictation = useDictation(setText);
+  const recording = dictation.phase === 'recording';
   usePastedFiles(field, draft.add);
   const content = text.trim();
   const attachments = files.flatMap(({ attachment }) => attachment ?? []);
   const empty = !content && files.length === 0;
   const ready = !empty && attachments.length === files.length && !running;
   const submit = () => {
-    if (ready) onSend({ content, attachments });
+    if (!ready) return;
+    dictation.stop();
+    onSend({ content, attachments });
   };
   // With a real keyboard, Enter sends and Shift+Enter starts a new line.
   const onKeyPress = (event: TextInputKeyPressEvent) => {
@@ -91,7 +92,7 @@ function Box({
           ref={field}
           accessibilityLabel={placeholder}
           placeholder={
-            dictation.phase === 'recording'
+            recording
               ? t('voice.listening', manners)
               : dictation.phase === 'transcribing'
                 ? t('chat.transcribing')
@@ -102,7 +103,10 @@ function Box({
           keyboardAppearance="dark"
           maxFontSizeMultiplier={MAX_SCALE}
           value={text}
-          onChangeText={setText}
+          onChangeText={(value) => {
+            dictation.stop();
+            setText(value);
+          }}
           onKeyPress={onKeyPress}
           // Who touches it wants to say something: JARVIS listens. Browsers know only the second.
           onPressIn={stopSpeaking}
@@ -110,19 +114,13 @@ function Box({
           multiline
           autoFocus={autoFocus}
           maxLength={MESSAGE_MAX_LENGTH}
-          onContentSizeChange={({ nativeEvent }) => setHeight(nativeEvent.contentSize.height)}
-          style={[
-            styles.input,
-            Platform.OS === 'web' && {
-              height: text ? Math.min(150, Math.max(LINE, height)) : LINE,
-            },
-          ]}
+          style={styles.input}
         />
-        {speech && !text && !running && (
+        {dictation.available && (recording || (!text && !running)) && (
           <IconButton
-            icon={dictation.phase === 'recording' ? Square : Mic}
-            label={t(dictation.phase === 'recording' ? 'chat.dictateStop' : 'chat.dictate')}
-            color={dictation.phase === 'recording' ? colors.danger : colors.muted}
+            icon={recording ? Square : Mic}
+            label={t(recording ? 'chat.dictateStop' : 'chat.dictate')}
+            color={recording ? colors.danger : colors.muted}
             onPress={dictation.toggle}
             disabled={dictation.phase === 'transcribing'}
             style={styles.button}
@@ -172,6 +170,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     flex: 1,
     minWidth: 0,
+    minHeight: LINE,
     maxHeight: 150,
     paddingVertical: 15,
     color: colors.text,

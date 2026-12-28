@@ -1,11 +1,42 @@
 import { API } from '@jarvis/types';
 import { RecordingPresets, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { voiceLanguage } from '@/i18n';
+import { useCapabilities } from '@/services/capabilities';
 import { formWithFile } from '@/services/files';
 import { api } from '@/services/session';
 import { stopSpeaking } from '@/services/speech';
+import { whyDeaf } from '@/services/voice/deafness';
+import { canHear, openEars, type Ears } from '@/services/voice/ears';
 import { allowMicrophone } from '@/services/voice/platform';
-import { showError } from '@/stores/feedback';
+import { showError, showToast } from '@/stores/feedback';
+
+/** How a text being written changes, whatever it has become meanwhile. */
+type Change = (now: string) => string;
+
+export interface Dictation {
+  /** Where it is false only the keyboard of the phone, if there is one, can write what is said. */
+  available: boolean;
+  phase: 'idle' | 'recording' | 'transcribing';
+  toggle: () => void;
+  /** Who goes on by hand has finished talking. */
+  stop: () => void;
+}
+
+/**
+ * Adds to a text what the user says: with the server where it can, once they have finished, otherwise with
+ * the ears of the browser, while they are talking. `between` divides what was already there from the rest.
+ */
+export function useDictation(setText: (change: Change) => void, between = ' '): Dictation {
+  const speech = useCapabilities()?.speech ?? false;
+  const recorder = useRecorder(setText, between);
+  const ears = useEars(setText, between);
+  return speech ? recorder : ears;
+}
+
+const joined = (text: string, words: string, between: string): string =>
+  [text.trimEnd(), words].filter(Boolean).join(between);
 
 const MAX_MS = 120_000;
 /** Enough for speech, a tenth of the size of music. */
@@ -16,10 +47,9 @@ const FORMAT = {
   bitRate: 48_000,
 };
 
-/** Records what the user says and turns it into text. */
-export function useDictation(onText: (text: string) => void) {
+function useRecorder(setText: (change: Change) => void, between: string): Dictation {
   const recorder = useAudioRecorder(FORMAT);
-  const [phase, setPhase] = useState<'idle' | 'recording' | 'transcribing'>('idle');
+  const [phase, setPhase] = useState<Dictation['phase']>('idle');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -32,7 +62,7 @@ export function useDictation(onText: (text: string) => void) {
       if (!recorder.uri) return;
       const form = await formWithFile(recorder.uri, 'voce.webm');
       const { text } = await api.upload(API.transcribe, form);
-      if (text) onText(text);
+      if (text) setText((now) => joined(now, text, between));
     } catch (error) {
       showError(error);
     } finally {
@@ -53,5 +83,69 @@ export function useDictation(onText: (text: string) => void) {
       showError(error);
     }
   };
-  return { phase, toggle: () => void (phase === 'recording' ? stop() : start()) };
+  return {
+    available: true,
+    phase,
+    toggle: () => void (phase === 'recording' ? stop() : start()),
+    // What was recorded is still to be written: it follows what is added by hand.
+    stop: () => undefined,
+  };
+}
+
+/** Who is silent for this long has finished. */
+const SILENCE_MS = 30_000;
+
+function useEars(setText: (change: Change) => void, between: string): Dictation {
+  const [isOpen, setOpen] = useState(false);
+  const ears = useRef<Ears>(null);
+  const silence = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stop = useCallback(() => {
+    clearTimeout(silence.current);
+    ears.current?.close();
+    ears.current = null;
+    setOpen(false);
+  }, []);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') stop();
+    });
+    return () => {
+      subscription.remove();
+      stop();
+    };
+  }, [stop]);
+
+  const start = () => {
+    /** The words are told all together each time: the new ones take the place of the last ones. */
+    let last = '';
+    const wait = () => {
+      clearTimeout(silence.current);
+      silence.current = setTimeout(stop, SILENCE_MS);
+    };
+    stopSpeaking();
+    setOpen(true);
+    wait();
+    ears.current = openEars(voiceLanguage(), {
+      onOpen: () => undefined,
+      onWords: (words) => {
+        wait();
+        const before = last;
+        last = words;
+        setText((now) => {
+          const text = now.endsWith(before) ? now.slice(0, now.length - before.length) : now;
+          return joined(text, words, between);
+        });
+      },
+      onClose: (why) => {
+        stop();
+        if (why) showToast(whyDeaf(why), { tone: 'error' });
+      },
+    });
+  };
+  return {
+    available: canHear,
+    phase: isOpen ? 'recording' : 'idle',
+    toggle: () => (isOpen ? stop() : start()),
+    stop,
+  };
 }

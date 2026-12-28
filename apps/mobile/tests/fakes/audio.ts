@@ -33,3 +33,5 @@ export function createAudioPlayer({ uri }: { uri: string }) {
 export const setAudioModeAsync = async () => undefined;
 export const requestRecordingPermissionsAsync = async () => ({ granted: true, canAskAgain: true });
 export const RecordingPresets = { HIGH_QUALITY: {} };
+/** The tests of the browser record for real. */
+export const useAudioRecorder = () => ({});

@@ -18,7 +18,7 @@ import { capabilities, signIn } from './support';
 const mockRouter = { push: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, router: mockRouter }));
 jest.mock('@/hooks/use-dictation', () => ({
-  useDictation: () => ({ phase: 'idle', toggle: jest.fn() }),
+  useDictation: () => ({ available: false, phase: 'idle', toggle: jest.fn(), stop: jest.fn() }),
 }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-image-picker', () => ({

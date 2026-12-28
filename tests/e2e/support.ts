@@ -14,7 +14,7 @@ import {
   type HarnessOptions,
   type TestUser,
 } from '../../apps/backend/tests/support/harness';
-import { followRecordings, giveVoice } from '../support/voice';
+import { followRecordings, giveEars, giveVoice } from '../support/voice';
 
 export { callTool, textIn } from '../../apps/backend/tests/support/model';
 export { answerOf, PASSWORD, type TestUser } from '../../apps/backend/tests/support/harness';
@@ -90,7 +90,8 @@ export class App {
   /**
    * Opens a page of the app, already signed in when there is a user. `baseURL` is the address of the
    * server for this page, when it is not the usual one, and `voice` how fast the browser speaks, in
-   * milliseconds for a word. With `recordings` the page writes down those that it plays.
+   * milliseconds for a word. With `recordings` the page writes down those that it plays. The browser has
+   * no `ears`, unless they are asked for.
    */
   async open(
     path = '/',
@@ -98,8 +99,13 @@ export class App {
     {
       voice,
       recordings = false,
+      ears = 'none',
       ...options
-    }: BrowserContextOptions & { voice?: number; recordings?: boolean } = {},
+    }: BrowserContextOptions & {
+      voice?: number;
+      recordings?: boolean;
+      ears?: Parameters<typeof giveEars>[1];
+    } = {},
   ): Promise<Page> {
     const { baseURL: origin = this.server.url } = options;
     const session = user && { name: 'jarvis-session', value: JSON.stringify(user.tokens) };
@@ -116,6 +122,7 @@ export class App {
     });
     if (voice !== undefined) await giveVoice(context, voice);
     if (recordings) await followRecordings(context);
+    await giveEars(context, ears);
     const page = await context.newPage();
     this.pages.push(page);
     page.setDefaultTimeout(15_000);

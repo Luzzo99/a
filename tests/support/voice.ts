@@ -6,6 +6,10 @@ declare global {
     spoken: { text: string; heard: string; rate: number; voice: string | null }[];
     /** How many seconds the recordings last that have been played. */
     played: number[];
+    /** Whether the page is listening. */
+    listens: () => boolean;
+    /** Somebody says something. Tells whether the page has heard it. */
+    hear: (words: string, settled?: boolean) => boolean;
   }
 }
 
@@ -111,6 +115,73 @@ export async function giveVoice(browser: BrowserContext | Page, pace: number): P
     }
     Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: Utterance });
   }, pace);
+}
+
+/**
+ * Decides which ears a browser of the tests has: none, some that hear what the test says with
+ * `window.hear`, or some that nobody lets it use. Those of a phone behave as in Safari: they do not hear
+ * anything more after something has been said aloud while they were open.
+ */
+export async function giveEars(
+  browser: BrowserContext | Page,
+  kind: 'none' | 'open' | 'refused',
+): Promise<void> {
+  await browser.addInitScript((kind) => {
+    let current: Recognition | null = null;
+    const isPhone = navigator.maxTouchPoints > 0;
+    /** What has come out of the page so far. */
+    const sounds = () => (window.spoken?.length ?? 0) + (window.played?.length ?? 0);
+    class Recognition {
+      lang = '';
+      continuous = false;
+      interimResults = false;
+      onstart: (() => void) | null = null;
+      onresult: ((event: unknown) => void) | null = null;
+      onerror: ((event: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      isOpen = false;
+      private quiet = 0;
+      start() {
+        current?.abort();
+        // eslint-disable-next-line @typescript-eslint/no-this-alias -- the browser too has only one at a time
+        current = this;
+        setTimeout(() => {
+          if (current !== this) return;
+          if (kind === 'refused') {
+            current = null;
+            this.onerror?.({ error: 'not-allowed' });
+            this.onend?.();
+            return;
+          }
+          this.isOpen = true;
+          this.quiet = sounds();
+          this.onstart?.();
+        }, 20);
+      }
+      abort() {
+        if (current !== this) return;
+        current = null;
+        this.isOpen = false;
+        setTimeout(() => {
+          this.onerror?.({ error: 'aborted' });
+          this.onend?.();
+        });
+      }
+      hears(words: string, isFinal: boolean): boolean {
+        if (!this.isOpen || (isPhone && sounds() !== this.quiet)) return false;
+        this.onresult?.({ results: [Object.assign([{ transcript: words }], { isFinal })] });
+        return true;
+      }
+    }
+    window.listens = () => current?.isOpen ?? false;
+    window.hear = (words, settled = false) => current?.hears(words, settled) ?? false;
+    for (const name of ['SpeechRecognition', 'webkitSpeechRecognition']) {
+      Object.defineProperty(window, name, {
+        value: kind === 'none' ? undefined : Recognition,
+        configurable: true,
+      });
+    }
+  }, kind);
 }
 
 /** Writes down which recordings of a natural voice are played. */

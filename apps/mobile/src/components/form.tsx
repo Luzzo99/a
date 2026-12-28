@@ -3,7 +3,6 @@ import {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
-  useRef,
   useState,
   type ReactNode,
   type Ref,
@@ -18,6 +17,7 @@ import {
   type TextInputInstance,
   type TextInputProps,
 } from 'react-native';
+import { useGrowingField } from '@/hooks/use-growing-field';
 import { useTranslation } from '@/i18n';
 import { colors, radius, space, typography } from '@/theme';
 import { Choice, IconButton, tap } from './button';
@@ -59,8 +59,8 @@ export function Field({
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
   const shown = useShownPassword(secure && visible);
-  const input = useRef<TextInputInstance>(null);
-  useImperativeHandle(ref, () => input.current as TextInputInstance, []);
+  const input = useGrowingField(multiline ? props.value : undefined);
+  useImperativeHandle(ref, () => input.current as TextInputInstance, [input]);
   // When a password is shown or hidden, Chrome 153 takes the caret to the start as soon as it draws it.
   useLayoutEffect(() => {
     if (Platform.OS !== 'web' || !secure) return;
@@ -68,7 +68,7 @@ export function Field({
     if (document.activeElement !== box) return;
     box.getBoundingClientRect();
     box.setSelectionRange(box.selectionStart, box.selectionEnd);
-  }, [secure, visible]);
+  }, [input, secure, visible]);
   return (
     <View style={styles.field}>
       {/* The box already says its name to who does not see the screen. */}

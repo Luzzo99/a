@@ -1,5 +1,5 @@
 import { MAX_ATTACHMENTS, type Attachment } from '@jarvis/types';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from '@/i18n';
 import { sendFile, withdrawFile } from '@/services/attachments';
 import { useCapabilities } from '@/services/capabilities';
@@ -24,7 +24,7 @@ export interface DraftFile {
 
 export interface Draft {
   text: string;
-  setText: (text: string) => void;
+  setText: Dispatch<SetStateAction<string>>;
   files: DraftFile[];
   /** Lets the user choose other files. */
   attach: () => void;

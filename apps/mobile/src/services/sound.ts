@@ -6,7 +6,7 @@ import { newId } from './id';
 export const hasVoice = () => true;
 
 /** Only browsers want to know, while the user is pressing something, that a sound will follow. */
-export const prepareSound = (_options: { recordings: boolean; again?: boolean }): void => undefined;
+export const prepareSound = (_options: { recordings: boolean; again?: boolean }): boolean => false;
 export const prepareVoiceAtFirstPress = (): (() => void) => () => undefined;
 
 /** Nor do phones keep a voice silent until the user presses something. */

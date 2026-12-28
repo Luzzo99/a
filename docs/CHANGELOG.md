@@ -52,9 +52,13 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - **Progetti da riprendere:** nella conversazione di un progetto JARVIS sa già a che punto è e che cosa viene dopo.
 - **Fogli Excel** fra i documenti, e conti su un documento intero.
 - **Voce a tutto schermo** con il microfono, la durata e lo stato.
-- **Parlare con JARVIS anche senza OpenAI,** e nella pagina di claude.ai: detti con il microfono della tastiera, chiudi
-  la frase con «Jarvis» e lui risponde a voce mentre scrive, con le parole che si accendono sotto il nucleo. Se gli
-  parli sopra tace, sa fin dove l'avevi ascoltato e non scambia la propria voce per la tua.
+- **Parlare con JARVIS a mani libere, anche senza OpenAI** e nella pagina di claude.ai: tocchi il nucleo una volta e
+  parli. Capisce da una pausa che hai finito, aspetta se la frase è rimasta a metà, risponde a voce mentre scrive, con
+  le parole che si accendono sotto il nucleo, e torna ad ascoltare. Lo interrompi con un tocco o, su un computer,
+  parlandogli sopra: sa fin dove l'avevi ascoltato e non scambia la propria voce per la tua. «Basta» lo fa tacere. Dove
+  il browser non riconosce la voce si detta con il microfono della tastiera, chiudendo la frase con «Jarvis».
+- **Dettare messaggi e note** con il riconoscimento vocale del browser, dove il server non sa trascrivere: le parole
+  compaiono mentre le dici.
 - **JARVIS parla da solo,** anche nelle chat scritte: comincia mentre la risposta si sta scrivendo e chiede a voce una
   conferma. Tace se premi il quadrato o tocchi il campo; con l'altoparlante in alto risponde solo per iscritto, finché
   non lo riaccendi. Quando apri la conversazione è lui a salutarti.
@@ -100,6 +104,9 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - In Safari, fermata la lettura, JARVIS poteva ricominciare dalla frase dopo.
 - Una voce che il browser lasciava bloccata restava muta fino alla chiusura della pagina.
 - Con una voce che non c'era più sul dispositivo JARVIS poteva leggere in un'altra lingua.
+- Mandate due frasi una dopo l'altra, in «Parla con JARVIS» il campo poteva svuotarsi mentre si scriveva la terza.
+- Un avviso lungo spariva prima che si potesse finire di leggerlo.
+- Nel browser un testo di più righe non scritto a mano, per esempio dettato, restava tagliato nel suo campo.
 - Nella pagina, se claude.ai non diceva che cosa sa fare, nessuna risposta partiva.
 - Nel browser la pagina di un agente e quella di un documento non si scorrevano con la tastiera.
 - La barra di un progetto o di un obiettivo quasi finito diventava ambra, come un limite che si esaurisce.

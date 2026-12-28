@@ -18,7 +18,7 @@ import { NaturalVoice } from '@/components/natural-voice';
 import { Header, Screen } from '@/components/screen';
 import { Divider, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
-import { useTranslation } from '@/i18n';
+import { useTranslation, voiceLanguage } from '@/i18n';
 import { capitalized, formatNumber } from '@/i18n/format';
 import { useCapabilities } from '@/services/capabilities';
 import { isApplePhone } from '@/services/device';
@@ -27,6 +27,7 @@ import { saveSettings, useSettings } from '@/services/settings';
 import { hasVoice } from '@/services/sound';
 import { speak, stopSpeaking, useCanSpeak, useSpeech } from '@/services/speech';
 import { chooseDeviceVoice, useDeviceVoice, voicesFor } from '@/services/voice/device-voice';
+import { canHear } from '@/services/voice/ears';
 import { choose, prompt } from '@/stores/feedback';
 import { colors, space } from '@/theme';
 
@@ -70,6 +71,11 @@ export default function VoiceSettings() {
         </Text>
       )}
       <Character />
+      {canHear && !voiceRealtime && (
+        <Section title={t('voiceSettings.ears')} text={t('voiceSettings.earsText')} plain>
+          {null}
+        </Section>
+      )}
       {naturalVoice === 'ready' && <NaturalVoice />}
     </Screen>
   );
@@ -205,7 +211,7 @@ function Character() {
 /** The voice of the phone or of the browser: they have more than one. */
 function OfDevice({ title }: { title: string }) {
   const { t, i18n } = useTranslation();
-  const language = i18n.language === 'en' ? 'en-US' : 'it-IT';
+  const language = voiceLanguage(i18n.language);
   const chosen = useDeviceVoice((state) => state.chosen[language]);
   const suited = useDeviceVoice((state) => state.suited[language]?.name);
   const [voices, setVoices] = useState<Voice[]>([]);

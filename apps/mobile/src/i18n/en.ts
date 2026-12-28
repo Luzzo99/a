@@ -743,6 +743,7 @@ export const en: Dictionary = {
     field: 'Talk or write to JARVIS',
     state: {
       idle: 'Go ahead',
+      touch: 'Touch and talk',
       listening: 'Listening',
       thinking: 'One moment…',
       speaking: 'One touch and I stop',
@@ -751,7 +752,26 @@ export const en: Dictionary = {
     aloud: 'Answer aloud',
     listen: 'Listen to the answer',
     new: 'New conversation',
+    finish: 'I have finished talking',
+    called: 'I am here, {{name}}. Go ahead.',
+    problem: {
+      refused:
+        'The browser does not let me use the microphone. Allow it in the settings of this site, then touch again.',
+      refusedHere:
+        'I cannot use the microphone here. If a request appears, allow it: the page opens again and you can talk. In the Claude app it is not possible: open this page with Safari or Chrome.',
+      off: 'The iPhone does not let me listen. Check that dictation is on, in Settings > General > Keyboard, and open JARVIS with Safari: from the Home Screen it is not possible.',
+      noMicrophone: 'I cannot find a microphone.',
+      offline: 'To understand your voice the browser needs the connection.',
+      broken:
+        'The speech recognition of the browser does not answer. Try again in a while, or use the microphone of the keyboard.',
+    },
     how: {
+      touch: 'Touch the nucleus and talk, as you would to a person.',
+      talk: 'Just talk, as you would to a person.',
+      turns: 'When you stop I answer, and then I listen again.',
+      interrupt: 'One touch is enough to interrupt me.',
+      talkOver: 'To interrupt me, just talk.',
+      volume: 'If you cannot hear me, turn the volume up and silent mode off.',
       speak:
         'Touch the field below, then the microphone of the keyboard. Speak as you would to a person.',
       speakEnd: 'When you have finished say “Jarvis”, or touch the arrow.',
@@ -789,6 +809,9 @@ export const en: Dictionary = {
     noVoices: 'This device does not list its voices: JARVIS uses the default one.',
     noVoice:
       'This browser has no voice: JARVIS answers in writing. To hear him open the page with Safari or Chrome.',
+    ears: 'When you talk',
+    earsText:
+      'When you talk or dictate, your voice becomes text with the speech recognition of this browser: that of Safari is by Apple, that of Chrome by Google. JARVIS only receives the words.',
     which: 'Which voice of the device',
     natural: {
       title: 'Natural voices',

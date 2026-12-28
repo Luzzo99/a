@@ -10,7 +10,7 @@ import { voiceFiles } from '../../apps/page/scripts/voice-files';
 import { RUNTIME } from '../../apps/page/src/server/voice-list';
 import { FakeClaude, PageHost } from '../support/claude-page';
 import { photoOfPhone } from '../support/photo';
-import { followRecordings, giveVoice } from '../support/voice';
+import { followRecordings, giveEars, giveVoice } from '../support/voice';
 import { confirm, launchBrowser, PHONE, pick, press, SAFARI, see, type, write } from './support';
 
 /** The page that somebody tries on claude.ai: app, server and database are all inside it. */
@@ -226,6 +226,7 @@ describe('the page', () => {
 
   it('is talked to with the microphone of the keyboard, and answers aloud', async () => {
     await giveVoice(context, 20);
+    await giveEars(context, 'none');
     const page = await begin();
     await press(page, 'Parla con JARVIS');
     await see(page, /poi il microfono della tastiera/).waitFor();
@@ -261,6 +262,35 @@ describe('the page', () => {
     expect(last?.turns[0]?.content.includes('Carattere: caldo')).toBe(true);
     // The same conversation goes on.
     expect(JSON.stringify(last?.turns)).toContain('Che ore sono a Tokyo');
+  });
+
+  it('is talked to without touching anything, once claude.ai has given the microphone', async () => {
+    await giveVoice(context, 20);
+    await giveEars(context, 'refused');
+    const page = await begin();
+    await press(page, 'Parla con JARVIS');
+    await see(page, 'Tocchi e parli').waitFor();
+    await press(page, 'Parla con JARVIS');
+    await see(page, /^Qui non posso usare il microfono/).waitFor();
+
+    // The person says yes, and claude.ai opens the page again: they are where they were.
+    await giveEars(context, 'open');
+    await page.goto(host.url);
+    await see(page, 'Tocchi e parli').waitFor({ timeout: 60_000 });
+    await press(page, 'Parla con JARVIS');
+    await see(page, 'La ascolto').waitFor();
+    claude.reply('A Tokyo sono le **sette**.', 'Di niente.');
+    const hear = async (words: string) => {
+      await expect.poll(() => page.evaluate(() => window.listens())).toBe(true);
+      expect(await page.evaluate((words) => window.hear(words, true), words)).toBe(true);
+    };
+    const said = () => page.evaluate(() => window.spoken.map(({ text }) => text));
+    await hear('che ore sono a Tokyo');
+    await expect.poll(said).toEqual(['A Tokyo sono le sette.']);
+    await hear('grazie');
+    await expect.poll(said).toEqual(['A Tokyo sono le sette.', 'Di niente.']);
+    const asked = claude.asked.filter(({ turns }) => /Tokyo/.test(turns.at(-1)?.content ?? ''));
+    expect(asked[0]?.turns[0]?.content).toContain("L'utente ti ha parlato a voce");
   });
 
   it('looks at the photos of a conversation, also after it has been closed', async () => {

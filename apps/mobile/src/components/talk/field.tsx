@@ -1,18 +1,13 @@
 import { MESSAGE_MAX_LENGTH } from '@jarvis/types';
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import {
-  Platform,
-  StyleSheet,
-  TextInput,
-  View,
-  type TextInputInstance,
-  type TextInputKeyPressEvent,
-} from 'react-native';
-import { ArrowUp, Square } from '@/components/icons';
+import { Platform, StyleSheet, TextInput, View, type TextInputKeyPressEvent } from 'react-native';
+import { ArrowUp, Mic, MicOff, Square } from '@/components/icons';
+import { useGrowingField } from '@/hooks/use-growing-field';
 import { useTranslation } from '@/i18n';
 import { useSpeech } from '@/services/speech';
 import { endingWithName, withoutEcho } from '@/services/voice/hearing';
 import { beat } from '@/services/voice/level';
+import { stopListening } from '@/services/voice/listening';
 import { hush, listen, saidLately } from '@/services/voice/talk';
 import { colors, radius, typography } from '@/theme';
 import { IconButton } from '../button';
@@ -44,6 +39,8 @@ export function TalkField({
   ref,
   autoFocus,
   running,
+  hears,
+  onHear,
   onSay,
   onStop,
   onChange,
@@ -52,23 +49,28 @@ export function TalkField({
   autoFocus: boolean;
   /** JARVIS is preparing an answer or saying it. */
   running: boolean;
+  /** The user is being heard, or will be when it is their turn. */
+  hears: boolean;
+  /** Turns that on or off, where it is possible. */
+  onHear: (() => void) | undefined;
   /** Tells whether the words have left: if they have not, they come back. */
   onSay: (words: string) => Promise<boolean>;
   onStop: () => void;
   onChange: (text: string) => void;
 }) {
   const { t } = useTranslation();
-  const first = useRef<TextInputInstance>(null);
-  const second = useRef<TextInputInstance>(null);
   const [texts, setTexts] = useState<readonly [string, string]>(['', '']);
+  const first = useGrowingField(texts[0]);
+  const second = useGrowingField(texts[1]);
   const [front, setFront] = useState<0 | 1>(0);
-  const [height, setHeight] = useState(LINE);
   /** Letters that came one by one. */
   const letters = useRef(0);
   /** JARVIS was speaking while something was being written: the microphone may have heard him too. */
   const together = useRef(false);
   /** Whoever keeps Shift pressed wants a new line, and not to send. */
   const newLine = useRef(false);
+  /** Empties the field that has been left. */
+  const emptying = useRef<ReturnType<typeof setTimeout>>(undefined);
   const text = texts[front];
   const fields = [first, second] as const;
 
@@ -93,7 +95,10 @@ export function TalkField({
     onChange('');
     letters.current = 0;
     together.current = false;
-    setTimeout(() => write(front, ''), SETTLED_MS);
+    // Two sentences may follow each other closely: the field of the first one is needed again.
+    clearTimeout(emptying.current);
+    write(other, '');
+    emptying.current = setTimeout(() => write(front, ''), SETTLED_MS);
     if (await onSay(words)) return;
     write(other, words);
     onChange(words);
@@ -132,6 +137,11 @@ export function TalkField({
     return () => clearTimeout(timer);
   }, [text]);
 
+  /** Who touches the field while JARVIS speaks or listens is about to use the keyboard. */
+  const touch = () => {
+    hush();
+    stopListening();
+  };
   const ready = !!text.trim();
   return (
     <View style={styles.box}>
@@ -153,25 +163,16 @@ export function TalkField({
               value={texts[which]}
               onChangeText={(value) => change(which, value)}
               onKeyPress={onKeyPress}
-              // Who touches it while JARVIS speaks wants to say something. Browsers know only the second.
-              onPressIn={hush}
-              onPointerDown={hush}
+              // Browsers know only the second.
+              onPressIn={touch}
+              onPointerDown={touch}
               multiline
               submitBehavior="submit"
               onSubmitEditing={() => void submit(text)}
               enterKeyHint="send"
               autoFocus={autoFocus && which === 0}
               maxLength={MESSAGE_MAX_LENGTH}
-              onContentSizeChange={({ nativeEvent }) => {
-                if (shown) setHeight(nativeEvent.contentSize.height);
-              }}
-              style={[
-                styles.input,
-                Platform.OS === 'web' && {
-                  height: text ? Math.min(150, Math.max(LINE, height)) : LINE,
-                },
-                !shown && styles.behind,
-              ]}
+              style={[styles.input, !shown && styles.behind]}
             />
           );
         })}
@@ -185,6 +186,14 @@ export function TalkField({
           keepsFocus
           onPress={onStop}
           style={[styles.button, styles.send]}
+        />
+      ) : onHear && !ready ? (
+        <IconButton
+          icon={hears ? MicOff : Mic}
+          label={t(hears ? 'voice.mute' : 'voice.unmute')}
+          color={hears ? colors.text : colors.onAccent}
+          onPress={onHear}
+          style={[styles.button, hears ? styles.sendOff : styles.send]}
         />
       ) : (
         <IconButton
@@ -218,6 +227,7 @@ const styles = StyleSheet.create({
   input: {
     ...typography.body,
     lineHeight: 22,
+    minHeight: LINE,
     maxHeight: 150,
     paddingVertical: 15,
     color: colors.text,
@@ -228,6 +238,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
+    maxHeight: LINE,
     opacity: 0,
     pointerEvents: 'none',
   },

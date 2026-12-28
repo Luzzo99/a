@@ -162,12 +162,19 @@ Senza il primo comando la pagina funziona lo stesso e non offre le voci naturali
 Poi si chiede a Claude Code di creare un artifact con i file di quella cartella e queste capacità:
 
 ```json
-{ "sample": { "webSearch": true }, "downloads": {}, "ui": { "claims": "all" } }
+{
+  "sample": { "webSearch": true, "images": true },
+  "downloads": {},
+  "ui": { "claims": "all" },
+  "speech": {}
+}
 ```
 
 - **Chi la vede.** Nasce privata: il link funziona solo per chi l'ha creata, finché non decide di condividerla.
 - **Chi paga le risposte.** Chi la apre: contano nei limiti del suo piano di Claude. La prima volta claude.ai
   gli chiede il permesso.
+- **Il microfono.** Lo dà `speech`, in un browser che riconosce la voce (Safari, Chrome, Edge) e mai dentro l'app di
+  Claude. La prima volta claude.ai chiede il permesso e ricarica la pagina, che riapre il punto dov'era.
 - **Come si aggiorna.** Si caricano i file cambiati e si tolgono quelli che non ci sono più. Chi la usa ritrova
   i suoi dati, e le migrazioni partono da sole come sul server. Le voci (`dist/voice`, 148 MB) cambiano di rado, e vanno
   caricate in più volte: ogni invio ne porta al massimo 64.
@@ -203,8 +210,8 @@ MAX_ACCOUNTS=1
 
 JARVIS non vede mai le credenziali: restano a Claude Code, nella sua cartella (`CLAUDE_CONFIG_DIR` per sceglierne
 un'altra). Le risposte contano nei limiti del piano; quando finiscono, JARVIS dice a che ora riprendono. Il modello si
-cambia con `CLAUDE_MODEL`. Senza OpenAI JARVIS legge con le voci naturali, o con quella del telefono, e si detta con la
-tastiera.
+cambia con `CLAUDE_MODEL`. Senza OpenAI JARVIS legge con le voci naturali, o con quella del telefono, e ascolta con il
+riconoscimento vocale del browser; nell'app installata si detta con la tastiera.
 
 ### Email
 

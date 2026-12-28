@@ -99,17 +99,30 @@ export function withoutEcho(heard: string, said: string): string {
   return (kept + heard.slice(from)).replace(/ {2,}/g, ' ').trim();
 }
 
+/** The name, also as it is written by who does not know it. */
+const NAME = /^(?:[jg]i?[ae]r[vw][iey]s?|charvis)$/;
 /** Words that alone are enough to ask for silence. */
-const ENOUGH = /^(?:basta|stop|ferma|fermati|aspetta|zitto|silenzio|jarvis|wait|enough|quiet)$/;
+const ENOUGH =
+  /^(?:basta|stop|ferma|fermati|fermi|fermo|aspetta|aspetti|zitto|silenzio|wait|enough|quiet)$/;
+/** What may come with them without asking for anything else. */
+const AROUND_ENOUGH =
+  /^(?:ok|okay|va|bene|cosi|grazie|per|favore|si|un|attimo|momento|please|thanks|a|moment|that|s|be)$/;
 
 /** Whether what was heard while JARVIS speaks is somebody who wants to say something. */
 export function interrupts(heard: string, said: string): boolean {
   const words = wordsIn(withoutEcho(heard, said));
-  return words.length > 1 || words.some(({ sound }) => ENOUGH.test(sound));
+  return words.length > 1 || words.some(({ sound }) => ENOUGH.test(sound) || NAME.test(sound));
 }
 
-/** The name, also as it is written by who does not know it. */
-const NAME = /^(?:[jg]i?[ae]r[vw][iey]s?|charvis)$/;
+/** Whether somebody only wants JARVIS to stop: there is nothing to answer. */
+export function asksForSilence(heard: string): boolean {
+  const words = wordsIn(heard);
+  return (
+    words.some(({ sound }) => ENOUGH.test(sound)) &&
+    words.every(({ sound }) => ENOUGH.test(sound) || AROUND_ENOUGH.test(sound) || NAME.test(sound))
+  );
+}
+
 /** Before the name these call JARVIS, and what one wants from it comes after. */
 const GREETINGS = /^(?:ehi|hey|ehy|ei|ok|okay|okei|senti|ascolta|allora|scusa|oh?|listen|so)$/;
 /** After these the name is part of the sentence, which is about JARVIS: "parlami di Jarvis". */
@@ -134,4 +147,36 @@ export function endingWithName(heard: string): string | null {
     .slice(0, last.start)
     .replace(/[\s,;:–—-]+$/, '')
     .trim();
+}
+
+/** Whether somebody has only called JARVIS, and is about to say what they want. */
+export function isCalling(heard: string): boolean {
+  const words = wordsIn(heard);
+  const last = words.pop();
+  return !!last && NAME.test(last.sound) && words.every(({ sound }) => GREETINGS.test(sound));
+}
+
+/** The sounds of who is thinking of what to say. */
+const HESITATIONS = /^(?:e+h+m*|em+|m+h*|h+m+|u+h+m*|um+|a+h+|er+)$/;
+/** After these something else has to come. The accents count: "e" does not finish, "dov'è" does. */
+const UNFINISHED =
+  /^(?:il|lo|la|l|i|gli|le|un|uno|una|di|a|ad|da|in|con|su|per|tra|fra|(?:de|a|da|ne|su)(?:l|llo|lla|ll|i|gli|lle)|e|ed|o|oppure|ma|però|che|chi|cui|se|quando|mentre|perché|come|dove|siccome|quindi|poi|anche|non|mi|ti|ci|vi|mio|mia|miei|mie|suo|sua|cioè|tipo|allora|the|an|of|to|on|at|for|with|by|from|and|or|but|that|if|when|because|while|my|your|is|are)$/;
+/** These alone are a question. */
+const QUESTIONS = /^(?:perché|come|dove|quando|chi|che|allora|when)$/;
+
+/** Whether there is nothing to answer in what was heard. */
+export const saysNothing = (heard: string): boolean =>
+  wordsIn(heard).every(({ sound }) => HESITATIONS.test(sound));
+
+/** How long somebody who has said this has to be silent, before it is the turn of JARVIS. */
+export function restAfter(heard: string, settled: boolean): number {
+  if (endingWithName(heard) !== null) return 500;
+  const words = wordsIn(heard);
+  const last = words.at(-1);
+  const word = heard.slice(last?.start, last?.end).toLowerCase();
+  const isAlone = words.length === 1 && QUESTIONS.test(word);
+  if (HESITATIONS.test(word) || (UNFINISHED.test(word) && !isAlone) || /,\s*$/.test(heard)) {
+    return 2_800;
+  }
+  return settled ? 700 : 1_400;
 }

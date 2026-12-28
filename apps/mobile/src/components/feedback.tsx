@@ -85,7 +85,8 @@ export function Loaded<Q extends Loadable>({
   );
 }
 
-const TOAST_MS = 4_000;
+/** Long enough to be read. */
+const toastTime = (text: string): number => Math.max(4_000, text.length * 60);
 
 export function ToastHost() {
   const toasts = useFeedback((state) => state.toasts);
@@ -102,7 +103,7 @@ export function ToastHost() {
 function ToastItem({ toast }: { toast: Toast }) {
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(toast.text);
-    const timer = setTimeout(() => closeToast(toast.id), TOAST_MS);
+    const timer = setTimeout(() => closeToast(toast.id), toastTime(toast.text));
     return () => clearTimeout(timer);
   }, [toast]);
   return (

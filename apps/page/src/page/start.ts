@@ -1,5 +1,12 @@
 import type { FromServer, ToServer } from '../messages';
-import { canKeepData, ensureLocalStorage, redirectDownloads, redirectWindows } from './browser';
+import {
+  canKeepData,
+  ensureLocalStorage,
+  lastPlace,
+  redirectDownloads,
+  redirectWindows,
+  rememberPlace,
+} from './browser';
 import { ClaudeLink } from './claude';
 import { ServerLink } from './server-link';
 import { texts } from './texts';
@@ -53,13 +60,14 @@ async function takeTurn(): Promise<void> {
   clearTimeout(told);
 }
 
-/** The addresses of the app start from here, as if the page were a site of its own. */
+/** The addresses of the app are here, as if the page were a site of its own. */
 function settle(): string {
   const files = new URL('.', window.location.href).href;
   const base = document.createElement('base');
   base.href = files;
   document.head.prepend(base);
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', lastPlace());
+  rememberPlace();
   return files;
 }
 

@@ -48,6 +48,10 @@ void i18next.use(initReactI18next).init({
   initAsync: false,
 });
 
+/** What the voices and the ears of a device call the language of the app. */
+export const voiceLanguage = (language = i18next.language) =>
+  language === 'en' ? 'en-US' : 'it-IT';
+
 export { i18next as i18n };
 export const t = i18next.t.bind(i18next);
 export { useTranslation } from 'react-i18next';

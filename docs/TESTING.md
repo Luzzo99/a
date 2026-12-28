@@ -11,14 +11,14 @@ OpenAI o Google.
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti |       |
 | `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   527 |
 | `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.313 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    |   962 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    | 1.018 |
 | `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato  |    68 |
 | `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri    |   153 |
-| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   122 |
+| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   126 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni   |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati  |     3 |
 | `pnpm test:personal`                          | Il server compilato sul computer di una persona sola |    16 |
-| `pnpm test:windows`                           | L'installazione guidata, su un Windows vero          |    20 |
+| `pnpm test:windows`                           | L'installazione guidata, su un Windows vero          |    21 |
 | `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker       |    10 |
 | `pnpm --filter @jarvis/tests test:native`     | L'app installata su un telefono Android o iPhone     |     8 |
 | `pnpm --filter @jarvis/tests test:safari`     | La versione web nel Safari di un iPhone              |     5 |
@@ -120,9 +120,10 @@ suggerimenti della Home.
 `computers.test.ts` collega un PC simulato con il codice letto nell'app, segue un lavoro mentre scrive, ne annulla le
 modifiche e lo ferma.
 
-`talk.test.ts` conversa con JARVIS con una voce finta che si comporta come quella di Safari: parla solo dopo un tocco,
-dice a che parola è, tace senza avvisare quando non le è permesso. Controlla turni, interruzioni ed eco. Con la stessa
-voce `aloud.test.ts` controlla le chat scritte: che la risposta si senta mentre arriva, e che cosa la fa tacere.
+`talk.test.ts` conversa con JARVIS con una voce e orecchie finte che si comportano come quelle di Safari: la voce parla
+solo dopo un tocco, dice a che parola è, tace senza avvisare quando non le è permesso; le orecchie di un telefono non
+sentono più nulla dopo che la pagina ha parlato. Controlla turni, interruzioni, eco e dettatura. Con la stessa voce
+`aloud.test.ts` controlla le chat scritte: che la risposta si senta mentre arriva, e che cosa la fa tacere.
 
 **Voce naturale.** Le prove usano una voce di pochi kilobyte che canticchia soltanto (`voice-engine/src/testing.ts`):
 passa dagli stessi modelli, dallo stesso motore e dagli stessi thread di quella vera, e la durata di ciò che si sente
@@ -169,8 +170,11 @@ Queste parti sono complete e provate con servizi simulati, ma non dal vero. Lo s
   documentazione, ma qualità delle risposte, voci e tempi non sono stati misurati.
 - **Google, notifiche (APNs, FCM, servizi dei browser), tassi di cambio, posta elettronica.** Provati con
   server che ne imitano le risposte.
+- **Il riconoscimento vocale dei browser.** Nelle prove è finto: ripete i comportamenti di Safari e di Chrome per
+  Android descritti da chi li ha scritti e da chi li usa. Nessuno ha ancora parlato a JARVIS da un iPhone, né visto
+  claude.ai chiedere il permesso e riaprire la pagina.
 - **La voce naturale su un telefono.** Con la voce vera, su un computer con 4 processori a 2,3 GHz, la pagina comincia
-  a rispondere dopo 2 secondi, o 4 se la voce dormiva, e poi non fa pause. Su un iPhone non è stata misurata.
+  a rispondere dopo 2 o 3 secondi, o 5 se la voce dormiva, e poi non fa pause. Su un iPhone non è stata misurata.
 - **Un iPhone vero.** Provati il motore di Safari e l'app come iPhone in laboratorio. Mancano la mano, la
   rete mobile, gli auricolari, i promemoria a telefono bloccato, le notifiche dalla schermata Home.
 - **Codespaces, Render e un dominio pubblico con Let's Encrypt.** Provati gli stessi comandi in ambienti
@@ -191,17 +195,21 @@ Se un modello non è disponibile per il tuo account, cambia le variabili `OPENAI
 
 ### Prima prova della voce su un iPhone
 
-Dettatura e voce di sistema esistono solo su un telefono vero.
+Il riconoscimento e la voce di sistema esistono solo su un telefono vero.
 
-1. Nella Home tocca il nucleo o «Parla con JARVIS», poi il campo e il microfono della tastiera.
-2. Di' «Che giorno è oggi, Jarvis»: deve partire da sola e avere risposta a voce.
-3. Mentre JARVIS parla, tocca il microfono e di' un'altra cosa: deve tacere, e la nuova domanda non deve contenere le
-   sue parole.
-4. Metti il telefono in silenzioso e ripeti: se non si sente, l'avviso sotto il nucleo dice che cosa fare.
-5. In Altro → Voce e personalità scarica le voci naturali con il Wi-Fi: JARVIS deve presentarsi da solo, con
+1. In Safari, nella Home, tocca il nucleo e poi di nuovo quello della pagina che si apre. Concedi il microfono: la
+   pagina di claude.ai si riapre, e si tocca un'altra volta.
+2. Di' «Che giorno è oggi?» e taci: le parole devono comparire mentre le dici, partire da sole e avere risposta a voce.
+   Poi JARVIS deve tornare ad ascoltare, senza sentire sé stesso.
+3. Di' «Vorrei sapere…», aspetta un secondo e finisci la frase: deve partire una volta sola, intera.
+4. Mentre JARVIS parla tocca il nucleo: deve tacere e ascoltarti.
+5. Torna alla Home, tocca il microfono accanto al campo e detta un messaggio.
+6. Metti il telefono in silenzioso e ripeti: se non si sente, l'avviso sotto il nucleo dice che cosa fare.
+7. In Altro → Voce e personalità scarica le voci naturali con il Wi-Fi: JARVIS deve presentarsi da solo, con
    la sua voce. Ascoltala anche al naturale, e un paio delle altre.
-6. Torna alla Home e scrivi una domanda: la risposta si deve sentire da sola, anche se non è finita. Tocca il quadrato:
-   deve tacere.
+8. Scrivi una domanda: la risposta si deve sentire da sola, anche se non è finita. Tocca il quadrato: deve tacere.
+9. Nell'app di Claude, dove il microfono non è concesso, ripeti con quello della tastiera: «Che giorno è oggi, Jarvis»
+   deve partire da sola.
 
 ## Come si scrive una prova
 

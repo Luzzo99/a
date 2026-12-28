@@ -3,7 +3,7 @@ import { API, type ServerCapabilities, type VoiceName } from '@jarvis/types';
 import { setAudioModeAsync } from 'expo-audio';
 import * as SystemSpeech from 'expo-speech';
 import { create } from 'zustand';
-import { i18n, t } from '@/i18n';
+import { t, voiceLanguage } from '@/i18n';
 import { showError } from '@/stores/feedback';
 import { currentCapabilities, useCapabilities } from './capabilities';
 import { UserError } from './errors';
@@ -41,8 +41,11 @@ function whoReads(): VoiceName | null {
   return server ? readingVoice(chosen, server) : null;
 }
 
-/** To be called while the user presses something that JARVIS will answer aloud: browsers want it. */
-export const prepareVoice = (again = false, voice = whoReads()): void =>
+/**
+ * To be called while the user presses something that JARVIS will answer aloud: browsers want it. Tells
+ * whether something is being played for this, although nobody hears it.
+ */
+export const prepareVoice = (again = false, voice = whoReads()): boolean =>
   prepareSound({ recordings: voice !== null, again });
 
 interface VoiceOptions {
@@ -76,7 +79,7 @@ const PATIENCE_MS = 30_000;
 const LOUD = { playsInSilentMode: true, allowsRecording: false };
 
 function systemVoice(speed: number): Voice {
-  const language = i18n.language === 'en' ? 'en-US' : 'it-IT';
+  const language = voiceLanguage();
   const voice = voiceOf(language);
   // The app is heard also when the iPhone is in silent mode, as a video would be.
   void setAudioModeAsync(LOUD).catch(() => undefined);

@@ -1,4 +1,12 @@
-import { endingWithName, interrupts, withoutEcho } from '@/services/voice/hearing';
+import {
+  asksForSilence,
+  endingWithName,
+  interrupts,
+  isCalling,
+  restAfter,
+  saysNothing,
+  withoutEcho,
+} from '@/services/voice/hearing';
 
 const SAID =
   'Domani a Torino piove tutto il giorno. Ti conviene prendere l’ombrello, perché la sera farà anche freddo.';
@@ -73,5 +81,64 @@ describe('a sentence that ends with the name of JARVIS', () => {
     }
     // With a sign between them, he is being called.
     expect(endingWithName('Ripeti da, Jarvis')).toBe('Ripeti da');
+  });
+});
+
+describe('whose turn it is', () => {
+  it('is not of JARVIS while a sentence misses something', () => {
+    for (const heard of [
+      'ricordami domani alle',
+      'chiama il',
+      'vorrei prenotare per',
+      'alle nove e',
+      'andiamo a Roma,',
+      'pensavo ehm',
+      'cioè',
+      'e poi',
+      'remind me to',
+      'dimmi se',
+    ]) {
+      expect(restAfter(heard, false)).toBe(2_800);
+      expect(restAfter(heard, true)).toBe(2_800);
+    }
+  });
+
+  it('comes soon after a finished one, and sooner when he is called', () => {
+    for (const heard of [
+      'che ore sono',
+      'sì',
+      'no',
+      'cos’è',
+      'e dov’è',
+      'perché',
+      'vai più in là',
+    ]) {
+      expect(restAfter(heard, false)).toBe(1_400);
+      expect(restAfter(heard, true)).toBe(700);
+    }
+    expect(restAfter('che ore sono Jarvis', false)).toBe(500);
+  });
+
+  it('tells an order to stop, a call and a doubt from a question', () => {
+    for (const heard of [
+      'basta',
+      'Fermati, Jarvis.',
+      'ok basta così grazie',
+      'aspetta un attimo',
+      'si fermi',
+      'stop',
+    ]) {
+      expect(asksForSilence(heard)).toBe(true);
+    }
+    for (const heard of ['aspetta e a Roma', 'basta la farina per due', 'grazie', 'Jarvis', '']) {
+      expect(asksForSilence(heard)).toBe(false);
+    }
+    for (const heard of ['Jarvis', 'Ehi, Jarvis!', 'ok giarvis'])
+      expect(isCalling(heard)).toBe(true);
+    for (const heard of ['', 'ehi', 'parlami di Jarvis']) expect(isCalling(heard)).toBe(false);
+    for (const heard of ['', '…', 'ehm', 'mmh', 'uhm ehm', 'ah']) {
+      expect(saysNothing(heard)).toBe(true);
+    }
+    for (const heard of ['e', 'no', 'ehm sì', 'hai']) expect(saysNothing(heard)).toBe(false);
   });
 });

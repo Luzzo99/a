@@ -274,16 +274,22 @@ se il telefono non risponde più.
 I permessi si chiedono prima di aprire la chiamata. Android, mentre chiede un permesso o il PIN, può mettere
 l'app in secondo piano: ciò che passa da `askSystem` (`services/on-screen.ts`) non conta come un abbandono.
 
-Dettatura e lettura ad alta voce passano invece dal server come normali richieste. Se il server non ha
-una voce, né di OpenAI né [naturale](#la-voce-naturale), l'app usa quella del telefono. Dove manca anche quella,
-nulla la promette.
+Dettatura e lettura ad alta voce passano invece dal server come normali richieste. Se il server non sa trascrivere,
+detta il riconoscimento vocale del browser (`hooks/use-dictation.ts`), e le parole compaiono mentre le dici. Se il
+server non ha una voce, né di OpenAI né [naturale](#la-voce-naturale), l'app usa quella del telefono. Dove manca anche
+quella, nulla la promette.
 
 ### Parlare senza la voce in tempo reale
 
-Senza OpenAI, e nella pagina di claude.ai che tiene per sé il microfono, `/voice` è un'altra conversazione
-(`components/talk`): le parole entrano dal microfono della tastiera, la risposta si sente mentre viene scritta. È
-una chat come le altre, con gli stessi strumenti e le stesse conferme; un'approvazione si dà soltanto toccando lo
-schermo.
+Senza OpenAI, e nella pagina di claude.ai, `/voice` è un'altra conversazione (`components/talk`): si tocca il nucleo
+una volta e poi si parla, le parole le scrive il riconoscimento vocale del browser, la risposta si sente mentre viene
+scritta. È una chat come le altre, con gli stessi strumenti e le stesse conferme; un'approvazione si dà soltanto
+toccando lo schermo.
+
+- **Orecchie** (`services/voice/ears.web.ts`). Un browser chiude il riconoscimento quando vuole: se ne apre subito un
+  altro, e ciò che si era già sentito resta. Ognuno ripete o ricomincia le frasi a modo suo, e qui vengono rimesse
+  insieme. Se non si può ascoltare si sa perché (permesso negato, dettatura spenta, niente microfono, niente rete), e
+  JARVIS lo dice.
 
 - **Chi parla e chi ascolta.** Il messaggio dice di essere stato detto a voce (`spoken`) e quanti caratteri della
   risposta prima si erano sentiti (`heard`). Il server (`orchestrator/spoken.ts`) chiede al modello frasi da
@@ -291,12 +297,19 @@ schermo.
 - **Dalla risposta alla voce** (`services/voice/script.ts`, `services/speech.ts`). La risposta si taglia in frasi
   appena sono complete, senza tabelle, codice, indirizzi e segni. Alla voce se ne dà una in anticipo, così tra
   l'una e l'altra non c'è pausa. Tabelle e grafici restano sullo schermo.
-- **Turni** (`services/voice/hearing.ts`). Il messaggio parte con la freccia, con Invio, andando a capo, o quando la
-  frase finisce con «Jarvis» e nient'altro arriva per poco più di un secondo. «Parlami di Jarvis» non parte da sola.
-- **Eco.** L'altoparlante è accanto al microfono: le parole arrivate nel campo si confrontano con quelle appena dette
-  da JARVIS, e solo se sono di qualcun altro la voce tace. Ciò che era eco non viene spedito.
-- **Due campi sovrapposti,** usati a turno (`components/talk/field.tsx`): passare a un altro campo è l'unico modo che
-  una pagina ha di dire alla tastiera che la dettatura è finita.
+- **Turni** (`services/voice/listening.ts`, `hearing.ts`). Una pausa chiude la frase, e quanto deve durare dipende da
+  come finisce: mezzo secondo dopo «Jarvis», circa uno di solito, quasi tre se è rimasta a metà («e poi», «cioè»).
+  «Basta» lo fa tacere, «Jarvis» da solo lo fa rispondere. Dopo due minuti di silenzio smette di ascoltare, e lo fa
+  subito quando la pagina non è più davanti.
+- **Parlargli sopra.** Su un computer le orecchie restano aperte mentre JARVIS parla. Su un telefono si chiudono, e
+  lo si interrompe con un tocco: in Safari un riconoscimento aperto non sente più nulla dopo che la pagina ha emesso un
+  suono ([difetto 321436](https://bugs.webkit.org/show_bug.cgi?id=321436)).
+- **Eco.** L'altoparlante è accanto al microfono: le parole arrivate si confrontano con quelle appena dette da JARVIS,
+  e solo se sono di qualcun altro la voce tace. Ciò che era eco non viene spedito.
+- **Dove il browser non ascolta** (Firefox, l'app di Claude, un permesso negato) resta il microfono della tastiera. Il
+  messaggio parte con la freccia, con Invio, o quando finisce con «Jarvis» e nient'altro arriva. I campi sono due,
+  sovrapposti e usati a turno (`components/talk/field.tsx`): passare a un altro è l'unico modo che una pagina ha di dire
+  alla tastiera che la dettatura è finita.
 - **Safari tace** se nessuno ha ancora toccato la pagina, e non lo dice: chi apre la conversazione prepara la voce con
   quel tocco, e se la voce non parte compare «Ascolta la risposta».
 

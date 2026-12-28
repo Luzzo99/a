@@ -85,7 +85,7 @@ Confrontate per qualità, compatibilità, prestazioni e costo. In grassetto quel
 | Cervello                | **Claude con il tuo piano, OpenAI, o un modello locale**       | Si sceglie con una riga. Claude non costa nulla in più a chi ha già un piano; un modello locale (Ollama) non fa uscire i dati ma ragiona meno e chiede una scheda video                                                               |
 | Voce in tempo reale     | **OpenAI Realtime**, altri servizi a consumo                   | La più naturale: il modello sente il tono e si lascia interrompere. A consumo                                                                                                                                                         |
 | Parlare senza spese     | **Supertonic 3 sul posto**, voce del telefono, Kokoro, Piper   | Voci naturali con lo stesso motore su iPhone e PC, senza scheda video, che si possono mescolare per farne una nuova. Kokoro è più pesante e in italiano ha un solo uomo; la voce italiana migliore di Piper vieta gli usi commerciali |
-| Ascoltare senza spese   | **Riconoscimento del telefono**, Whisper sul PC                | Su iPhone quello di sistema è veloce e in italiano. Whisper è open source e parla come OpenAI: chi ha una scheda video lo collega con un indirizzo                                                                                    |
+| Ascoltare senza spese   | **Riconoscimento del browser e del telefono**, Whisper sul PC  | Su iPhone quello di sistema è veloce e in italiano. Whisper è open source e parla come OpenAI: chi ha una scheda video lo collega con un indirizzo                                                                                    |
 | Comandi rapidi di iOS   | **App Intents** (`expo-app-intents`)                           | L'unico modo ammesso da Apple per Siri, tasto Azione e Comandi Rapidi                                                                                                                                                                 |
 | Database, code, ricerca | **PostgreSQL + pgvector**                                      | Ci sono già e reggono: nessun motivo per cambiarli                                                                                                                                                                                    |
 
@@ -141,7 +141,7 @@ se accetterà la conferma dal telefono; l'alternativa è l'automazione di Window
 | Avvio con la voce o con un tasto      | Sì, nell'app installata: «Ehi Siri, parla con JARVIS», tasto Azione, Comandi Rapidi. Siri apre l'app, poi parla JARVIS |
 | Sveglia vera, che suona in silenzioso | Solo con AlarmKit, da iOS 26 e nell'app installata. Altrimenti è una notifica, e l'app lo dice                         |
 | Nella versione web sulla Home         | Microfono e notifiche sì, con `https`. Il riconoscimento vocale di Safari lì è inaffidabile: la voce passa dal server  |
-| Nella pagina di claude.ai             | Il microfono resta a claude.ai. Si parla con quello della tastiera, un tocco per turno, e JARVIS risponde a voce       |
+| Nella pagina di claude.ai             | Sì in Safari, dopo il permesso di claude.ai. Dentro l'app di Claude il microfono non è concesso: si detta da tastiera  |
 
 ## Tappe
 
@@ -153,7 +153,7 @@ In ordine di valore. Ognuna finisce con prove, documenti e un invio.
 | 2   | Collegamento con il PC e programmatore    | «Correggi questo errore», «crea un'applicazione»: con Claude Code, PowerShell, Git, prove, e un tasto per fermare tutto  | In corso    |
 | 3   | Server sul PC, Tailscale, cervello Claude | JARVIS intero dall'iPhone, ovunque, senza chiavi a pagamento. Server e cervello ci sono, manca l'installazione guidata   | In corso    |
 | 4   | Agenti e intenzioni                       | Computer, Memory e Data Analysis; agenti che si consultano; JARVIS dice come intende una richiesta; grafici              | Completata  |
-| 5   | Voce                                      | Si parla con qualsiasi cervello e JARVIS risponde con una voce naturale; mancano mani libere senza OpenAI, Siri, Azione  | In corso    |
+| 5   | Voce                                      | Si parla a mani libere con qualsiasi cervello e JARVIS risponde con una voce naturale; mancano Siri e il tasto Azione    | In corso    |
 | 6   | Assistente quotidiano                     | Agenda e impegni, «organizzami la giornata», riepilogo del mattino, note scritte e dettate; mancano le sveglie           | In corso    |
 | 7   | Ricerca e allegati                        | Foto e file nei messaggi, prezzi a confronto, fonti valutate, archivio delle ricerche, risposte salvate                  | Completata  |
 | 8   | Miglioramento                             | Correggere una risposta, lezioni che restano, suggerimenti su errori e lavori a metà, obiettivi e progetti da riprendere | Completata  |

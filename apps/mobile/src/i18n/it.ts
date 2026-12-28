@@ -755,6 +755,8 @@ export const it = {
     state: {
       idle: 'Dimmi pure',
       idle_formal: 'Mi dica',
+      touch: 'Tocca e parla',
+      touch_formal: 'Tocchi e parli',
       listening: 'Ti ascolto',
       listening_formal: 'La ascolto',
       thinking: 'Un momento…',
@@ -764,7 +766,40 @@ export const it = {
     aloud: 'Rispondi a voce',
     listen: 'Ascolta la risposta',
     new: 'Nuova conversazione',
+    finish: 'Ho finito di parlare',
+    called: 'Sono qui, {{name}}. Dimmi.',
+    called_formal: 'Sono qui, {{name}}. Mi dica.',
+    problem: {
+      refused:
+        'Il browser non mi lascia usare il microfono. Permettilo nelle impostazioni di questo sito, poi tocca di nuovo.',
+      refused_formal:
+        'Il browser non mi lascia usare il microfono. Lo permetta nelle impostazioni di questo sito, poi tocchi di nuovo.',
+      refusedHere:
+        'Qui non posso usare il microfono. Se compare una richiesta, consentilo: la pagina si riapre e puoi parlare. Nell’app di Claude non è possibile: apri questa pagina con Safari o Chrome.',
+      refusedHere_formal:
+        'Qui non posso usare il microfono. Se compare una richiesta, lo consenta: la pagina si riapre e può parlare. Nell’app di Claude non è possibile: apra questa pagina con Safari o Chrome.',
+      off: 'L’iPhone non mi lascia ascoltare. Controlla che la dettatura sia attiva, in Impostazioni > Generali > Tastiera, e apri JARVIS con Safari: dalla schermata Home non è possibile.',
+      off_formal:
+        'L’iPhone non mi lascia ascoltare. Controlli che la dettatura sia attiva, in Impostazioni > Generali > Tastiera, e apra JARVIS con Safari: dalla schermata Home non è possibile.',
+      noMicrophone: 'Non trovo nessun microfono.',
+      offline: 'Per capire la tua voce il browser ha bisogno della connessione.',
+      offline_formal: 'Per capire la sua voce il browser ha bisogno della connessione.',
+      broken:
+        'Il riconoscimento vocale del browser non risponde. Riprova tra poco, oppure usa il microfono della tastiera.',
+      broken_formal:
+        'Il riconoscimento vocale del browser non risponde. Riprovi tra poco, oppure usi il microfono della tastiera.',
+    },
     how: {
+      touch: 'Tocca il nucleo e parla, come faresti con una persona.',
+      touch_formal: 'Tocchi il nucleo e parli, come farebbe con una persona.',
+      talk: 'Parla pure, come faresti con una persona.',
+      talk_formal: 'Parli pure, come farebbe con una persona.',
+      turns: 'Quando ti fermi ti rispondo, e poi torno ad ascoltarti.',
+      turns_formal: 'Quando si ferma le rispondo, e poi torno ad ascoltarla.',
+      interrupt: 'Per interrompermi basta un tocco.',
+      talkOver: 'Per interrompermi basta parlare.',
+      volume: 'Se non mi senti, alza il volume e togli la modalità silenziosa.',
+      volume_formal: 'Se non mi sente, alzi il volume e tolga la modalità silenziosa.',
       speak:
         'Tocca il campo qui sotto e poi il microfono della tastiera. Parla come faresti con una persona.',
       speak_formal:
@@ -811,6 +846,9 @@ export const it = {
     noVoices: 'Questo dispositivo non elenca le sue voci: JARVIS usa quella predefinita.',
     noVoice:
       'Questo browser non ha una voce: JARVIS risponde per iscritto. Per sentirlo apri la pagina con Safari o Chrome.',
+    ears: 'Quando parli tu',
+    earsText:
+      'Quando gli parli o detti, la tua voce diventa testo con il riconoscimento vocale di questo browser: quello di Safari è di Apple, quello di Chrome di Google. A JARVIS arrivano solo le parole.',
     which: 'Quale voce del dispositivo',
     natural: {
       title: 'Voci naturali',

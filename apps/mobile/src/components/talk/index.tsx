@@ -12,15 +12,34 @@ import {
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AudioLines, Ellipsis, Keyboard, Mic, Volume2, type LucideIcon } from '@/components/icons';
+import {
+  AudioLines,
+  Ellipsis,
+  Hand,
+  Keyboard,
+  Mic,
+  MicOff,
+  Volume2,
+  type LucideIcon,
+} from '@/components/icons';
 import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
+import { useStandalone } from '@/services/capabilities';
 import { askCorrection } from '@/services/corrections';
 import { useGreeting, useManners } from '@/services/manners';
 import { usePages } from '@/services/query';
 import { useSettings } from '@/services/settings';
 import { expectAnswer, speakAnyway, useCanSpeak, useSpeech } from '@/services/speech';
 import { captionAt } from '@/services/voice/caption';
+import { deafnessKey } from '@/services/voice/deafness';
+import { canHear, type Deafness } from '@/services/voice/ears';
+import {
+  endTurn,
+  followTurns,
+  startListening,
+  stopListening,
+  useListening,
+} from '@/services/voice/listening';
 import { hasMouse } from '@/services/voice/platform';
 import { interrupt, openTalk, say, setAloud, startOver, useTalk } from '@/services/voice/talk';
 import { send, useChat, type LiveRun } from '@/stores/chat';
@@ -41,7 +60,10 @@ import { Going, useUnderway } from '../underway';
 import { TalkField, type TalkFieldHandle } from './field';
 import { Stage } from './stage';
 
-/** The conversation with JARVIS where the phone does not leave the microphone to the app. */
+/**
+ * The conversation with JARVIS where no service gives it a voice of its own: he reads his answers, and
+ * hears with the recognition of the browser or, where there is none, with the microphone of the keyboard.
+ */
 export function Talk() {
   const { t } = useTranslation();
   const manners = useManners();
@@ -55,6 +77,7 @@ export function Talk() {
   const speaking = useSpeech(({ words }) => !!words);
   const refused = useSpeech((state) => state.refused);
   const underway = useUnderway(id, live?.phase === 'awaiting_approval');
+  const { on: hears, open, words: heard, problem } = useListening();
   const field = useRef<TalkFieldHandle>(null);
   const page = useRef<ScrollViewInstance>(null);
   const [text, setText] = useState('');
@@ -69,6 +92,7 @@ export function Talk() {
   // Browsers may refuse, and then they complain that there is nothing to release.
   useKeepAwake(undefined, { suppressDeactivateWarnings: true });
   useFocusEffect(useCallback(() => openTalk(from), [from]));
+  useFocusEffect(useCallback(() => followTurns((words) => field.current?.put(words)), []));
   useShownHere(({ data }) => data.conversationId === id && !data.goalId);
 
   const answering = busy || live?.phase === 'sending' || live?.phase === 'running';
@@ -77,18 +101,32 @@ export function Talk() {
     ? 'speaking'
     : asks
       ? 'asking'
-      : text
+      : text || heard
         ? 'listening'
         : answering
           ? 'thinking'
-          : 'idle';
+          : open
+            ? 'listening'
+            : 'idle';
   const step = live?.activities.findLast(({ status }) => status === 'running');
   const state =
     mood === 'asking'
       ? t('chat.waiting', manners)
       : mood === 'thinking' && step
         ? step.summary || step.title
-        : t(`talk.state.${mood}`, manners);
+        : t(`talk.state.${mood === 'idle' && canHear && !hears ? 'touch' : mood}`, manners);
+
+  /** What a touch on the nucleus does. */
+  const touch: { label: string; onPress: () => void } = heard
+    ? { label: t('talk.finish'), onPress: endTurn }
+    : running
+      ? { label: t('voice.interrupt'), onPress: () => void interrupt() }
+      : hears
+        ? { label: t('voice.mute'), onPress: stopListening }
+        : {
+            label: t('nucleus.talk'),
+            onPress: canHear ? startListening : () => field.current?.focus(),
+          };
 
   const more = async () => {
     const chosen = await choose({
@@ -129,11 +167,7 @@ export function Talk() {
           </>
         }
       />
-      <Stage
-        mood={mood}
-        label={t(running ? 'voice.interrupt' : 'nucleus.talk')}
-        onPress={() => (running ? void interrupt() : field.current?.focus())}
-      />
+      <Stage mood={mood} {...touch} />
       <View style={styles.state}>
         <StateLine mood={mood} text={state} />
       </View>
@@ -145,7 +179,12 @@ export function Talk() {
         // What JARVIS asks comes last, and there may be no room for the rest.
         onContentSizeChange={() => asks && page.current?.scrollToEnd()}
       >
-        {id ? (
+        {problem && <Deaf why={problem} />}
+        {heard ? (
+          <Text variant="title" align="center">
+            {heard}
+          </Text>
+        ) : id ? (
           <Exchange
             id={id}
             asked={asked}
@@ -159,7 +198,7 @@ export function Talk() {
               <Text variant="title" align="center">
                 {greeting}
               </Text>
-              <HowTo aloud={aloud} />
+              <HowTo aloud={aloud} hears={hears} deaf={!canHear || problem !== null} />
             </>
           )
         )}
@@ -179,9 +218,15 @@ export function Talk() {
           ref={field}
           autoFocus={hasMouse}
           running={running}
+          hears={hears}
+          onHear={canHear ? (hears ? stopListening : startListening) : undefined}
           onSay={say}
           onStop={() => void interrupt()}
-          onChange={setText}
+          onChange={(words) => {
+            // Who writes does not want to be heard as well.
+            if (words) stopListening();
+            setText(words);
+          }}
         />
       </View>
     </KeyboardAvoidingView>
@@ -268,15 +313,40 @@ function Drawn({ text, live }: { text: string; live: boolean }) {
   return parts ? <Markdown text={parts} live={live} /> : null;
 }
 
-/** How to talk where the microphone is the one of the keyboard. */
-function HowTo({ aloud }: { aloud: boolean }) {
+/** Why JARVIS cannot hear, and what to do about it. */
+function Deaf({ why }: { why: Deafness }) {
   const { t } = useTranslation();
   const manners = useManners();
-  const steps: [LucideIcon, string][] = [
-    hasMouse ? [Keyboard, t('talk.how.write', manners)] : [Mic, t('talk.how.speak', manners)],
-    [AudioLines, t(hasMouse ? 'talk.how.writeEnd' : 'talk.how.speakEnd', manners)],
-  ];
-  if (aloud) steps.push([Volume2, t(hasMouse ? 'talk.how.aloud' : 'talk.how.hear', manners)]);
+  const isHosted = useStandalone();
+  return (
+    <View role="alert" style={styles.howStep}>
+      <MicOff size={18} color={colors.warning} />
+      <Text variant="callout" style={styles.howWords}>
+        {t(deafnessKey(why, isHosted), manners)}
+      </Text>
+    </View>
+  );
+}
+
+/** How to talk: with JARVIS who listens or, when he is deaf, with the microphone of the keyboard. */
+function HowTo({ aloud, hears, deaf }: { aloud: boolean; hears: boolean; deaf: boolean }) {
+  const { t } = useTranslation();
+  const manners = useManners();
+  const steps: [LucideIcon, string][] = [];
+  if (deaf) {
+    steps.push(
+      hasMouse ? [Keyboard, t('talk.how.write', manners)] : [Mic, t('talk.how.speak', manners)],
+      [AudioLines, t(hasMouse ? 'talk.how.writeEnd' : 'talk.how.speakEnd', manners)],
+    );
+    if (aloud) steps.push([Volume2, t(hasMouse ? 'talk.how.aloud' : 'talk.how.hear', manners)]);
+  } else {
+    steps.push(
+      [Mic, t(hears ? 'talk.how.talk' : 'talk.how.touch', manners)],
+      [AudioLines, t('talk.how.turns', manners)],
+    );
+    if (aloud) steps.push([Hand, t(`talk.how.${hasMouse ? 'talkOver' : 'interrupt'}`)]);
+    if (aloud && !hasMouse) steps.push([Volume2, t('talk.how.volume', manners)]);
+  }
   return (
     <View style={styles.how}>
       {steps.map(([Icon, words]) => (

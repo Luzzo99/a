@@ -60,7 +60,7 @@ jest.mock('@shopify/flash-list', () => {
   };
 });
 jest.mock('@/hooks/use-dictation', () => ({
-  useDictation: () => ({ phase: 'idle', toggle: jest.fn() }),
+  useDictation: () => ({ available: false, phase: 'idle', toggle: jest.fn(), stop: jest.fn() }),
 }));
 jest.mock('@/stores/chat', () => ({
   ...jest.requireActual<object>('@/stores/chat'),

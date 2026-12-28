@@ -25,6 +25,7 @@ const ready = { voice: false, recordings: false };
  * once, even in silence, can do it again at any moment: the voice of an answer arrives later. This is
  * true for the voice of the system, and for `recordings`, which are how the voice of the server
  * arrives. These stop the music of the phone, so they are prepared only when they are about to come.
+ * Tells whether a silent recording is being played.
  */
 export function prepareSound({
   recordings,
@@ -32,16 +33,17 @@ export function prepareSound({
 }: {
   recordings: boolean;
   again?: boolean;
-}): void {
+}): boolean {
   if (!ready.voice || again) {
     ready.voice = true;
     globalThis.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
   }
-  if (!recordings || (ready.recordings && !again)) return;
+  if (!recordings || (ready.recordings && !again)) return false;
   ready.recordings = true;
   speaker ??= new Audio();
   speaker.src = URL.createObjectURL(silence());
   void speaker.play().catch(() => undefined);
+  return true;
 }
 
 /** Whether a voice can begin although nobody is pressing anything now. */
