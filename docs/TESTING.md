@@ -9,8 +9,8 @@ OpenAI o Google.
 | Comando                                       | Che cosa prova                                       | Prove |
 | --------------------------------------------- | ---------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti |       |
-| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   521 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.300 |
+| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   527 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.301 |
 | `pnpm test:mobile`                            | L'app, come iPhone e come Android                    |   918 |
 | `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato  |    68 |
 | `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri    |   148 |
@@ -33,7 +33,7 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.307 in tutto).
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.308 in tutto).
 - **`test:e2e`** usa la versione web dell'app e quella in una pagina: `pnpm build:page` le costruisce tutt'e due, e
   va ripetuto dopo ogni modifica. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 12
   prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non
@@ -119,7 +119,8 @@ voce `aloud.test.ts` controlla le chat scritte: che la risposta si senta mentre 
 
 **Voce naturale.** Le prove usano una voce di pochi kilobyte che canticchia soltanto (`voice-engine/src/testing.ts`):
 passa dagli stessi modelli, dallo stesso motore e dagli stessi thread di quella vera, e la durata di ciò che si sente
-dice quale testo è stato detto. `page.test.ts` la scarica nella pagina, la sente rispondere e la ritrova dopo averla
+dice quale testo è stato detto. `timbre.test.ts` controlla l'eco di JARVIS: quando arriva, quanto è forte e che finisca
+prima della frase dopo. `page.test.ts` la scarica nella pagina, la sente rispondere e la ritrova dopo averla
 chiusa. Le parole hanno prove a parte (`italian.test.ts`, `english.test.ts`): ore, date, prezzi, misure, sigle.
 
 **Installazione** (`tests/deployment`). Avvia i servizi di produzione con `https`, sostituisce il server
@@ -190,8 +191,8 @@ Dettatura e voce di sistema esistono solo su un telefono vero.
 3. Mentre JARVIS parla, tocca il microfono e di' un'altra cosa: deve tacere, e la nuova domanda non deve contenere le
    sue parole.
 4. Metti il telefono in silenzioso e ripeti: se non si sente, l'avviso sotto il nucleo dice che cosa fare.
-5. In Altro → Voce e personalità scarica le voci naturali con il Wi-Fi: JARVIS deve presentarsi da solo. Ascoltane due o
-   tre e scegline una.
+5. In Altro → Voce e personalità scarica le voci naturali con il Wi-Fi: JARVIS deve presentarsi da solo, con
+   la sua voce. Ascoltala anche al naturale, e un paio delle altre.
 6. Torna alla Home e scrivi una domanda: la risposta si deve sentire da sola, anche se non è finita. Tocca il quadrato:
    deve tacere.
 

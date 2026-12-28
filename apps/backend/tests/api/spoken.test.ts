@@ -181,7 +181,7 @@ describe('the personality', () => {
     );
     // The other settings are as they were.
     const settings = await user.api.call(API.getSettings);
-    expect(settings).toMatchObject({ voice: { voice: 'cedar' }, autonomyMode: 'assisted' });
+    expect(settings).toMatchObject({ voice: { voice: 'jarvis' }, autonomyMode: 'assisted' });
   });
 
   it('has a polite form only in Italian', async () => {
@@ -223,6 +223,25 @@ describe('the personality', () => {
       ...plain,
       address: 'capitano',
     });
+  });
+
+  it('gives his own voice to who had the one that was there before', async () => {
+    const change = readMigrations().find(({ name }) => name === '0014_voice_of_jarvis.sql')!;
+    const after = async (voice: string) => {
+      const { api } = await server.signUp();
+      await api.call(API.updateSettings, {
+        body: { voice: { voice: 'm3', speakReplies: false, speed: 0.75 } },
+      });
+      await server.db.query(
+        `update user_settings set settings = jsonb_set(settings, '{voice,voice}', to_jsonb($1::text))
+         where settings #>> '{voice,voice}' = 'm3'`,
+        [voice],
+      );
+      await server.db.transaction((tx) => tx.script(change.sql));
+      return (await api.call(API.getSettings)).voice;
+    };
+    expect(await after('m3')).toEqual({ voice: 'jarvis', speakReplies: false, speed: 0.75 });
+    expect(await after('f2')).toEqual({ voice: 'f2', speakReplies: false, speed: 0.75 });
   });
 
   it('is not for the other agents, whose words JARVIS says again', async () => {

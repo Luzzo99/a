@@ -26,10 +26,10 @@ function loudness(sound: Float32Array, rate: number): number {
 }
 
 /**
- * The words alone, as loud as those of every other text. The models leave half a second of silence
- * before and after: heard one after the other, their sentences would be too far apart.
+ * The words alone. The models leave half a second of silence before and after: heard one after the
+ * other, their sentences would be too far apart.
  */
-export function trimmed(sound: Float32Array, rate: number): Float32Array {
+export function wordsOf(sound: Float32Array, rate: number): Float32Array {
   const isLoud = (value: number) => Math.abs(value) > SILENCE;
   const first = sound.findIndex(isLoud);
   if (first < 0) return new Float32Array(0);
@@ -38,9 +38,13 @@ export function trimmed(sound: Float32Array, rate: number): Float32Array {
     sound.length,
     sound.findLastIndex(isLoud) + Math.round(AFTER_SECONDS * rate),
   );
-  const words = sound.slice(start, end);
-  const gain = Math.min(MOST_GAIN, LOUDNESS / Math.max(loudness(words, rate), 1e-4));
-  return words.map((value) => {
+  return sound.slice(start, end);
+}
+
+/** As loud as every other text. */
+export function levelled(sound: Float32Array, rate: number): Float32Array {
+  const gain = Math.min(MOST_GAIN, LOUDNESS / Math.max(loudness(sound, rate), 1e-4));
+  return sound.map((value) => {
     const louder = Math.abs(value * gain);
     const kept =
       louder < ROOM ? louder : ROOM + (1 - ROOM) * Math.tanh((louder - ROOM) / (1 - ROOM));

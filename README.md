@@ -99,8 +99,8 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
 ## Che cosa sa fare
 
 - **Conversare** a testo e a voce, con la possibilità di interromperlo: in tempo reale con OpenAI, con il microfono
-  della tastiera senza. Legge da solo le risposte, anche nelle chat scritte, con dieci voci naturali e gratuite che
-  lavorano sul posto, e ti chiama «signore» finché non scegli altro. Cronologia, ricerca, dettatura.
+  della tastiera senza. Legge da solo le risposte, anche nelle chat scritte, con una voce sua, naturale e
+  gratuita, che lavora sul posto (o con una delle altre dieci), e ti chiama «signore» finché non scegli altro. Cronologia, ricerca, dettatura.
 - **Guardare:** gli mandi una foto o un documento e gli chiedi che cosa c'è dentro.
 - **Cercare sul web** e dire da dove viene ogni risposta: che sito è, se ha letto la pagina, quali indirizzi e prezzi
   sono da verificare. Confronta i prezzi e conserva le ricerche.

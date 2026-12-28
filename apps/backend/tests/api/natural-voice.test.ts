@@ -94,7 +94,7 @@ describe('the natural voice of the server', () => {
       mimeType: 'audio/wav',
     });
     expect(home.said).toEqual([
-      { text: 'Buongiorno, signore.', voice: 'm3', language: 'it', speed: 1.25 },
+      { text: 'Buongiorno, signore.', voice: 'jarvis', language: 'it', speed: 1.25 },
     ]);
     await speak('Ciao', 'm1');
     expect(home.said.at(-1)?.voice).toBe('m1');

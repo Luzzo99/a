@@ -1,10 +1,9 @@
 import { readingVoice } from '@jarvis/shared';
 import {
-  NATURAL_VOICES,
   OPENAI_VOICES,
+  OTHER_VOICES,
+  OWN_VOICES,
   PersonalitySchema,
-  type NaturalVoiceName,
-  type OpenAiVoiceName,
   type Personality,
   type UserSettings,
   type VoiceName,
@@ -83,9 +82,9 @@ function Voices({ onChoose }: { onChoose: (name: VoiceName) => void }) {
   const capabilities = useCapabilities();
   if (!capabilities) return null;
   const { speech, voiceRealtime, naturalVoice } = capabilities;
-  const natural = naturalVoice === 'ready' ? NATURAL_VOICES : [];
-  const ofOpenAi = speech || voiceRealtime ? OPENAI_VOICES : [];
-  if (natural.length + ofOpenAi.length === 0) {
+  const hasNatural = naturalVoice === 'ready';
+  const hasOpenAi = speech || voiceRealtime;
+  if (!hasNatural && !hasOpenAi) {
     return hasVoice() ? (
       <Section title={t('voiceSettings.voice')} text={t('voiceSettings.voiceText')}>
         <OfDevice title={t('voiceSettings.device')} />
@@ -93,24 +92,32 @@ function Voices({ onChoose }: { onChoose: (name: VoiceName) => void }) {
     ) : null;
   }
 
-  const isOne = (names: readonly VoiceName[]) => names.includes(chosen);
+  const isOfOpenAi = (OPENAI_VOICES as readonly VoiceName[]).includes(chosen);
   // What was chosen may not be here: then it is told who speaks in its place.
-  const current: VoiceName = isOne(ofOpenAi)
-    ? chosen
-    : (readingVoice(chosen, capabilities) ?? 'device');
+  const current: VoiceName =
+    hasOpenAi && isOfOpenAi ? chosen : (readingVoice(chosen, capabilities) ?? 'device');
   const items: { name: VoiceName; title: string; subtitle?: string; heard: boolean }[] = [
-    ...natural.map((name: NaturalVoiceName, index) => ({
-      name,
-      title: t('voiceSettings.natural.number', { number: index + 1 }),
-      subtitle: t(`voiceSettings.natural.names.${name}`),
-      heard: true,
-    })),
-    ...ofOpenAi.map((name: OpenAiVoiceName) => ({
-      name,
-      title: capitalized(name),
-      ...(natural.length > 0 && { subtitle: 'OpenAI' }),
-      heard: speech,
-    })),
+    ...(hasNatural
+      ? [
+          ...OWN_VOICES.map((name) => ({ name, title: t(`voiceSettings.natural.own.${name}`) })),
+          ...OTHER_VOICES.map((name, index) => ({
+            name,
+            title: t('voiceSettings.natural.number', { number: index + 1 }),
+          })),
+        ].map((voice) => ({
+          ...voice,
+          subtitle: t(`voiceSettings.natural.names.${voice.name}`),
+          heard: true,
+        }))
+      : []),
+    ...(hasOpenAi
+      ? OPENAI_VOICES.map((name) => ({
+          name,
+          title: capitalized(name),
+          ...(hasNatural && { subtitle: 'OpenAI' }),
+          heard: speech,
+        }))
+      : []),
     ...(hasVoice()
       ? [{ name: 'device' as const, title: t('voiceSettings.device'), heard: true }]
       : []),

@@ -1,6 +1,8 @@
+import { NATURAL_VOICES } from '@jarvis/types';
 import { expect, it } from 'vitest';
 import { FILES, parts, VoiceEngine, type Runtime, type Say, type Values } from '../src/engine.ts';
-import { trimmed } from '../src/sound.ts';
+import { recipeOf } from '../src/recipes.ts';
+import { levelled, wordsOf } from '../src/sound.ts';
 import { HUM_PACE, humFiles } from '../src/testing.ts';
 
 const RATE = 44_100;
@@ -77,6 +79,31 @@ it('says the text with the voice, the language and the pace that are asked for',
   expect(of('vocoder')[1]?.latent?.dims[2]).toBe(Math.ceil((2 * RATE) / 1.05 / CHUNK));
 });
 
+it('makes the voice of JARVIS out of those of the others', async () => {
+  const { of, open } = fakeRuntime();
+  const engine = await open();
+  const said = await engine.say({ ...hello, voice: 'jarvis' });
+  const plain = await engine.say({ ...hello, voice: 'jarvis_plain' });
+  // Their tables count upwards, so any blend of them does too: what matters is where it begins.
+  const [first = 0, second = 0] = of('encoder')[0]?.style_ttl?.data as Float32Array;
+  expect(first).toBeCloseTo(0.4 * 36 + 0.5 * 42 + 0.3 * 54 - 0.2 * 30, 3);
+  expect(second).toBeCloseTo(first + 1, 3);
+  expect(of('duration')[0]?.style_dp?.data[0]).toBeCloseTo((96 + 114) / 2, 3);
+  expect(of('encoder')[1]?.style_ttl).toEqual(of('encoder')[0]?.style_ttl);
+  // The echo is in the silence after the words: neither of the two takes longer.
+  expect(said).toHaveLength(plain.length);
+  expect(said).not.toEqual(plain);
+});
+
+it('keeps the shares of a voice to one whole person', () => {
+  for (const voice of NATURAL_VOICES) {
+    for (const blend of [recipeOf(voice).sound, recipeOf(voice).pace]) {
+      const sum = Object.values(blend).reduce((total, share) => total + share, 0);
+      expect(sum).toBeCloseTo(1, 6);
+    }
+  }
+});
+
 it('writes in words, and leaves out the characters that the voice does not know', async () => {
   const { of, open } = fakeRuntime();
   const engine = await open();
@@ -134,16 +161,17 @@ it('leaves out the silence around the words, and makes them all as loud', () => 
     Float32Array.from({ length: 2 * RATE }, (_, index) =>
       index > RATE / 2 && index < RATE ? level * Math.sin(index / 20) : 0,
     );
-  const [quiet, loud] = [trimmed(sound(0.1), RATE), trimmed(sound(0.9), RATE)];
+  const trimmed = (values: Float32Array) => levelled(wordsOf(values, RATE), RATE);
+  const [quiet, loud] = [trimmed(sound(0.1)), trimmed(sound(0.9))];
   const most = (values: Float32Array) => values.reduce((top, value) => Math.max(top, value), 0);
   expect(quiet.length / RATE).toBeCloseTo(0.5 + 0.03 + 0.09, 2);
   expect(most(quiet)).toBeCloseTo(most(loud), 2);
-  expect(most(trimmed(sound(0.02), RATE))).toBeCloseTo(0.08, 2);
-  expect(trimmed(new Float32Array(1000), RATE)).toHaveLength(0);
+  expect(most(trimmed(sound(0.02)))).toBeCloseTo(0.08, 2);
+  expect(trimmed(new Float32Array(1000))).toHaveLength(0);
   // A peak is rounded, never cut.
   const peak = sound(0.05);
   peak[RATE * 0.75] = 1;
-  expect(most(trimmed(peak, RATE))).toBeLessThanOrEqual(1);
+  expect(most(trimmed(peak))).toBeLessThanOrEqual(1);
 });
 
 it('says how long the hum of the tests lasts', () => {

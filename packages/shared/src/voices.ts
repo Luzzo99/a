@@ -10,7 +10,7 @@ import {
 export const NATURAL_VOICE_LICENCE =
   'https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE';
 
-export const DEFAULT_NATURAL_VOICE: NaturalVoiceName = 'm3';
+export const DEFAULT_NATURAL_VOICE: NaturalVoiceName = 'jarvis';
 const DEFAULT_OPENAI_VOICE: OpenAiVoiceName = 'cedar';
 
 const isIn = <Name extends VoiceName>(names: readonly Name[], voice: VoiceName): voice is Name =>

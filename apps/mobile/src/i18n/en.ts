@@ -792,7 +792,7 @@ export const en: Dictionary = {
     which: 'Which voice of the device',
     natural: {
       title: 'Natural voices',
-      text: 'Ten voices that do not sound like a machine, five of a man and five of a woman. They are free and are downloaded only once: then JARVIS speaks without any service, and what he says stays between you.',
+      text: 'The voice of JARVIS, deep and composed, and ten more to choose from, of men and of women. They are free and are downloaded only once: then JARVIS speaks without any service, and what he says stays between you.',
       get: 'Download ({{size}} MB)',
       wifi: 'Better with Wi-Fi.',
       arriving: 'Downloading the voices: {{received}} of {{size}} MB',
@@ -804,8 +804,11 @@ export const en: Dictionary = {
       licenceText: 'Supertonic 3, by Supertone Inc.',
       remove: 'Delete the natural voices',
       removeText: 'It frees {{size}} MB. You can download them again whenever you like.',
+      own: { jarvis: 'JARVIS', jarvis_plain: 'JARVIS, natural' },
       number: 'Voice {{number}}',
       names: {
+        jarvis: 'Deep and calm, with a light echo',
+        jarvis_plain: 'The same voice, without the echo',
         m1: 'A man: lively, clear and confident',
         m2: 'A man: deep, calm and serious',
         m3: 'A man: authoritative and reassuring',

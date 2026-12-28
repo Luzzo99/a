@@ -47,7 +47,7 @@ describe('the settings', () => {
     const first = saveSettings({ voice: { speed: 1.25 } });
     const second = saveSettings({ voice: { speakReplies: false } });
     while (answers.length < 2) await new Promise(setImmediate);
-    const wanted = { voice: 'cedar', speed: 1.25, speakReplies: false };
+    const wanted = { voice: 'jarvis', speed: 1.25, speakReplies: false };
     expect(currentSettings().voice).toEqual(wanted);
     answers[0]?.();
     await first;

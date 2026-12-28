@@ -28,7 +28,7 @@ sostengono in [TESTING.md](TESTING.md).
 | Conversazione a voce senza OpenAI                     | Da verificare | Manca una prova con la dettatura e la voce di un iPhone vero                        |
 | Dettatura                                             | Da verificare | Come sopra                                                                          |
 | Risposte a voce da sole, mentre si scrivono           | Da verificare | Manca un iPhone vero                                                                |
-| Dieci voci naturali, senza servizi esterni            | Da verificare | Provate dal vero su Linux; quanto siano veloci su un iPhone è da misurare           |
+| Voce di JARVIS e altre dieci, senza servizi esterni   | Da verificare | Provate dal vero su Linux; quanto siano veloci su un iPhone è da misurare           |
 | Carattere, tu o Lei, «signore» o un altro nome        | Completata    | Quanto si senta dipende dal modello                                                 |
 | Consenso, avvisi e segnalazione delle risposte        | Completata    |                                                                                     |
 

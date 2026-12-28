@@ -1,5 +1,7 @@
 import type { Locale, NaturalVoiceName } from '@jarvis/types';
-import { trimmed } from './sound.ts';
+import { PEOPLE, recipeOf, type Blend } from './recipes.ts';
+import { levelled, wordsOf } from './sound.ts';
+import { electronic } from './timbre.ts';
 import { wav } from './wav.ts';
 import { inWords } from './words/index.ts';
 
@@ -38,19 +40,6 @@ export interface Say {
   speed: number;
 }
 
-/** In the order in which they are in their file. */
-const ORDER: readonly NaturalVoiceName[] = [
-  'f1',
-  'f2',
-  'f3',
-  'f4',
-  'f5',
-  'm1',
-  'm2',
-  'm3',
-  'm4',
-  'm5',
-];
 /** The pace its makers suggest: without it, it is a little slow. */
 const PACE = 1.05;
 /** Fewer steps make noise, more take longer and are not heard. */
@@ -71,10 +60,19 @@ interface Table {
   values: Float32Array;
   dims: readonly [number, number, number];
 }
-const style = ({ values, dims: [, rows, columns] }: Table, voice: number): Values => ({
-  data: values.slice(voice * rows * columns, (voice + 1) * rows * columns),
-  dims: [1, rows, columns],
-});
+function style({ values, dims: [, rows, columns] }: Table, blend: Blend): Values {
+  const size = rows * columns;
+  const data = new Float32Array(size);
+  PEOPLE.forEach((person, index) => {
+    const share = blend[person] ?? 0;
+    if (share === 0) return;
+    const table = values.subarray(index * size, (index + 1) * size);
+    table.forEach((value, place) => {
+      data[place] = (data[place] ?? 0) + share * value;
+    });
+  });
+  return { data, dims: [1, rows, columns] };
+}
 
 function readVoices(file: Uint8Array): { sound: Table; pace: Table } {
   const DIMS = 6;
@@ -171,11 +169,15 @@ export class VoiceEngine {
   /** A WAV file, with the silence that follows. Between one step and the next it looks at `signal`. */
   async say(input: Say, signal?: AbortSignal): Promise<Uint8Array> {
     const rate = this.settings.ae.sample_rate;
+    const { isElectronic } = recipeOf(input.voice);
     const sounds: Float32Array[] = [];
     for (const part of parts(inWords(input.text, input.language))) {
       const silence = /[,;:]$/.test(part) ? BREATH_SECONDS : REST_SECONDS;
-      sounds.push(trimmed(await this.sayPart(part, input, signal), rate));
-      sounds.push(new Float32Array(Math.round(silence * rate)));
+      const words = wordsOf(await this.sayPart(part, input, signal), rate);
+      // What echoes does it in the silence, which stays as long as it was.
+      const sound = new Float32Array(words.length + Math.round(silence * rate));
+      sound.set(words);
+      sounds.push(levelled(isElectronic ? electronic(sound, rate) : sound, rate));
     }
     return wav(sounds, rate);
   }
@@ -206,11 +208,11 @@ export class VoiceEngine {
     signal?: AbortSignal,
   ): Promise<Float32Array> {
     const { ae, ttl } = this.settings;
-    const person = ORDER.indexOf(voice);
+    const recipe = recipeOf(voice);
     const ids = this.read(text, language);
     const text_ids = { data: ids, dims: [1, ids.length] };
     const text_mask = ones(ids.length);
-    const style_ttl = style(this.sound, person);
+    const style_ttl = style(this.sound, recipe.sound);
     const next = async (model: (typeof MODELS)[number], inputs: Record<string, Values>) => {
       await pause();
       signal?.throwIfAborted();
@@ -221,7 +223,7 @@ export class VoiceEngine {
 
     const [seconds = 0] = await next('duration', {
       text_ids,
-      style_dp: style(this.pace, person),
+      style_dp: style(this.pace, recipe.pace),
       text_mask,
     });
     const samples = Math.floor((seconds / (speed * PACE)) * ae.sample_rate);

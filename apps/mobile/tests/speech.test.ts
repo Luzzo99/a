@@ -184,8 +184,8 @@ describe('reading an answer with a natural voice', () => {
       return server.received(API.speak).at(-1)?.body.voice;
     };
     expect(await heard('m2')).toBe('m2');
-    // Who had never chosen has one of those of OpenAI, which are not here.
-    expect(await heard('cedar')).toBe('m3');
+    // Those of OpenAI are not here.
+    expect(await heard('cedar')).toBe('jarvis');
     expect(asked()).toEqual([]);
     await heard('device');
     expect(asked()).toEqual(['Buongiorno']);

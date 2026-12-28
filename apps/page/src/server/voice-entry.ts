@@ -37,7 +37,7 @@ async function open({ id, files }: VoiceFiles): Promise<Pick<VoiceEngine, 'say'>
     return audio;
   };
   // They also take more time than those that follow: better to say them while nobody is listening.
-  if (!isAwaited) await say({ text: 'Sì.', voice: 'm3', language: 'it', speed: 1 });
+  if (!isAwaited) await say({ text: 'Sì.', voice: 'jarvis', language: 'it', speed: 1 });
   return { say };
 }
 

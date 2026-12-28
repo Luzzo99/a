@@ -241,7 +241,7 @@ describe('the natural voices', () => {
       await press('Scarica (148 MB)');
       expect(await screen.findByText('Scarico le voci: 0 di 148 MB')).toBeOnTheScreen();
       // Who asks for them does not want the voice of the device any more.
-      await waitFor(() => expect(settings.voice.voice).toBe('m3'));
+      await waitFor(() => expect(settings.voice.voice).toBe('jarvis'));
       voice = { ...voice, received: 74_000_000 };
       await act(() => jest.advanceTimersByTimeAsync(1_100));
       expect(await screen.findByText('Scarico le voci: 74 di 148 MB')).toBeOnTheScreen();
@@ -252,11 +252,17 @@ describe('the natural voices', () => {
 
       await become({ state: 'ready' });
       expect(speak).toHaveBeenCalledWith('voice-new', 'Ecco la mia nuova voce, signore.');
-      expect(await screen.findByRole('radio', { name: /^Voce 3.*autorevole/ })).toBeChecked();
+      expect(await screen.findByRole('radio', { name: /^JARVIS.*Profonda/ })).toBeChecked();
+      expect(screen.getAllByRole('radio')[0]).toBeChecked();
+      expect(screen.getByRole('radio', { name: /^Voce 3.*autorevole/ })).not.toBeChecked();
       expect(screen.getAllByRole('radio', { name: /^Voce \d/ })).toHaveLength(10);
       expect(screen.queryByText('Voci naturali')).toBeNull();
       await pick(/^Voce 2/);
       await waitFor(() => expect(settings.voice.voice).toBe('m2'));
+      await press('Ascolta JARVIS al naturale');
+      expect(speak).toHaveBeenLastCalledWith('voice-jarvis_plain', expect.any(String), {
+        voice: 'jarvis_plain',
+      });
       await press('Ascolta Voce 5');
       expect(speak).toHaveBeenLastCalledWith('voice-m5', expect.any(String), { voice: 'm5' });
       expect(screen.getByRole('radio', { name: 'Voce del dispositivo' })).not.toBeChecked();
@@ -308,7 +314,7 @@ describe('the natural voices', () => {
     await press('Scarica (148 MB)');
     await screen.findByText(/^Scarico le voci/);
     await become({ state: 'ready', received: SIZE });
-    expect(await screen.findByRole('radio', { name: /^Voce 3/ })).toBeChecked();
+    expect(await screen.findByRole('radio', { name: /^JARVIS.*Profonda/ })).toBeChecked();
     expect(speak).not.toHaveBeenCalled();
   });
 
@@ -316,7 +322,12 @@ describe('the natural voices', () => {
     server.on(API.getCapabilities, { ...capabilities, speech: true, naturalVoice: 'ready' });
     voice = { ...voice, state: 'ready', received: SIZE, problem: 'Si è fermata.' };
     await show();
-    expect(await screen.findByRole('radio', { name: /^Cedar.*OpenAI/ })).toBeChecked();
+    // His own comes before theirs, until somebody wants another.
+    expect(await screen.findByRole('radio', { name: /^JARVIS.*Profonda/ })).toBeChecked();
+    await pick(/^Cedar.*OpenAI/);
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: /^Cedar.*OpenAI/ })).toBeChecked(),
+    );
     expect(screen.getAllByRole('radio', { name: /^Voce \d/ })).toHaveLength(10);
     expect(await screen.findByText('Si è fermata.')).toBeOnTheScreen();
   });

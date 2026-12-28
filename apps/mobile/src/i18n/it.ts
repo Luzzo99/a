@@ -814,7 +814,7 @@ export const it = {
     which: 'Quale voce del dispositivo',
     natural: {
       title: 'Voci naturali',
-      text: 'Dieci voci che non sembrano di una macchina, cinque da uomo e cinque da donna. Sono gratuite e si scaricano una volta sola: poi JARVIS parla senza bisogno di nessun servizio, e ciò che dice resta tra voi.',
+      text: 'La voce di JARVIS, profonda e composta, e altre dieci tra cui scegliere, da uomo e da donna. Sono gratuite e si scaricano una volta sola: poi JARVIS parla senza bisogno di nessun servizio, e ciò che dice resta tra voi.',
       get: 'Scarica ({{size}} MB)',
       wifi: 'Meglio con il Wi-Fi.',
       arriving: 'Scarico le voci: {{received}} di {{size}} MB',
@@ -826,8 +826,11 @@ export const it = {
       licenceText: 'Supertonic 3, di Supertone Inc.',
       remove: 'Elimina le voci naturali',
       removeText: 'Liberi {{size}} MB. Potrai scaricarle di nuovo quando vuoi.',
+      own: { jarvis: 'JARVIS', jarvis_plain: 'JARVIS al naturale' },
       number: 'Voce {{number}}',
       names: {
+        jarvis: 'Profonda e calma, con un’eco leggera',
+        jarvis_plain: 'La stessa voce, senza l’eco',
         m1: 'Da uomo: vivace, chiara e sicura',
         m2: 'Da uomo: profonda, calma e seria',
         m3: 'Da uomo: autorevole e rassicurante',

@@ -22,8 +22,12 @@ export const OPENAI_VOICES = [
   'shimmer',
   'verse',
 ] as const;
-/** Those that JARVIS has in himself, five of a man and five of a woman: they only read aloud. */
-export const NATURAL_VOICES = ['m1', 'm2', 'm3', 'm4', 'm5', 'f1', 'f2', 'f3', 'f4', 'f5'] as const;
+/** The voice of JARVIS, with a touch of the machine and without. */
+export const OWN_VOICES = ['jarvis', 'jarvis_plain'] as const;
+/** The others that he has in himself, five of a man and five of a woman. */
+export const OTHER_VOICES = ['m1', 'm2', 'm3', 'm4', 'm5', 'f1', 'f2', 'f3', 'f4', 'f5'] as const;
+/** They need no service, and only read aloud. */
+export const NATURAL_VOICES = [...OWN_VOICES, ...OTHER_VOICES] as const;
 export type OpenAiVoiceName = (typeof OPENAI_VOICES)[number];
 export type NaturalVoiceName = (typeof NATURAL_VOICES)[number];
 
@@ -102,7 +106,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   autonomyMode: 'assisted',
   memoryEnabled: true,
   biometricApprovals: false,
-  voice: { voice: 'cedar', speakReplies: true, speed: 1 },
+  voice: { voice: 'jarvis', speakReplies: true, speed: 1 },
   // Like the butler of the films, until somebody says that they would rather be called otherwise.
   personality: { style: 'professional', formal: true, address: 'signore' },
   notifications: {

@@ -317,8 +317,8 @@ scrive. Chi non ascolta le risposte le riceve dal lettore di schermo.
 
 ### La voce naturale
 
-Dieci voci, cinque da uomo e cinque da donna, che girano sul posto e non chiedono nessun servizio: sul server di una
-persona sola e nella pagina di claude.ai. Il motore (`packages/voice-engine`) è uno per tutti: i quattro modelli di
+La voce di JARVIS e altre dieci, cinque da uomo e cinque da donna. Girano sul posto e non chiedono nessun servizio: sul
+server di una persona sola e nella pagina di claude.ai. Il motore (`packages/voice-engine`) è uno per tutti: i quattro modelli di
 [Supertonic 3](https://github.com/supertone-inc/supertonic), 133 MB, con ONNX Runtime in WebAssembly, che si comporta
 allo stesso modo su Windows e nel browser di un iPhone.
 
@@ -334,6 +334,10 @@ allo stesso modo su Windows e nel browser di un iPhone.
   dispositivo, che l'app misura mentre legge (`atItsPace` in `services/speech.ts`): più sono lunghi, meglio suonano.
 - **Se si ferma, continua la voce del telefono,** dalla frase che mancava. Dove la memoria non basta un browser chiude
   la pagina senza dire perché: dopo due avvii mai finiti la pagina non la avvia più, e lo dice.
+- **La voce di JARVIS non è di nessuno.** I modelli descrivono una voce con una tabella di numeri, e le tabelle si
+  possono mescolare: `recipes.ts` unisce le tre voci più calme e toglie un po' della più vivace. `timbre.ts` ci mette
+  l'eco elettronica: una seconda voce 11 millesimi di secondo dietro la prima, mai del tutto ferma, e le pareti di una
+  stanza piccola. Non c'è nulla in più da scaricare, e per ogni secondo di voce servono circa 8 millesimi di secondo.
 - **Chi legge** lo decide `readingVoice` (`packages/shared/src/voices.ts`): la voce scelta se c'è, altrimenti quella
   naturale, altrimenti quella del dispositivo. Le chiamate in tempo reale usano solo le voci di OpenAI.
 
