@@ -21,6 +21,7 @@
     "test:unit": "pnpm --filter './packages/*' test",
     "test:backend": "pnpm --filter @jarvis/backend test",
     "test:mobile": "pnpm --filter @jarvis/mobile test",
+    "test:computer": "pnpm --filter @jarvis/computer test",
     "test:page": "pnpm --filter @jarvis/page test",
     "test:e2e": "pnpm --filter @jarvis/tests test:e2e",
     "test:perf": "pnpm --filter @jarvis/tests test:perf",

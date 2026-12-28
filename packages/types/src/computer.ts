@@ -95,7 +95,6 @@ export const GitActionSchema = z.discriminatedUnion('action', [
   }),
   z.object({ action: z.literal('pull') }),
   z.object({ action: z.literal('push') }),
-  z.object({ action: z.literal('clone'), url: z.string().max(500), name: z.string().max(100) }),
 ]);
 export type GitAction = z.infer<typeof GitActionSchema>;
 
@@ -182,7 +181,12 @@ export const COMPUTER_REQUESTS = {
     output: z.object({ text: z.string() }),
   },
   create: {
-    input: z.object({ name: z.string().trim().min(1).max(80), folder: PathSchema.nullable() }),
+    input: z.object({
+      name: z.string().trim().min(1).max(80),
+      folder: PathSchema.nullable(),
+      /** The address of a repository to start from. */
+      repository: z.string().trim().max(500).nullable(),
+    }),
     output: z.object({ path: z.string() }),
   },
   system: {

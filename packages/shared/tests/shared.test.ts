@@ -10,6 +10,7 @@ import {
   mapLimit,
   normalizeUrl,
   plainText,
+  redactCredentials,
   redactSecrets,
   retry,
   Semaphore,
@@ -189,6 +190,7 @@ describe('hostile texts', () => {
     ['collapseWhitespace', collapseWhitespace, 50_000],
     ['extractUrls', extractUrls, 50_000],
     ['redactSecrets', redactSecrets, 50_000],
+    ['redactCredentials', redactCredentials, 50_000],
   ])('are read quickly by %s', (_name, read, length) => {
     for (const piece of pieces) {
       for (const ending of endings) {
@@ -227,5 +229,15 @@ describe('secret redaction', () => {
     'Ha messo un pin sulla mappa vicino a via Roma 12',
   ])('leaves ordinary text alone: %s', (text) => {
     expect(redactSecrets(text)).toBe(text);
+  });
+
+  it('takes only the keys out of a program, which must stay as it is', () => {
+    const code =
+      "const user = { password: 'prova1234', pin: 4821 };\nconst card = '4111111111111111';";
+    expect(redactCredentials(code)).toBe(code);
+    const key = `ghp_${'aB3dE6gH9j'.repeat(4)}`;
+    expect(redactCredentials(`git push https://${key}@example.com\n${code}`)).toMatch(
+      /^git push https:\/\/\[.*RIMOSS.*\]@example\.com\nconst user/,
+    );
   });
 });

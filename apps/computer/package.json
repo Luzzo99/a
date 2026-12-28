@@ -1,0 +1,27 @@
+{
+  "name": "@jarvis/computer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "JARVIS Computer: il programma che lavora sul PC, dentro le cartelle autorizzate",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "eslint src tests scripts --max-warnings 0",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@jarvis/permissions": "workspace:*",
+    "@jarvis/shared": "workspace:*",
+    "@jarvis/types": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@jarvis/backend": "workspace:*",
+    "@types/node": "catalog:",
+    "esbuild": "^0.28.2",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -52,10 +52,26 @@ const PATTERNS: SecretPattern[] = [
   },
 ];
 
+/** What can only be a credential, whatever is around it. */
+const CREDENTIALS = new Set(['PRIVATE_KEY', 'JWT', 'API_KEY', 'TOKEN']);
+const CREDENTIAL_PATTERNS = PATTERNS.filter(({ label }) => CREDENTIALS.has(label));
+
 /** Replaces credentials and card numbers so they do not reach logs or long-term memory. */
 export function redactSecrets(text: string): string {
+  return replaceAll(text, PATTERNS);
+}
+
+/**
+ * Replaces only what cannot be anything else. In the code of a program `password: string` is not a
+ * secret, and changing it would make the code wrong.
+ */
+export function redactCredentials(text: string): string {
+  return replaceAll(text, CREDENTIAL_PATTERNS);
+}
+
+function replaceAll(text: string, patterns: readonly SecretPattern[]): string {
   let result = text;
-  for (const { label, pattern, accept } of PATTERNS) {
+  for (const { label, pattern, accept } of patterns) {
     result = result.replace(pattern, (match, before: unknown) =>
       accept && !accept(match)
         ? match

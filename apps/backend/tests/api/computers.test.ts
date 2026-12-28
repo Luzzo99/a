@@ -314,6 +314,27 @@ describe('what asks for a yes', () => {
     ]);
   });
 
+  it('begins a project from a repository, whose address the person reads', async () => {
+    const computer = await linked();
+    computer.answers.create = () => ({ path: 'C:\\Progetti\\negozio' });
+    const repository = 'https://github.com/prova/negozio.git';
+    const { asked, output } = await server.use(
+      user,
+      'computer_create_project',
+      { name: 'negozio', repository },
+      { approve: true, text: `Scarica ${repository} sul PC` },
+    );
+    expect(asked[0]?.summary).toBe(`Scaricare ${repository} nel progetto "negozio"`);
+    expect(output).toContain('Creato: C:\\Progetti\\negozio');
+    expect(computer.requests('create')).toEqual([{ name: 'negozio', folder: null, repository }]);
+    const { output: refused } = await server.use(user, 'computer_create_project', {
+      name: 'negozio',
+      repository: 'ext::sh -c id',
+    });
+    expect(refused).toMatch(/non valid/i);
+    expect(computer.requests('create')).toHaveLength(1);
+  });
+
   it('needs the permission to write, also for Git', async () => {
     const computer = await linked();
     await user.api.call(API.setPermission, {

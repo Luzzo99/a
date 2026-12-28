@@ -478,7 +478,7 @@ export const computerTools = [
     name: 'computer_create_project',
     title: { it: 'Crea un progetto', en: 'Create a project' },
     description:
-      'Crea la cartella di un nuovo progetto, già sotto Git, in una cartella autorizzata del computer. Poi sviluppalo con computer_code.',
+      'Crea la cartella di un nuovo progetto, già sotto Git, in una cartella autorizzata del computer, oppure scarica un repository esistente. Poi sviluppalo con computer_code.',
     input: z.object({
       name: z.string().min(1).max(80).describe('Nome della cartella, per esempio lista-spesa'),
       folder: z
@@ -486,19 +486,32 @@ export const computerTools = [
         .max(1_000)
         .optional()
         .describe('Dove crearla. Se manca, nella prima cartella con scrittura'),
+      repository: z
+        .url({ protocol: /^https$/ })
+        .max(500)
+        .optional()
+        .describe('Indirizzo https di un repository Git da scaricare'),
       computer: COMPUTER,
     }),
     risk: 'write_external',
     scopes: ['computer:write'],
-    summarize: ({ name }, locale) =>
-      say(locale, `Creare il progetto "${name}"`, `Create the project "${name}"`),
-    execute: async ({ name: project, folder, computer: name }, context) => {
+    urls: ({ repository }) => (repository ? [repository] : []),
+    timeoutMs: 120_000,
+    summarize: ({ name, repository }, locale) =>
+      repository
+        ? say(
+            locale,
+            `Scaricare ${repository} nel progetto "${name}"`,
+            `Download ${repository} into the project "${name}"`,
+          )
+        : say(locale, `Creare il progetto "${name}"`, `Create the project "${name}"`),
+    execute: async ({ name: project, folder, repository, computer: name }, context) => {
       const computer = await choose(context, name);
       const { path } = await context.services.computers.request(
         computer,
         'create',
-        { name: project, folder: folder ?? null },
-        context,
+        { name: project, folder: folder ?? null, repository: repository ?? null },
+        { signal: context.signal, timeoutMs: 110_000 },
       );
       return from(computer, `Creato: ${path}`);
     },
