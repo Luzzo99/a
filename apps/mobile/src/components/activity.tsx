@@ -37,6 +37,9 @@ function useOpen({ kind, id, goalId, conversationId }: Activity): (() => void) |
   if (kind === 'goal' || goalId) {
     return () => router.push({ pathname: '/goals/[id]', params: { id: goalId ?? id } });
   }
+  if (kind === 'computer') {
+    return () => router.push({ pathname: '/computers/tasks/[id]', params: { id } });
+  }
   if (!conversationId) return undefined;
   return () => router.push({ pathname: '/chat/[id]', params: { id: conversationId } });
 }

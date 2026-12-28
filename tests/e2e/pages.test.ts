@@ -6,6 +6,7 @@ import { API } from '@jarvis/types';
 import type { AxeResults } from 'axe-core';
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FakeComputer, PROFILE } from '../../apps/backend/tests/support/computer';
 import { png } from '../../apps/backend/tests/support/files';
 import { FakeVoiceHome } from '../../apps/backend/tests/support/voice';
 import {
@@ -24,6 +25,7 @@ const ROUTES = fileURLToPath(new URL('../../apps/mobile/app', import.meta.url));
 
 let app: App;
 let user: TestUser;
+let msi: FakeComputer;
 /** What stands for the variable parts of the addresses. */
 const examples: Record<string, string[]> = {};
 /** Two pages that the web finds, whatever is asked. */
@@ -41,14 +43,60 @@ beforeAll(async () => {
   };
   app = await App.start({
     ...EXTERNAL_AI,
-    overrides: { ...EXTERNAL_AI.overrides, webSearch, voiceHome: new FakeVoiceHome(true) },
+    overrides: {
+      ...EXTERNAL_AI.overrides,
+      webSearch,
+      voiceHome: new FakeVoiceHome(true),
+      computerWait: { patienceMs: { chat: 500 } },
+    },
   });
   user = await app.server.signUp({ displayName: 'Anna' });
   await app.server.container.permissions.grant(user.user.id, ['web:read']);
   await fill();
 });
 checkPages(() => app);
-afterAll(() => app.close());
+afterAll(async () => {
+  await msi.disconnect();
+  await app.close();
+});
+
+/** Two computers, and on one of them a task of each kind: finished, not succeeded and going on. */
+async function fillComputers(): Promise<{ computers: string[]; tasks: string[] }> {
+  const { server } = app;
+  msi = await FakeComputer.link(server, user);
+  await msi.connect();
+  const off = await FakeComputer.link(server, user, {
+    name: 'Il portatile che uso quando sono in viaggio',
+    profile: {
+      ...PROFILE,
+      account: 'anna',
+      isolated: false,
+      folders: [],
+      programs: { ...PROFILE.programs, claudeReady: false },
+    },
+  });
+  msi.onTask = (id) =>
+    void msi.finish(id, {
+      text: 'Il totale ora **conta anche lo sconto**: le 12 prove passano.',
+      changes: Array.from({ length: 14 }, (_, index) => ({
+        path: `src/componenti/carrello/riepilogo/riga-${index}-del-totale.tsx`,
+        change: (['modified', 'added', 'deleted'] as const)[index % 3] ?? 'added',
+        added: 120,
+        removed: index,
+      })),
+      undoable: true,
+      refused: ['git push: l’invio non è permesso su questo computer'],
+    });
+  const code = { project: 'negozio', instructions: 'Correggi il totale del carrello' };
+  await server.use(user, 'computer_code', code, { approve: true });
+  msi.onTask = (id) => void msi.finish(id, { exitCode: 1 }, `${'.'.repeat(200)}\n2 non riuscite`);
+  const run = { folder: 'negozio', command: 'npm test' };
+  await server.use(user, 'computer_run', run, { approve: true });
+  msi.onTask = (id) => void msi.report(id, { output: 'Compilo\n', step: 'Leggo src/cart.ts' });
+  await server.use(user, 'computer_run', { ...run, command: 'npm run build' }, { approve: true });
+  const { items } = await user.api.call(API.listComputerTasks, { query: {} });
+  return { computers: [msi.id, off.id], tasks: items.map(({ id }) => id) };
+}
 
 /** An account with something on every page. */
 async function fill(): Promise<void> {
@@ -175,19 +223,28 @@ async function fill(): Promise<void> {
     body: { objective: 'Organizza la festa di compleanno di Marta' },
   });
   await app.server.idle();
+  const { computers, tasks } = await fillComputers();
 
   Object.assign(examples, {
     'agents/[id]': ['new', 'research', agent.id],
     'appointments/[id]': ['new', appointment.id],
     'automations/[id]': ['new', automation.id],
     'chat/[id]': ['new', conversationId, compared.conversationId],
+    'computers/[id]': computers,
+    'computers/tasks/[id]': tasks,
     'documents/[id]': [document.id],
     'goals/[id]': ['new', goal.id, stopped.id],
     'memory/[id]': ['new', memory.id, lesson.id],
     'notes/[id]': ['new', note.id],
     'projects/[id]': ['new', project.id],
     'searches/[id]': [search.id],
-    'settings/integrations/[provider]': ['google', 'device', 'home_assistant', 'http_api'],
+    'settings/integrations/[provider]': [
+      'google',
+      'device',
+      'home_assistant',
+      'http_api',
+      'computer',
+    ],
     'todos/[id]': ['new', todo.id],
   });
 }
@@ -217,12 +274,14 @@ function addresses(): { private: string[]; public: string[] } {
   };
 }
 
-/** Waits until a page shows its content. */
+/** Waits until a page shows its content, which may be some work that goes on. */
 const filled = (page: Page) =>
   page.waitForFunction(() => {
     const shown = (element: Element) => element.getClientRects().length > 0;
     const { body } = document;
-    const waiting = [...body.querySelectorAll('[role=progressbar]:not([aria-valuenow])')];
+    const waiting = [
+      ...body.querySelectorAll('[role=progressbar]:not([aria-valuenow], [aria-label="in corso"])'),
+    ];
     return body.innerText.trim().length > 10 && !waiting.some(shown);
   });
 

@@ -172,9 +172,7 @@ export function Talk() {
             style={styles.listen}
           />
         )}
-        {(underway.approvals.length > 0 || underway.goals.length > 0) && (
-          <Going {...underway} said />
-        )}
+        {(underway.approvals.length > 0 || underway.busy) && <Going {...underway} said />}
       </ScrollView>
       <View style={[styles.field, { paddingBottom: underField }]}>
         <TalkField

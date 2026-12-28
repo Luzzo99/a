@@ -13,6 +13,7 @@ import {
   LockKeyhole,
   LogOut,
   Mic,
+  Monitor,
   NotebookPen,
   Bell,
   Plug,
@@ -44,6 +45,7 @@ const GROUPS = [
       ['more.documents', '/documents', FileText],
       ['more.searches', '/searches', Globe],
       ['more.projects', '/projects', FolderKanban],
+      ['more.computers', '/computers', Monitor],
       ['more.finance', '/finance', ChartNoAxesColumn],
       ['more.approvals', '/approvals', ShieldQuestion],
     ],
@@ -74,7 +76,11 @@ const GROUPS = [
 }[];
 
 /** What makes no sense when the server lives inside the page. */
-const NOT_STANDALONE: readonly Href[] = ['/settings/integrations', '/settings/security'];
+const NOT_STANDALONE: readonly Href[] = [
+  '/computers',
+  '/settings/integrations',
+  '/settings/security',
+];
 
 export default function More() {
   const { t } = useTranslation();

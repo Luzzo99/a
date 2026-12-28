@@ -10,14 +10,15 @@ OpenAI o Google.
 | --------------------------------------------- | ---------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti |       |
 | `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   527 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.301 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    |   918 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.313 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    |   962 |
 | `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato  |    68 |
-| `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri    |   148 |
-| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   119 |
+| `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri    |   153 |
+| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   122 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni   |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati  |     3 |
-| `pnpm test:personal`                          | Il server compilato sul computer di una persona sola |    14 |
+| `pnpm test:personal`                          | Il server compilato sul computer di una persona sola |    16 |
+| `pnpm test:windows`                           | L'installazione guidata, su un Windows vero          |    20 |
 | `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker       |    10 |
 | `pnpm --filter @jarvis/tests test:native`     | L'app installata su un telefono Android o iPhone     |     8 |
 | `pnpm --filter @jarvis/tests test:safari`     | La versione web nel Safari di un iPhone              |     5 |
@@ -33,7 +34,7 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.308 in tutto).
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.320 in tutto).
 - **`test:e2e`** usa la versione web dell'app e quella in una pagina: `pnpm build:page` le costruisce tutt'e due, e
   va ripetuto dopo ogni modifica. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 12
   prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non
@@ -41,6 +42,9 @@ nell'app installata.
 - **`test:security` e `test:perf`** usano il server compilato (`pnpm --filter @jarvis/backend build`) e
   chiedono `TEST_DATABASE_URL` e `TEST_REDIS_URL`.
 - **`test:personal`** usa il server compilato, senza altri programmi.
+- **`test:windows`** crea un account e cambia i permessi dei dischi: l'installazione parte solo con
+  `JARVIS_TEST_COMPUTER=disposable`, su un Windows da buttare. Altrove prova soltanto le sue funzioni, dove c'è
+  PowerShell.
 - **`test:deployment`** chiede Docker e l'immagine:
   `docker build -f infrastructure/docker/Dockerfile -t jarvis:latest .`
 - **`test:native` e `test:safari`** chiedono un telefono emulato già acceso con l'app installata e
@@ -61,7 +65,7 @@ export TEST_REDIS_URL=redis://127.0.0.1:6379
   il server anche con PostgreSQL e Redis; il browser anche con il motore di Safari; l'avvio con un solo
   comando su Codespaces, Windows e Mac.
 - **PC con Windows** (`windows.yml`), a ogni invio: il programma per il PC e il server di una persona, su un Windows
-  vero.
+  vero; e in circa mezz'ora l'installazione guidata, su Windows Server e su Windows 11.
 - **App per Android e iPhone** (`native.yml`), quando cambia la parte nativa: costruisce le app vere, le
   installa su un Android emulato e su un iPhone simulato e le usa. L'app Android resta scaricabile per 90
   giorni.
@@ -112,6 +116,9 @@ nascosti.
 `research.test.ts` segue una domanda su un prezzo fino all'archivio delle ricerche, con un modello che inventa un
 negozio. `learning.test.ts` corregge una risposta e controlla che la conversazione dopo ne tenga conto, poi segue i
 suggerimenti della Home.
+
+`computers.test.ts` collega un PC simulato con il codice letto nell'app, segue un lavoro mentre scrive, ne annulla le
+modifiche e lo ferma.
 
 `talk.test.ts` conversa con JARVIS con una voce finta che si comporta come quella di Safari: parla solo dopo un tocco,
 dice a che parola è, tace senza avvisare quando non le è permesso. Controlla turni, interruzioni ed eco. Con la stessa

@@ -166,7 +166,7 @@ function Conversation({ id }: { id: string }) {
   const messages = usePages(API.listMessages, { params: { id }, query: {} });
   const live = useChat((state) => state.live[id]);
   const underway = useUnderway(id, live?.phase === 'awaiting_approval');
-  const { goals, stopped, asks } = underway;
+  const { stopped, asks, busy } = underway;
   const { memoryEnabled } = useSettings();
   const speaking = useSpeech(({ messageId, refused }) => messageId !== null && !refused);
   const refused = useSpeech((state) => state.refused);
@@ -249,7 +249,7 @@ function Conversation({ id }: { id: string }) {
             data={[
               ...messages.items.slice().reverse(),
               ...(live ? [live] : []),
-              ...(asks || goals.length > 0 ? [underway] : []),
+              ...(asks || busy ? [underway] : []),
             ]}
             keyExtractor={(entry) => ('id' in entry ? entry.id : kindOf(entry))}
             getItemType={kindOf}

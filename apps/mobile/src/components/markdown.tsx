@@ -1,23 +1,13 @@
 import { addressKey } from '@jarvis/shared';
 import { NO_CITATIONS, parseChart, parseOffers, type Citations } from '@jarvis/types';
-import * as Clipboard from 'expo-clipboard';
-import { Copy } from '@/components/icons';
 import { marked, type Token, type Tokens } from 'marked';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import {
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text as NativeText,
-  View,
-  type TextProps,
-} from 'react-native';
+import { StyleSheet, Text as NativeText, View, type TextProps } from 'react-native';
 import { useTranslation } from '@/i18n';
 import { openLink } from '@/services/links';
-import { showToast } from '@/stores/feedback';
-import { colors, radius, space, titleLine, typography } from '@/theme';
-import { IconButton } from './button';
+import { colors, space, titleLine, typography } from '@/theme';
 import { ChartView } from './chart';
+import { Code, mono } from './code';
 import { DataTable } from './data-table';
 import { OffersView } from './offers';
 import { MAX_SCALE } from './text';
@@ -157,30 +147,6 @@ function Undrawn({ text, coming }: { text: string; coming: string | null }) {
   return coming ? <Text style={[styles.text, styles.coming]}>{coming}</Text> : <Code text={text} />;
 }
 
-function Code({ text }: { text: string }) {
-  const { t } = useTranslation();
-  return (
-    <View style={styles.codeBlock}>
-      <ScrollView horizontal contentContainerStyle={styles.codeContent}>
-        <Text selectable style={styles.code}>
-          {text}
-        </Text>
-      </ScrollView>
-      <IconButton
-        icon={Copy}
-        size={16}
-        color={colors.muted}
-        label={t('common.copy')}
-        style={styles.copy}
-        onPress={() => {
-          void Clipboard.setStringAsync(text);
-          showToast(t('common.copied'));
-        }}
-      />
-    </View>
-  );
-}
-
 function Table({ token }: { token: Tokens.Table }) {
   return (
     <DataTable
@@ -252,7 +218,6 @@ function inline(tokens: Token[] | undefined): ReactNode[] {
   });
 }
 
-const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 const styles = StyleSheet.create({
   blocks: { gap: space.md },
   text: { ...typography.body, color: colors.text },
@@ -270,15 +235,6 @@ const styles = StyleSheet.create({
   number: { minWidth: 28, paddingRight: 6, fontVariant: ['tabular-nums'] },
   quote: { borderLeftWidth: 2, borderLeftColor: colors.lineStrong, paddingLeft: space.md, gap: 6 },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.lineStrong },
-  codeBlock: {
-    borderRadius: radius.sm,
-    backgroundColor: '#080E1B',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-  },
-  codeContent: { padding: space.md, paddingRight: 48 },
-  code: { fontFamily: mono, fontSize: 13.5, lineHeight: 20, color: '#CFE3FF' },
   codeInline: { fontFamily: mono, fontSize: 14.5, color: '#A9E9FB' },
-  copy: { position: 'absolute', top: 0, right: 0 },
   coming: { color: colors.muted },
 });

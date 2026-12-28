@@ -14,6 +14,10 @@ export function hrefOf(data: Record<string, string>): Href | null {
       return data.conversationId
         ? { pathname: '/chat/[id]', params: { id: data.conversationId } }
         : '/chats';
+    case 'computers':
+      return data.taskId
+        ? { pathname: '/computers/tasks/[id]', params: { id: data.taskId } }
+        : '/computers';
     case 'goal':
       return data.goalId ? { pathname: '/goals/[id]', params: { id: data.goalId } } : '/activity';
     case 'automation':

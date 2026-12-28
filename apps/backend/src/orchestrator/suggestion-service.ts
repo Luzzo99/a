@@ -41,6 +41,8 @@ const SAME_REMINDERS = 3;
 const SAME_CORRECTIONS = 3;
 const OVERDUE_TODOS = 3;
 const DATED_THINGS = 3;
+const CODING_ANSWERS = 3;
+const CODING_DAYS = 30;
 const MANY_MEMORIES = 100;
 const IDLE_PROJECT_DAYS = 14;
 const STOPPED_GOAL_DAYS = 14;
@@ -125,6 +127,7 @@ export class SuggestionService {
       { kind: 'habit', most: 1, find: (at) => this.repeatedReminders(at) },
       { kind: 'habit', most: 2, find: (at) => this.sameAnswers(at) },
       { kind: 'discover', most: 1, find: (at) => this.naturalVoice(at) },
+      { kind: 'discover', most: 1, when: alwaysOn, find: (at) => this.computer(at) },
       { kind: 'discover', most: 1, when: alwaysOn, find: (at) => this.dailySummary(at) },
       { kind: 'discover', most: 1, when: alwaysOn, find: (at) => this.google(at) },
       { kind: 'discover', most: 1, when: remembers, find: (at) => this.manyMemories(at) },
@@ -600,6 +603,37 @@ export class SuggestionService {
           `There are five of a man and five of a woman, for free. They are downloaded only once: ${megabytes} MB in all.`,
         ),
         action: { type: 'open', label: tell('Scegli', 'Choose'), data: { screen: 'voice' } },
+      },
+    ];
+  }
+
+  private async computer({ user, tell, tellYou, ago }: Look): Promise<Noticed[]> {
+    const { rows } = await this.options.db.query<{ answers: number; linked: boolean }>(
+      `select (select count(*) from agent_runs
+               where user_id = $1 and agent_id = 'coding' and created_at > $2) as answers,
+         exists (select 1 from computers where user_id = $1) as linked`,
+      [user.id, ago(CODING_DAYS)],
+    );
+    const { answers = 0, linked = true } = rows[0] ?? {};
+    if (linked || answers < CODING_ANSWERS) return [];
+    return [
+      {
+        key: 'connect:computer',
+        title: tellYou(
+          'Posso programmare sul tuo computer',
+          'Posso programmare sul suo computer',
+          'I can write code on your computer',
+        ),
+        text: tellYou(
+          'Se lo colleghi apro i progetti, correggo gli errori ed eseguo le prove lì, solo nelle cartelle che scegli tu.',
+          'Se lo collega apro i progetti, correggo gli errori ed eseguo le prove lì, solo nelle cartelle che sceglie lei.',
+          'If you link it I can open your projects, fix errors and run the tests there, only in the folders you choose.',
+        ),
+        action: {
+          type: 'open',
+          label: tell('Collega un computer', 'Link a computer'),
+          data: { screen: 'computers' },
+        },
       },
     ];
   }

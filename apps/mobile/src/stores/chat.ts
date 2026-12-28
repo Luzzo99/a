@@ -365,9 +365,9 @@ onUserEvent((event) => {
     streams.has(conversationId) ||
     (ended.get(conversationId) === runId && status !== 'running') ||
     (live?.phase === 'awaiting_approval' && status === 'awaiting_approval');
-  if (known || !(live || isWatched(conversationId))) return;
+  if (known) return;
   if (!live) refresh(API.listMessages);
-  void watch(conversationId, runId);
+  if (live || isWatched(conversationId)) void watch(conversationId, runId);
 });
 
 onSessionEnd(() => {

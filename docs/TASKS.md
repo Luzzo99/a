@@ -115,6 +115,7 @@ sostengono in [TESTING.md](TESTING.md).
 | Calendario e contatti del telefono      | Da verificare | Su telefoni veri                                        |
 | Home Assistant                          | Da verificare | Su un impianto vero                                     |
 | API personalizzate                      | Completata    |                                                         |
+| Computer collegato, e la sua pagina     | Da verificare | Provato su Windows 11 di GitHub, non su un PC di casa   |
 | Cambio valuta (Banca centrale europea)  | Da verificare | Provato con una copia della risposta                    |
 
 ## Sicurezza e dati
@@ -141,4 +142,4 @@ sostengono in [TESTING.md](TESTING.md).
 | GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio                                          |
 | Render                      | Da verificare | Mai provato sul servizio                                                                       |
 | Avvio con `npm start`       | Completata    | Linux, Windows e Mac                                                                           |
-| Computer di chi lo usa      | In corso      | Il server c'è, con copie e ripristino; manca l'installazione guidata per Windows               |
+| Computer di chi lo usa      | In corso      | Il server c'è, con copie e ripristino; l'installazione guidata è in prova su Windows           |

@@ -50,7 +50,7 @@ afterAll(() => queryClient.clear());
 it.each([
   ['answer', API.cancelRun, `/chat/${CONVERSATION}`],
   ['goal', API.cancelGoal, `/goals/${ID}`],
-  ['computer', API.stopComputerTask, `/chat/${CONVERSATION}`],
+  ['computer', API.stopComputerTask, `/computers/tasks/${ID}`],
 ] as const)('stops and opens what is being done: %s', async (kind, endpoint, page) => {
   server.on(endpoint, () => undefined as never);
   await show(<RunningActivity activity={activity({ kind })} />);

@@ -1,5 +1,6 @@
 import { API, type Suggestion } from '@jarvis/types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { FakeComputer } from '../support/computer';
 import { codeOf } from '../support/errors';
 import { Harness, type TestUser } from '../support/harness';
 import { callTool } from '../support/model';
@@ -403,6 +404,28 @@ describe('what would help', () => {
       },
     });
     await connected('google');
+    expect(await suggested()).toEqual([]);
+  });
+
+  it('is a computer to work on, for who asks to write code', async () => {
+    const answers = (count: number, days = 1) =>
+      sql(
+        `insert into agent_runs (user_id, kind, agent_id, mode, status, created_at)
+         select $1, 'chat', 'coding', 'assisted', 'completed', $2
+         from generate_series(1, $3::int)`,
+        ago(days),
+        count,
+      );
+    await answers(2);
+    await answers(5, 40);
+    expect(await suggested()).toEqual([]);
+    await answers(1);
+    expect(await only('connect:computer')).toMatchObject({
+      kind: 'discover',
+      title: 'Posso programmare sul suo computer',
+      action: { type: 'open', label: 'Collega un computer', data: { screen: 'computers' } },
+    });
+    await FakeComputer.link(server, user);
     expect(await suggested()).toEqual([]);
   });
 

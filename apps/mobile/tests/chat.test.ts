@@ -6,11 +6,13 @@ import {
   type Endpoint,
   type Message,
   type RunEvent,
+  type UserEvent,
 } from '@jarvis/types';
 import { AppState } from 'react-native';
 import type * as Events from '@/services/events';
 import { i18n } from '@/i18n';
-import { queryClient } from '@/services/query';
+import { followUserEvents } from '@/services/events';
+import { keyOf, queryClient } from '@/services/query';
 import { api, endSession } from '@/services/session';
 import { discard, retry, send, useChat, watchConversation, type Outgoing } from '@/stores/chat';
 import { signIn } from './support';
@@ -92,7 +94,7 @@ beforeEach(async () => {
   server.on(API.getActiveRun, { run: null });
   await signIn('first', 600);
   jest.spyOn(api, 'stream').mockImplementation((endpoint, onEvent, ...[input, options]) => {
-    const { params, query, body } = input as unknown as Line;
+    const { params, query, body } = (input ?? {}) as unknown as Line;
     return new Promise((resolve, reject) => {
       const end = (error?: Error) => (error ? reject(error) : resolve());
       const say = onEvent as Line['say'];
@@ -288,6 +290,39 @@ describe('an answer whose connection is lost', () => {
     await wait(60);
     expect(live()).toBeUndefined();
     leave();
+  });
+});
+
+describe('an answer begun elsewhere', () => {
+  it('is followed where its conversation is open, and there for who comes back to it', async () => {
+    const stopFollowing = followUserEvents();
+    const channel = last();
+    const tell = (status: 'running' | 'completed') => {
+      const event: UserEvent = {
+        type: 'run.updated',
+        runId: RUN,
+        conversationId: CONVERSATION,
+        status,
+      };
+      channel.say(event as never);
+    };
+    const messages = keyOf(API.listMessages, { params: { id: CONVERSATION }, query: {} });
+    const read = () => queryClient.setQueryData(messages, { pages: [], pageParams: [] });
+    read();
+    tell('completed');
+    expect(queryClient.getQueryState(messages)?.isInvalidated).toBe(true);
+    // Nobody is looking at it: a connection would be wasted.
+    expect(last()).toBe(channel);
+    expect(live()).toBeUndefined();
+
+    read();
+    const leave = watchConversation(CONVERSATION);
+    await wait();
+    tell('running');
+    expect(last()).toMatchObject({ endpoint: API.watchRun, params: { id: RUN } });
+    expect(queryClient.getQueryState(messages)?.isInvalidated).toBe(true);
+    leave();
+    stopFollowing();
   });
 });
 

@@ -76,9 +76,11 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
   JARVIS lo dice. Dal terminale si ferma, si copia, si ripristina e si sceglie una nuova password.
 - **Nella pagina risponde il modello di Claude che hai scelto,** e un avviso distingue chi fa troppe domande insieme da
   chi ha finito quelle del suo piano.
-- **Computer collegato:** il server e il programma per Windows con cui JARVIS lavora sui tuoi progetti con Claude
-  Code, PowerShell e Git, in un account separato e solo nelle cartelle scelte. Mancano ancora l'installazione
-  guidata e la pagina nell'app.
+- **Computer collegato:** JARVIS lavora sui tuoi progetti con Claude Code, PowerShell e Git, in un account di Windows
+  separato e solo nelle cartelle scelte. L'installazione guidata è in prova.
+- **Altro → Computer:** colleghi un PC con un codice, vedi che cosa può usare e con quale account, segui un lavoro mentre
+  scrive, lo fermi, rileggi i file cambiati e annulli le modifiche con un tocco. Un lavoro in corso resta visibile anche
+  nella conversazione che lo ha chiesto. A chi chiede spesso codice, JARVIS propone di collegarne uno.
 
 ### Cambiato
 
@@ -108,6 +110,7 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - Su Android la tastiera poteva suggerire, e imparare, una password mostrata.
 - JARVIS mandava a pagine che nell'app hanno un altro nome («Impostazioni → Integrazioni» invece di «Altro → Servizi
   collegati»).
+- Una risposta arrivata mentre eri su un'altra pagina poteva non comparire tornando alla conversazione.
 - I risultati di più strumenti usati insieme arrivavano al modello nell'ordine in cui finivano: con Claude nella
   pagina, che non sa a quale richiesta appartengono, potevano scambiarsi.
 

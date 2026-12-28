@@ -59,13 +59,7 @@ describe('the texts', () => {
       .flatMap((code) => [...code.matchAll(/(?:Altro|More) > ([^.,:'"`}]+)/g)])
       .map(([, page]) => page);
     expect(said.length).toBeGreaterThan(5);
-    const names: string[] = [
-      ...Object.values(italian.more),
-      ...Object.values(en.more),
-      // Still to be written: until then no computer can be linked, and nobody reads these.
-      'Computer',
-      'Computers',
-    ];
+    const names: string[] = [...Object.values(italian.more), ...Object.values(en.more)];
     expect([...new Set(said)].filter((page) => !names.includes(page!))).toEqual([]);
   });
 });

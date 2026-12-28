@@ -68,13 +68,17 @@ export class FakeComputer {
     this.headers = { authorization: `Bearer ${token}` };
   }
 
-  /** What a person does: reads a code in the app and types it on the computer. */
+  /** What a person does: reads a code in the app, unless it is given, and types it on the computer. */
   static async link(
     server: Harness,
     { api }: TestUser,
-    { name = 'MSI', profile = PROFILE }: { name?: string; profile?: ComputerProfile } = {},
+    {
+      name = 'MSI',
+      profile = PROFILE,
+      ...given
+    }: { name?: string; profile?: ComputerProfile; code?: string } = {},
   ): Promise<FakeComputer> {
-    const { code } = await api.call(API.createComputerCode);
+    const code = given.code ?? (await api.call(API.createComputerCode)).code;
     const { token, computerId } = await server
       .client(null, randomAddress())
       .call(API.linkComputer, { body: { code, name, profile } });

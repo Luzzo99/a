@@ -1,5 +1,5 @@
 import { API, type IntegrationInfo, type Scope } from '@jarvis/types';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SearchX, Unplug } from '@/components/icons';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -36,6 +36,7 @@ export default function IntegrationPage() {
 
 function Integration({ integration }: { integration: IntegrationInfo }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const { provider, status } = integration;
   const connected = status === 'connected';
   const onSuccess = () => showToast(t('integrations.connected'), { tone: 'success' });
@@ -91,6 +92,9 @@ function Integration({ integration }: { integration: IntegrationInfo }) {
               </View>
             ))}
           </Section>
+          {provider === 'computer' && (
+            <Button label={t('computers.open')} onPress={() => router.push('/computers')} />
+          )}
           <Button
             kind="danger"
             icon={Unplug}
@@ -115,6 +119,12 @@ function Integration({ integration }: { integration: IntegrationInfo }) {
             connect={allowDevice}
           />
         )
+      ) : provider === 'computer' ? (
+        <Button
+          kind="primary"
+          label={t('computers.link')}
+          onPress={() => router.push('/computers/link')}
+        />
       ) : provider === 'home_assistant' ? (
         <HomeAssistant onSuccess={onSuccess} />
       ) : (
