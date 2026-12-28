@@ -342,13 +342,18 @@ export class DocumentService {
     return toPage(rows, query.limit, toDocument, (row) => ({ at: row.created_at, id: row.id }));
   }
 
-  async get(userId: string, id: string): Promise<Document> {
+  async find(userId: string, id: string): Promise<Document | null> {
     const { rows } = await this.options.db.query<DocumentRow>(
       `select ${COLUMNS} from documents where user_id = $1 and id = $2`,
       [userId, id],
     );
-    if (!rows[0]) throw new AppError('not_found', 'Documento non trovato');
-    return toDocument(rows[0]);
+    return rows[0] ? toDocument(rows[0]) : null;
+  }
+
+  async get(userId: string, id: string): Promise<Document> {
+    const document = await this.find(userId, id);
+    if (!document) throw new AppError('not_found', 'Documento non trovato');
+    return document;
   }
 
   /** Part of the text, starting from a character position. Empty when the file was not read. */

@@ -8,6 +8,7 @@ import { chatRoutes } from './chat';
 import { computerRoutes } from './computers';
 import { documentRoutes } from './documents';
 import { goalRoutes } from './goals';
+import { imageRoutes } from './images';
 import { integrationRoutes } from './integrations';
 import { memoryRoutes } from './memories';
 import { notificationRoutes } from './notifications';
@@ -28,6 +29,7 @@ export function connectRoutes(router: Router, container: Container): void {
   integrationRoutes(router, container);
   computerRoutes(router, container);
   documentRoutes(router, container);
+  imageRoutes(router, container);
   voiceRoutes(router, container);
   notificationRoutes(router, container);
   systemRoutes(router, container);

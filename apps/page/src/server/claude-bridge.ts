@@ -31,6 +31,8 @@ const FAILURES = new Map<string, [ErrorCode, string]>([
     'session_expired',
     ['ai_unavailable', 'La pagina è aperta da troppo tempo: chiudila e riaprila.'],
   ],
+  ['image_rejected', ['unsupported_media_type', 'Claude non riesce ad aprire una delle foto']],
+  ['images_unavailable', ['unsupported_media_type', 'Qui Claude non può guardare le foto']],
   ['missing', ['ai_unavailable', 'Qui Claude non può rispondere: apri la pagina da claude.ai.']],
 ]);
 

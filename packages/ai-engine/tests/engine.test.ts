@@ -127,8 +127,9 @@ describe('untrusted content', () => {
     expect(wrapped.split('\n')[0]).not.toContain('<b>');
   });
 
-  it('uses a different boundary every time', () => {
+  it('uses a different boundary every time, unless it is given one', () => {
     expect(wrapUntrusted('a', 's')).not.toBe(wrapUntrusted('a', 's'));
+    expect(wrapUntrusted('a', 's', '0123')).toBe(wrapUntrusted('a', 's', '0123'));
   });
 
   it('removes invisible characters', () => {
@@ -269,6 +270,32 @@ describe('demo provider', () => {
     ).resolves.toMatchObject({ finish: 'tool_calls', toolCalls: [{ name: 'todos_create' }] });
     await expect(model.generate({ tier: 'smart', system: '', messages })).resolves.toMatchObject({
       finish: 'stop',
+    });
+  });
+
+  it('reads the words that go with a photo, and says that it cannot look at it', async () => {
+    const tools = [{ name: 'todos_create', description: '', parameters: {}, strict: true }];
+    const ask = (text: string) =>
+      new DemoChatModel().generate({
+        tier: 'smart',
+        system: '',
+        tools,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'Foto allegata: «gatto.png»' },
+              { type: 'image', url: 'data:image/png;base64,AAAA' },
+              { type: 'text', text },
+            ],
+          },
+        ],
+      });
+    const { text } = await ask('Chi è?');
+    expect(text).toContain('Ho ricevuto: «Chi è?»');
+    expect(text).toContain('non posso guardare');
+    await expect(ask('/usa todos_create {"title":"x"}')).resolves.toMatchObject({
+      toolCalls: [{ name: 'todos_create' }],
     });
   });
 

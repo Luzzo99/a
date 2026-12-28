@@ -2,9 +2,10 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, Page } from 'playwright';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { docx, pdf, xlsx } from '../../apps/backend/tests/support/files';
+import { docx, pdf, png, xlsx } from '../../apps/backend/tests/support/files';
 import { FakeClaude, PageHost } from '../support/claude-page';
-import { confirm, launchBrowser, PHONE, press, SAFARI, see, type } from './support';
+import { photoOfPhone } from '../support/photo';
+import { confirm, launchBrowser, PHONE, press, SAFARI, see, type, write } from './support';
 
 /** The page that somebody tries on claude.ai: app, server and database are all inside it. */
 
@@ -66,13 +67,6 @@ async function begin(name = 'Luca'): Promise<Page> {
   await press(page, 'Acconsento');
   await see(page, /^Buon.*, Luca$/).waitFor();
   return page;
-}
-async function write(page: Page, text: string): Promise<void> {
-  await page
-    .getByPlaceholder(/Scrivi a JARVIS|Chiedi o affida/)
-    .filter({ visible: true })
-    .fill(text);
-  await page.keyboard.press('Enter');
 }
 const tab = (page: Page, name: string) =>
   page.getByRole('tab', { name }).filter({ visible: true }).last().click();
@@ -139,6 +133,54 @@ describe('the page', () => {
     await write(page, 'Quanto fa?');
     await see(page, 'Il risultato è 42.').waitFor();
     expect(claude.asked.map(({ turns }) => turns.at(-1)?.content).join()).toMatch(/"result":\s*42/);
+  });
+
+  it('looks at the photos of a conversation, also after it has been closed', async () => {
+    const page = await begin();
+    const photo = await photoOfPhone(page);
+    let chooser = page.waitForEvent('filechooser');
+    await press(page, 'Allega foto o file');
+    await (
+      await chooser
+    ).setFiles([{ name: 'IMG_0042.JPG', mimeType: 'image/jpeg', buffer: photo }]);
+    await page.getByRole('img', { name: 'IMG_0042.JPG', exact: true }).waitFor();
+    claude.reply('È una bandiera blu e gialla.');
+    await write(page, 'Che bandiera è?');
+    await see(page, 'È una bandiera blu e gialla.').waitFor();
+    const seen = { type: 'image/jpeg', width: 1200, height: 1600, exif: false };
+    expect(claude.asked[0]?.photos).toEqual([seen]);
+    await see(page, 'Una prova').waitFor();
+    // Those who only give a title to the conversation do not need it.
+    expect(claude.asked.slice(1).flatMap(({ photos }) => photos)).toEqual([]);
+    await page.close();
+
+    const again = await open();
+    await see(again, 'Una prova').click();
+    await press(again, 'Apri IMG_0042.jpg');
+    const large = again.getByRole('dialog', { name: 'IMG_0042.jpg' });
+    await large.getByRole('img', { name: 'IMG_0042.jpg' }).first().waitFor();
+    await press(again, 'Chiudi');
+    claude.reply('Dell’Ucraina.');
+    await write(again, 'E di che paese?');
+    await see(again, 'Dell’Ucraina.').waitFor();
+    expect(
+      claude.asked.find(({ turns }) => turns.at(-1)?.content.includes('paese'))?.photos,
+    ).toEqual([seen]);
+
+    // A photo that Claude refuses does not stop the conversation, and nothing is asked twice by itself.
+    chooser = again.waitForEvent('filechooser');
+    await press(again, 'Allega foto o file');
+    await (await chooser).setFiles([{ name: 'altra.png', mimeType: 'image/png', buffer: png() }]);
+    await again.getByRole('img', { name: 'altra.png', exact: true }).waitFor();
+    const { length } = claude.asked;
+    claude.reply({ error: 'image_rejected' });
+    await write(again, 'E questa?');
+    await see(again, /^Una foto non si può aprire/).waitFor();
+    expect(claude.asked).toHaveLength(length + 1);
+    claude.reply('Non riesco a vederla.');
+    await press(again, 'Riprova');
+    await see(again, 'Non riesco a vederla.').waitFor();
+    expect(claude.asked[length + 1]?.photos).toEqual([seen]);
   });
 
   it('asks more agents together, and draws the numbers of a document', async () => {

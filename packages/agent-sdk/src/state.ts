@@ -74,12 +74,19 @@ export function hasUnverifiedUrl(state: RunState, urls: readonly string[]): bool
   });
 }
 
+/** What a photo weighs, more or less, whatever its size: the providers make the large ones smaller. */
+const PHOTO_TOKENS = 1_500;
+
 function messageTokens(message: ModelMessage): number {
   const extra =
     message.role === 'assistant'
       ? JSON.stringify(message.providerState?.items ?? message.toolCalls ?? '').length
       : 0;
-  return estimateTokens(plainText(message)) + Math.ceil(extra / 3.5);
+  const photos =
+    typeof message.content === 'string'
+      ? 0
+      : message.content.filter((part) => part.type === 'image').length;
+  return estimateTokens(plainText(message)) + Math.ceil(extra / 3.5) + photos * PHOTO_TOKENS;
 }
 
 const OMITTED =

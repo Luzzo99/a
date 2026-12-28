@@ -10,7 +10,7 @@ import {
   createTask,
   pathOf,
 } from '../support/everything';
-import { docx, pdf } from '../support/files';
+import { docx, jpeg, pdf, png } from '../support/files';
 import { Harness, type TestUser } from '../support/harness';
 import { localFetcher } from '../support/http';
 import { hostileVariants, sampleOf, type Json } from '../support/samples';
@@ -35,6 +35,7 @@ beforeAll(async () => {
   user = await server.signUp();
   computer = await FakeComputer.link(server, user);
   owned = await createEverything(server, user, computer);
+  needed.sendMessage = { attachments: [{ kind: 'document', id: owned.documents ?? '' }] };
   // Every code is right, or nothing after it would be read.
   const { kv } = server.container;
   const take = kv.take.bind(kv);
@@ -230,8 +231,25 @@ describe('a hostile client', () => {
       (other) => ({ title: `type ${other}`, path, type: other, body: whole(part(named('a.txt'))) }),
     );
 
+    const pictures = Object.entries({
+      'a picture': png(),
+      'half of a picture': png(200, 200).subarray(0, 40),
+      'the largest sizes there can be': jpeg(65_535, 65_535),
+      zeros: Buffer.alloc(5_000),
+    }).map(([title, data]) => ({
+      title: `${title} as a photo`,
+      path: API.uploadImage.path,
+      type,
+      body: whole(part(named('foto.jpg'), data)),
+    }));
+
     const files = [...names, ...contents, ...forms, ...types];
     expect(await broken(API.uploadDocument, files)).toEqual([]);
+    const photos = [...names, ...forms, ...types].map((request) => ({
+      ...request,
+      path: API.uploadImage.path,
+    }));
+    expect(await broken(API.uploadImage, [...pictures, ...photos])).toEqual([]);
     await server.idle();
     expect(server.takeErrors()).toEqual([]);
     const { items } = await user.api.call(API.listDocuments, { query: { limit: 100 } });

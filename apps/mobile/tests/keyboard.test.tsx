@@ -92,7 +92,7 @@ it('leaves the button of the other pages where it is', async () => {
 
 it('keeps the box of the messages above the keyboard at Home too', async () => {
   await show(<Home />);
-  screen.getByLabelText('Chiedi o affida qualcosa a JARVIS');
+  screen.getByLabelText('Chiedi a JARVIS');
   expect(drawn('bottomOffset')?.props.bottomOffset).toBeGreaterThan(REST_OF_BOX);
 });
 

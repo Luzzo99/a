@@ -5,6 +5,7 @@ import { render, screen, userEvent, waitFor } from '@testing-library/react-nativ
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Consent from '../app/consent';
 import { Composer } from '@/components/composer';
+import { useDraft } from '@/hooks/use-draft';
 import { i18n } from '@/i18n';
 import { firstTimeAsking } from '@/services/consent';
 import { queryClient } from '@/services/query';
@@ -28,9 +29,9 @@ const show = (element: React.ReactElement) =>
       <QueryClientProvider client={queryClient}>{element}</QueryClientProvider>
     </SafeAreaProvider>,
   );
-const composer = (
-  <Composer placeholder="Scrivi" text="" onSend={jest.fn()} onChangeText={jest.fn()} />
-);
+function Writing() {
+  return <Composer placeholder="Scrivi" draft={useDraft()} onSend={jest.fn()} />;
+}
 const consent = async (aiConsentAt: string | null) =>
   useSession.setState({ user: { ...user, aiConsentAt } });
 const press = (name: string) => userEvent.press(screen.getByRole('button', { name }));
@@ -51,7 +52,7 @@ beforeEach(async () => {
 
 describe('who has not agreed yet', () => {
   it('finds the question in the place of the text to write', async () => {
-    await show(composer);
+    await show(<Writing />);
     await screen.findByText(/ha bisogno del tuo consenso/);
     expect(screen.queryByLabelText('Scrivi')).toBeNull();
     await press('Leggi e scegli');
@@ -64,7 +65,7 @@ describe('who has not agreed yet', () => {
     await show(<Consent />);
     // Who receives what has to be said before the answer.
     screen.getByText(/OpenAI/);
-    screen.getByText(/i messaggi che scrivi, la tua voce/);
+    screen.getByText(/i messaggi che scrivi con le foto e i file che alleghi, la tua voce/);
     await press('Acconsento');
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(server.received(API.setAiConsent).map(({ body }) => body)).toEqual([{ granted: true }]);
@@ -92,13 +93,13 @@ describe('who has not agreed yet', () => {
 
 it('who has agreed writes as always', async () => {
   await consent('2026-05-01T10:00:00.000Z');
-  await show(composer);
+  await show(<Writing />);
   await screen.findByLabelText('Scrivi');
 });
 
 it('nothing is asked by a server that sends nothing to anybody', async () => {
   server.on(API.getCapabilities, capabilities);
-  await show(composer);
+  await show(<Writing />);
   await waitFor(() => expect(queryClient.isFetching()).toBe(0));
   screen.getByLabelText('Scrivi');
 });

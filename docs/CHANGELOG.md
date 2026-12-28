@@ -30,6 +30,9 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - **Note** scritte, dettate o affidate a JARVIS. Si salvano da sole e si ritrovano cercando.
 - **Domanda, ricerca, comando o lavoro in più passaggi:** sopra ogni risposta c'è come JARVIS ha inteso la richiesta,
   con i passaggi svolti.
+- **Foto e file nei messaggi:** scatti una foto, ne scegli dalla galleria o alleghi un documento, e JARVIS risponde
+  su ciò che c'è dentro. Nel browser si possono anche incollare. Una foto si apre a tutto schermo e si ingrandisce
+  con due dita. Prima di partire viene ridotta e perde il luogo in cui è stata scattata.
 - **Fogli Excel** fra i documenti, e conti su un documento intero.
 - **Voce a tutto schermo** con il microfono, la durata e lo stato.
 - **Computer collegato:** il server e il programma per Windows con cui JARVIS lavora sui tuoi progetti con Claude

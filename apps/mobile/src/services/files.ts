@@ -8,6 +8,15 @@ export async function formWithFile(uri: string, _name: string): Promise<FormData
   return form;
 }
 
+/** Throws away the copy of a file made to send it. */
+export function forgetFile(uri: string): void {
+  try {
+    new File(uri).delete();
+  } catch {
+    // The phone has done it already.
+  }
+}
+
 /** Opens the sheet of the system, from which the user keeps the file or sends it to another app. */
 export async function saveFile(data: ArrayBuffer, name: string, mimeType: string): Promise<void> {
   const file = new File(Paths.cache, name);

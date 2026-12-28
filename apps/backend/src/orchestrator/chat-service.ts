@@ -2,6 +2,7 @@ import type { ToolCall } from '@jarvis/ai-engine';
 import { AppError } from '@jarvis/shared';
 import {
   RUN_STOP_EVENTS,
+  type Attachment,
   type CreateConversationRequest,
   type Conversation,
   type Message,
@@ -19,9 +20,12 @@ import {
 } from '../database/conversations';
 import { getSettings, type UserRow } from '../database/users';
 import type { WorkRepository } from '../database/work';
+import type { DocumentService } from '../memory/document-service';
+import type { ImageService } from '../memory/image-service';
 import type { UsageService } from '../security/usage-service';
 import type { VoiceService } from '../voice/voice-service';
-import { openingState } from './history';
+import { describeAttachments } from './attachments';
+import type { ConversationHistory } from './history';
 import type { RunExecutor } from './run-executor';
 import { toApproval, type RunRepository, type RunRow } from './run-repository';
 import type { RunStreams } from './run-stream';
@@ -29,6 +33,9 @@ import type { RunStreams } from './run-stream';
 export interface ChatServiceOptions {
   db: Database;
   conversations: ConversationRepository;
+  history: ConversationHistory;
+  images: ImageService;
+  documents: DocumentService;
   runs: RunRepository;
   executor: RunExecutor;
   streams: RunStreams;
@@ -78,7 +85,11 @@ export class ChatService {
   async send(
     user: UserRow,
     conversationId: string,
-    input: { content: string; clientMessageId?: string },
+    input: {
+      content: string;
+      attachments?: readonly Pick<Attachment, 'kind' | 'id'>[];
+      clientMessageId?: string;
+    },
   ): Promise<{ run: RunRow; userMessage: Message }> {
     const { db, conversations, runs, usage, jobs } = this.options;
     const conversation = await conversations.get(user.id, conversationId);
@@ -93,6 +104,7 @@ export class ChatService {
     if (waiting?.status === 'awaiting_approval') await this.cancel(user.id, waiting.id);
 
     const agentId = await this.agentOf(user.id, conversation.agent_id);
+    const documents = await this.documentsIn(user.id, input.attachments ?? []);
     const created = await db.transaction(async (tx) => {
       const run = await runs.create(
         {
@@ -105,12 +117,15 @@ export class ChatService {
         tx,
       );
       if (!run) return null;
+      const attachments = await this.attach(tx, user.id, conversationId, input, documents);
       const message = await conversations.addMessage(
         {
           conversationId,
           userId: user.id,
           role: 'user',
           content: input.content,
+          attachments,
+          ...(input.content ? {} : { preview: describeAttachments(attachments, user.locale) }),
           runId: run.id,
           externalId: input.clientMessageId ?? null,
         },
@@ -133,6 +148,40 @@ export class ChatService {
     );
   }
 
+  /** The documents of the user among what is attached. They keep on being documents like the others. */
+  private async documentsIn(
+    userId: string,
+    attachments: readonly Pick<Attachment, 'kind' | 'id'>[],
+  ): Promise<Map<string, Attachment>> {
+    const found = await Promise.all(
+      attachments
+        .filter(({ kind }) => kind === 'document')
+        .map(({ id }) => this.options.documents.get(userId, id)),
+    );
+    return new Map(found.map(({ id, name }) => [id, { kind: 'document', id, name }]));
+  }
+
+  /** What goes with a message, in the order in which it was chosen. */
+  private async attach(
+    tx: Transaction,
+    userId: string,
+    conversationId: string,
+    { attachments = [] }: { attachments?: readonly Pick<Attachment, 'kind' | 'id'>[] },
+    documents: ReadonlyMap<string, Attachment>,
+  ): Promise<Attachment[]> {
+    const photos = await this.options.images.attach(
+      tx,
+      userId,
+      conversationId,
+      attachments.filter(({ kind }) => kind === 'image').map(({ id }) => id),
+    );
+    return attachments.map(({ kind, id }) => {
+      const attachment = kind === 'image' ? photos.get(id) : documents.get(id);
+      if (attachment) return attachment;
+      throw new AppError('not_found', 'La foto non è più disponibile: allegala di nuovo');
+    });
+  }
+
   /**
    * Goes on with a conversation without a new message, starting from the use of a tool: this is how
    * the outcome of a long task gets to whoever asked for it. False while something else is being
@@ -144,13 +193,13 @@ export class ChatService {
     call: ToolCall,
     claim: (tx: Transaction) => Promise<boolean>,
   ): Promise<boolean> {
-    const { db, conversations, runs, usage, jobs } = this.options;
+    const { db, conversations, history, runs, usage, jobs } = this.options;
     const conversation = await conversations.get(user.id, conversationId);
     await usage.assertTokens(user);
     if (await runs.findActive(conversationId)) return false;
     const { autonomyMode } = await getSettings(db, user.id);
     const agentId = await this.agentOf(user.id, conversation.agent_id);
-    const state = await openingState(conversations, conversation);
+    const state = await history.open(conversation);
     state.messages.push({ role: 'assistant', content: '', toolCalls: [call] });
     state.pending = [call];
     return db.transaction(async (tx) => {

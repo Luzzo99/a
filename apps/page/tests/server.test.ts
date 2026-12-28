@@ -5,11 +5,13 @@ import {
   type AutomationAction,
   type AutomationTrigger,
   type RunEvent,
+  type SendMessageRequest,
 } from '@jarvis/types';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { IsolatedRunner } from '../../backend/src/core/isolated';
 import type { AppLogger } from '../../backend/src/core/logger';
 import { readMigrations } from '../../backend/src/database/migrator';
+import { png } from '../../backend/tests/support/files';
 import { createTestDatabase } from '../../backend/tests/support/harness';
 import { callTool, TestModel } from '../../backend/tests/support/model';
 import { ServerLink } from '../src/page/server-link';
@@ -39,6 +41,7 @@ async function open(token: string | null = null) {
     migrations: readMigrations(),
     model,
     webSearch: null,
+    photos: 20,
     isolated: new IsolatedRunner(),
     logger: silentLogger as AppLogger,
   });
@@ -75,12 +78,12 @@ async function open(token: string | null = null) {
     await api.call(API.setAiConsent, { body: { granted: true } });
     return tokens.accessToken;
   };
-  const say = async (content: string) => {
+  const say = async (content: string, attachments: SendMessageRequest['attachments'] = []) => {
     const { id } = await api.call(API.createConversation, { body: {} });
     const events: RunEvent[] = [];
     await api.stream(API.sendMessage, (event) => events.push(event), {
       params: { id },
-      body: { content },
+      body: { content, attachments },
     });
     return events.at(-1);
   };
@@ -103,6 +106,7 @@ describe('the server inside the page', () => {
       voiceRealtime: false,
       speech: false,
       webSearch: false,
+      images: true,
       passwordReset: false,
       integrations: [],
     });
@@ -143,6 +147,24 @@ describe('the server inside the page', () => {
     expect(model.agentRequests[0]?.system).toContain('dentro una pagina web');
     const { items } = await api.call(API.listTodos);
     expect(items.map(({ title }) => title)).toEqual(['Latte']);
+  });
+
+  it('receives a photo and gives it to the model', async () => {
+    const { api, begin, say } = await open();
+    await begin();
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(png(6, 5))], { type: 'image/png' }), 'gatto.png');
+    const photo = await api.upload(API.uploadImage, form, { query: {} });
+    expect(photo).toMatchObject({ name: 'gatto.png', width: 6, height: 5 });
+    const { data, mimeType } = await api.download(API.getImage, { params: { id: photo.id } });
+    expect(mimeType).toBe('image/png');
+    expect(Buffer.from(data)).toEqual(png(6, 5));
+    await expect(say('Chi è?', [{ kind: 'image', id: photo.id }])).resolves.toMatchObject({
+      message: { content: expect.any(String) },
+    });
+    expect(JSON.stringify(model.agentRequests[0]?.messages)).toContain(
+      png(6, 5).toString('base64'),
+    );
   });
 
   it('keeps its keys and its data, and takes up what was left half-way', async () => {

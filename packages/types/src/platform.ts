@@ -399,6 +399,8 @@ export const ServerCapabilitiesSchema = z.object({
   voiceRealtime: z.boolean(),
   speech: z.boolean(),
   webSearch: z.boolean(),
+  /** Whether who answers can look at photos. */
+  images: z.boolean().default(false),
   /** False when the server accepts no more accounts. */
   signUp: z.boolean(),
   passwordReset: z.boolean(),

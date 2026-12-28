@@ -34,6 +34,7 @@ import { NoteRepository } from './database/notes';
 import { getSettings, getUser } from './database/users';
 import { WorkRepository } from './database/work';
 import { DocumentService } from './memory/document-service';
+import { ImageService } from './memory/image-service';
 import { PgMemoryStore } from './memory/pg-memory-store';
 import { createMailer, type Mailer } from './notifications/mailer';
 import { NotificationService } from './notifications/notification-service';
@@ -49,6 +50,7 @@ import { ChatService } from './orchestrator/chat-service';
 import { Consultations } from './orchestrator/consultations';
 import { ConversationMaintenance } from './orchestrator/conversation-maintenance';
 import { GoalService } from './orchestrator/goal-service';
+import { ConversationHistory } from './orchestrator/history';
 import { cleanUp, refreshEmbeddings } from './orchestrator/housekeeping';
 import { RunContextBuilder } from './orchestrator/run-context';
 import { RunExecutor } from './orchestrator/run-executor';
@@ -82,9 +84,16 @@ import { VoiceService } from './voice/voice-service';
 const EMBEDDING_DIMENSIONS = 1536;
 /** A conversation is summarised once it has been quiet for this long. */
 const MAINTENANCE_DELAY_MS = 90_000;
+/** Every answer looks again at the photos of the conversation, from the last one. */
+const PHOTOS = 8;
+/** How many bytes the photos of a person may take. A page has its database in the phone's memory. */
+const PHOTO_ROOM = 1024 ** 3;
+const PHOTO_ROOM_IN_PAGE = 40 * 1024 ** 2;
 
 interface Ai {
   model: ChatModel;
+  /** How many photos the model can look at together. */
+  photos: number;
   embeddings: EmbeddingModel;
   realtime: RealtimeProvider | null;
   speech: SpeechProvider | null;
@@ -120,6 +129,7 @@ function createAi({ ai: config, env }: Config): Ai {
   if (config.provider === 'claude') {
     return {
       model: config.model,
+      photos: Math.min(PHOTOS, config.photos),
       embeddings: new HashEmbeddingModel(EMBEDDING_DIMENSIONS),
       realtime: null,
       speech: null,
@@ -129,6 +139,7 @@ function createAi({ ai: config, env }: Config): Ai {
   if (config.provider === 'demo') {
     return {
       model: new DemoChatModel({ delayMs: env === 'test' ? 0 : 25 }),
+      photos: PHOTOS,
       embeddings: new HashEmbeddingModel(EMBEDDING_DIMENSIONS),
       realtime: null,
       speech: null,
@@ -143,6 +154,7 @@ function createAi({ ai: config, env }: Config): Ai {
       models: { smart: models.smart, fast: models.fast },
       reasoning: config.reasoning,
     }),
+    photos: config.images ? PHOTOS : 0,
     embeddings: new OpenAiEmbeddingModel(client, models.embedding, EMBEDDING_DIMENSIONS),
     realtime: new OpenAiRealtime(client, {
       realtime: models.realtime,
@@ -170,7 +182,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const logger = overrides.logger ?? createLogger(config);
   const clock = overrides.clock ?? systemClock;
   const metrics = createMetrics();
-  const { model, embeddings, realtime, speech, webSearch } = {
+  const { model, photos, embeddings, realtime, speech, webSearch } = {
     ...createAi(config),
     ...overrides,
   };
@@ -240,6 +252,8 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const memoryStore = new PgMemoryStore(db);
   const memory = new MemoryEngine({ store: memoryStore, embeddings, model, clock });
   const documents = new DocumentService({ db, jobs, events, embeddings, isolated, work, usage });
+  const photoRoom = config.standalone ? PHOTO_ROOM_IN_PAGE : PHOTO_ROOM;
+  const images = new ImageService(db, photos > 0, photoRoom);
 
   // Integrations
   const integrations = new IntegrationService({
@@ -320,10 +334,13 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     logger,
   });
   const records = new ToolRecords({ registry, metrics, audit });
+  const history = new ConversationHistory({ conversations, documents, registry, photos });
   const executor: RunExecutor = new RunExecutor({
     db,
     runs,
     conversations,
+    history,
+    images,
     context,
     registry,
     services: () => toolServices,
@@ -422,6 +439,9 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const chat = new ChatService({
     db,
     conversations,
+    history,
+    images,
+    documents,
     runs,
     executor,
     streams,
@@ -591,6 +611,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     memory,
     memoryStore,
     documents,
+    images,
     integrations,
     device,
     computers,

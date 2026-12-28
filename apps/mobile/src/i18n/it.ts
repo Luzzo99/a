@@ -101,7 +101,7 @@ export const it = {
     morning: 'Buongiorno, {{name}}',
     afternoon: 'Buon pomeriggio, {{name}}',
     evening: 'Buonasera, {{name}}',
-    ask: 'Chiedi o affida qualcosa a JARVIS',
+    ask: 'Chiedi a JARVIS',
     talk: 'Tocca il nucleo per parlare',
     demo: 'Modalità demo: sul server non c’è una chiave OpenAI, quindi le risposte non sono generate da un’intelligenza artificiale.',
     customize: 'Personalizza la schermata',
@@ -611,6 +611,24 @@ export const it = {
     delete: 'Elimina progetto',
     deleteText: 'Conversazioni, documenti e cose da fare restano, senza il progetto.',
   },
+  attachments: {
+    add: 'Allega foto o file',
+    addFile: 'Allega un file',
+    camera: 'Scatta una foto',
+    photos: 'Scegli dalle foto',
+    files: 'Scegli un file',
+    filesText: 'PDF, Word, Excel, testo o immagini',
+    photoName: 'Foto',
+    noCamera:
+      'Per scattare una foto consenti a JARVIS di usare la fotocamera, nelle impostazioni del telefono.',
+    tooMany: 'Puoi allegare al massimo {{count}} file a un messaggio',
+    unreadable: 'Questa foto non si può aprire: provane un’altra',
+    missing: 'Questa foto non si può più aprire',
+    sending: '{{name}}, invio in corso',
+    failed: '{{name}}, non inviato: riprova',
+    remove: 'Togli {{name}}',
+    open: 'Apri {{name}}',
+  },
   documents: {
     title: 'Documenti',
     upload: 'Carica un documento',
@@ -753,7 +771,7 @@ export const it = {
     aiText: 'Non è una persona e può sbagliare: controlla le informazioni importanti.',
     provider: 'Per risponderti usa {{ai}}',
     providerText:
-      'È un’altra azienda. Riceve i messaggi che scrivi, la tua voce quando parli con JARVIS, le parti di ricordi, documenti e servizi collegati che servono per risponderti, il tuo nome, la lingua e il fuso orario.',
+      'È un’altra azienda. Riceve i messaggi che scrivi con le foto e i file che alleghi, la tua voce quando parli con JARVIS, le parti di ricordi, documenti e servizi collegati che servono per risponderti, il tuo nome, la lingua e il fuso orario.',
     kept: 'Il resto non gli arriva',
     keptText:
       'L’indirizzo email dell’account, la password e le chiavi dei servizi collegati non vengono inviati.',
@@ -780,9 +798,9 @@ export const it = {
     limits:
       'Mancano la conversazione a voce, le notifiche a pagina chiusa e i servizi collegati, come Google Calendar e la posta: ci sono nell’app completa.',
     providerText:
-      'È l’intelligenza artificiale di Anthropic, la stessa dell’app Claude. Riceve i messaggi che scrivi, le parti di ricordi e documenti che servono per risponderti, il tuo nome, la lingua e il fuso orario. Le risposte contano nel tuo piano Claude, che la prima volta ti chiede il permesso.',
+      'È l’intelligenza artificiale di Anthropic, la stessa dell’app Claude. Riceve i messaggi che scrivi con le foto e i file che alleghi, le parti di ricordi e documenti che servono per risponderti, il tuo nome, la lingua e il fuso orario. Le risposte contano nel tuo piano Claude, che la prima volta ti chiede il permesso.',
     keptText:
-      'Conversazioni, ricordi e documenti si salvano solo in questo browser, che può cancellarli quando chiudi la pagina: non affidargli cose che vuoi conservare.',
+      'Conversazioni, foto, ricordi e documenti si salvano solo in questo browser, che può cancellarli quando chiudi la pagina: non affidargli cose che vuoi conservare.',
     voice:
       'Una pagina non può usare il microfono: per parlare con JARVIS serve l’app completa. Qui puoi scrivere, e JARVIS può leggerti le risposte ad alta voce.',
     automations: 'Promemoria e riepilogo della giornata, all’ora che decidi tu.',

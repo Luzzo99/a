@@ -99,16 +99,22 @@ class Memory extends MemoryFS {
   }
 }
 
-/** PostgreSQL empties its journal only when it starts: a page left open would make it grow. */
+/**
+ * Elsewhere PostgreSQL does this by itself, in the background. Here its journal, and the room of what
+ * has been deleted, would only grow while the page is open.
+ */
 const LONG_JOURNAL = 8 * 1024 * 1024;
 const LOOK_EVERY_MS = 60_000;
 
-async function emptyJournal(db: PGlite): Promise<void> {
+export async function tidyUp(db: PGlite): Promise<void> {
   const { rows } = await db.query<{ long: boolean }>(
     'select pg_current_wal_lsn() - redo_lsn > $1 as long from pg_control_checkpoint()',
     [LONG_JOURNAL],
   );
-  if (rows[0]?.long) await db.exec('checkpoint');
+  if (!rows[0]?.long) return;
+  // Each by itself: the first is not allowed together with others.
+  await db.exec('vacuum');
+  await db.exec('checkpoint');
 }
 
 /** The program that makes a new database: never used, and without this it would be downloaded. */
@@ -174,7 +180,7 @@ export async function openDatabase(
   });
   onStep();
   // If it does not work this time, it will the next.
-  setInterval(() => void emptyJournal(db).catch(() => undefined), LOOK_EVERY_MS);
+  setInterval(() => void tidyUp(db).catch(() => undefined), LOOK_EVERY_MS);
   return {
     db: pgliteDatabase(db),
     saved: async () => {

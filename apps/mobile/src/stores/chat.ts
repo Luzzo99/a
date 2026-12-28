@@ -2,6 +2,7 @@ import { AppError, ConnectionError, isAppError } from '@jarvis/shared';
 import {
   API,
   RUN_STOP_EVENTS,
+  type Attachment,
   type ErrorCode,
   type Message,
   type Page,
@@ -23,13 +24,19 @@ const RECOVERY_MS = [500, 2_000, 5_000, 10_000, 20_000] as const;
 /** How often an answer is read again where it cannot be followed while it is written. */
 const POLL_MS = 2_000;
 
+/** What a person writes, with what goes with it. */
+export interface Outgoing {
+  content: string;
+  attachments: Attachment[];
+}
+
 export interface LiveRun {
   phase: 'sending' | 'running' | 'awaiting_approval' | 'failed';
   runId: string | null;
   text: string;
   activities: ToolActivity[];
   /** What the user wrote, until the server confirms it. */
-  pending: { id: string; content: string } | null;
+  pending: (Outgoing & { id: string }) | null;
   /** When it is `offline` the answer may have been written all the same. */
   error: { code: ErrorCode | 'offline'; message: string } | null;
 }
@@ -280,11 +287,16 @@ export async function resume(conversationId: string): Promise<void> {
   }
 }
 
-export async function send(conversationId: string, content: string, id = newId()) {
+export async function send(conversationId: string, message: Outgoing, id = newId()): Promise<void> {
   const givesUp = liveOf(conversationId)?.phase === 'awaiting_approval';
-  update(conversationId, { ...IDLE, phase: 'sending', pending: { id, content } });
+  const { content, attachments } = message;
+  update(conversationId, { ...IDLE, phase: 'sending', pending: { id, content, attachments } });
   const params = { id: conversationId };
-  const body = { content, clientMessageId: id };
+  const body = {
+    content,
+    attachments: attachments.map(({ kind, id }) => ({ kind, id })),
+    clientMessageId: id,
+  };
   await follow(conversationId, (onEvent, { live, signal }) =>
     api.stream(
       API.sendMessage,
@@ -303,7 +315,7 @@ export async function send(conversationId: string, content: string, id = newId()
 export async function retry(conversationId: string): Promise<void> {
   const failed = liveOf(conversationId);
   if (!failed) return;
-  if (failed.pending) return send(conversationId, failed.pending.content, failed.pending.id);
+  if (failed.pending) return send(conversationId, failed.pending, failed.pending.id);
   if (!failed.runId) return;
   const params = { id: failed.runId };
   ended.delete(conversationId);
@@ -319,11 +331,11 @@ export async function stop(conversationId: string): Promise<void> {
   if (runId) await api.call(API.cancelRun, { params: { id: runId } });
 }
 
-/** Forgets a message that did not leave. Returns its text, so that it can be corrected. */
-export function discard(conversationId: string): string {
-  const content = liveOf(conversationId)?.pending?.content ?? '';
+/** Forgets a message that did not leave, and gives it back to be corrected. */
+export function discard(conversationId: string): Outgoing {
+  const { content = '', attachments = [] } = liveOf(conversationId)?.pending ?? {};
   update(conversationId, null);
-  return content;
+  return { content, attachments };
 }
 
 onReconnect(() => {

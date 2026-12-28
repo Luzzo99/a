@@ -1,4 +1,4 @@
-import { crc32 } from 'node:zlib';
+import { crc32, deflateSync } from 'node:zlib';
 
 /** Builds a zip archive. `data` is already compressed when `size` (the declared one) is given. */
 export function zip(entries: { name: string; data: Buffer; size?: number }[]): Buffer {
@@ -139,4 +139,73 @@ export function pdf(text: string): Buffer {
   for (const offset of offsets) body += `${String(offset).padStart(10, '0')} 00000 n \n`;
   body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`;
   return Buffer.from(body, 'latin1');
+}
+
+/** A picture of one colour, of these pixels. */
+export function png(width = 4, height = 3): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const frame = Buffer.alloc(body.length + 8);
+    frame.writeUInt32BE(data.length, 0);
+    body.copy(frame, 4);
+    frame.writeUInt32BE(crc32(body), body.length + 4);
+    return frame;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 0], 8);
+  return Buffer.concat([
+    Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.alloc((width + 1) * height, 0x55))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/** The beginning of a JPEG, with what comes before its size in the ones of a phone. */
+export function jpeg(width: number, height: number): Buffer {
+  const segment = (marker: number, data: Buffer) => {
+    const head = Buffer.from([0xff, marker, 0, 0]);
+    head.writeUInt16BE(data.length + 2, 2);
+    return Buffer.concat([head, data]);
+  };
+  const frame = Buffer.from([8, 0, 0, 0, 0, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+  frame.writeUInt16BE(height, 1);
+  frame.writeUInt16BE(width, 3);
+  return Buffer.concat([
+    Buffer.from([0xff, 0xd8]),
+    segment(0xe1, Buffer.from(`Exif\0\0${'x'.repeat(400)}`)),
+    // Tables are among the codes of the frames, and are not one.
+    segment(0xc4, Buffer.alloc(40, 1)),
+    // Fillers are allowed before a marker.
+    Buffer.from([0xff, 0xff]),
+    segment(0xc2, frame),
+    Buffer.alloc(40),
+  ]);
+}
+
+export function gif(width: number, height: number): Buffer {
+  const data = Buffer.alloc(40);
+  data.write('GIF89a', 0, 'latin1');
+  data.writeUInt16LE(width, 6);
+  data.writeUInt16LE(height, 8);
+  return data;
+}
+
+/** The three kinds of WebP write their size in three different ways. */
+export function webp(kind: 'VP8 ' | 'VP8L' | 'VP8X', width: number, height: number): Buffer {
+  const data = Buffer.alloc(40);
+  data.write('RIFF', 0, 'latin1');
+  data.write(`WEBP${kind}`, 8, 'latin1');
+  if (kind === 'VP8 ') {
+    data.writeUInt16LE(width, 26);
+    data.writeUInt16LE(height, 28);
+  } else if (kind === 'VP8L') {
+    data.writeUInt32LE((width - 1) | ((height - 1) << 14), 21);
+  } else {
+    data.writeUIntLE(width - 1, 24, 3);
+    data.writeUIntLE(height - 1, 27, 3);
+  }
+  return data;
 }

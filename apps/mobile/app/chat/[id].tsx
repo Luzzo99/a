@@ -14,11 +14,12 @@ import { Composer } from '@/components/composer';
 import { Loaded } from '@/components/feedback';
 import { GoalCard } from '@/components/goal-card';
 import { Markdown } from '@/components/markdown';
-import { MessageItem, UserBubble } from '@/components/message';
+import { MessageItem, UserMessage } from '@/components/message';
 import { Steps } from '@/components/steps';
 import { Header, useBack } from '@/components/screen';
 import { Sign } from '@/components/surface';
 import { Text } from '@/components/text';
+import { useDraft } from '@/hooks/use-draft';
 import { useEnd } from '@/hooks/use-end';
 import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
@@ -37,6 +38,7 @@ import {
   useChat,
   watchConversation,
   type LiveRun,
+  type Outgoing,
 } from '@/stores/chat';
 import { choose, showError } from '@/stores/feedback';
 import { MAX_WIDTH, colors, radius, space } from '@/theme';
@@ -61,10 +63,10 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
   const router = useRouter();
   const agents = useAgents();
   const needsConsent = useNeedsConsent();
-  const [text, setText] = useState('');
+  const draft = useDraft(projectId);
   const [busy, setBusy] = useState(false);
   const agent = agents.find((item) => item.id === agentId);
-  const start = async (message: string) => {
+  const start = async (message: Outgoing) => {
     if (needsConsent) {
       router.push('/consent');
       return;
@@ -100,8 +102,7 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
       composer={
         <Composer
           autoFocus
-          text={text}
-          onChangeText={setText}
+          draft={draft}
           placeholder={t('chat.placeholder')}
           running={busy}
           onSend={(message) => void start(message)}
@@ -132,7 +133,9 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
               <Pressable
                 key={key}
                 accessibilityRole="button"
-                onPress={() => void start(t(`chat.suggestions.${key}`))}
+                onPress={() =>
+                  void start({ content: t(`chat.suggestions.${key}`), attachments: [] })
+                }
                 disabled={busy}
                 style={({ pressed }) => [styles.suggestion, pressed && { opacity: 0.6 }]}
               >
@@ -178,8 +181,8 @@ function Conversation({ id }: { id: string }) {
   const agents = useAgents();
   const list = useRef<FlashListRef<Entry>>(null);
   const { away, toEnd, watch } = useEnd(list);
-  const [text, setText] = useState('');
   const conversation = useApi(API.getConversation, { params: { id } });
+  const draft = useDraft(conversation.data?.projectId);
   const messages = usePages(API.listMessages, { params: { id }, query: {} });
   const live = useChat((state) => state.live[id]);
   const underway = useUnderway(id, live?.phase === 'awaiting_approval');
@@ -205,8 +208,8 @@ function Conversation({ id }: { id: string }) {
 
   // Writing something else is a way of answering a request too.
   const running = live != null && live.phase !== 'failed' && !stopped;
-  const submit = (message: string) => {
-    setText('');
+  const submit = (message: Outgoing) => {
+    draft.clear();
     void send(id, message);
     requestAnimationFrame(toEnd);
   };
@@ -241,8 +244,7 @@ function Conversation({ id }: { id: string }) {
       }
       composer={
         <Composer
-          text={text}
-          onChangeText={setText}
+          draft={draft}
           placeholder={t('chat.placeholder')}
           running={running}
           onSend={submit}
@@ -264,7 +266,7 @@ function Conversation({ id }: { id: string }) {
             renderItem={({ item }) => (
               <View style={styles.item}>
                 {'phase' in item ? (
-                  <Live id={id} live={item} onCorrect={setText} />
+                  <Live id={id} live={item} onCorrect={draft.restore} />
                 ) : 'approvals' in item ? (
                   <Going {...item} />
                 ) : (
@@ -356,13 +358,13 @@ function Live({
 }: {
   id: string;
   live: LiveRun;
-  onCorrect: (text: string) => void;
+  onCorrect: (message: Outgoing) => void;
 }) {
   const { t } = useTranslation();
   const failed = live.phase === 'failed';
   return (
     <View style={styles.live}>
-      {live.pending && <UserBubble text={live.pending.content} faded={failed} />}
+      {live.pending && <UserMessage {...live.pending} faded={failed} />}
       <Steps items={live.activities} live />
       {live.text ? <Markdown text={live.text} live /> : null}
       {!live.text && live.phase !== 'awaiting_approval' && !failed && (

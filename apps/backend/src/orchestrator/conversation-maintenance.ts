@@ -20,6 +20,7 @@ import type {
 import { getSettings, getUser, type UserRow } from '../database/users';
 import { userReference } from '../security/crypto';
 import type { UsageService } from '../security/usage-service';
+import { inWords } from './attachments';
 
 const WINDOW_TOKENS = 12_000;
 const MIN_WINDOW_MESSAGES = 4;
@@ -88,7 +89,7 @@ export class ConversationMaintenance {
         .slice(0, 4)
         .map(
           (message) =>
-            `${message.role === 'user' ? 'utente' : 'jarvis'}: ${truncate(collapseWhitespace(message.content), 600)}`,
+            `${message.role === 'user' ? 'utente' : 'jarvis'}: ${truncate(collapseWhitespace(inWords(message)), 600)}`,
         )
         .join('\n'),
       userRef: context.userRef,
@@ -116,7 +117,7 @@ export class ConversationMaintenance {
     if (!last) return;
     const { summary, usage: spent } = await memory.summarize({
       previous: conversation.summary,
-      messages: overflow,
+      messages: overflow.map((message) => ({ role: message.role, content: inWords(message) })),
       language: LANGUAGE_NAMES[context.user.locale],
       userRef: context.userRef,
       signal: context.signal,
@@ -144,8 +145,11 @@ export class ConversationMaintenance {
     if ((await getSettings(db, context.user.id)).memoryEnabled) {
       const learned = await memory.learn({
         userId: context.user.id,
-        // An answer based on third-party text could carry someone else's words into the memories.
-        messages: fresh.filter((message) => message.untrusted_sources.length === 0),
+        // An answer based on third-party text could carry someone else's words into the memories, and
+        // so could what is attached to a message: here there are only the words of the user.
+        messages: fresh.filter(
+          ({ content, untrusted_sources: sources }) => content && sources.length === 0,
+        ),
         conversationId: conversation.id,
         projectId: conversation.project_id,
         userRef: context.userRef,

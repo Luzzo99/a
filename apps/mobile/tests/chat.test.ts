@@ -5,7 +5,7 @@ import type * as Events from '@/services/events';
 import { i18n } from '@/i18n';
 import { queryClient } from '@/services/query';
 import { api, endSession } from '@/services/session';
-import { retry, send, useChat, watchConversation } from '@/stores/chat';
+import { discard, retry, send, useChat, watchConversation, type Outgoing } from '@/stores/chat';
 import { signIn } from './support';
 
 jest.mock('@/services/events', () => {
@@ -33,9 +33,11 @@ const message: Message = {
   agentId: 'personal',
   runId: RUN,
   source: 'text',
+  attachments: [],
   activities: [],
   createdAt: '2026-01-01T00:00:00.000Z',
 };
+const say = (content: string) => ({ content, attachments: [] });
 const started: RunEvent = {
   type: 'run.started',
   runId: RUN,
@@ -56,7 +58,7 @@ interface Line {
   endpoint: Endpoint;
   params: { id: string };
   query: { live: boolean };
-  body?: { content: string; clientMessageId: string };
+  body?: { content: string; attachments: { kind: string; id: string }[]; clientMessageId: string };
   say: (event: RunEvent) => void;
   end: (error?: Error) => void;
   left: boolean;
@@ -98,7 +100,7 @@ afterEach(async () => {
 
 describe('a message', () => {
   it('that may not have arrived leaves again by itself, once, and is never written twice', async () => {
-    void send(CONVERSATION, 'Ciao');
+    void send(CONVERSATION, say('Ciao'));
     last().end(lost());
     await wait(600);
     expect(lines).toHaveLength(2);
@@ -117,9 +119,34 @@ describe('a message', () => {
     expect(live()).toBeUndefined();
   });
 
+  it('gives back its files too, when it has not left and has to be corrected', async () => {
+    const message: Outgoing = {
+      content: 'Che cos’è?',
+      attachments: [
+        { kind: 'image', id: RUN, name: 'gatto.jpg', width: 40, height: 30 },
+        { kind: 'document', id: ANOTHER_RUN, name: 'Contratto.pdf' },
+      ],
+    };
+    void send(CONVERSATION, message);
+    expect(last().body).toMatchObject({
+      content: 'Che cos’è?',
+      attachments: [
+        { kind: 'image', id: RUN },
+        { kind: 'document', id: ANOTHER_RUN },
+      ],
+    });
+    last().end(lost());
+    await wait(600);
+    last().end(lost());
+    await wait();
+    expect(live()).toMatchObject({ phase: 'failed', pending: message });
+    expect(discard(CONVERSATION)).toEqual(message);
+    expect(live()).toBeUndefined();
+  });
+
   it('is not lost when the app comes back while it waits to leave', async () => {
     const leave = watchConversation(CONVERSATION);
-    void send(CONVERSATION, 'Ciao');
+    void send(CONVERSATION, say('Ciao'));
     last().end(lost());
     await wait(100);
     network.reconnect();
@@ -132,7 +159,7 @@ describe('a message', () => {
 
 describe('an answer whose connection is lost', () => {
   it('is read again, and never asked for a second time', async () => {
-    void send(CONVERSATION, 'Ciao');
+    void send(CONVERSATION, say('Ciao'));
     last().say(started);
     last().end(lost());
     for (const pause of [500, 2_000, 5_000, 10_000, 20_000]) {
@@ -157,7 +184,7 @@ describe('an answer whose connection is lost', () => {
 
   it('can be asked for again after a failure, and the new request does not get lost', async () => {
     const failed = () => last().say({ type: 'run.failed', runId: RUN, error: BUSY });
-    void send(CONVERSATION, 'Ciao');
+    void send(CONVERSATION, say('Ciao'));
     last().say(started);
     failed();
     last().end();
@@ -177,7 +204,7 @@ describe('an answer whose connection is lost', () => {
 
   it('explains a failure in the language of the app', async () => {
     await i18n.changeLanguage('en');
-    void send(CONVERSATION, 'Hello');
+    void send(CONVERSATION, say('Hello'));
     last().say(started);
     last().say({ type: 'run.failed', runId: RUN, error: BUSY });
     expect(live()?.error).toEqual({
@@ -188,7 +215,7 @@ describe('an answer whose connection is lost', () => {
 
   it('is not looked for while the app is not visible', async () => {
     const before = AppState.currentState;
-    void send(CONVERSATION, 'Ciao');
+    void send(CONVERSATION, say('Ciao'));
     last().say(started);
     AppState.currentState = 'background';
     last().end(lost());
@@ -217,7 +244,7 @@ describe('an answer whose connection is lost', () => {
 
   it('is over when the server says that nothing is being written', async () => {
     const leave = watchConversation(CONVERSATION);
-    void send(CONVERSATION, 'Ciao');
+    void send(CONVERSATION, say('Ciao'));
     last().say(started);
     last().end(lost());
     await wait(60);
@@ -230,7 +257,7 @@ describe('an answer whose connection is lost', () => {
 
 describe('where streams are held back', () => {
   it('the answer is read again and again until its end', async () => {
-    void send(CONVERSATION, 'Ciao');
+    void send(CONVERSATION, say('Ciao'));
     expect(last().query).toEqual({ live: true });
     // The channel of the user finds out, while the message has had no sign of life.
     network.held = true;

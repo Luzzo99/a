@@ -163,6 +163,15 @@ export const confirm = (page: Page, name: string) =>
 export const type = (page: Page, label: string | RegExp, text: string) =>
   page.getByLabel(label, { exact: true }).filter({ visible: true }).last().fill(text);
 
+/** Writes to JARVIS in the page that is open, and sends. */
+export const write = async (page: Page, text: string): Promise<void> => {
+  await page
+    .getByPlaceholder(/^(Scrivi|Chiedi) a JARVIS$/)
+    .filter({ visible: true })
+    .fill(text);
+  await page.keyboard.press('Enter');
+};
+
 /** Whether the person sees it: Playwright would scroll to it by itself. */
 export const inView = (place: Locator): Promise<boolean> =>
   place.evaluate((node) => {

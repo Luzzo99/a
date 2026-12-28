@@ -2,6 +2,7 @@ import { API, type UserSettings } from '@jarvis/types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EXPORTED_TABLES, NOT_EXPORTED } from '../../src/security/account-service';
 import { codeOf } from '../support/errors';
+import { png } from '../support/files';
 import { Harness, type TestUser } from '../support/harness';
 import { callTool } from '../support/model';
 
@@ -59,8 +60,12 @@ async function useEverything(owner: TestUser): Promise<void> {
   await api.call(API.connectDevice, { body: { scopes: ['device.calendar:read'] } });
   await api.call(API.createGoal, { body: { objective: 'Organizza la festa', mode: 'manual' } });
   await server.container.documents.saveText(owner.user.id, { name: 'Lista', content: 'Pane' });
+  const photo = await server.container.images.upload(owner.user.id, {
+    name: 'fiori.png',
+    data: png(),
+  });
   server.model.reply(callTool('todo_create', { title: 'Comprare i fiori' }), 'Fatto.');
-  await server.say(owner, 'Ricordami i fiori');
+  await server.say(owner, 'Ricordami i fiori', undefined, [photo]);
   await server.idle();
 }
 
@@ -205,6 +210,7 @@ describe('the data of a person', () => {
       custom_agents: 1,
       documents: 1,
       goals: 1,
+      images: 1,
       tool_executions: 1,
     })) {
       expect(data[name], name).toHaveLength(count);
@@ -213,6 +219,8 @@ describe('the data of a person', () => {
       profile: { email: user.user.email },
       settings: { autonomyMode: 'assisted' },
       documents: [{ name: 'Lista.md', content: 'Pane' }],
+      messages: [{ attachments: [{ kind: 'image', name: 'fiori.png' }] }, { attachments: [] }],
+      images: [{ name: 'fiori.png', mime_type: 'image/png', data: png().toString('base64') }],
     });
     const text = JSON.stringify(data);
     for (const secret of ['token-segreto', 'scrypt', 'password_hash', user.tokens.refreshToken]) {

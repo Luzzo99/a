@@ -18,6 +18,15 @@ function textOf(message: ModelMessage | undefined): string {
   return message.content.map((part) => (part.type === 'text' ? part.text : '[immagine]')).join(' ');
 }
 
+/** The words of the user: they come after what is attached to them. */
+function wordsOf(message: ModelMessage | undefined): string {
+  const last = typeof message?.content === 'string' ? undefined : message?.content.at(-1);
+  return last?.type === 'text' ? last.text : textOf(message);
+}
+
+const hasPhotos = (message: ModelMessage | undefined) =>
+  typeof message?.content === 'object' && message.content.some((part) => part.type === 'image');
+
 const MAX_WRITING_MS = 1_500;
 
 /**
@@ -50,7 +59,7 @@ export class DemoChatModel implements ChatModel {
       );
     }
 
-    const prompt = textOf(last);
+    const prompt = wordsOf(last);
     const command = /^\/usa\s+([\w-]+)\s*(\{[\s\S]*\})?\s*$/.exec(prompt.trim());
     if (command && request.toolChoice !== 'none') {
       const name = command[1] as string;
@@ -61,7 +70,10 @@ export class DemoChatModel implements ChatModel {
       }
       return this.result(request, `${NOTICE}\n\nLo strumento "${name}" non è disponibile qui.`, []);
     }
-    return this.result(request, `${NOTICE}\n\nHo ricevuto: «${prompt.trim()}»`, []);
+    const photos = hasPhotos(last)
+      ? ' insieme a delle foto, che senza un modello non posso guardare'
+      : '';
+    return this.result(request, `${NOTICE}\n\nHo ricevuto: «${prompt.trim()}»${photos}`, []);
   }
 
   async *stream(request: GenerateRequest): AsyncGenerator<ModelEvent> {
@@ -114,7 +126,8 @@ export class DemoChatModel implements ChatModel {
         return JSON.stringify({ operations: operations.slice(0, 5) });
       }
       case 'conversation_title': {
-        const first = /^utente: (.+)$/im.exec(prompt)?.[1] ?? 'Conversazione';
+        // What is attached to a message comes before its words, in brackets.
+        const first = /^utente: (?:\[[^\]]*\] )*(.+)$/im.exec(prompt)?.[1] ?? 'Conversazione';
         return JSON.stringify({ title: truncate(first.trim(), 50) });
       }
       default:

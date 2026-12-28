@@ -44,6 +44,7 @@ export { default as Globe } from 'lucide-react-native/icons/globe';
 export { default as Hand } from 'lucide-react-native/icons/hand';
 export { default as Hourglass } from 'lucide-react-native/icons/hourglass';
 export { default as House } from 'lucide-react-native/icons/house';
+export { default as ImageOff } from 'lucide-react-native/icons/image-off';
 export { default as Info } from 'lucide-react-native/icons/info';
 export { default as KeyRound } from 'lucide-react-native/icons/key-round';
 export { default as LayoutDashboard } from 'lucide-react-native/icons/layout-dashboard';

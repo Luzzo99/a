@@ -1,19 +1,24 @@
 import { MESSAGE_MAX_LENGTH } from '@jarvis/types';
-import { ArrowUp, Mic, Square } from '@/components/icons';
-import { useState } from 'react';
+import { ArrowUp, Mic, Plus, Square } from '@/components/icons';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
   StyleSheet,
   TextInput,
   View,
+  type TextInputInstance,
   type TextInputKeyPressEvent,
 } from 'react-native';
 import { useDictation } from '@/hooks/use-dictation';
+import type { Draft } from '@/hooks/use-draft';
+import { usePastedFiles } from '@/hooks/use-pasted-files';
 import { useTranslation } from '@/i18n';
 import { useCapabilities } from '@/services/capabilities';
 import { useNeedsConsent } from '@/services/consent';
-import { colors, radius, space, typography } from '@/theme';
+import type { Outgoing } from '@/stores/chat';
+import { colors, radius, typography } from '@/theme';
+import { DraftFiles } from './attachments';
 import { IconButton } from './button';
 import { ConsentNotice } from './consent-notice';
 import { MAX_SCALE } from './text';
@@ -25,12 +30,11 @@ export const UNDER_TEXT = 44;
 
 interface ComposerProps {
   placeholder: string;
-  onSend: (text: string) => void;
+  draft: Draft;
+  onSend: (message: Outgoing) => void;
   /** Present when there is an answer that can be interrupted. */
   onStop?: () => void;
   running?: boolean;
-  text: string;
-  onChangeText: (text: string) => void;
   autoFocus?: boolean;
 }
 
@@ -41,22 +45,24 @@ export function Composer(props: ComposerProps) {
 
 function Box({
   placeholder,
+  draft,
   onSend,
   onStop,
   running = false,
-  text,
-  onChangeText,
   autoFocus = false,
 }: ComposerProps) {
   const { t } = useTranslation();
+  const field = useRef<TextInputInstance>(null);
   const [height, setHeight] = useState(0);
-  const speech = useCapabilities()?.speech ?? false;
-  const dictation = useDictation((words) =>
-    onChangeText(text ? `${text.trimEnd()} ${words}` : words),
-  );
-  const ready = text.trim().length > 0 && !running;
+  const { speech = false, images = false } = useCapabilities() ?? {};
+  const { text, setText, files } = draft;
+  const dictation = useDictation((words) => setText(text ? `${text.trimEnd()} ${words}` : words));
+  usePastedFiles(field, draft.add);
+  const content = text.trim();
+  const attachments = files.flatMap(({ attachment }) => attachment ?? []);
+  const ready = (content || files.length > 0) && attachments.length === files.length && !running;
   const submit = () => {
-    if (ready) onSend(text.trim());
+    if (ready) onSend({ content, attachments });
   };
   // With a real keyboard, Enter sends and Shift+Enter starts a new line.
   const onKeyPress = (event: TextInputKeyPressEvent) => {
@@ -68,77 +74,91 @@ function Box({
   };
   return (
     <View style={styles.box}>
-      <TextInput
-        accessibilityLabel={placeholder}
-        placeholder={
-          dictation.phase === 'recording'
-            ? t('voice.listening')
-            : dictation.phase === 'transcribing'
-              ? t('chat.transcribing')
-              : placeholder
-        }
-        placeholderTextColor={dictation.phase === 'idle' ? colors.faint : colors.cyan}
-        selectionColor={colors.cyan}
-        keyboardAppearance="dark"
-        maxFontSizeMultiplier={MAX_SCALE}
-        value={text}
-        onChangeText={onChangeText}
-        onKeyPress={onKeyPress}
-        multiline
-        autoFocus={autoFocus}
-        maxLength={MESSAGE_MAX_LENGTH}
-        onContentSizeChange={({ nativeEvent }) => setHeight(nativeEvent.contentSize.height)}
-        style={[
-          styles.input,
-          Platform.OS === 'web' && { height: text ? Math.min(150, Math.max(LINE, height)) : LINE },
-        ]}
-      />
-      {speech && !text && !running && (
+      <DraftFiles draft={draft} />
+      <View style={styles.line}>
         <IconButton
-          icon={dictation.phase === 'recording' ? Square : Mic}
-          label={t(dictation.phase === 'recording' ? 'chat.dictateStop' : 'chat.dictate')}
-          color={dictation.phase === 'recording' ? colors.danger : colors.muted}
-          onPress={dictation.toggle}
-          disabled={dictation.phase === 'transcribing'}
+          icon={Plus}
+          label={t(images ? 'attachments.add' : 'attachments.addFile')}
+          color={colors.muted}
+          onPress={draft.attach}
           style={styles.button}
         />
-      )}
-      {dictation.phase === 'transcribing' && <ActivityIndicator color={colors.cyan} />}
-      {running && onStop ? (
-        <IconButton
-          icon={Square}
-          size={16}
-          label={t('chat.stop')}
-          color={colors.onAccent}
-          onPress={onStop}
-          style={[styles.button, styles.send]}
+        <TextInput
+          ref={field}
+          accessibilityLabel={placeholder}
+          placeholder={
+            dictation.phase === 'recording'
+              ? t('voice.listening')
+              : dictation.phase === 'transcribing'
+                ? t('chat.transcribing')
+                : placeholder
+          }
+          placeholderTextColor={dictation.phase === 'idle' ? colors.faint : colors.cyan}
+          selectionColor={colors.cyan}
+          keyboardAppearance="dark"
+          maxFontSizeMultiplier={MAX_SCALE}
+          value={text}
+          onChangeText={setText}
+          onKeyPress={onKeyPress}
+          multiline
+          autoFocus={autoFocus}
+          maxLength={MESSAGE_MAX_LENGTH}
+          onContentSizeChange={({ nativeEvent }) => setHeight(nativeEvent.contentSize.height)}
+          style={[
+            styles.input,
+            Platform.OS === 'web' && {
+              height: text ? Math.min(150, Math.max(LINE, height)) : LINE,
+            },
+          ]}
         />
-      ) : (
-        <IconButton
-          icon={ArrowUp}
-          label={t('chat.send')}
-          color={ready ? colors.onAccent : colors.faint}
-          disabled={!ready}
-          onPress={submit}
-          style={[styles.button, ready ? styles.send : styles.sendOff]}
-        />
-      )}
+        {speech && !text && !running && (
+          <IconButton
+            icon={dictation.phase === 'recording' ? Square : Mic}
+            label={t(dictation.phase === 'recording' ? 'chat.dictateStop' : 'chat.dictate')}
+            color={dictation.phase === 'recording' ? colors.danger : colors.muted}
+            onPress={dictation.toggle}
+            disabled={dictation.phase === 'transcribing'}
+            style={styles.button}
+          />
+        )}
+        {dictation.phase === 'transcribing' && <ActivityIndicator color={colors.cyan} />}
+        {running && onStop ? (
+          <IconButton
+            icon={Square}
+            size={16}
+            label={t('chat.stop')}
+            color={colors.onAccent}
+            onPress={onStop}
+            style={[styles.button, styles.send]}
+          />
+        ) : (
+          <IconButton
+            icon={ArrowUp}
+            label={t('chat.send')}
+            color={ready ? colors.onAccent : colors.faint}
+            disabled={!ready}
+            onPress={submit}
+            style={[styles.button, ready ? styles.send : styles.sendOff]}
+          />
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   box: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 2,
-    minHeight: LINE + 2,
-    paddingLeft: space.lg,
-    paddingRight: 6,
     borderRadius: radius.xl,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.lineStrong,
+  },
+  line: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 2,
+    minHeight: LINE,
+    paddingHorizontal: 6,
   },
   input: {
     ...typography.body,

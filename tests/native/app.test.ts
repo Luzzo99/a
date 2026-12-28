@@ -97,7 +97,7 @@ const allowVoice: Step[] = isIphone
     ];
 
 const LEAVING = 'Dovrai accedere di nuovo su questo dispositivo\\.';
-const BOX = 'Chiedi o affida qualcosa a JARVIS';
+const BOX = 'Chiedi a JARVIS';
 const NOTES = 'Note \\(facoltativo\\)';
 /** An iPhone reads the whole notification as one text. */
 const RINGING = isIphone ? '.*Prendi la pastiglia blu.*' : 'Prendi la pastiglia blu';

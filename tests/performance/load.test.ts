@@ -121,8 +121,9 @@ describe('the server', () => {
     leave.abort();
     await visiting;
     report('200 messaggi nello stesso momento', String(timings));
-    // Nobody waits for the answer of somebody else to end, which takes a second and a half.
-    expectQuick(timings, 1_400);
+    // It takes 650 ms, and twice as long on a slow computer. Whoever had to wait for the answer of
+    // somebody else to end, which takes a second and a half, would be over the limit anyway.
+    expectQuick(timings, 2_000);
   });
 
   it('stays quick for who has used it for years', { timeout: 300_000 }, async () => {

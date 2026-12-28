@@ -51,6 +51,7 @@ export interface ServerParts {
   migrations: Migration[];
   model: ChatModel;
   webSearch: WebSearchProvider | null;
+  photos: number;
   isolated: IsolatedRunner;
   logger?: AppLogger;
 }
@@ -62,6 +63,7 @@ export async function createServer({
   migrations,
   model,
   webSearch,
+  photos,
   isolated,
   logger = silentLogger as AppLogger,
 }: ServerParts) {
@@ -87,7 +89,7 @@ export async function createServer({
     database: { kind: 'pglite', dir: '' },
     redisUrl: null,
     ...(await keysOf(db)),
-    ai: { provider: 'claude', model, webSearch },
+    ai: { provider: 'claude', model, webSearch, photos },
     maxAccounts: 1,
     limits: { free: LIMITS, pro: LIMITS },
     rateLimitPerMinute: REQUESTS_PER_MINUTE,

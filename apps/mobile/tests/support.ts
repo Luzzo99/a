@@ -20,6 +20,7 @@ export const capabilities: ServerCapabilities = {
   voiceRealtime: false,
   speech: false,
   webSearch: false,
+  images: false,
   signUp: true,
   passwordReset: false,
   privacyUrl: null,

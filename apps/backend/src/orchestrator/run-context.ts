@@ -86,6 +86,9 @@ const LEFT_OUT: Record<RunChannel, ReadonlySet<string>> = {
   consultation: new Set(['goal_start', 'agent_ask']),
 };
 
+/** Long documents do not fit in the conversation: whoever talks about one must be able to read on. */
+const READS_DOCUMENTS = 'document_read';
+
 const onlyReads = (tool: Tool<ToolServices>) => tool.risk.startsWith('read_');
 
 export interface PreparedAgent {
@@ -121,6 +124,8 @@ export class RunContextBuilder {
     query: string;
     summary?: string | null;
     projectId?: string | null;
+    /** The user has sent documents in the conversation. */
+    documents?: boolean;
   }): Promise<PreparedAgent> {
     const { agents, registry, permissions, integrations, computers, work, clock } = this.options;
     const { user } = input;
@@ -130,11 +135,13 @@ export class RunContextBuilder {
       input.memoryEnabled ? this.recall(user.id, input.query) : '',
       input.projectId ? work.getProject(user.id, input.projectId) : null,
     ]);
-    const names = agent.tools.some((name) => STARTS_TASKS.includes(name))
-      ? [...new Set([...agent.tools, ...FOLLOWS_TASKS])]
-      : agent.tools;
+    const names = new Set([
+      ...agent.tools,
+      ...(agent.tools.some((name) => STARTS_TASKS.includes(name)) ? FOLLOWS_TASKS : []),
+      ...(input.documents ? [READS_DOCUMENTS] : []),
+    ]);
     const selected = registry
-      .select(names)
+      .select([...names])
       .filter(
         (tool) =>
           !LEFT_OUT[input.channel].has(tool.name) &&

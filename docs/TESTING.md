@@ -9,12 +9,12 @@ OpenAI o Google.
 | Comando                                       | Che cosa prova                                             | Prove |
 | --------------------------------------------- | ---------------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti       |       |
-| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   283 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         | 1.091 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   639 |
-| `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato        |    65 |
+| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   289 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         | 1.135 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   668 |
+| `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato        |    69 |
 | `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri          |   143 |
-| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina        |    93 |
+| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina        |    97 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
 | `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker             |    10 |
@@ -122,7 +122,7 @@ tempi di JARVIS, non del modello.
 | 40 persone senza pause per 20 secondi                        | Prime parole di una risposta |               78 |             241 |                800 |
 |                                                              | Schermata principale         |              3,5 |              12 |                400 |
 |                                                              | Nuova attività               |              2,3 |              10 |                400 |
-| 200 messaggi nello stesso momento                            | Prime parole di una risposta |              656 |             754 |              1.400 |
+| 200 messaggi nello stesso momento                            | Prime parole di una risposta |              656 |             754 |              2.000 |
 | Un account con 20.000 messaggi, 3.000 ricordi, 500 documenti | Cerca nei documenti          |              115 |             132 |              1.000 |
 |                                                              | Cerca nella memoria          |               23 |              26 |                400 |
 |                                                              | Cerca nei messaggi           |              9,1 |              13 |                400 |

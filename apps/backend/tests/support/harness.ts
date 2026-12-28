@@ -6,6 +6,7 @@ import { ApiClient, silentLogger, type HttpFetch } from '@jarvis/shared';
 import {
   API,
   type Approval,
+  type Attachment,
   type AuthResponse,
   type Message,
   type RunEvent,
@@ -269,12 +270,13 @@ export class Harness {
     { api }: TestUser,
     content: string,
     conversationId?: string,
+    attachments: Pick<Attachment, 'kind' | 'id'>[] = [],
   ): Promise<{ conversationId: string; runId: string; events: RunEvent[]; last: RunEvent }> {
     const id = conversationId ?? (await api.call(API.createConversation, { body: {} })).id;
     const events: RunEvent[] = [];
     await api.stream(API.sendMessage, (event) => events.push(event), {
       params: { id },
-      body: { content },
+      body: { content, attachments: attachments.map(({ kind, id }) => ({ kind, id })) },
     });
     const last = events.at(-1) as RunEvent;
     return { conversationId: id, runId: last.runId, events, last };

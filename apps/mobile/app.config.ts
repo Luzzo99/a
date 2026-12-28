@@ -7,6 +7,9 @@ const production = process.env.APP_VARIANT === 'production';
 const identifier = `${process.env.APP_IDENTIFIER ?? 'app.jarvisultimate'}${production ? '' : '.dev'}`;
 const projectId = process.env.EAS_PROJECT_ID;
 
+const microphonePermission = 'JARVIS usa il microfono quando parli con lui o detti un messaggio.';
+const cameraPermission = 'JARVIS usa la fotocamera solo quando scatti una foto da inviargli.';
+
 const config: ExpoConfig = {
   name: production ? 'JARVIS' : 'JARVIS Dev',
   slug: 'jarvis-ultimate',
@@ -48,7 +51,6 @@ const config: ExpoConfig = {
     ],
     // Asked for by libraries, never used by the app.
     blockedPermissions: [
-      'android.permission.CAMERA',
       'android.permission.SYSTEM_ALERT_WINDOW',
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
@@ -77,16 +79,18 @@ const config: ExpoConfig = {
     [
       'expo-audio',
       {
-        microphonePermission: 'JARVIS usa il microfono quando parli con lui o detti un messaggio.',
+        microphonePermission,
         // Voices are heard only while the app is on the screen.
         enableBackgroundPlayback: false,
       },
     ],
+    ['@config-plugins/react-native-webrtc', { microphonePermission, cameraPermission }],
     [
-      '@config-plugins/react-native-webrtc',
+      'expo-image-picker',
       {
-        microphonePermission: 'JARVIS usa il microfono quando parli con lui o detti un messaggio.',
-        cameraPermission: 'JARVIS non usa la fotocamera.',
+        microphonePermission,
+        cameraPermission,
+        photosPermission: 'JARVIS riceve soltanto le foto che scegli.',
       },
     ],
     [

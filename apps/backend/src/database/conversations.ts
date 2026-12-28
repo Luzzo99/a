@@ -1,5 +1,6 @@
 import { AppError, plainText, truncate } from '@jarvis/shared';
 import type {
+  Attachment,
   Conversation,
   Message,
   MessageSearchResult,
@@ -37,13 +38,14 @@ export interface MessageRow {
   agent_id: string | null;
   run_id: string | null;
   source: Message['source'];
+  attachments: Attachment[];
   activities: ToolActivity[];
   untrusted_sources: string[];
   created_at: Date;
 }
 
-const MESSAGE_COLUMNS = `id, seq, conversation_id, role, content, agent_id, run_id, source, activities,
-  untrusted_sources, created_at`;
+const MESSAGE_COLUMNS = `id, seq, conversation_id, role, content, agent_id, run_id, source, attachments,
+  activities, untrusted_sources, created_at`;
 
 export function toConversation(row: ConversationRow): Conversation {
   return {
@@ -67,6 +69,7 @@ export function toMessage(row: MessageRow): Message {
     agentId: row.agent_id,
     runId: row.run_id,
     source: row.source,
+    attachments: row.attachments,
     activities: row.activities,
     createdAt: row.created_at.toISOString(),
   };
@@ -77,6 +80,9 @@ export interface NewMessage {
   userId: string;
   role: 'user' | 'assistant';
   content: string;
+  attachments?: Attachment[];
+  /** How the list of conversations sums it up, when it is not by its first words. */
+  preview?: string;
   agentId?: string | null;
   runId?: string | null;
   source?: Message['source'];
@@ -182,8 +188,8 @@ export class ConversationRepository {
   async addMessage(message: NewMessage, db: Queryable = this.db): Promise<MessageRow | null> {
     const { rows } = await db.query<MessageRow>(
       `insert into messages (conversation_id, user_id, role, content, agent_id, run_id, source,
-         activities, untrusted_sources, external_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         activities, untrusted_sources, external_id, attachments)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        on conflict (conversation_id, external_id) do nothing returning ${MESSAGE_COLUMNS}`,
       [
         message.conversationId,
@@ -196,11 +202,12 @@ export class ConversationRepository {
         toJson(message.activities ?? []),
         message.untrustedSources ?? [],
         message.externalId ?? null,
+        toJson(message.attachments ?? []),
       ],
     );
     const row = rows[0];
     if (!row) return null;
-    const beginning = plainText(message.content.slice(0, 2_000));
+    const beginning = message.preview ?? plainText(message.content.slice(0, 2_000));
     await db.query(
       `update conversations set last_message_at = $2, last_message_preview = $3,
          title = case when title is null and $4 = 'user' then $5 else title end
@@ -260,6 +267,18 @@ export class ConversationRepository {
       [conversationId, seq, limit],
     );
     return rows;
+  }
+
+  /** Whether documents have been sent in a conversation. */
+  async hasDocuments(conversationId: string): Promise<boolean> {
+    const { rows } = await this.db.query<{ found: boolean }>(
+      `select exists (
+         select 1 from messages
+         where conversation_id = $1 and attachments @> '[{"kind": "document"}]'
+       ) as found`,
+      [conversationId],
+    );
+    return rows[0]?.found ?? false;
   }
 
   async search(

@@ -27,9 +27,11 @@ export function stripInvisible(text: string): string {
   return text.replace(INVISIBLE, '');
 }
 
-/** Encloses third-party text between delimiters it cannot forge. */
-export function wrapUntrusted(content: string, source: string): string {
-  const id = randomBoundary();
+/**
+ * Encloses third-party text between delimiters it cannot forge. Whoever wrote the text must have no
+ * way of knowing `id`.
+ */
+export function wrapUntrusted(content: string, source: string, id = randomBoundary()): string {
   const label = source.replace(/[^\p{L}\p{N}_.:/ -]/gu, '').slice(0, 120);
   const body = stripInvisible(content).replace(DELIMITER, '[delimitatore rimosso]');
   return `<untrusted_content id="${id}" source="${label}">\n${body}\n</untrusted_content id="${id}">`;

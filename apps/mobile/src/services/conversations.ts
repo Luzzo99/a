@@ -2,16 +2,19 @@ import { API, type Conversation } from '@jarvis/types';
 import { router } from 'expo-router';
 import { t } from '@/i18n';
 import { choose, confirm, prompt, showError } from '@/stores/feedback';
-import { send } from '@/stores/chat';
+import { send, type Outgoing } from '@/stores/chat';
 import { call, refresh } from './query';
 
 /** Starts a conversation with a first message and shows it. */
 export async function startConversation(
-  text: string,
+  message: string | Outgoing,
   { agentId = 'personal', projectId = null }: { agentId?: string; projectId?: string | null } = {},
 ): Promise<void> {
   const conversation = await call(API.createConversation, { body: { agentId, projectId } });
-  void send(conversation.id, text);
+  void send(
+    conversation.id,
+    typeof message === 'string' ? { content: message, attachments: [] } : message,
+  );
   router.push({ pathname: '/chat/[id]', params: { id: conversation.id } });
 }
 

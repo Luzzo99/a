@@ -94,8 +94,8 @@ describe('JARVIS in Safari', () => {
     server.model.reply('Ti ascolto volentieri.');
     server.model.reply('Oggi a Genova c’è il **sole**.');
     await safari.use('safari-2-chat', [
-      { tapOn: 'Chiedi o affida qualcosa a JARVIS' },
-      reopen('Chiedi o affida qualcosa a JARVIS'),
+      { tapOn: 'Chiedi a JARVIS' },
+      reopen('Chiedi a JARVIS'),
       ...touch('ciao'),
       { tapOn: 'Invia' },
       see('Ti ascolto volentieri\\.'),

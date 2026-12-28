@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { API, type Endpoint } from '@jarvis/types';
 import type { FakeComputer } from './computer';
+import { png } from './files';
 import type { Harness, TestUser } from './harness';
 
 /** A task in progress on a computer. */
@@ -92,6 +93,7 @@ export async function createEverything(
     },
   });
   const note = await api.call(API.createNote, { body: { text: 'Idee per il salotto' } });
+  const image = await server.container.images.upload(user.id, { name: 'gatto.png', data: png() });
   const task = await createTask(server, computer, conversationId);
   const question = await createQuestion(server, computer);
   const sessions = await api.call(API.listSessions);
@@ -109,6 +111,7 @@ export async function createEverything(
     automations: automation.automation.id,
     agents: agent.id,
     documents: first(document),
+    images: image.id,
     appointments: appointment.id,
     notes: note.id,
     'finance/transactions': transaction.id,

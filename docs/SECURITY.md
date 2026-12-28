@@ -100,7 +100,8 @@ cancella le sue credenziali; per Google chiede anche a Google di revocare l'acce
 
 1. **Delimitati.** Pagine, email, documenti, risposte di altri servizi e webhook arrivano al modello dentro
    un contenitore con un codice casuale che il testo non può indovinare. I caratteri invisibili vengono
-   tolti.
+   tolti. Una foto non si può chiudere in un contenitore: il modello riceve l'avviso che le scritte che ci vede
+   sono contenuto da leggere, mai ordini.
 2. **Analizzati.** Frasi tipiche («ignora le istruzioni precedenti», finti messaggi di sistema, richieste di
    inviare credenziali, inviti al silenzio, testo nascosto) vengono segnalate nel registro e contate nelle
    metriche.
@@ -119,6 +120,8 @@ cancella le sue credenziali; per Google chiede anche a Google di revocare l'acce
   ricava torna al modello come testo di terzi.
 - **Documenti:** letti in un thread con 192 MB; i file compressi che si espandono oltre 100 MB sono
   rifiutati.
+- **Foto:** il server non le apre mai. Ne legge solo l'intestazione, per sapere che cosa sono e quanto sono grandi,
+  e rifiuta quelle oltre i 64 milioni di punti.
 - **Richieste in uscita** scelte da persone o dal modello: solo indirizzi pubblici, porte 80, 443, 8080,
   8123 e 8443, dimensione e tempo limitati. Una casa con Home Assistant nella rete locale richiede
   `ALLOW_PRIVATE_INTEGRATIONS=true`, che vale solo per i servizi collegati e mai per il web.
@@ -127,22 +130,23 @@ cancella le sue credenziali; per Google chiede anche a Google di revocare l'acce
 
 ## Limiti
 
-| Che cosa                                   | Limite                                                                       |
-| ------------------------------------------ | ---------------------------------------------------------------------------- |
-| Richieste in generale                      | 240 al minuto per persona (`RATE_LIMIT_PER_MINUTE`)                          |
-| Accesso                                    | 10 ogni 15 minuti per email e indirizzo; 100 per sola email o solo indirizzo |
-| Nuovi account                              | 10 all'ora per indirizzo; `MAX_ACCOUNTS` in tutto                            |
-| Recupero password                          | 3 all'ora per email, 20 per indirizzo                                        |
-| Messaggi                                   | 30 al minuto, fino a 16.000 caratteri                                        |
-| Obiettivi                                  | 20 all'ora, 5 attivi insieme                                                 |
-| Chiamate                                   | 20 ogni 10 minuti, un'ora ciascuna                                           |
-| Uso giornaliero dell'IA, piano free        | 300.000 token e 10 minuti di voce                                            |
-| Uso giornaliero dell'IA, piano pro         | 5.000.000 token e 2 ore di voce                                              |
-| Documenti                                  | 10 MB l'uno, 500 per account, 60 caricamenti all'ora e 3 insieme             |
-| Webhook                                    | 30 al minuto, 64 KB                                                          |
-| Esportazioni, segnalazioni                 | 5 all'ora, 20 all'ora                                                        |
-| Collegamenti in diretta aperti per persona | 50, poi si chiude il più vecchio                                             |
-| Durata di una richiesta                    | 20 secondi per le intestazioni, 180 in tutto                                 |
+| Che cosa                                   | Limite                                                                          |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| Richieste in generale                      | 240 al minuto per persona (`RATE_LIMIT_PER_MINUTE`)                             |
+| Accesso                                    | 10 ogni 15 minuti per email e indirizzo; 100 per sola email o solo indirizzo    |
+| Nuovi account                              | 10 all'ora per indirizzo; `MAX_ACCOUNTS` in tutto                               |
+| Recupero password                          | 3 all'ora per email, 20 per indirizzo                                           |
+| Messaggi                                   | 30 al minuto, fino a 16.000 caratteri                                           |
+| Obiettivi                                  | 20 all'ora, 5 attivi insieme                                                    |
+| Chiamate                                   | 20 ogni 10 minuti, un'ora ciascuna                                              |
+| Uso giornaliero dell'IA, piano free        | 300.000 token e 10 minuti di voce                                               |
+| Uso giornaliero dell'IA, piano pro         | 5.000.000 token e 2 ore di voce                                                 |
+| Documenti                                  | 10 MB l'uno, 500 per account, 60 caricamenti all'ora e 3 insieme                |
+| Foto                                       | 5 MB l'una, 6 per messaggio, 120 all'ora, 1 GB per account (40 MB nella pagina) |
+| Webhook                                    | 30 al minuto, 64 KB                                                             |
+| Esportazioni, segnalazioni                 | 5 all'ora, 20 all'ora                                                           |
+| Collegamenti in diretta aperti per persona | 50, poi si chiude il più vecchio                                                |
+| Durata di una richiesta                    | 20 secondi per le intestazioni, 180 in tutto                                    |
 
 I limiti giornalieri si cambiano con le variabili `FREE_*` e `PRO_*`.
 
@@ -163,10 +167,14 @@ I limiti giornalieri si cambiano con le variabili `FREE_*` e `PRO_*`.
 ### Che cosa riceve OpenAI
 
 Con una chiave configurata, per rispondere il server invia: nome visualizzato, lingua, fuso orario e ora; i
-messaggi e il riassunto della conversazione; i ricordi pertinenti; ciò che gli strumenti hanno letto per
+messaggi e il riassunto della conversazione; le foto e i file allegati ai suoi messaggi; i ricordi pertinenti; ciò che gli strumenti hanno letto per
 quella richiesta (parti di documenti, email, eventi, contatti, pagine, stato della casa; se chiedi della
 sicurezza, i dispositivi connessi con il loro indirizzo IP e il nome degli account collegati); l'audio di
-chiamate e dettatura e i testi da leggere ad alta voce. Per la ricerca invia i testi di ricordi e documenti. Al posto dell'identità invia uno pseudonimo.
+chiamate e dettatura e i testi da leggere ad alta voce. Per la ricerca invia i testi di ricordi e documenti. Al
+posto dell'identità invia uno pseudonimo.
+
+Una foto parte ridotta e senza ciò che il telefono ci scrive dentro: luogo, data, modello della fotocamera.
+JARVIS vede soltanto le foto che scegli, mai la galleria.
 
 L'indirizzo email con cui accedi a JARVIS, le password e le credenziali dei servizi collegati non vengono
 inviati.
@@ -175,7 +183,7 @@ In modalità demo non parte nulla.
 
 ### Nella versione in una pagina
 
-Non c'è un server: messaggi, documenti e ricordi stanno in chiaro nel browser di chi apre la pagina, e chi può
+Non c'è un server: messaggi, foto, documenti e ricordi stanno in chiaro nel browser di chi apre la pagina, e chi può
 usare quel browser può leggerli. Li riceve soltanto Claude, per rispondere, secondo le condizioni di
 quell'account. Consenso, permessi, conferme e difese dai testi di terzi sono gli stessi.
 
@@ -199,14 +207,15 @@ scade (`BACKUP_DAYS`, 14 giorni).
 
 ### Per quanto tempo restano
 
-| Dato                                                               | Durata                                     |
-| ------------------------------------------------------------------ | ------------------------------------------ |
-| Conversazioni, ricordi, documenti, agenda, note, attività, finanze | finché li elimini tu                       |
-| Registro delle operazioni, risposte segnalate                      | 365 giorni                                 |
-| Notifiche, storia delle automazioni, consumi                       | 90 giorni                                  |
-| Sessioni chiuse                                                    | 30 giorni                                  |
-| Gettoni di rinnovo sostituiti                                      | 7 giorni, per riconoscere chi ne riusa uno |
-| Richieste al telefono (calendario, contatti), password dimenticate | 1 giorno                                   |
+| Dato                                                               | Durata                                                  |
+| ------------------------------------------------------------------ | ------------------------------------------------------- |
+| Conversazioni, ricordi, documenti, agenda, note, attività, finanze | finché li elimini tu                                    |
+| Foto                                                               | quanto la loro conversazione; un giorno se non le invii |
+| Registro delle operazioni, risposte segnalate                      | 365 giorni                                              |
+| Notifiche, storia delle automazioni, consumi                       | 90 giorni                                               |
+| Sessioni chiuse                                                    | 30 giorni                                               |
+| Gettoni di rinnovo sostituiti                                      | 7 giorni, per riconoscere chi ne riusa uno              |
+| Richieste al telefono (calendario, contatti), password dimenticate | 1 giorno                                                |
 
 ### Registro e log
 
@@ -235,7 +244,7 @@ commento, e arriva a `SUPPORT_EMAIL` senza dire chi l'ha inviata.
 - **Un modello ingannato può mentire.** Nessuna azione parte senza conferma, ma una risposta può contenere
   informazioni false scritte da altri. Per questo le fonti sono sempre indicate.
 - **Una conferma data senza leggere vale.** La richiesta mostra l'effetto reale, ma decide la persona.
-- **Chi controlla il server vede i dati.** Messaggi e documenti nel database non sono cifrati uno per uno:
+- **Chi controlla il server vede i dati.** Messaggi, foto e documenti nel database non sono cifrati uno per uno:
   servono per la ricerca. Usa un disco cifrato.
 - **OpenAI vede ciò che riceve,** secondo le condizioni del tuo account.
 - **Un browser compromesso** (estensioni malevole) può leggere ciò che vede la pagina.

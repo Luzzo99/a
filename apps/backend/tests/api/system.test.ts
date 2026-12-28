@@ -9,6 +9,7 @@ import { API } from '@jarvis/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cleanUp } from '../../src/orchestrator/housekeeping';
 import { eventually } from '../support/errors';
+import { png } from '../support/files';
 import { Harness, randomAddress, type TestUser } from '../support/harness';
 
 let server: Harness;
@@ -295,6 +296,14 @@ describe('housekeeping', () => {
          now() - interval '40 days')`,
       [id],
     );
+    // Photos chosen for a message that was never sent.
+    const [old, chosen] = [
+      await server.container.images.upload(id, { name: 'vecchia.png', data: png() }),
+      await server.container.images.upload(id, { name: 'recente.png', data: png() }),
+    ];
+    await db.query(`update images set created_at = now() - interval '25 hours' where id = $1`, [
+      old.id,
+    ]);
     await cleanUp(db, audit);
 
     const { items } = await user.api.call(API.listNotifications, { query: {} });
@@ -306,6 +315,9 @@ describe('housekeeping', () => {
     expect(await count('usage_daily')).toBe(1);
     expect(await count('reports')).toBe(1);
     expect(await count('sessions')).toBe(1);
+    expect((await db.query('select id from images where user_id = $1', [id])).rows).toEqual([
+      { id: chosen.id },
+    ]);
     // The user is still signed in.
     await user.api.call(API.getMe);
   });

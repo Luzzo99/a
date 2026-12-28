@@ -5,10 +5,12 @@ import {
   DEFAULT_SETTINGS,
   EmailSchema,
   intentOf,
+  MAX_ATTACHMENTS,
   PageQuerySchema,
   parseChart,
   RegisterRequestSchema,
   RunEventSchema,
+  SendMessageRequestSchema,
   TimezoneSchema,
   UserSettingsSchema,
   type ToolActivityKind,
@@ -123,6 +125,18 @@ describe('API contracts', () => {
   it('coerces and limits pagination', () => {
     expect(PageQuerySchema.parse({ limit: '50' })).toEqual({ limit: 50 });
     expect(PageQuerySchema.safeParse({ limit: 1000 }).success).toBe(false);
+  });
+
+  it('wants something in a message, in words or attached', () => {
+    const photo = { kind: 'image' as const, id: crypto.randomUUID() };
+    const accepts = (body: object) => SendMessageRequestSchema.safeParse(body);
+    expect(accepts({ content: ' Ciao ' }).data).toEqual({ content: 'Ciao', attachments: [] });
+    expect(accepts({ content: '', attachments: [photo] }).success).toBe(true);
+    expect(accepts({ content: '  ' }).error?.issues).toMatchObject([
+      { path: ['content'], message: 'Scrivi qualcosa o allega un file' },
+    ]);
+    const many = Array.from({ length: MAX_ATTACHMENTS + 1 }, () => photo);
+    expect(accepts({ content: 'Ciao', attachments: many }).success).toBe(false);
   });
 
   it('discriminates run events', () => {

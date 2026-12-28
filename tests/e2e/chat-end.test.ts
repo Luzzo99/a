@@ -1,7 +1,7 @@
 import { API } from '@jarvis/types';
 import type { Locator, Page } from 'playwright';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { App, callTool, checkPages, inView, press, see, type TestUser } from './support';
+import { App, callTool, checkPages, inView, press, see, type TestUser, write } from './support';
 
 let app: App;
 let user: TestUser;
@@ -14,13 +14,6 @@ beforeEach(async () => {
 checkPages(() => app);
 afterAll(() => app.close());
 
-const write = async (page: Page, text: string) => {
-  await page
-    .getByPlaceholder(/Scrivi a JARVIS|Chiedi o affida/)
-    .filter({ visible: true })
-    .fill(text);
-  await page.keyboard.press('Enter');
-};
 const SENTENCE = 'Una frase abbastanza lunga da occupare un paio di righe sul telefono.';
 const paragraphs = (from: number, to: number, name = 'Punto') =>
   Array.from({ length: to - from }, (_, i) => `${name} ${from + i + 1}. ${SENTENCE}\n\n`).join('');

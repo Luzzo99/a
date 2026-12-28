@@ -4,6 +4,8 @@ export async function formWithFile(uri: string, name: string): Promise<FormData>
   return form;
 }
 
+export const forgetFile = (uri: string): void => URL.revokeObjectURL(uri);
+
 export async function saveFile(data: ArrayBuffer, name: string, mimeType: string): Promise<void> {
   const uri = URL.createObjectURL(new Blob([data], { type: mimeType }));
   const link = document.createElement('a');

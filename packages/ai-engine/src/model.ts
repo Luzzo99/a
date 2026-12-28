@@ -9,7 +9,7 @@ export interface TextPart {
 }
 export interface ImagePart {
   type: 'image';
-  /** `https:` or `data:` URL. */
+  /** `https:` or `data:` URL, by the time it gets to a model. */
   url: string;
 }
 export type ContentPart = TextPart | ImagePart;

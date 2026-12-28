@@ -21,6 +21,7 @@ const message: Message = {
   agentId: null,
   runId: null,
   source: 'voice',
+  attachments: [],
   activities: [],
   createdAt: '2026-01-01T00:00:00.000Z',
 };

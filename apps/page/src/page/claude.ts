@@ -10,9 +10,10 @@ interface Sample {
       cache: false;
       modelTier: ClaudeCall['tier'];
       webSearch: boolean;
+      images?: Blob[];
     },
   ): Promise<{ text: string; truncated: boolean; sources?: { url: string; title: string }[] }>;
-  limits(): Promise<{ webSearch?: object }>;
+  limits(): Promise<{ webSearch?: object; images?: { maxCount: number } }>;
 }
 export interface Downloads {
   save(file: { filename: string; data: Blob }): Promise<unknown>;
@@ -53,15 +54,19 @@ export class ClaudeLink {
 
   constructor(private readonly post: (message: ToServer) => void) {}
 
-  /** Tells the server whether Claude can search the web from here. */
+  /** Tells the server what Claude can do from here. */
   async introduce(): Promise<void> {
     const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), LIMITS_MS));
     const limits = this.sample.then((sample) => sample?.limits() ?? null).catch(() => null);
     const known = await Promise.race([limits, late]);
-    this.post({ type: 'claude', webSearch: Boolean(known?.webSearch) });
+    this.post({
+      type: 'claude',
+      webSearch: Boolean(known?.webSearch),
+      photos: known?.images?.maxCount ?? 0,
+    });
   }
 
-  async call(id: number, { turns, tier, webSearch }: ClaudeCall): Promise<void> {
+  async call(id: number, { turns, photos, tier, webSearch }: ClaudeCall): Promise<void> {
     const controller = new AbortController();
     this.calls.set(id, controller);
     try {
@@ -75,6 +80,10 @@ export class ClaudeLink {
         cache: false,
         modelTier: tier,
         webSearch,
+        // A page that cannot send any must not even name them.
+        ...(photos.length > 0
+          ? { images: photos.map(({ type, data }) => new Blob([data], { type })) }
+          : {}),
       });
       this.post({
         type: 'claude.answer',

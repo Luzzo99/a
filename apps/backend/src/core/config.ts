@@ -59,6 +59,7 @@ const EnvSchema = z.object({
   OPENAI_MODEL_SMART: z.string().default('gpt-6.2-sol'),
   OPENAI_MODEL_FAST: z.string().default('gpt-6-luna'),
   OPENAI_REASONING: flag(true),
+  OPENAI_IMAGES: flag(true),
   OPENAI_MODEL_EMBEDDING: z.string().default('text-embedding-3-small'),
   OPENAI_MODEL_REALTIME: z.string().default('gpt-realtime-2.1'),
   OPENAI_MODEL_TRANSCRIPTION: z.string().default('gpt-4o-mini-transcribe'),
@@ -124,12 +125,19 @@ export interface Config {
   ai:
     | { provider: 'demo' }
     /** Reached only through the page that holds the server, which brings the model with it. */
-    | { provider: 'claude'; model: ChatModel; webSearch: WebSearchProvider | null }
+    | {
+        provider: 'claude';
+        model: ChatModel;
+        webSearch: WebSearchProvider | null;
+        /** How many photos it can look at together. */
+        photos: number;
+      }
     | {
         provider: 'openai';
         apiKey: string;
         baseUrl: string | undefined;
         reasoning: boolean;
+        images: boolean;
         models: {
           smart: string;
           fast: string;
@@ -328,6 +336,7 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
             apiKey: env.OPENAI_API_KEY as string,
             baseUrl: env.OPENAI_BASE_URL,
             reasoning: env.OPENAI_REASONING,
+            images: env.OPENAI_IMAGES,
             models: {
               smart: env.OPENAI_MODEL_SMART,
               fast: env.OPENAI_MODEL_FAST,

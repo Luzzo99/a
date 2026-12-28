@@ -1,8 +1,7 @@
 import { API } from '@jarvis/types';
-import type { Page } from 'playwright';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from 'vitest';
 import { Network } from '../support/network';
-import { App, callTool, checkPages, press, see, type TestUser } from './support';
+import { App, callTool, checkPages, press, see, type TestUser, write } from './support';
 
 let app: App;
 let user: TestUser;
@@ -20,14 +19,6 @@ beforeEach(async () => {
 afterEach(() => network.close());
 checkPages(() => app);
 afterAll(() => app.close());
-
-const write = async (page: Page, text: string) => {
-  await page
-    .getByPlaceholder(/Scrivi a JARVIS|Chiedi o affida/)
-    .filter({ visible: true })
-    .fill(text);
-  await page.keyboard.press('Enter');
-};
 
 describe('on a bad network', () => {
   it('notices a connection that has gone silent and gets the rest of the answer', async () => {

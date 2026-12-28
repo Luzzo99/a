@@ -97,6 +97,16 @@ describe('fitContext', () => {
     expect(messages[1]?.content).toHaveLength(3_500);
   });
 
+  it('takes the photos into account, whatever the length of their address', () => {
+    const photos: ModelMessage = {
+      role: 'user',
+      content: Array.from({ length: 3 }, () => ({ type: 'image', url: 'image:1' })),
+    };
+    const messages = [photos, ...[1, 2, 3, 4, 5].map(result)];
+    expect(fitContext(messages, 9_000)[1]?.content).toContain('rimosso');
+    expect(fitContext(messages, 10_000)).toEqual(messages);
+  });
+
   it('does not touch a context within the budget', () => {
     expect(fitContext([result(1)], 5_000)).toEqual([result(1)]);
   });

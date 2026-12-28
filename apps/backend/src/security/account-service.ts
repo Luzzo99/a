@@ -57,8 +57,16 @@ const SECTIONS: ExportSection[] = [
   },
   {
     name: 'messages',
-    columns: 'conversation_id, role, content, agent_id, source, activities, created_at',
+    columns:
+      'conversation_id, role, content, attachments, agent_id, source, activities, created_at',
     order: 'seq',
+  },
+  {
+    name: 'images',
+    columns:
+      "id, conversation_id, name, mime_type, size, width, height, translate(encode(data, 'base64'), E'\\n', '') as data, created_at",
+    order: 'created_at, id',
+    pageSize: 5,
   },
   {
     name: 'memories',

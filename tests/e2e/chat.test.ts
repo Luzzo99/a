@@ -1,8 +1,7 @@
 import { AppError } from '@jarvis/shared';
 import { API } from '@jarvis/types';
-import type { Page } from 'playwright';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { App, callTool, checkPages, press, see, type TestUser } from './support';
+import { App, callTool, checkPages, press, see, type TestUser, write } from './support';
 
 let app: App;
 let user: TestUser;
@@ -14,14 +13,6 @@ beforeEach(async () => {
 });
 checkPages(() => app);
 afterAll(() => app.close());
-
-const write = async (page: Page, text: string) => {
-  await page
-    .getByPlaceholder(/Scrivi a JARVIS|Chiedi o affida/)
-    .filter({ visible: true })
-    .fill(text);
-  await page.keyboard.press('Enter');
-};
 
 describe('a conversation', () => {
   it('starts from the home, shows the tools used and stays in the list', async () => {

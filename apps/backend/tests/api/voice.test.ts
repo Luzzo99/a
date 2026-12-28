@@ -3,6 +3,7 @@ import { AppError } from '@jarvis/shared';
 import { API, type UserEvent, type VoiceSession } from '@jarvis/types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { codeOf, eventually } from '../support/errors';
+import { png } from '../support/files';
 import { Harness, type TestUser } from '../support/harness';
 
 /** What the provider was asked. The audio itself never touches this server. */
@@ -116,7 +117,13 @@ function listen() {
 
 describe('a live conversation', () => {
   it('starts with the context, the preferences and only the tools that work', async () => {
-    const { conversationId } = await server.say(user, 'Domani parto per Torino');
+    const photo = await server.container.images.upload(user.user.id, {
+      name: 'biglietto.png',
+      data: png(),
+    });
+    const { conversationId } = await server.say(user, 'Domani parto per Torino', undefined, [
+      photo,
+    ]);
     await user.api.call(API.updateSettings, {
       body: { voice: { voice: 'cedar', speed: 1.2, speakReplies: false } },
     });
@@ -126,7 +133,7 @@ describe('a live conversation', () => {
     const [asked] = provider.sessions;
     expect(asked).toMatchObject({ voice: 'cedar', speed: 1.2, language: 'it' });
     expect(asked?.instructions).toContain('Stai parlando a voce');
-    expect(asked?.instructions).toContain('Utente: Domani parto per Torino');
+    expect(asked?.instructions).toContain('Utente: [Foto: biglietto.png] Domani parto per Torino');
     const names = asked?.tools.map((item) => item.name) ?? [];
     expect(names).toContain('todo_create');
     expect(names).not.toContain('calendar_list_events');

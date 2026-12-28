@@ -15,7 +15,7 @@ import type {
   ModelMessage,
   ModelTier,
 } from '../model';
-import { mapOpenAiError } from './errors';
+import { isAboutImages, mapOpenAiError, unreadableImage } from './errors';
 
 const PROVIDER = 'openai';
 
@@ -205,6 +205,7 @@ export class OpenAiChatModel implements ChatModel {
 
 function failure(response: Response): AppError {
   const code = response.error?.code;
+  if (isAboutImages(code)) return unreadableImage();
   return code === 'rate_limit_exceeded'
     ? new AppError('ai_rate_limited', 'Il servizio AI è sovraccarico, riprova tra poco')
     : new AppError('ai_unavailable', 'Il servizio AI non è riuscito a rispondere', {

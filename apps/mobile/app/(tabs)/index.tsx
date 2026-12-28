@@ -19,6 +19,7 @@ import { Deck } from '@/components/deck';
 import { Loaded } from '@/components/feedback';
 import { Text, useLargeText } from '@/components/text';
 import { Widget } from '@/components/widgets';
+import { useDraft } from '@/hooks/use-draft';
 import { useTranslation } from '@/i18n';
 import { dayOf } from '@/i18n/format';
 import { useCapabilities } from '@/services/capabilities';
@@ -26,6 +27,7 @@ import { startConversation } from '@/services/conversations';
 import { AGENDA, refresh, useApi } from '@/services/query';
 import { useSession } from '@/services/session';
 import { useSettings } from '@/services/settings';
+import type { Outgoing } from '@/stores/chat';
 import { showError } from '@/stores/feedback';
 import { MAX_WIDTH, colors, radius, space } from '@/theme';
 
@@ -47,7 +49,7 @@ export default function Home() {
   const settings = useSettings();
   const capabilities = useCapabilities();
   const dashboard = useApi(API.getDashboard);
-  const [text, setText] = useState('');
+  const draft = useDraft();
   const [busy, setBusy] = useState(false);
   const [pulling, setPulling] = useState(false);
   const scroll = useSharedValue(0);
@@ -64,11 +66,11 @@ export default function Home() {
     ],
   }));
 
-  const ask = async (message: string) => {
+  const ask = async (message: Outgoing) => {
     setBusy(true);
     try {
       await startConversation(message);
-      setText('');
+      draft.clear();
     } catch (error) {
       showError(error);
     } finally {
@@ -122,8 +124,7 @@ export default function Home() {
           <Deck size={size} busy={busy} />
         </Animated.View>
         <Composer
-          text={text}
-          onChangeText={setText}
+          draft={draft}
           placeholder={t('home.ask')}
           running={busy}
           onSend={(message) => void ask(message)}

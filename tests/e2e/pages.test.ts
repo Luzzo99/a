@@ -6,6 +6,7 @@ import { API } from '@jarvis/types';
 import type { AxeResults } from 'axe-core';
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { png } from '../../apps/backend/tests/support/files';
 import { App, callTool, checkPages, DESKTOP, EXTERNAL_AI, PHONE, type TestUser } from './support';
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
@@ -105,6 +106,14 @@ async function fill(): Promise<void> {
     '# Ecco\n\n- **Uno** e `due`\n- [un sito](https://example.com)\n\n```js\nlet a = 1;\n```\n\n> Citazione',
   );
   const { conversationId } = await app.server.say(user, 'Come formatti una risposta?');
+  const photo = new FormData();
+  photo.append('file', new Blob([new Uint8Array(png(40, 30))], { type: 'image/png' }), 'muro.png');
+  const image = await api.upload(API.uploadImage, photo, { query: {} });
+  model.reply('Basta una mano di bianco.');
+  await app.server.say(user, 'Che cosa serve?', conversationId, [
+    { kind: 'image', id: image.id },
+    { kind: 'document', id: document.id },
+  ]);
   model.reply(callTool('memory_delete', { id: memory.id, content: memory.content }));
   await app.server.say(user, 'Dimentica i voli');
 

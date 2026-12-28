@@ -16,16 +16,17 @@ sostengono in [TESTING.md](TESTING.md).
 
 ## Assistente
 
-| Funzione                                              | Stato         | Note                                                                      |
-| ----------------------------------------------------- | ------------- | ------------------------------------------------------------------------- |
-| Chat con risposte che si scrivono mentre arrivano     | Da verificare | Manca una prova con il modello vero                                       |
-| Cronologia, titoli, ricerca nelle conversazioni       | Completata    |                                                                           |
-| Contesto e riassunto delle conversazioni lunghe       | Da verificare | La qualità del riassunto dipende dal modello                              |
-| Fermare, riprendere e ripetere una risposta           | Completata    |                                                                           |
-| Conversazione vocale in tempo reale, con interruzione | Da verificare | Provata con WebRTC vero e un fornitore simulato, nel browser e su Android |
-| Dettatura                                             | Da verificare | Come sopra                                                                |
-| Lettura ad alta voce                                  | Da verificare | Con la voce del telefono quando il server non ne ha una                   |
-| Consenso, avvisi e segnalazione delle risposte        | Completata    |                                                                           |
+| Funzione                                              | Stato         | Note                                                                                |
+| ----------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------- |
+| Chat con risposte che si scrivono mentre arrivano     | Da verificare | Manca una prova con il modello vero                                                 |
+| Cronologia, titoli, ricerca nelle conversazioni       | Completata    |                                                                                     |
+| Contesto e riassunto delle conversazioni lunghe       | Da verificare | La qualità del riassunto dipende dal modello                                        |
+| Fermare, riprendere e ripetere una risposta           | Completata    |                                                                                     |
+| Foto e file in un messaggio, con foto a tutto schermo | Da verificare | Provati nel browser; fotocamera e galleria mancano di una prova su un telefono vero |
+| Conversazione vocale in tempo reale, con interruzione | Da verificare | Provata con WebRTC vero e un fornitore simulato, nel browser e su Android           |
+| Dettatura                                             | Da verificare | Come sopra                                                                          |
+| Lettura ad alta voce                                  | Da verificare | Con la voce del telefono quando il server non ne ha una                             |
+| Consenso, avvisi e segnalazione delle risposte        | Completata    |                                                                                     |
 
 ## Interfaccia
 

@@ -14,6 +14,7 @@ export function systemRoutes(router: Router, container: Container): void {
     voiceRealtime: container.realtime !== null,
     speech: container.speech !== null,
     webSearch: container.webSearch !== null,
+    images: container.images.visible,
     signUp: await container.auth.acceptsAccounts(),
     passwordReset: container.mailer.available,
     ...config.contacts,

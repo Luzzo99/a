@@ -13,6 +13,7 @@ import {
   type,
   type TestUser,
   pick,
+  write,
 } from './support';
 
 let app: App;
@@ -98,18 +99,13 @@ describe('a goal', () => {
     const user = await newUser('manual');
     app.server.model.reply('Dimmi pure.');
     const page = await app.open('/', user);
-    await page
-      .getByPlaceholder(/Chiedi o affida/)
-      .filter({ visible: true })
-      .fill('Ciao');
-    await page.keyboard.press('Enter');
+    await write(page, 'Ciao');
     await see(page, 'Dimmi pure.').waitFor();
     let notices = await collectNotices(page);
 
     const objective = 'Prepara la lista dei biglietti da comprare';
     app.server.model.reply(callTool('goal_start', { objective }), 'Ho cominciato.');
-    await page.getByPlaceholder(/Scrivi a JARVIS/).fill('Pensa tu ai biglietti');
-    await page.keyboard.press('Enter');
+    await write(page, 'Pensa tu ai biglietti');
     await press(page, 'Approva');
     await see(page, 'Ho cominciato.').waitFor();
     const goal = page.getByRole('button', { name: new RegExp(objective) });

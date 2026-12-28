@@ -141,7 +141,7 @@ In ordine di valore. Ognuna finisce con prove, documenti e un invio.
 | 4   | Agenti e intenzioni                       | Computer, Memory e Data Analysis; agenti che si consultano; JARVIS dice come intende una richiesta; grafici             | Completata  |
 | 5   | Voce                                      | Conversazione a mani libere con qualsiasi cervello, personalità, Siri e tasto Azione                                    | Da iniziare |
 | 6   | Assistente quotidiano                     | Agenda e impegni, «organizzami la giornata», riepilogo del mattino, note scritte e dettate; mancano le sveglie          | In corso    |
-| 7   | Ricerca e allegati                        | Foto e file nei messaggi, prezzi a confronto, rapporti con fonti valutate                                               | Da iniziare |
+| 7   | Ricerca e allegati                        | Foto e file nei messaggi (fatto); prezzi a confronto, rapporti con fonti valutate, archivio delle ricerche              | In corso    |
 | 8   | Miglioramento                             | Lezioni dalle correzioni, errori ricorrenti, proposte                                                                   | Da iniziare |
 | 9   | Interfaccia MARK 3                        | Plancia olografica, attività in corso, progetti, voce a tutto schermo                                                   | Completata  |
 | 10  | Security Gateway                          | Una pagina sola per fermare, revocare e controllare; secondo fattore                                                    | Da iniziare |

@@ -19,6 +19,8 @@ export interface PageRequest {
 /** One call to Claude, with the account of whoever is looking at the page. */
 export interface ClaudeCall {
   turns: { role: 'user' | 'assistant'; content: string }[];
+  /** They go with the last turn. The conversation calls them by their place in this list. */
+  photos: { type: string; data: Uint8Array<ArrayBuffer> }[];
   tier: 'default' | 'quick';
   webSearch: boolean;
 }
@@ -37,8 +39,8 @@ export type ToServer =
   | { type: 'forget' }
   | { type: 'request'; id: number; request: PageRequest }
   | { type: 'request.abort'; id: number }
-  /** Whether Claude can also search the web. */
-  | { type: 'claude'; webSearch: boolean }
+  /** Whether Claude can also search the web, and how many photos it can look at together. */
+  | { type: 'claude'; webSearch: boolean; photos: number }
   | { type: 'claude.text'; id: number; text: string }
   | { type: 'claude.answer'; id: number; answer: ClaudeAnswer }
   | { type: 'claude.error'; id: number; code: string };

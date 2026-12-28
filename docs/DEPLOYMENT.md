@@ -135,7 +135,8 @@ variabili sono spiegate in [`apps/backend/.env.example`](../apps/backend/.env.ex
 ### OpenAI
 
 Crea una chiave in [platform.openai.com](https://platform.openai.com/api-keys) e imposta lì un limite di
-spesa mensile. I modelli si scelgono con `OPENAI_MODEL_*`.
+spesa mensile. I modelli si scelgono con `OPENAI_MODEL_*`. Se quello scelto non può guardare le immagini, scrivi
+`OPENAI_IMAGES=false`: l'app smette di offrire l'invio di foto.
 
 ### Email
 

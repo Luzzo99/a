@@ -1,7 +1,7 @@
 import { API } from '@jarvis/types';
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { App, checkPages, confirm, EXTERNAL_AI, press, see, type } from './support';
+import { App, checkPages, confirm, EXTERNAL_AI, press, see, type, write } from './support';
 
 let app: App;
 beforeAll(async () => {
@@ -11,11 +11,7 @@ checkPages(() => app);
 afterAll(() => app.close());
 
 const composer = (page: Page) =>
-  page.getByPlaceholder(/Scrivi a JARVIS|Chiedi o affida/).filter({ visible: true });
-const write = async (page: Page, text: string) => {
-  await composer(page).fill(text);
-  await page.keyboard.press('Enter');
-};
+  page.getByPlaceholder(/^(Scrivi|Chiedi) a JARVIS$/).filter({ visible: true });
 const needed = 'Per rispondere, JARVIS ha bisogno del tuo consenso.';
 
 describe('the consent to the use of the AI', () => {

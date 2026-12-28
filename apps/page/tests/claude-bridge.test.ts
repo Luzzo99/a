@@ -4,6 +4,7 @@ import { ClaudeBridge, failureOf } from '../src/server/claude-bridge';
 
 const question = (content: string) => ({
   turns: [{ role: 'user' as const, content }],
+  photos: [],
   tier: 'default' as const,
   webSearch: false,
 });
@@ -59,6 +60,10 @@ describe('the questions for Claude', () => {
     for (const code of ['not_granted', 'upstream_error', 'missing', 'anything', 'constructor']) {
       expect(failureOf(code)).toMatchObject({ retryable: false, details: { reason: code } });
       expect(failureOf(code).message).toMatch(/[a-z]{3}/);
+    }
+    // The server knows how to go on without the photos.
+    for (const code of ['image_rejected', 'images_unavailable']) {
+      expect(failureOf(code).code).toBe('unsupported_media_type');
     }
   });
 });

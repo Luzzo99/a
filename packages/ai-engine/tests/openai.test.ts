@@ -243,12 +243,40 @@ describe('OpenAiChatModel', () => {
     [404, {}, 'ai_not_configured', false],
     [429, { code: 'rate_limit_exceeded' }, 'ai_rate_limited', true],
     [429, { code: 'insufficient_quota' }, 'ai_unavailable', false],
+    [400, {}, 'internal_error', false],
+    [400, { code: 'invalid_image_format' }, 'unsupported_media_type', false],
     [500, {}, 'ai_unavailable', true],
   ])('maps HTTP %i %j to %s', async (status, error, code, retryable) => {
     replies.push({ status, json: { error: { message: 'dettaglio interno', ...error } } });
     await expect(
       chat().generate({ tier: 'smart', system: '', messages: [] }),
     ).rejects.toMatchObject({ code, retryable });
+  });
+
+  it('sends a photo among the words, and says when it cannot be opened', async () => {
+    const failed = { ...response([]), status: 'failed', error: { code: 'image_parse_error' } };
+    replies.push({ sse: [{ type: 'response.failed', response: failed }] });
+    const consume = async () => {
+      const url = 'data:image/png;base64,AAAA';
+      const content = [
+        { type: 'image' as const, url },
+        { type: 'text' as const, text: 'Chi è?' },
+      ];
+      const messages = [{ role: 'user' as const, content }];
+      for await (const _event of chat().stream({ tier: 'smart', system: '', messages }));
+    };
+    await expect(consume()).rejects.toMatchObject({ code: 'unsupported_media_type' });
+    expect(JSON.parse(requests[0]?.body ?? '')).toMatchObject({
+      input: [
+        {
+          role: 'user',
+          content: [
+            { type: 'input_image', image_url: 'data:image/png;base64,AAAA', detail: 'auto' },
+            { type: 'input_text', text: 'Chi è?' },
+          ],
+        },
+      ],
+    });
   });
 
   it('fails when the stream ends without a final event', async () => {

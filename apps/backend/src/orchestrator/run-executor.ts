@@ -26,12 +26,14 @@ import type { Metrics } from '../core/metrics';
 import { toJson, type Database, type Transaction } from '../database/client';
 import { toMessage, type ConversationRepository, type MessageRow } from '../database/conversations';
 import { getSettings, getUser, type UserRow } from '../database/users';
+import type { ImageService } from '../memory/image-service';
 import type { NotificationService } from '../notifications/notification-service';
 import { userReference } from '../security/crypto';
 import type { PermissionService } from '../security/permission-service';
 import type { UsageService } from '../security/usage-service';
 import type { ToolServices } from '../tools/services';
-import { openingState } from './history';
+import { withPhotos, wordsIn } from './attachments';
+import type { ConversationHistory } from './history';
 import { toolTitle, type PreparedAgent, type RunContextBuilder } from './run-context';
 import {
   toApproval,
@@ -58,6 +60,8 @@ export interface RunExecutorOptions {
   db: Database;
   runs: RunRepository;
   conversations: ConversationRepository;
+  history: ConversationHistory;
+  images: ImageService;
   context: RunContextBuilder;
   registry: ToolRegistry<ToolServices>;
   services: () => ToolServices;
@@ -120,16 +124,26 @@ export class RunExecutor {
       const conversation = run.conversation_id
         ? await this.options.conversations.get(user.id, run.conversation_id)
         : null;
-      state ??= await openingState(this.options.conversations, conversation);
+      const signal = AbortSignal.any([job.signal, cancelled.signal]);
+      const who = { userId: user.id, runId: run.id, agentId: run.agent_id };
+      state ??= await this.options.history.open(conversation, {
+        locale: user.locale,
+        signal,
+        onActivity: (activity) => publisher.activity(activity),
+        onInjection: (event) => this.options.records.injection(who, event),
+      });
       const prepared = await this.options.context.build({
         user,
         agentId: run.agent_id,
         mode: run.mode,
         channel: CHANNELS[run.kind],
         memoryEnabled: settings.memoryEnabled,
-        query: lastUserText(state.messages),
+        query: wordsIn(state.messages.findLast(({ role }) => role === 'user')?.content),
         summary: run.kind === 'chat' ? conversation?.summary : null,
         projectId: conversation?.project_id,
+        documents: conversation
+          ? await this.options.conversations.hasDocuments(conversation.id)
+          : false,
       });
 
       await streams.publish({
@@ -141,9 +155,12 @@ export class RunExecutor {
       });
       const outcome = await runAgent({
         ...this.runnerOptions(run, executor, user, prepared, state, publisher),
-        model: this.options.model,
+        model: withPhotos(this.options.model, {
+          load: (id) => this.options.images.asDataUrl(user.id, id),
+          giveUp: (ids) => this.options.images.giveUp(user.id, ids),
+        }),
         userRef: userReference(user.id, this.options.secret),
-        signal: AbortSignal.any([job.signal, cancelled.signal]),
+        signal,
         decisions: await this.decisions(run.id),
       });
       await publisher.drain();
@@ -604,11 +621,6 @@ export class RunExecutor {
 
 function lastToolOutput(messages: readonly ModelMessage[]): string {
   const last = messages.findLast((message) => message.role === 'tool');
-  return typeof last?.content === 'string' ? last.content : '';
-}
-
-function lastUserText(messages: readonly ModelMessage[]): string {
-  const last = messages.findLast((message) => message.role === 'user');
   return typeof last?.content === 'string' ? last.content : '';
 }
 

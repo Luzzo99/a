@@ -81,7 +81,15 @@ export class PageHost {
   }
 }
 
-type Asked = ClaudeCall;
+/** What can be told of a photo that Claude receives. */
+interface SeenPhoto {
+  type: string;
+  width: number;
+  height: number;
+  /** Whether it says how, and perhaps where, it was taken. */
+  exif: boolean;
+}
+type Asked = Omit<ClaudeCall, 'photos'> & { photos: SeenPhoto[] };
 interface Tool {
   name: string;
   input: object;
@@ -173,10 +181,17 @@ export class FakeClaude {
           onText: (progress: { text: string }) => void;
           modelTier: string;
           webSearch: boolean;
+          images?: Blob[];
         },
       ) => {
-        const { onText, modelTier: tier, webSearch } = options;
-        const { text = '', error } = await answerOfClaude({ turns, tier, webSearch });
+        const { onText, modelTier: tier, webSearch, images = [] } = options;
+        const photos = await Promise.all(
+          images.map(async (image) => {
+            const { width, height } = await createImageBitmap(image);
+            return { type: image.type, width, height, exif: (await image.text()).includes('Exif') };
+          }),
+        );
+        const { text = '', error } = await answerOfClaude({ turns, photos, tier, webSearch });
         if (error) throw Object.assign(new Error(error), { code: error });
         for (let end = 0; end < text.length; end += 7) {
           onText({ text: text.slice(0, end + 7) });
@@ -184,7 +199,7 @@ export class FakeClaude {
         }
         return { text, truncated: false };
       };
-      sample.limits = () => Promise.resolve({ maxPromptBytes: 262_144 });
+      sample.limits = () => Promise.resolve({ maxPromptBytes: 262_144, images: { maxCount: 4 } });
       const downloads = {
         save: async ({ filename, data }: { filename: string; data: Blob }) =>
           savedFile(filename, await data.text()),

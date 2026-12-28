@@ -1,6 +1,17 @@
 import { AppError, isAppError } from '@jarvis/shared';
 import OpenAI from 'openai';
 
+/** `invalid_image_format`, `image_parse_error`, `image_content_policy_violation`… */
+export const isAboutImages = (code: unknown) => typeof code === 'string' && code.includes('image');
+
+export function unreadableImage(options?: { cause: unknown }): AppError {
+  return new AppError(
+    'unsupported_media_type',
+    'Il servizio AI non riesce ad aprire una delle foto',
+    options,
+  );
+}
+
 /** Translates provider errors into application errors. The SDK has already retried transient ones. */
 export function mapOpenAiError(error: unknown): AppError {
   if (isAppError(error)) return error;
@@ -48,6 +59,7 @@ export function mapOpenAiError(error: unknown): AppError {
         retryable: false,
       });
     }
+    if (isAboutImages(error.code)) return unreadableImage(options);
     return new AppError('internal_error', 'Il servizio AI ha rifiutato la richiesta', options);
   }
   if (error instanceof OpenAI.APIError) {

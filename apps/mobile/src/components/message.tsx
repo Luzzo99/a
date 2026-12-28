@@ -1,4 +1,4 @@
-import type { Message } from '@jarvis/types';
+import type { Attachment, Message } from '@jarvis/types';
 import * as Clipboard from 'expo-clipboard';
 import { Copy, Flag, Volume2, VolumeX } from '@/components/icons';
 import { memo } from 'react';
@@ -10,21 +10,36 @@ import { useSettings } from '@/services/settings';
 import { speak, stopSpeaking, useSpeech } from '@/services/speech';
 import { showToast } from '@/stores/feedback';
 import { colors, radius, space } from '@/theme';
+import { Attachments } from './attachments';
 import { IconButton } from './button';
 import { Markdown } from './markdown';
 import { Steps } from './steps';
 import { Text } from './text';
 
-export function UserBubble({ text, faded = false }: { text: string; faded?: boolean }) {
+/** What the user has said, under what went with it. */
+export function UserMessage({
+  content,
+  attachments,
+  faded = false,
+}: {
+  content: string;
+  attachments: Attachment[];
+  faded?: boolean;
+}) {
   const { t } = useTranslation();
   return (
-    <View
-      style={[styles.user, faded && styles.faded]}
-      {...(Platform.OS === 'web'
-        ? { role: 'article', 'aria-label': t('chat.you') }
-        : { accessible: true, accessibilityLabel: `${t('chat.you')}: ${text}` })}
-    >
-      <Text selectable>{text}</Text>
+    <View style={[styles.user, faded && styles.faded]}>
+      <Attachments items={attachments} />
+      {content ? (
+        <View
+          style={styles.bubble}
+          {...(Platform.OS === 'web'
+            ? { role: 'article', 'aria-label': t('chat.you') }
+            : { accessible: true, accessibilityLabel: `${t('chat.you')}: ${content}` })}
+        >
+          <Text selectable>{content}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -36,7 +51,7 @@ export const MessageItem = memo(function MessageItem({ message }: { message: Mes
   // A report has to reach somebody.
   const canReport = !useStandalone();
   const { voice } = useSettings();
-  if (message.role === 'user') return <UserBubble text={message.content} />;
+  if (message.role === 'user') return <UserMessage {...message} />;
   return (
     <View style={styles.assistant} role="article" aria-label="JARVIS">
       <Steps items={message.activities} />
@@ -86,9 +101,9 @@ export const MessageItem = memo(function MessageItem({ message }: { message: Mes
 });
 
 const styles = StyleSheet.create({
-  user: {
-    alignSelf: 'flex-end',
-    maxWidth: '86%',
+  user: { alignSelf: 'flex-end', alignItems: 'flex-end', maxWidth: '86%', gap: space.sm },
+  bubble: {
+    maxWidth: '100%',
     paddingHorizontal: space.lg,
     paddingVertical: space.md - 1,
     borderRadius: radius.lg,

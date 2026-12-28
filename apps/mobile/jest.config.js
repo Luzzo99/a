@@ -9,7 +9,11 @@ const project = (platform) => {
     displayName: platform,
     rootDir: __dirname,
     testMatch: ['<rootDir>/tests/**/*.test.{ts,tsx}'],
-    setupFiles: [...preset.setupFiles, '<rootDir>/tests/setup.ts'],
+    setupFiles: [
+      ...preset.setupFiles,
+      require.resolve('react-native-gesture-handler/jestSetup'),
+      '<rootDir>/tests/setup.ts',
+    ],
     clearMocks: true,
     resolver: 'react-native-reanimated/jest/resolver.js',
     // These two libraries exist only as ES modules, which Jest must translate.

@@ -37,9 +37,8 @@ Il dettaglio di ogni funzione è in [TASKS.md](TASKS.md). Queste nove fasi hanno
 In ordine di utilità. Nessuna di queste funzioni compare nell'app finché non esiste.
 
 1. Accesso a due fattori e con Apple o Google.
-2. Allegare foto e file direttamente a un messaggio.
-3. Acquisto del piano pro dagli store.
-4. Altri servizi collegati: Outlook, Microsoft 365, Slack, Notion.
-5. Widget e comandi rapidi per iPhone e Android.
-6. Altre lingue oltre a italiano e inglese.
-7. Verifica di sicurezza indipendente, prima di aprire il servizio al pubblico.
+2. Acquisto del piano pro dagli store.
+3. Altri servizi collegati: Outlook, Microsoft 365, Slack, Notion.
+4. Widget e comandi rapidi per iPhone e Android.
+5. Altre lingue oltre a italiano e inglese.
+6. Verifica di sicurezza indipendente, prima di aprire il servizio al pubblico.

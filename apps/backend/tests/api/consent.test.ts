@@ -131,6 +131,7 @@ describe('what the server offers', () => {
     updateMemory: { content: 'Ama la montagna' },
     createGoal: { objective: 'Organizza la settimana', mode: 'autonomous' },
     createVoiceSession: { conversationId: null },
+    sendMessage: { content: 'Ciao' },
     decidePlan: { decision: 'approve' },
     updateAutomation: { name: 'Rassegna' },
   };
@@ -237,6 +238,7 @@ describe('what the server offers', () => {
         () => api.call(API.createVoiceSession, { body: { conversationId: null } }),
         () => api.download(API.speak, { body: { text: 'Ciao' } }),
         () => api.upload(API.uploadDocument, note()),
+        () => api.upload(API.uploadImage, note()),
       ]) {
         expect(await codeOf(refused())).toBe('consent_required');
       }

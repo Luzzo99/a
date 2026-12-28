@@ -34,8 +34,9 @@ const claude = new ClaudeBridge(post);
 /** The app asks for something only once the server is ready. */
 let line: RequestLine | undefined;
 
-let tellWebSearch: (available: boolean) => void = () => {};
-const webSearchKnown = new Promise<boolean>((resolve) => (tellWebSearch = resolve));
+type Abilities = Pick<Extract<ToServer, { type: 'claude' }>, 'webSearch' | 'photos'>;
+let tellAbilities: (abilities: Abilities) => void = () => {};
+const abilitiesKnown = new Promise<Abilities>((resolve) => (tellAbilities = resolve));
 
 async function start({ files, keep }: Extract<ToServer, { type: 'start' }>): Promise<void> {
   const fetchFile = async (name: string) => {
@@ -52,10 +53,10 @@ async function start({ files, keep }: Extract<ToServer, { type: 'start' }>): Pro
   let done = 0;
   const onStep = () => post({ type: 'progress', done: (done += 1) / STEPS });
 
-  const [{ db, saved }, migrations, webSearch] = await Promise.all([
+  const [{ db, saved }, migrations, { webSearch, photos }] = await Promise.all([
     openDatabase(source, { keep, onStep, onTrouble }),
     source.json('migrations.json', MigrationsSchema),
-    webSearchKnown,
+    abilitiesKnown,
   ]);
   onStep();
   const { container, server } = await createServer({
@@ -64,6 +65,7 @@ async function start({ files, keep }: Extract<ToServer, { type: 'start' }>): Pro
     migrations,
     model: new ClaudeChatModel(claude.ask),
     webSearch: webSearch ? new ClaudeWebSearch(claude.ask) : null,
+    photos,
     isolated: new IsolatedRunner(startWorker),
     logger,
   });
@@ -99,7 +101,7 @@ self.addEventListener('message', ({ data }: MessageEvent<ToServer>) => {
       void line?.receive(data);
       return;
     case 'claude':
-      tellWebSearch(data.webSearch);
+      tellAbilities(data);
       return;
     default:
       claude.receive(data);

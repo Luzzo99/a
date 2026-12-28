@@ -29,6 +29,7 @@ import {
 import {
   ConversationSchema,
   CreateConversationRequestSchema,
+  ImageAttachmentSchema,
   MessageSchema,
   MessageSearchResultSchema,
   ReportRequestSchema,
@@ -179,6 +180,8 @@ const itemsOf = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item
 const QueryBoolean = z.union([z.boolean(), z.stringbool()]);
 /** Without `live` the answer is how things are now, and does not wait for what happens next. */
 const LiveQuery = z.object({ live: QueryBoolean.default(true) });
+/** The name the user knows, when the one inside the form is not the original. */
+const FileNameQuery = z.object({ name: z.string().trim().min(1).max(255).optional() });
 const SearchQuery = z.object({
   q: z.string().trim().min(1).max(300),
   limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -720,6 +723,19 @@ export const API = {
     params: z.object({ provider: IntegrationProviderSchema }),
   }),
 
+  // Photos ------------------------------------------------------------------------------------------------------------------
+  /** A photo for the next message. If it is not sent, after a day it is gone. */
+  uploadImage: endpoint({
+    method: 'POST',
+    path: '/v1/images',
+    query: FileNameQuery,
+    upload: true,
+    response: ImageAttachmentSchema,
+  }),
+  getImage: endpoint({ method: 'GET', path: '/v1/images/:id', params: ById, binary: true }),
+  /** Only as long as no message holds it: from then on it goes away with the conversation. */
+  deleteImage: endpoint({ method: 'DELETE', path: '/v1/images/:id', params: ById }),
+
   // Documents ---------------------------------------------------------------------------------------------------------------
   listDocuments: endpoint({
     method: 'GET',
@@ -730,11 +746,7 @@ export const API = {
   uploadDocument: endpoint({
     method: 'POST',
     path: '/v1/documents',
-    query: z.object({
-      projectId: IdSchema.optional(),
-      /** The name the user knows, when the one inside the form is not the original. */
-      name: z.string().trim().min(1).max(255).optional(),
-    }),
+    query: FileNameQuery.extend({ projectId: IdSchema.optional() }),
     upload: true,
     response: DocumentSchema,
   }),

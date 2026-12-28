@@ -81,6 +81,23 @@ messaggio in italiano adatto a chi legge e se conviene riprovare.
 5. Quando la conversazione tace da 90 secondi, un lavoro in background le dà un titolo, riassume la
    parte vecchia e ne ricava i ricordi duraturi.
 
+### Foto e file in un messaggio
+
+Un messaggio porta fino a 6 allegati. Partono appena scelti, mentre si scrive, così all'invio sono già arrivati.
+
+- **Le foto le prepara il telefono** (`services/photos.ts`): raddrizzate, ridotte a 2.000 punti di lato (1.600 nella
+  pagina) e ricodificate. Si perdono così il luogo e la data che il telefono scrive dentro. Il server controlla che
+  siano davvero immagini (`core/image-info.ts`) e le tiene nel database (`images`) finché esiste la conversazione;
+  quelle scelte e mai inviate, un giorno.
+- **I file diventano documenti** come gli altri: si ritrovano nell'elenco, nel progetto della conversazione e
+  cercando. Del loro testo il modello riceve la parte che ci sta; il resto lo legge con i suoi strumenti.
+- **Nello stato di una risposta c'è solo il riferimento a una foto.** I byte si aggiungono all'ultimo momento,
+  quando la richiesta parte (`withPhotos`), perché lo stato si salva a ogni passo.
+- **Una foto che il modello non riesce ad aprire** viene messa da parte: la risposta si ferma e lo dice, e al
+  tentativo seguente la conversazione prosegue senza. Nessuna richiesta riparte da sola.
+- **Ciò che è scritto in un allegato è testo di terzi,** anche quando lo mandi tu
+  ([SECURITY.md](SECURITY.md#testi-scritti-da-altri)).
+
 ### Quando la rete non funziona bene
 
 La risposta si scrive sul server, quindi una rete difettosa non la interrompe. L'app la recupera così:
@@ -248,15 +265,17 @@ I documenti usano la stessa ricerca, divisi in parti di 1.200 caratteri.
 PostgreSQL contiene tutto ciò che deve durare; Redis solo contatori, codici che durano pochi minuti e
 messaggi tra processi, e si può svuotare senza perdere nulla.
 
-| Gruppo             | Tabelle                                                                                       |
-| ------------------ | --------------------------------------------------------------------------------------------- |
-| Persone e accessi  | `users`, `user_settings`, `sessions`, `refresh_tokens`, `password_resets`                     |
-| Conversazioni      | `conversations`, `messages`, `agent_runs`, `tool_executions`, `approvals`, `untrusted_items`  |
-| Lavoro             | `projects`, `todos`, `goals`, `goal_steps`, `automations`, `automation_runs`, `custom_agents` |
-| Conoscenza         | `memories`, `documents`, `document_chunks`, `transactions`                                    |
-| Permessi e servizi | `permission_grants`, `tool_rules`, `integrations`                                             |
-| Voce e telefoni    | `voice_sessions`, `push_devices`, `notifications`, `device_commands`                          |
-| Gestione           | `jobs`, `usage_daily`, `audit_log`, `reports`, `backups`                                      |
+| Gruppo             | Tabelle                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| Persone e accessi  | `users`, `user_settings`, `sessions`, `refresh_tokens`, `password_resets`                              |
+| Conversazioni      | `conversations`, `messages`, `images`, `agent_runs`, `tool_executions`, `approvals`, `untrusted_items` |
+| Lavoro             | `projects`, `todos`, `goals`, `goal_steps`, `automations`, `automation_runs`, `custom_agents`          |
+| Giornata           | `appointments`, `notes`                                                                                |
+| Computer collegato | `computers`, `computer_tasks`                                                                          |
+| Conoscenza         | `memories`, `documents`, `document_chunks`, `transactions`                                             |
+| Permessi e servizi | `permission_grants`, `tool_rules`, `integrations`                                                      |
+| Voce e telefoni    | `voice_sessions`, `push_devices`, `notifications`, `device_commands`                                   |
+| Gestione           | `jobs`, `usage_daily`, `audit_log`, `reports`, `backups`                                               |
 
 Le migrazioni sono file SQL numerati in `apps/backend/src/database/migrations`; il server applica quelle
 mancanti quando parte, un processo alla volta. Per lo sviluppo e per `npm start` senza Docker il server usa
