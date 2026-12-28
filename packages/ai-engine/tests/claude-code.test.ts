@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { silentLogger, type Logger } from '@jarvis/shared';
@@ -123,6 +123,23 @@ describe('a question', () => {
     await utimes(old, new Date(0), new Date(0));
     await create().ask(call());
     await vi.waitFor(async () => expect(await readdir(folder)).toEqual(['recent.md']));
+  });
+
+  it('is asked also while another server takes away its own instructions', async () => {
+    // As a file that is no longer there when its turn comes.
+    await symlink(path.join(folder, 'gone'), path.join(folder, 'a.md'));
+    claude.reply('Eccomi.');
+    expect((await create().ask(call())).text).toBe('Eccomi.');
+  });
+
+  it('is asked again after the folder could not be made', async () => {
+    const busy = path.join(folder, 'occupata');
+    await writeFile(busy, '');
+    const code = create({ folder: busy });
+    await expect(code.ask(call())).rejects.toThrow('EEXIST');
+    await rm(busy);
+    claude.reply('Eccomi.');
+    expect((await code.ask(call())).text).toBe('Eccomi.');
   });
 
   it('brings the whole conversation, and what is true now next to the last request', async () => {

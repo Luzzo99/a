@@ -221,7 +221,11 @@ export class ClaudeCode {
 
   private async start(call: ClaudeCall): Promise<Session> {
     const { command, folder, models, logger, env = claudeEnvironment(process.env) } = this.options;
-    await (this.folderReady ??= this.prepareFolder());
+    await (this.folderReady ??= this.prepareFolder().catch((error: unknown) => {
+      // The next question tries again.
+      this.folderReady = undefined;
+      throw error;
+    }));
     // Too long for a command line, that everybody on this computer could read besides.
     const file = path.join(folder, `${randomUUID()}.md`);
     await writeFile(file, this.instructionsOf(call), { mode: 0o600 });
@@ -278,8 +282,11 @@ export class ClaudeCode {
     await mkdir(folder, { recursive: true, mode: 0o700 });
     const old = Date.now() - OLD_MS;
     for (const name of await readdir(folder)) {
+      if (!name.endsWith('.md')) continue;
       const file = path.join(folder, name);
-      if (name.endsWith('.md') && (await stat(file)).mtimeMs < old) await rm(file, { force: true });
+      // A server that is closing may be taking its own away right now.
+      const kept = await stat(file).catch(() => null);
+      if (kept && kept.mtimeMs < old) await rm(file, { force: true });
     }
   }
 }
