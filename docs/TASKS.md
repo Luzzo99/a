@@ -120,26 +120,29 @@ sostengono in [TESTING.md](TESTING.md).
 
 ## Sicurezza e dati
 
-| Funzione                                            | Stato         | Note                                           |
-| --------------------------------------------------- | ------------- | ---------------------------------------------- |
-| Accessi, sessioni, dispositivi, recupero password   | Completata    | L'invio delle email richiede un server SMTP    |
-| Cifratura delle credenziali, chiavi solo sul server | Completata    |                                                |
-| Difese contro prompt injection e client ostili      | Completata    |                                                |
-| Limiti di uso, registro delle operazioni            | Completata    |                                                |
-| Esportazione ed eliminazione dei dati               | Completata    |                                                |
-| Copie dei dati ogni giorno, e ripristino            | Completata    | Con Docker e sul computer di una persona sola  |
-| Verifica di sicurezza indipendente                  | Da verificare | Da affidare a terzi prima dell'uso commerciale |
+| Funzione                                            | Stato         | Note                                            |
+| --------------------------------------------------- | ------------- | ----------------------------------------------- |
+| Accessi, sessioni, dispositivi, recupero password   | Completata    | L'invio delle email richiede un server SMTP     |
+| Secondo fattore, con codici di recupero             | Da verificare | Manca una prova con l'app Password di un iPhone |
+| Bloccare JARVIS con un tocco o a voce               | Completata    | Quando farlo da una frase lo decide il modello  |
+| Una pagina sola per la sicurezza                    | Completata    |                                                 |
+| Cifratura delle credenziali, chiavi solo sul server | Completata    |                                                 |
+| Difese contro prompt injection e client ostili      | Completata    |                                                 |
+| Limiti di uso, registro delle operazioni            | Completata    |                                                 |
+| Esportazione ed eliminazione dei dati               | Completata    |                                                 |
+| Copie dei dati ogni giorno, e ripristino            | Completata    | Con Docker e sul computer di una persona sola   |
+| Verifica di sicurezza indipendente                  | Da verificare | Da affidare a terzi prima dell'uso commerciale  |
 
 ## Piattaforme
 
-| Dove                        | Stato         | Note                                                                                                      |
-| --------------------------- | ------------- | --------------------------------------------------------------------------------------------------------- |
-| Browser con motore Chrome   | Completata    | 127 prove su 127                                                                                          |
-| Browser con motore Safari   | Completata    | 110 prove; 12 chiedono cose che quella versione non ha, come microfono e notifiche                        |
-| Android                     | Da verificare | 8 prove su 8 con Android 14 emulato; manca un telefono vero                                               |
-| iPhone                      | In corso      | Si costruisce e si apre su un iPhone simulato; il file per un iPhone vero è pronto, da firmare            |
-| Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero                                                  |
-| GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio                                                     |
-| Render                      | Da verificare | Mai provato sul servizio                                                                                  |
-| Avvio con `npm start`       | Completata    | Linux, Windows e Mac                                                                                      |
-| Computer di chi lo usa      | Da verificare | Installazione guidata provata su due Windows di GitHub; mancano un PC di casa e un vero account Tailscale |
+| Dove                        | Stato         | Note                                                                                                     |
+| --------------------------- | ------------- | -------------------------------------------------------------------------------------------------------- |
+| Browser con motore Chrome   | Completata    | 131 prove su 131                                                                                         |
+| Browser con motore Safari   | Completata    | 110 prove; 12 chiedono cose che quella versione non ha, come microfono e notifiche                       |
+| Android                     | Da verificare | 8 prove su 8 con Android 14 emulato; manca un telefono vero                                              |
+| iPhone                      | In corso      | Si costruisce e si apre su un iPhone simulato; il file per un iPhone vero è pronto, da firmare           |
+| Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero                                                 |
+| GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio                                                    |
+| Render                      | Da verificare | Mai provato sul servizio                                                                                 |
+| Avvio con `npm start`       | Completata    | Linux, Windows e Mac                                                                                     |
+| Computer di chi lo usa      | Da verificare | L'installazione guidata supera le 21 prove su Windows Server e Windows 11 di GitHub; manca un PC di casa |

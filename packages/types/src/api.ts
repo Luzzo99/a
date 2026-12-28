@@ -15,12 +15,17 @@ import {
 import {
   AuthResponseSchema,
   ChangePasswordRequestSchema,
+  ConfirmBothRequestSchema,
+  ConfirmCodeRequestSchema,
+  ConfirmPasswordRequestSchema,
   DeleteAccountRequestSchema,
   ForgotPasswordRequestSchema,
   LoginRequestSchema,
+  RecoveryCodesSchema,
   RefreshRequestSchema,
   RegisterRequestSchema,
   ResetPasswordRequestSchema,
+  SecondFactorSetupSchema,
   SessionSchema,
   SetAiConsentRequestSchema,
   UpdateProfileRequestSchema,
@@ -89,10 +94,12 @@ import {
   DocumentSearchResultSchema,
   IntegrationInfoSchema,
   IntegrationProviderSchema,
+  LockResultSchema,
   NaturalVoiceSchema,
   NotificationSchema,
   RegisterPushDeviceRequestSchema,
   SaveCustomAgentRequestSchema,
+  SecurityOverviewSchema,
   ServerCapabilitiesSchema,
   SpeakRequestSchema,
   StartOAuthRequestSchema,
@@ -254,6 +261,45 @@ export const API = {
     method: 'POST',
     path: '/v1/sessions/revoke-others',
     response: z.object({ count: z.number().int() }),
+  }),
+
+  // Security ----------------------------------------------------------------------------------------
+  getSecurity: endpoint({
+    method: 'GET',
+    path: '/v1/security',
+    response: SecurityOverviewSchema,
+  }),
+  /** Stops everything at once. From then on JARVIS answers and reads, and does nothing else. */
+  lockJarvis: endpoint({ method: 'POST', path: '/v1/security/lock', response: LockResultSchema }),
+  unlockJarvis: endpoint({
+    method: 'POST',
+    path: '/v1/security/unlock',
+    body: ConfirmPasswordRequestSchema,
+  }),
+  /** A new key for the app that makes the codes. It counts once a first code has been given. */
+  beginSecondFactor: endpoint({
+    method: 'POST',
+    path: '/v1/security/second-factor',
+    body: ConfirmPasswordRequestSchema,
+    response: SecondFactorSetupSchema,
+  }),
+  confirmSecondFactor: endpoint({
+    method: 'POST',
+    path: '/v1/security/second-factor/confirm',
+    body: ConfirmCodeRequestSchema,
+    response: RecoveryCodesSchema,
+  }),
+  /** New recovery codes: those of before are good no more. */
+  renewRecoveryCodes: endpoint({
+    method: 'POST',
+    path: '/v1/security/second-factor/recovery-codes',
+    body: ConfirmBothRequestSchema,
+    response: RecoveryCodesSchema,
+  }),
+  removeSecondFactor: endpoint({
+    method: 'POST',
+    path: '/v1/security/second-factor/remove',
+    body: ConfirmBothRequestSchema,
   }),
 
   // Account -----------------------------------------------------------------------------------------

@@ -703,6 +703,7 @@ export const computerTools = [
     description: 'Ferma subito un lavoro in corso sul computer. Senza id li ferma tutti.',
     input: z.object({ taskId: TASK_ID.optional() }),
     risk: 'write_internal',
+    brake: true,
     scopes: ['computer:read'],
     summarize: ({ taskId }, locale) =>
       taskId

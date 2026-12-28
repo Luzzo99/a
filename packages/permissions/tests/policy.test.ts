@@ -1,10 +1,18 @@
 import type { AutonomyMode, Scope, ToolRisk } from '@jarvis/types';
 import { AutonomyModeSchema, ScopeSchema, ToolRiskSchema } from '@jarvis/types';
 import { describe, expect, it } from 'vitest';
-import { canRemember, evaluatePolicy, scopeDefinition, SCOPES, type PolicyContext } from '../src';
+import {
+  canRemember,
+  evaluatePolicy,
+  scopeDefinition,
+  SCOPES,
+  worksLocked,
+  type PolicyContext,
+} from '../src';
 
 function context(overrides: Partial<PolicyContext> = {}): PolicyContext {
   return {
+    locked: false,
     mode: 'assisted',
     grantedScopes: new Set<Scope>(),
     integrationConnected: true,
@@ -107,6 +115,30 @@ describe('safety rules', () => {
         context({ integrationConnected: false }),
       ),
     ).toEqual({ effect: 'deny', reason: 'integration_not_connected' });
+  });
+});
+
+describe('the emergency brake', () => {
+  it('leaves to a locked JARVIS only what he already has, whatever the user had allowed', () => {
+    for (const mode of AutonomyModeSchema.options) {
+      for (const risk of ToolRiskSchema.options) {
+        const locked = context({ locked: true, mode, rule: 'always_allow' });
+        const decision = evaluatePolicy({ risk, scopes: [] }, locked);
+        expect(worksLocked({ risk })).toBe(risk === 'read_internal');
+        expect(decision).toEqual(
+          risk === 'read_internal' ? { effect: 'allow' } : { effect: 'deny', reason: 'locked' },
+        );
+      }
+    }
+  });
+
+  it('lets what stops him work at once, even when he is locked or has read texts of others', () => {
+    const stop = { risk: 'write_internal' as const, scopes: [], brake: true };
+    expect(evaluatePolicy(stop, context({ mode: 'manual' })).effect).toBe('allow');
+    expect(evaluatePolicy(stop, context({ tainted: true, locked: true })).effect).toBe('allow');
+    // Unless the user has said otherwise.
+    expect(evaluatePolicy(stop, context({ rule: 'always_ask' }))).toMatchObject({ effect: 'ask' });
+    expect(evaluatePolicy(stop, context({ rule: 'never' }))).toMatchObject({ effect: 'deny' });
   });
 });
 

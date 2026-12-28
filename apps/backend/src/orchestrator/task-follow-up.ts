@@ -54,7 +54,7 @@ export class TaskFollowUp {
       );
       if (started) return;
     } catch (error) {
-      // Without consent, or with today's tokens finished, the notification has to be enough.
+      // Locked, without consent, or with today's tokens finished: the notification has to be enough.
       if (isAppError(error) && !error.retryable) return;
       throw error;
     }

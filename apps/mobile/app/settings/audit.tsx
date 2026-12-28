@@ -1,16 +1,16 @@
-import { API, type AuditEntry } from '@jarvis/types';
-import { Bot, ClipboardList, Server, UserRound, type LucideIcon } from '@/components/icons';
+import { API } from '@jarvis/types';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { AuditRows } from '@/components/audit';
 import { Button } from '@/components/button';
 import { Empty, Loaded } from '@/components/feedback';
+import { ClipboardList } from '@/components/icons';
 import { Header, Screen } from '@/components/screen';
-import { Chip, Divider, Row, Section } from '@/components/surface';
+import { Chip, Section } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
-import type { Dictionary } from '@/i18n';
-import { formatAgo } from '@/i18n/format';
-import { useApi, usePages } from '@/services/query';
+import { usePages } from '@/services/query';
 import { space } from '@/theme';
 
 const AREAS = [
@@ -22,25 +22,13 @@ const AREAS = [
   'permission',
   'security',
 ] as const;
-const ICONS: Record<AuditEntry['actor'], LucideIcon> = {
-  user: UserRound,
-  agent: Bot,
-  system: Server,
-};
+type Area = (typeof AREAS)[number];
 
 export default function Audit() {
   const { t } = useTranslation();
-  const [area, setArea] = useState<(typeof AREAS)[number] | null>(null);
+  const { area: first } = useLocalSearchParams<{ area?: Area }>();
+  const [area, setArea] = useState<Area | null>(AREAS.find((value) => value === first) ?? null);
   const entries = usePages(API.listAudit, { query: area ? { area } : {} });
-  const tools = useApi(API.listTools).data?.items ?? [];
-
-  const titleOf = ({ action }: AuditEntry): string => {
-    const [first, name = ''] = action.split('.');
-    if (first === 'tool') return tools.find((tool) => tool.name === name)?.title ?? name;
-    const key = action.replace('.', '_') as keyof Dictionary['audit']['actions'];
-    // An action of a newer server keeps its technical name.
-    return t(`audit.actions.${key}`, { defaultValue: action });
-  };
   return (
     <Screen header={<Header title={t('audit.title')} />} contentStyle={{ gap: space.lg }}>
       <Text tone="muted">{t('audit.text')}</Text>
@@ -63,28 +51,7 @@ export default function Audit() {
             <Empty icon={ClipboardList} title={t('audit.empty')} />
           ) : (
             <Section>
-              {entries.items.map((entry, index) => (
-                <View key={entry.id}>
-                  {index > 0 && <Divider />}
-                  <Row
-                    icon={ICONS[entry.actor]}
-                    title={titleOf(entry)}
-                    lines={3}
-                    subtitle={[
-                      t(`audit.actors.${entry.actor}`),
-                      entry.outcome === 'success' ? '' : t(`audit.outcomes.${entry.outcome}`),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    tone={entry.outcome === 'success' ? 'text' : 'danger'}
-                    trailing={
-                      <Text variant="caption" tone="faint">
-                        {formatAgo(entry.createdAt)}
-                      </Text>
-                    }
-                  />
-                </View>
-              ))}
+              <AuditRows entries={entries.items} />
             </Section>
           )
         }

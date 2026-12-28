@@ -50,7 +50,8 @@ const STATUSES: Record<string, Activity['status']> = {
 const ACTIVE_GOALS = 'select id from goals where user_id = $1 and finished_at is null';
 /** Those of the goals end with them. */
 const ACTIVE_RUNS = `select id from agent_runs
-  where user_id = $1 and goal_id is null and status in ('queued', 'running', 'awaiting_approval')`;
+  where user_id = $1 and goal_id is null and status in ('queued', 'running', 'awaiting_approval')
+    and id is distinct from $2::uuid`;
 
 /** An execution has no id of its own: this one, always the same, is a UUID of version 8. */
 const EXECUTION_ID = `overlay(overlay(md5(e.run_id::text || e.call_id)
@@ -156,30 +157,36 @@ export class ActivityService {
     }));
   }
 
-  /** Stops everything at once. What was already done stays done. */
-  async stopAll(userId: string): Promise<number> {
+  /**
+   * Stops everything at once. What was already done stays done. When it is JARVIS that has been told to
+   * stop, the answer in which it does so is left out: it still has to say that it has done it.
+   */
+  async stopAll(
+    userId: string,
+    { by = 'user', except }: { by?: 'user' | 'agent'; except?: string | undefined } = {},
+  ): Promise<number> {
     const { db, goals, chat, computerTasks, audit } = this.options;
-    const idsOf = async (sql: string) =>
-      (await db.query<{ id: string }>(sql, [userId])).rows.map(({ id }) => id);
+    const idsOf = async (sql: string, ...values: unknown[]) =>
+      (await db.query<{ id: string }>(sql, [userId, ...values])).rows.map(({ id }) => id);
     let stopped = 0;
     for (const id of await idsOf(ACTIVE_GOALS)) {
       try {
-        await goals.cancel(userId, id);
+        await goals.cancel(userId, id, by);
         stopped += 1;
       } catch (error) {
         // It has ended by itself just before.
         if (!isAppError(error) || error.code !== 'conflict') throw error;
       }
     }
-    for (const id of await idsOf(ACTIVE_RUNS)) {
+    for (const id of await idsOf(ACTIVE_RUNS, except ?? null)) {
       await chat.cancel(userId, id);
       stopped += 1;
     }
-    stopped += await computerTasks.stopAll(userId);
+    stopped += await computerTasks.stopAll(userId, by);
     if (stopped > 0) {
       await audit.record({
         userId,
-        actor: 'user',
+        actor: by,
         action: 'activity.stopped',
         metadata: { stopped },
       });

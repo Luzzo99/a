@@ -1,3 +1,4 @@
+import type { Clock } from '@jarvis/shared';
 import type { AuditEntry, Page, PageQuery } from '@jarvis/types';
 import { toJson, type Database, type Queryable } from '../database/client';
 
@@ -17,12 +18,15 @@ const RETENTION_DAYS = 365;
 
 /** Append-only record of what users, agents and the system did. */
 export class AuditLog {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    private readonly clock: Clock,
+  ) {}
 
   async record(event: AuditEvent, db: Queryable = this.db): Promise<void> {
     await db.query(
-      `insert into audit_log (user_id, actor, action, target, outcome, metadata, ip)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
+      `insert into audit_log (user_id, actor, action, target, outcome, metadata, ip, created_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [
         event.userId,
         event.actor,
@@ -31,6 +35,7 @@ export class AuditLog {
         event.outcome ?? 'success',
         toJson(event.metadata ?? {}),
         event.ip ?? null,
+        this.clock(),
       ],
     );
   }

@@ -58,6 +58,7 @@ export function systemRoutes(router: Router, container: Container): void {
       container.notifications.countUnread(user.id),
     ]);
     return {
+      lockedAt: user.locked_at?.toISOString() ?? null,
       approvals: pending.items,
       activities: active,
       history: history.items,

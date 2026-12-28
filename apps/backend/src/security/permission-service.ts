@@ -3,6 +3,7 @@ import {
   evaluatePolicy,
   scopeDefinition,
   scopesOf,
+  worksLocked,
   type PolicyDecision,
 } from '@jarvis/permissions';
 import type {
@@ -16,6 +17,8 @@ import type {
 import type { Database, Queryable } from '../database/client';
 
 export interface AccessSnapshot {
+  /** The user has stopped JARVIS: see `lock.ts`. */
+  locked: boolean;
   scopes: Map<Scope, Date>;
   rules: Map<string, ToolRule>;
   /** Connected services, with what each one accepted when it was connected. */
@@ -42,11 +45,18 @@ export class PermissionService {
          from permission_grants where user_id = $1
        union all select 'rule', tool, rule from tool_rules where user_id = $1
        union all select 'provider', provider, coalesce(config ->> 'scopes', '[]')
-         from integrations where user_id = $1 and status = 'connected'`,
+         from integrations where user_id = $1 and status = 'connected'
+       union all select 'lock', '', '' from users where id = $1 and locked_at is not null`,
       [userId],
     );
-    const snapshot: AccessSnapshot = { scopes: new Map(), rules: new Map(), providers: new Map() };
+    const snapshot: AccessSnapshot = {
+      locked: false,
+      scopes: new Map(),
+      rules: new Map(),
+      providers: new Map(),
+    };
     for (const { type, name, value } of rows) {
+      if (type === 'lock') snapshot.locked = true;
       if (type === 'scope') snapshot.scopes.set(name as Scope, new Date(Number(value)));
       if (type === 'rule') snapshot.rules.set(name, value as ToolRule);
       if (type === 'provider') {
@@ -64,8 +74,9 @@ export class PermissionService {
   ): Promise<PolicyDecision> {
     const access = await this.snapshot(userId);
     return evaluatePolicy(
-      { risk, scopes: tool.scopes, trustedWrite: tool.trustedWrite },
+      { risk, scopes: tool.scopes, trustedWrite: tool.trustedWrite, brake: tool.brake },
       {
+        locked: access.locked,
         mode,
         grantedScopes: new Set(access.scopes.keys()),
         integrationConnected: isReachable(tool, access),
@@ -125,7 +136,10 @@ export class PermissionService {
   /** Tools the user can really use now: those of services not connected would only waste context. */
   usable<Services>(tools: readonly Tool<Services>[], access: AccessSnapshot): Tool<Services>[] {
     return tools.filter(
-      (tool) => isReachable(tool, access) && access.rules.get(tool.name) !== 'never',
+      (tool) =>
+        isReachable(tool, access) &&
+        access.rules.get(tool.name) !== 'never' &&
+        (!access.locked || worksLocked(tool)),
     );
   }
 

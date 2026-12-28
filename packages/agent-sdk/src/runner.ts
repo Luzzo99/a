@@ -137,6 +137,8 @@ export type RunOutcome =
   | { status: 'awaiting_approval'; approvals: ApprovalNeed[]; state: RunState };
 
 const DENIALS: Record<Extract<PolicyDecision, { effect: 'deny' }>['reason'], string> = {
+  locked:
+    "Azione non consentita: l'utente ha bloccato JARVIS. Può sbloccarlo solo lui, in Altro > Sicurezza.",
   user_rule: "Azione non consentita: l'utente ha disattivato questo strumento.",
   integration_not_connected:
     "Azione non disponibile: il servizio non è collegato. Spiega all'utente che può collegarlo in Altro > Servizi collegati.",

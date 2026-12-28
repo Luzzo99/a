@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { API, type Computer, type ComputerTask, type ComputerTaskEvent } from '@jarvis/types';
 import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest';
+import { codeOf, stepAt } from '../../apps/backend/src/security/one-time-codes';
+import { PASSWORD } from '../../apps/backend/tests/support/harness';
 import { calling, FakeClaudeCode } from '../../packages/ai-engine/tests/support/claude-code';
 import { Person } from '../support/person';
 import { PersonalServer } from '../support/personal';
@@ -388,6 +390,11 @@ await import(isChat ? './server.mjs' : './computer.mjs');
 
   it('is changed from the menu', async () => {
     onTestFailed(showLogs);
+    const { secret } = await person.api.call(API.beginSecondFactor, {
+      body: { password: PASSWORD },
+    });
+    const code = codeOf(secret, stepAt(new Date()));
+    await person.api.call(API.confirmSecondFactor, { body: { code } });
     const other = 'C:\\Altri lavori';
     const { text } = await install(
       '-Menu',
@@ -401,20 +408,25 @@ await import(isChat ? './server.mjs' : './computer.mjs');
         ['Tolgo a JARVIS il permesso', 's'],
         ['Scrivi il numero', '5'],
         ['Scrivi il numero', '9'],
+        ['Scrivi il numero', '11'],
+        ['basterà di nuovo la password', 's'],
         ['Scrivi il numero', '6'],
-        ['Scrivi il numero', '13'],
+        ['Scrivi il numero', '14'],
         ['Premi Invio', ''],
       ],
       { script: join(ROOT, 'install.ps1') },
     );
     expect(text).toContain('Anna');
     expect(text).toContain(`${other} (sola lettura)`);
+    expect(text).toContain('Il secondo fattore è spento');
     expect(text).not.toContain('Mi sono fermato');
     await until('the computer is back', 60, async () => (await computers())[0]?.online ?? false);
     expect((await computers())[0]?.profile.folders).toEqual([{ path: PROJECTS, access: 'write' }]);
     expect(command('jarvis-server', 'status')).toMatchObject({ code: 0 });
     expect(command('jarvis-server', 'status', '--json').text).toMatch(/"count":[1-9]/);
     expect(command('jarvis-computer', 'status').text).toContain('jarvis');
+    // Who has lost the phone gets in again with the password alone.
+    await person.signIn();
   }, 180_000);
 
   it('is updated by the same line, without losing anything', async () => {
@@ -515,7 +527,7 @@ await import(isChat ? './server.mjs' : './computer.mjs');
       '-Menu',
       [
         ['Scrivi il numero', '2'],
-        ['Scrivi il numero', '13'],
+        ['Scrivi il numero', '14'],
         ['Premi Invio', ''],
       ],
       {

@@ -563,6 +563,43 @@ describe('the page', () => {
     expect(work?.turns[0]?.content).toContain('Nelle ricette usa i grammi');
   });
 
+  it('is locked with one touch, and then can only answer', async () => {
+    const page = await begin();
+    await tab(page, 'Altro');
+    await press(page, 'Sicurezza');
+    // Here there are no passwords to change, nor other devices.
+    await see(page, 'Che cosa può fare JARVIS').waitFor();
+    expect(await page.getByText('Chi può entrare').count()).toBe(0);
+    await press(page, 'Blocca JARVIS');
+    await see(page, 'Bloccato adesso').waitFor();
+    await page.close();
+
+    const again = await open();
+    await see(again, /^Bloccato$/)
+      .first()
+      .waitFor();
+    // A tool that Claude names all the same does not run.
+    const add = { name: 'todo_create', input: { title: 'Comprare il pane' } };
+    claude.reply(add, 'Non posso: mi ha bloccato.');
+    await write(again, 'Aggiungi il pane');
+    await see(again, 'Non posso: mi ha bloccato.').waitFor();
+    const [asked, told] = claude.asked;
+    expect(asked?.turns[0]?.content).toContain("L'utente ti ha bloccato");
+    expect(told?.turns.at(-1)?.content).toContain('Errore');
+
+    await press(again, 'Sblocca');
+    await confirm(again, 'Sblocca');
+    await expect.poll(() => again.getByText('JARVIS è bloccato: parla e legge').count()).toBe(0);
+    claude.reply(add, 'Aggiunto.');
+    await write(again, 'E ora?');
+    await see(again, 'Aggiunto.').waitFor();
+    await press(again, 'Indietro');
+    // Once: what was asked before has not been done, neither then nor later.
+    const added = again.getByText('Comprare il pane', { exact: true }).filter({ visible: true });
+    await added.first().waitFor();
+    expect(await added.count()).toBe(1);
+  });
+
   it('saves the data in a file, and starts again from nothing', async () => {
     const page = await begin();
     claude.reply('Ciao Luca!');

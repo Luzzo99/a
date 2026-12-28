@@ -69,6 +69,8 @@ export interface ToolOptions<Input, Services> {
   untrustedOutput?: boolean;
   /** Writes text that later runs will trust as the user's own: memories, automations, goals. */
   trustedWrite?: boolean;
+  /** Can only make JARVIS do less, so it never waits for a confirmation. */
+  brake?: boolean;
   /**
    * A place kept apart, such as a computer where JARVIS has an account of its own. What is read there
    * makes every other tool ask before acting, but not the tools of the same place: whatever a file
@@ -110,6 +112,7 @@ export interface Tool<Services> {
   readonly provider: IntegrationProvider | null;
   readonly untrustedOutput: boolean;
   readonly trustedWrite: boolean;
+  readonly brake: boolean;
   readonly confinedTo: string | null;
   readonly resumable: boolean;
   readonly once: boolean;
@@ -140,6 +143,7 @@ export function defineTool<Input extends Record<string, unknown>, Services>(
     provider: options.provider ?? null,
     untrustedOutput: options.untrustedOutput ?? false,
     trustedWrite: options.trustedWrite ?? false,
+    brake: options.brake ?? false,
     confinedTo: options.confinedTo ?? null,
     resumable: options.resumable ?? false,
     once: options.once ?? false,

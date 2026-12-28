@@ -17,6 +17,7 @@ import { Button, IconButton } from '@/components/button';
 import { Composer, UNDER_TEXT } from '@/components/composer';
 import { Deck } from '@/components/deck';
 import { Loaded } from '@/components/feedback';
+import { LockNotice } from '@/components/lock';
 import { Text, useLargeText } from '@/components/text';
 import { Widget } from '@/components/widgets';
 import { useDraft } from '@/hooks/use-draft';
@@ -120,6 +121,7 @@ export default function Home() {
           running={busy}
           onSend={(message) => void ask(message)}
         />
+        <LockNotice />
         {capabilities?.ai === 'demo' && (
           <View style={styles.demo}>
             <Info size={18} color={colors.warning} />

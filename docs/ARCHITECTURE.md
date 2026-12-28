@@ -126,6 +126,18 @@ quali avvisi ripete (`useShownHere`), perché un avviso taciuto a torto lascereb
 La decisione dipende soltanto da fatti che il modello non controlla: rischio dichiarato dallo strumento,
 permessi concessi, modalità scelta e provenienza dei testi letti. Vedi [SECURITY.md](SECURITY.md).
 
+### Fermare e bloccare
+
+- **Fermare** (`ActivityService.stopAll`) interrompe ciò che è in corso: risposte, obiettivi, lavori sui computer. Di
+  questi JARVIS non parla poi da solo, come fa quando un lavoro lungo finisce o viene fermato dalla sua scheda.
+- **Bloccare** (`LockService`) scrive prima `users.locked_at`, poi ferma. Chi prova a cominciare nel frattempo trova già il
+  blocco: obiettivi e automazioni lo leggono tenendo la riga della persona, e `PermissionService` lo rilegge a ogni
+  chiamata di uno strumento. Restano gli strumenti che leggono dati di JARVIS (`worksLocked`).
+- **Il modello lo sa.** Gli strumenti che non può usare spariscono dal suo elenco, e le istruzioni gli dicono perché. In
+  una chiamata già cominciata li conosce ancora: se li usa, riceve il motivo (`duringCall`).
+- **`security_stop`** ferma o blocca anche a voce, con ogni agente che parla. È dichiarato `brake`: può solo far fare a
+  JARVIS di meno, perciò non aspetta conferme. Sbloccare non è uno strumento: serve la password, dall'app.
+
 ### Come JARVIS intende una richiesta
 
 Domanda, ricerca, comando o lavoro di più passaggi: a deciderlo è il modello, che riceve istruzioni diverse per
@@ -410,7 +422,7 @@ messaggi tra processi, e si può svuotare senza perdere nulla.
 
 | Gruppo             | Tabelle                                                                                                |
 | ------------------ | ------------------------------------------------------------------------------------------------------ |
-| Persone e accessi  | `users`, `user_settings`, `sessions`, `refresh_tokens`, `password_resets`                              |
+| Persone e accessi  | `users`, `user_settings`, `sessions`, `refresh_tokens`, `password_resets`, `second_factors`            |
 | Conversazioni      | `conversations`, `messages`, `images`, `agent_runs`, `tool_executions`, `approvals`, `untrusted_items` |
 | Lavoro             | `projects`, `todos`, `goals`, `goal_steps`, `automations`, `automation_runs`, `custom_agents`          |
 | Giornata           | `appointments`, `notes`                                                                                |
@@ -436,8 +448,8 @@ produzione è ammesso soltanto con `MAX_ACCOUNTS=1`. Ciò che un vero PostgreSQL
 - **Un processo alla volta.** Il server apre una «porta» che si raggiunge solo dall'interno del computer
   (`packages/shared/src/door.ts`: una named pipe su Windows, un socket altrove). Chi la trova occupata non tocca i
   dati. Le due parti dimostrano di conoscere lo stesso segreto, così nessun altro programma può mettersi in mezzo.
-- **Comandi di questo computer.** Dalla porta passano `status`, `stop`, `copy`, `code` e `password`
-  (`commands.ts`), per chi amministra il computer e per l'installazione.
+- **Comandi di questo computer.** Dalla porta passano `status`, `stop`, `copy`, `code`, `password` e
+  `second-factor-off` (`commands.ts`), per chi amministra il computer e per l'installazione.
 - **Una copia al giorno,** fatta mentre JARVIS lavora, con il metodo di PostgreSQL per le copie a caldo. È un archivio
   `.tar.gz` qualsiasi. Vale solo dopo essere stata riaperta e letta fino in fondo, in un thread a parte. Restano
   quelle dell'ultima settimana, poi una a settimana per un mese. Prima di una migrazione se ne fa un'altra.
@@ -535,7 +547,8 @@ stessi sorgenti e sostituisce solo ciò che un browser non ha.
 | Data Analysis (`data`)    | Conti su tabelle, CSV ed Excel: totali, medie, andamenti, grafici          |
 | Memory (`memory`)         | Ciò che JARVIS ricorda: ritrovare, correggere, unire, dimenticare          |
 | Smart Home (`smart_home`) | Dispositivi collegati a Home Assistant                                     |
-| Security (`security`)     | Sessioni, permessi, attività recenti, link sospetti                        |
+| Computer (`computer`)     | Progetti, file, comandi e Claude Code sul PC collegato                     |
+| Security (`security`)     | Accessi, permessi, attività recenti, link sospetti                         |
 
 Ogni persona può crearne altri dall'app (fino a 20), con le proprie istruzioni e gli strumenti che vuole.
 

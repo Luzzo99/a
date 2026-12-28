@@ -23,6 +23,7 @@ export function useAuthForm() {
     passwordMissing: (password: string) =>
       checked && !password ? t('auth.passwordMissing') : null,
     nameError: (name: string) => (checked && !name.trim() ? t('auth.nameMissing') : null),
+    clear: () => setError(null),
     async submit(valid: boolean, send: () => Promise<void>): Promise<void> {
       setChecked(true);
       setError(null);

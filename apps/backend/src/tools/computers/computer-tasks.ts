@@ -346,14 +346,16 @@ export class ComputerTasks {
 
   async stopAll(userId: string, by: 'user' | 'agent' = 'user'): Promise<number> {
     const { db, computers, audit } = this.options;
+    // Whoever stops everything does not want to hear about each thing that has stopped.
     const { rows } = await db.query<{ id: string }>(
-      `select id from computer_tasks where user_id = $1 and status in ('queued', 'running')`,
+      `update computer_tasks set follow_up = false
+       where user_id = $1 and status in ('queued', 'running') returning id`,
       [userId],
     );
     // Also to what the server might not know about.
-    for (const computer of await computers.list(userId)) {
-      if (computer.online) await computers.tell(computer.id, { type: 'stop_all' });
-    }
+    const online = (await computers.list(userId)).filter((computer) => computer.online);
+    for (const { id } of online) await computers.tell(id, { type: 'stop_all' });
+    if (rows.length === 0 && online.length === 0) return 0;
     await Promise.all(rows.map(({ id }) => this.stop(userId, id)));
     await audit.record({
       userId,

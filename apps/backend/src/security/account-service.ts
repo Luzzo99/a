@@ -168,6 +168,7 @@ const SECTIONS: ExportSection[] = [
 export const NOT_EXPORTED: Record<string, string> = {
   user_settings: 'exported as "settings"',
   password_resets: 'one-time secrets',
+  second_factors: 'secrets of the sign-in',
   agent_runs: 'temporary state of the server; the results are in messages and goal_steps',
   document_chunks: 'copies of parts of documents',
   untrusted_items: 'technical marks',

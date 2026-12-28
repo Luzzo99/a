@@ -7,6 +7,10 @@ export const PASSWORD_MAX_LENGTH = 128;
 
 export const EmailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
 export const PasswordSchema = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
+/** One that exists already: it is compared, not judged. */
+const CurrentPasswordSchema = z.string().min(1).max(PASSWORD_MAX_LENGTH);
+/** The six digits of this half minute, or a recovery code. */
+export const SecondFactorCodeSchema = z.string().trim().min(6).max(24);
 
 export const PlatformSchema = z.enum(['ios', 'android', 'web']);
 export type Platform = z.infer<typeof PlatformSchema>;
@@ -32,7 +36,9 @@ export type RegisterRequest = z.input<typeof RegisterRequestSchema>;
 
 export const LoginRequestSchema = z.object({
   email: EmailSchema,
-  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  password: CurrentPasswordSchema,
+  /** For who has turned on the second factor: without it the answer is `second_factor_required`. */
+  code: SecondFactorCodeSchema.optional(),
   device: DeviceInfoSchema,
 });
 export type LoginRequest = z.input<typeof LoginRequestSchema>;
@@ -45,13 +51,34 @@ export const ResetPasswordRequestSchema = z.object({
   password: PasswordSchema,
 });
 export const ChangePasswordRequestSchema = z.object({
-  currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  currentPassword: CurrentPasswordSchema,
   newPassword: PasswordSchema,
 });
 export const DeleteAccountRequestSchema = z.object({
-  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  password: CurrentPasswordSchema,
   confirm: z.literal('ELIMINA'),
 });
+
+/** For what must not be done by who has only found the phone open. */
+export const ConfirmPasswordRequestSchema = z.object({ password: CurrentPasswordSchema });
+export const ConfirmCodeRequestSchema = z.object({ code: SecondFactorCodeSchema });
+export const ConfirmBothRequestSchema = z.object({
+  password: CurrentPasswordSchema,
+  code: SecondFactorCodeSchema,
+});
+
+/** What the app that makes the codes needs, once. */
+export const SecondFactorSetupSchema = z.object({
+  secret: z.string(),
+  /** Opens that app on the phone where it is. */
+  link: z.string(),
+  /** The link as a code to frame with another phone: a row for each text, 1 where it is dark. */
+  qr: z.array(z.string()),
+});
+export type SecondFactorSetup = z.infer<typeof SecondFactorSetupSchema>;
+
+/** The server does not keep them: this is the only time they can be read. */
+export const RecoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
 
 export const UserSchema = z.object({
   id: IdSchema,

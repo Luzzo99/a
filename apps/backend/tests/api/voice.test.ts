@@ -240,6 +240,35 @@ describe('a live conversation', () => {
     await end(second);
   });
 
+  it('can lock JARVIS, and from then on he only talks and reads', async () => {
+    const session = await open();
+    expect(provider.sessions[0]?.tools.map(({ name }) => name)).toContain('security_stop');
+    const locked = await tool(session, 'security_stop', { lock: true });
+    expect(JSON.stringify(locked)).toContain('locked');
+    expect((await user.api.call(API.getDashboard)).lockedAt).not.toBeNull();
+    const refused = await tool(session, 'todo_create', { title: 'Un regalo' });
+    expect(JSON.stringify(refused)).toContain('ha bloccato JARVIS');
+    expect((await user.api.call(API.listTodos, { query: {} })).items).toEqual([]);
+    expect(JSON.stringify(await tool(session, 'todo_list'))).not.toContain('ha bloccato JARVIS');
+    await end(session);
+
+    const next = await open();
+    const { tools, instructions } = provider.sessions[1] ?? {};
+    expect(tools?.map(({ name }) => name)).not.toContain('todo_create');
+    expect(instructions).toContain('ti ha bloccato');
+    await end(next);
+  });
+
+  it('teaches also the agents that have no memory of their own', async () => {
+    const { id } = await user.api.call(API.createConversation, { body: { agentId: 'research' } });
+    const session = await open(id);
+    expect(provider.sessions[0]?.tools.map(({ name }) => name)).toContain('memory_save');
+    await tool(session, 'memory_save', { content: 'Rispondi sempre in breve', kind: 'lesson' });
+    const { items } = await user.api.call(API.listMemories, { query: {} });
+    expect(items).toMatchObject([{ content: 'Rispondi sempre in breve', kind: 'lesson' }]);
+    await end(session);
+  });
+
   it('does not survive its conversation, and is charged all the same', async () => {
     const session = await open();
     server.clock.advance(30_000);

@@ -306,7 +306,13 @@ describe('the security agent', () => {
     );
     const { output } = await server.use(user, 'security_overview', {}, { agentId });
     const overview = JSON.parse(output) as { sessions: { id: string; device: string }[] };
-    expect(overview).toMatchObject({ autonomyMode: 'autonomous', webBrowsing: true });
+    expect(overview).toMatchObject({
+      autonomyMode: 'autonomous',
+      webBrowsing: true,
+      locked: false,
+      secondFactor: { on: false },
+      devicesSignInAgainAfterDays: 60,
+    });
     const lost = overview.sessions.find((session) => session.device === 'Tablet perso');
     expect(overview.sessions).toHaveLength(2);
 

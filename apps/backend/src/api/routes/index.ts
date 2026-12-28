@@ -13,6 +13,7 @@ import { integrationRoutes } from './integrations';
 import { memoryRoutes } from './memories';
 import { notificationRoutes } from './notifications';
 import { searchRoutes } from './searches';
+import { securityRoutes } from './security';
 import { suggestionRoutes } from './suggestions';
 import { systemRoutes } from './system';
 import { voiceRoutes } from './voice';
@@ -21,6 +22,7 @@ import { workRoutes } from './work';
 /** Every endpoint of the contract of the app. */
 export function connectRoutes(router: Router, container: Container): void {
   authRoutes(router, container);
+  securityRoutes(router, container);
   accountRoutes(router, container);
   chatRoutes(router, container);
   memoryRoutes(router, container);

@@ -1,4 +1,5 @@
-import { API, EmailSchema } from '@jarvis/types';
+import { isAppError } from '@jarvis/shared';
+import { API, EmailSchema, SecondFactorCodeSchema } from '@jarvis/types';
 import { Link } from 'expo-router';
 import { Server } from '@/components/icons';
 import { useRef, useState } from 'react';
@@ -28,14 +29,22 @@ function SignIn() {
   const [address, setAddress] = useState(server.url);
   const expired = useSession((state) => state.expired);
   const passwordField = useRef<TextInputInstance>(null);
+  /** Null until the server has said that the password is not enough. */
+  const [code, setCode] = useState<string | null>(null);
   const form = useAuthForm();
   const { signUp = true, passwordReset = true } = useCapabilities() ?? {};
 
-  const submit = () =>
-    form.submit(EmailSchema.safeParse(email).success && password.length > 0, async () => {
-      const body = { email, password, device: deviceInfo() };
+  const enter = async () => {
+    const body = { email, password, device: deviceInfo(), ...(code && { code }) };
+    try {
       await startSession(await publicApi.call(API.login, { body }));
-    });
+    } catch (error) {
+      if (!isAppError(error) || error.code !== 'second_factor_required') throw error;
+      setCode('');
+    }
+  };
+  const submit = () =>
+    form.submit(EmailSchema.safeParse(email).success && password.length > 0, enter);
   const changeServer = async () => {
     const text = await prompt({
       title: t('auth.serverTitle'),
@@ -51,6 +60,44 @@ function SignIn() {
     setAddress(url);
   };
 
+  if (code !== null) {
+    const isWritten = SecondFactorCodeSchema.safeParse(code).success;
+    return (
+      <AuthPage title={t('auth.codeTitle')} text={t('auth.codeText')} busy={form.busy}>
+        <Field
+          key="code"
+          label={t('auth.code')}
+          value={code}
+          onChangeText={setCode}
+          exact
+          autoFocus
+          autoComplete="one-time-code"
+          onSubmitEditing={() => isWritten && void submit()}
+          returnKeyType="go"
+        />
+        {form.error && (
+          <Text variant="callout" tone="danger" role="alert">
+            {form.error}
+          </Text>
+        )}
+        <Button
+          kind="primary"
+          label={t('auth.signIn')}
+          disabled={!isWritten}
+          busy={form.busy}
+          onPress={() => void submit()}
+        />
+        <Button
+          kind="ghost"
+          label={t('common.back')}
+          onPress={() => {
+            form.clear();
+            setCode(null);
+          }}
+        />
+      </AuthPage>
+    );
+  }
   return (
     <AuthPage
       title={t('auth.signIn')}

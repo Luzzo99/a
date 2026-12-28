@@ -50,6 +50,7 @@ import { Backdrop } from '../backdrop';
 import { Button, IconButton } from '../button';
 import { Failure } from '../failure';
 import { StateLine } from '../instruments';
+import { LockNotice } from '../lock';
 import { Markdown } from '../markdown';
 import { MessageItem } from '../message';
 import type { NucleusMood } from '../nucleus';
@@ -179,6 +180,7 @@ export function Talk() {
         // What JARVIS asks comes last, and there may be no room for the rest.
         onContentSizeChange={() => asks && page.current?.scrollToEnd()}
       >
+        <LockNotice />
         {problem && <Deaf why={problem} />}
         {heard ? (
           <Text variant="title" align="center">

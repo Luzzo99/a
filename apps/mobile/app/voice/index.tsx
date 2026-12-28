@@ -10,6 +10,7 @@ import { Backdrop } from '@/components/backdrop';
 import { Button, tap } from '@/components/button';
 import { ConsentNotice } from '@/components/consent-notice';
 import { Reading, StateLine } from '@/components/instruments';
+import { LockNotice } from '@/components/lock';
 import { Nucleus, type NucleusMood } from '@/components/nucleus';
 import { Header } from '@/components/screen';
 import { Talk } from '@/components/talk';
@@ -161,6 +162,7 @@ function Call() {
           )}
       </View>
       <ScrollView style={styles.words} contentContainerStyle={styles.wordsContent}>
+        <LockNotice />
         {call.approvals.map((approval) => (
           <ApprovalCard key={approval.id} approval={approval} />
         ))}

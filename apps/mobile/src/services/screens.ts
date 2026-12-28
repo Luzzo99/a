@@ -37,6 +37,7 @@ export const PRIVATE_SCREENS = [
   'settings/notifications',
   'settings/password',
   'settings/privacy',
+  'settings/second-factor',
   'settings/security',
   'settings/tools',
   'settings/voice',

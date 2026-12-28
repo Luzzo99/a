@@ -233,6 +233,7 @@ function DialogBody({ dialog }: { dialog: DialogRequest }) {
           onChangeText={setText}
           secure={dialog.secure}
           inputMode={dialog.inputMode}
+          {...(dialog.oneTimeCode && { exact: true, autoComplete: 'one-time-code' })}
           autoFocus
           onSubmitEditing={submit}
         />

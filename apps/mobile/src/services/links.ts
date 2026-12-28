@@ -34,6 +34,9 @@ export function hrefOf(data: Record<string, string>): Href | null {
       return data.memoryId
         ? { pathname: '/memory/[id]', params: { id: data.memoryId } }
         : '/memory';
+    case 'password':
+      return '/settings/password';
+    case 'security':
     case 'sessions':
       return '/settings/security';
     case 'voice':

@@ -15,6 +15,7 @@ import { MODEL_ID } from '@jarvis/voice-engine';
 import { humFiles } from '@jarvis/voice-engine/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ServerStatus } from '../../apps/backend/src/commands';
+import { codeOf, stepAt } from '../../apps/backend/src/security/one-time-codes';
 import { humSeconds, secondsOf } from '../../apps/backend/tests/support/voice';
 import { PersonalServer } from '../support/personal';
 
@@ -230,6 +231,25 @@ describe('the server of one person', () => {
     ).rejects.toMatchObject({ code: 'unauthenticated' });
     // Whoever has the address can enter: it is written nowhere.
     expect(server.log).not.toContain(token);
+  });
+
+  it('turns off the second factor of who has lost the phone, and says so', async () => {
+    const password = 'un altro segreto lungo';
+    const { secret } = await server.api.call(API.beginSecondFactor, { body: { password } });
+    const code = codeOf(secret, stepAt(new Date()));
+    await server.api.call(API.confirmSecondFactor, { body: { code } });
+    await expect(server.signIn(password)).rejects.toMatchObject({
+      code: 'second_factor_required',
+    });
+    expect((await server.command('second-factor-off')).text).toContain('basta la password');
+    await server.signIn(password);
+    const { items } = await server.api.call(API.listNotifications, { query: {} });
+    expect(items.map(({ title }) => title)).toContain('Secondo fattore spento');
+    expect(await server.command('second-factor-off')).toEqual({
+      text: 'Il secondo fattore non è attivo\n',
+      code: 1,
+    });
+    expect(server.log).not.toContain(secret);
   });
 
   it('speaks with the natural voice, once it is there', async () => {

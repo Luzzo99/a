@@ -11,6 +11,7 @@ export function useJarvisState(busy = false): { mood: NucleusMood; text: string 
   const { data, isError } = useApi(API.getDashboard);
   if (isError) return { mood: 'off', text: t('home.state.offline') };
   if (busy) return { mood: 'thinking', text: t('home.state.busy') };
+  if (data?.lockedAt) return { mood: 'off', text: t('home.state.locked') };
   const waiting = data?.approvals.length ?? 0;
   if (waiting > 0) {
     return { mood: 'asking', text: t('home.state.asking', { ...manners, count: waiting }) };

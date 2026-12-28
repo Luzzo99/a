@@ -152,9 +152,11 @@ describe('inside', () => {
   it('hides what has no use there', async () => {
     await show(<More />);
     await screen.findByText('Dati e privacy');
-    for (const missing of ['Servizi collegati', 'Sicurezza e dispositivi', 'Esci', user.email]) {
+    for (const missing of ['Servizi collegati', 'Esci', user.email]) {
       expect(screen.queryByText(missing)).toBeNull();
     }
+    await press('Sicurezza');
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/settings/security');
     screen.getByText(user.displayName);
     screen.getByText(/Questa è una prova di JARVIS/);
   });

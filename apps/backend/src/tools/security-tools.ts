@@ -9,20 +9,34 @@ export const securityTools = [
     name: 'security_overview',
     title: { it: "Stato di sicurezza dell'account", en: 'Account security status' },
     description:
-      "Riassume la sicurezza dell'account JARVIS: dispositivi connessi, servizi collegati, permessi concessi, regole sugli strumenti e modalità di autonomia.",
+      "Riassume la sicurezza dell'account JARVIS: secondo fattore, accessi sospetti, dispositivi connessi, servizi collegati, permessi concessi, regole sugli strumenti, autonomia, e se JARVIS è bloccato.",
     input: z.object({}),
     risk: 'read_internal',
     summarize: (_input, locale) =>
       say(locale, "Controllo la sicurezza dell'account", 'Checking account security'),
     execute: async (_input, { services, userId, locale, timezone }) => {
-      const [sessions, integrations, access, settings] = await Promise.all([
-        services.auth.listSessions(userId, ''),
-        services.integrations.list(userId, locale),
-        services.permissions.snapshot(userId),
-        services.users.settings(userId),
-      ]);
+      const [sessions, integrations, access, settings, secondFactor, known, failures] =
+        await Promise.all([
+          services.auth.listSessions(userId, ''),
+          services.integrations.list(userId, locale),
+          services.permissions.snapshot(userId),
+          services.users.settings(userId),
+          services.secondFactor.stateOf(userId),
+          services.auth.passwordKnown(userId),
+          services.auth.failedSignIns(userId),
+        ]);
       return {
         content: {
+          locked: access.locked,
+          secondFactor: secondFactor.enabledAt
+            ? { on: true, recoveryCodesLeft: secondFactor.recoveryCodes }
+            : { on: false },
+          somebodyKnewThePasswordButNotTheCode: known && {
+            when: formatLocal(new Date(known.at), timezone),
+            device: known.device,
+          },
+          failedSignInsOfTheWeek: failures,
+          devicesSignInAgainAfterDays: settings.sessionDays,
           autonomyMode: settings.autonomyMode,
           biometricApprovals: settings.biometricApprovals,
           sessions: sessions.map((session) => ({
@@ -45,6 +59,34 @@ export const securityTools = [
           toolRules: Object.fromEntries(access.rules),
         },
       };
+    },
+  }),
+
+  tool({
+    name: 'security_stop',
+    title: { it: 'Ferma tutto', en: 'Stop everything' },
+    description:
+      "Ferma subito tutto ciò che JARVIS sta facendo: altre risposte, obiettivi, lavori sui computer. Con lock lo blocca anche: da quel momento può solo parlare e leggere, finché l'utente non lo sblocca con la password. Usalo appena l'utente chiede di fermare tutto o di bloccarti, senza chiedere conferma.",
+    input: z.object({
+      lock: z
+        .boolean()
+        .describe(
+          'true se chiede di bloccarti, o teme che qualcun altro ti stia usando. false se vuole solo fermare ciò che è in corso',
+        ),
+    }),
+    risk: 'write_internal',
+    brake: true,
+    timeoutMs: 60_000,
+    summarize: ({ lock }, locale) =>
+      lock
+        ? say(locale, 'Fermare tutto e bloccare JARVIS', 'Stop everything and lock JARVIS')
+        : say(locale, 'Fermare tutto ciò che è in corso', 'Stop everything in progress'),
+    execute: async ({ lock }, { services, userId, runId }) => {
+      const asked = { by: 'agent', except: runId } as const;
+      const { stopped } = lock
+        ? await services.lock.lock(userId, asked)
+        : { stopped: await services.activities.stopAll(userId, asked) };
+      return { content: { stopped, locked: lock } };
     },
   }),
 

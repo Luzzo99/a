@@ -51,6 +51,7 @@ import { getSettings, getUser, localeOf, type UserRow } from '../database/users'
 import type { NotificationService } from '../notifications/notification-service';
 import type { AuditLog } from '../security/audit';
 import { userReference } from '../security/crypto';
+import { assertUnlocked } from '../security/lock';
 import type { PermissionService } from '../security/permission-service';
 import type { UsageService } from '../security/usage-service';
 import type { ToolServices } from '../tools/services';
@@ -333,7 +334,7 @@ export class GoalService implements StepListener {
     });
   }
 
-  async cancel(userId: string, goalId: string): Promise<void> {
+  async cancel(userId: string, goalId: string, actor: 'user' | 'agent' = 'user'): Promise<void> {
     const { db, runs, streams, audit } = this.options;
     const executing = await db.transaction(async (tx) => {
       const goal = await this.lockOwned(tx, userId, goalId);
@@ -358,7 +359,7 @@ export class GoalService implements StepListener {
           working.push(id);
         }
       }
-      await audit.record({ userId, actor: 'user', action: 'goal.cancelled', target: goalId }, tx);
+      await audit.record({ userId, actor, action: 'goal.cancelled', target: goalId }, tx);
       return working;
     });
     for (const runId of executing) await streams.requestCancel(runId);
@@ -661,9 +662,10 @@ export class GoalService implements StepListener {
 
   // Internals ---------------------------------------------------------------------------------------
 
-  /** Locking the user makes the limit hold also for requests sent at the same moment. */
+  /** Whether something new may begin. */
   private async assertRoom(tx: Transaction, userId: string): Promise<void> {
-    await tx.query('select 1 from users where id = $1 for update', [userId]);
+    // From here on the requests sent at the same moment wait for one another: the count stays true.
+    await assertUnlocked(tx, userId);
     const { rows } = await tx.query<{ count: number }>(
       `select count(*) as count from goals where user_id = $1 and finished_at is null`,
       [userId],

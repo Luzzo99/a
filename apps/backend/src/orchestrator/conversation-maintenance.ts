@@ -141,9 +141,10 @@ export class ConversationMaintenance {
     const last = fresh.at(-1);
     if (!last) return;
     let spent: Usage = ZERO_USAGE;
-    // With memory switched off the messages still count as read: turning it on again later must not
-    // collect what was said in the meantime.
-    if ((await getSettings(db, context.user.id)).memoryEnabled) {
+    // With memory switched off, or JARVIS locked, the messages still count as read: changing it later
+    // must not collect what was said in the meantime.
+    const { memoryEnabled } = await getSettings(db, context.user.id);
+    if (memoryEnabled && !context.user.locked_at) {
       const learned = await memory.learn({
         userId: context.user.id,
         messages: fresh.flatMap(whatTeaches),

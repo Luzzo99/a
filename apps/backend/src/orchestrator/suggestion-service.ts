@@ -9,10 +9,12 @@ import {
   type SuggestionKind,
   type ToolRule,
 } from '@jarvis/types';
-import { longDay, say, sayTo } from '../core/language';
+import { explain, longDay, say, sayTo } from '../core/language';
 import { dayOf } from '../core/time';
 import type { Database } from '../database/client';
 import { getSettings, type UserRow } from '../database/users';
+import type { AuthService } from '../security/auth-service';
+import { jarvisIsLocked } from '../security/lock';
 import type { IntegrationService } from '../tools/integrations/integration-service';
 import type { ToolServices } from '../tools/services';
 import type { NaturalVoice } from '../voice/natural-voice';
@@ -91,6 +93,7 @@ export class SuggestionService {
   constructor(
     private readonly options: {
       db: Database;
+      auth: AuthService;
       registry: ToolRegistry<ToolServices>;
       integrations: IntegrationService;
       naturalVoice: NaturalVoice | null;
@@ -105,6 +108,8 @@ export class SuggestionService {
 
   async notice(user: UserRow): Promise<NoticedSuggestion[]> {
     const { db, clock, standalone } = this.options;
+    // What he would propose he could not do.
+    if (user.locked_at) return [];
     const now = clock().getTime();
     const { memoryEnabled: remembers, personality } = await getSettings(db, user.id);
     const listener = { locale: user.locale, formal: personality.formal };
@@ -117,6 +122,7 @@ export class SuggestionService {
     // In a page nothing happens while it is closed, and an automation cannot ask the model.
     const alwaysOn = !standalone;
     const rules: Rule[] = [
+      { kind: 'problem', most: 1, find: (at) => this.knownPassword(at) },
       { kind: 'problem', most: 2, find: (at) => this.services(at) },
       { kind: 'problem', most: 2, find: (at) => this.failingAutomations(at) },
       { kind: 'problem', most: 1, when: remembers, find: (at) => this.repeatedCorrections(at) },
@@ -177,6 +183,32 @@ export class SuggestionService {
   }
 
   // What keeps going wrong ---------------------------------------------------------------------------
+
+  private async knownPassword({ user, tell, tellYou }: Look): Promise<Noticed[]> {
+    const known = await this.options.auth.passwordKnown(user.id);
+    if (!known) return [];
+    const day = longDay(dayOf(new Date(known.at), user.timezone), user.locale);
+    return [
+      {
+        key: `password:${known.at}`,
+        title: tellYou(
+          'Qualcuno conosce la tua password',
+          'Qualcuno conosce la sua password',
+          'Somebody knows your password',
+        ),
+        text: tellYou(
+          `${day}, da ${known.device}, la password era giusta ma mancava il codice del telefono. Se non eri tu, cambiala.`,
+          `${day}, da ${known.device}, la password era giusta ma mancava il codice del telefono. Se non era lei, la cambi.`,
+          `On ${day}, from ${known.device}, the password was right but the code of the phone was missing. If it was not you, change it.`,
+        ),
+        action: {
+          type: 'open',
+          label: tell('Cambia password', 'Change password'),
+          data: { screen: 'password' },
+        },
+      },
+    ];
+  }
 
   private async services({ user, tell, tellYou, ago }: Look): Promise<Noticed[]> {
     const { db, registry, integrations } = this.options;
@@ -246,12 +278,15 @@ export class SuggestionService {
            (array_agg(error order by created_at desc))[1] as error
          from (
            select status, error, created_at from automation_runs
-           where automation_id = a.id and status <> 'running' order by created_at desc limit 2
+           where automation_id = a.id and status <> 'running'
+             -- While JARVIS was locked nothing could work.
+             and error is distinct from $2
+           order by created_at desc limit 2
          ) recent
        ) last
        where a.user_id = $1 and a.enabled and last.failures = 2
        order by a.last_run_at desc nulls last, a.id limit 10`,
-      [user.id],
+      [user.id, explain(jarvisIsLocked(), user.locale)],
     );
     return rows.map(({ id, name, error }) => ({
       key: `automation:${id}`,

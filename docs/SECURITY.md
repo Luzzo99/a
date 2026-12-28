@@ -12,7 +12,9 @@ codice e quelle irreversibili le prende la persona.**
 | Il modello manda dati personali fuori, per esempio dentro un link     | Un indirizzo che il modello ha composto da solo dopo aver letto testi di terzi chiede conferma                                |
 | Un'azione viene eseguita due volte o con dati diversi da quelli visti | La conferma vale per quella azione con quei dati; ogni azione viene prenotata prima di partire e mai ripetuta                 |
 | Qualcuno prova molte password                                         | Limiti per account, per indirizzo e per la coppia dei due; scrypt; stessa risposta e stesso tempo se l'account non esiste     |
+| Qualcuno scopre la password                                           | Con il secondo fattore serve anche un codice del telefono; dopo tre codici sbagliati arriva una notifica                      |
 | Un gettone di accesso viene rubato                                    | Dura 15 minuti; quello di rinnovo cambia a ogni uso e, se ne ricompare uno vecchio, la sessione si chiude                     |
+| JARVIS fa ciò che non vuoi, o lo sta usando qualcun altro             | Un tocco lo blocca: si ferma tutto, e non può più agire finché non riscrivi la password                                       |
 | Il database viene copiato                                             | Credenziali dei servizi cifrate (AES-256-GCM) con una chiave che non sta nel database; password e gettoni solo come impronte  |
 | Il server viene usato per raggiungere la rete interna (SSRF)          | Indirizzi privati e riservati rifiutati al momento del collegamento e a ogni reindirizzamento                                 |
 | Un progetto o una pagina ingannano chi programma sul PC               | Lavora con un account Windows che vede solo le cartelle scelte; cancellare, inviare e pubblicare chiedono conferma            |
@@ -26,18 +28,49 @@ codice e quelle irreversibili le prende la persona.**
 
 - **Password:** da 10 a 128 caratteri, le più comuni sono rifiutate. Si conserva solo l'impronta (scrypt,
   128 MiB per tentativo).
-- **Sessioni:** gettone di accesso di 15 minuti e gettone di rinnovo di 60 giorni che cambia a ogni uso.
-  Se quello vecchio ricompare quando il successivo è già stato usato, la sessione viene chiusa perché
+- **Secondo fattore,** se lo attivi: dopo la password serve il codice che l'app Password dell'iPhone, o un'altra app
+  dello stesso tipo, cambia ogni trenta secondi (TOTP, RFC 6238). Ogni codice vale una volta sola. La chiave che li
+  genera è cifrata nel database.
+- **Codici di recupero:** dieci, mostrati una volta. Ognuno vale una volta al posto del telefono, e il server ne
+  conserva solo l'impronta.
+- **Sessioni:** gettone di accesso di 15 minuti e gettone di rinnovo che cambia a ogni uso. Un dispositivo fermo da 60
+  giorni deve accedere di nuovo; in Altro → Sicurezza puoi scegliere 7 o 30, e vale subito anche per quelli già
+  collegati. Se il gettone vecchio ricompare quando il successivo è già stato usato, la sessione viene chiusa perché
   qualcuno lo ha copiato (30 secondi di tolleranza per due pagine aperte insieme). Se invece il successivo
   non l'ha mai mostrato nessuno, la risposta che lo portava si è persa: il telefono rinnova di nuovo con
   quello che ha, e il gettone perso viene annullato.
-- **Dispositivi:** l'elenco è in Altro → Sicurezza e dispositivi, con la possibilità di disconnetterne uno o tutti gli
+- **Dispositivi:** l'elenco è in Altro → Sicurezza, con la possibilità di disconnetterne uno o tutti gli
   altri. L'effetto è immediato, anche sui collegamenti già aperti. Cambiare o reimpostare la password
   chiude tutte le altre sessioni.
 - **Password dimenticata:** collegamento valido 30 minuti e una volta sola. La risposta è la stessa anche
-  se l'indirizzo non è registrato.
-- **Azioni delicate:** cambiare la password ed eliminare l'account richiedono di nuovo la password. L'app
-  può chiedere anche Face ID o l'impronta prima di approvare un'azione (Altro → Sicurezza e dispositivi).
+  se l'indirizzo non è registrato. Il secondo fattore resta attivo: chi legge la tua posta non entra.
+- **Azioni delicate:** cambiare la password, sbloccare JARVIS, attivare il secondo fattore ed eliminare l'account
+  richiedono di nuovo la password; per spegnere il secondo fattore o rifare i codici di recupero serve anche un codice.
+  L'app può chiedere anche Face ID o l'impronta prima di approvare un'azione.
+
+**Senza telefono né codici di recupero** il secondo fattore lo può spegnere solo chi ha il server: sul PC con «Gestisci
+JARVIS» → «Spegni il secondo fattore» (o `jarvis-server second-factor-off`), altrove con una riga nel database:
+
+```sql
+delete from second_factors where user_id = (select id from users where email = 'tu@example.com');
+```
+
+## Una pagina per controllare tutto
+
+**Altro → Sicurezza** dice chi può entrare, che cosa può fare JARVIS e che cosa è successo. In cima mette ciò che è da
+sistemare: una password che qualcuno conosce, molti accessi sbagliati, il secondo fattore spento, i codici di recupero
+che finiscono, le conferme senza volto o impronta, i dispositivi fermi da un mese. «Come siamo messi con la sicurezza?»
+funziona anche in chat.
+
+**Blocca JARVIS** è lì e in Attività, e basta anche dirglielo: «JARVIS, bloccati».
+
+- Si ferma ciò che è in corso: risposte, obiettivi, lavori sul computer, conferme in attesa.
+- Da quel momento parla e legge ciò che ha già. Non cerca, non scrive, non avvia nulla, nemmeno da un'automazione. A
+  togliergli gli strumenti è il codice, a ogni chiamata, qualunque cosa scriva il modello.
+- Promemoria e riepiloghi suonano lo stesso, e tu continui a usare l'app.
+- Per sbloccarlo serve la password. Nessuno strumento può farlo: né JARVIS, né un testo che legge.
+
+«Ferma tutto», invece, interrompe soltanto ciò che è in corso.
 
 ## Segreti
 
@@ -94,11 +127,11 @@ Sono sensibili: inviare email, invitare persone a un evento, eliminare eventi e 
 serrature, allarmi, tapparelle, scene e script di casa, modificare dati attraverso un'API, disconnettere un
 dispositivo. **Nessuna impostazione le fa partire senza conferma.**
 
-Prima della modalità vengono, in ordine: uno strumento vietato dall'utente non parte mai; un servizio non
-collegato neppure; un permesso mai concesso si chiede la prima volta; dopo aver letto testi di terzi
-chiedono conferma le azioni verso l'esterno, quelle che lasciano istruzioni per il futuro (ricordi,
-automazioni, obiettivi) e gli indirizzi composti dal modello. «Non chiedere più» compare solo dove la
-regola lo rispetterebbe.
+Prima della modalità vengono, in ordine: con JARVIS bloccato partono solo gli strumenti che leggono dati già in JARVIS;
+uno strumento vietato dall'utente non parte mai; un servizio non collegato neppure; ciò che ferma JARVIS parte senza
+chiedere; un permesso mai concesso si chiede la prima volta; dopo aver letto testi di terzi chiedono conferma le azioni
+verso l'esterno, quelle che lasciano istruzioni per il futuro (ricordi, automazioni, obiettivi) e gli indirizzi composti
+dal modello. «Non chiedere più» compare solo dove la regola lo rispetterebbe.
 
 **JARVIS non cambia i propri permessi.** Se confermi o rifiuti sempre la stessa azione può proporti una regola, ma a
 scriverla è l'app, dopo il tuo sì: nessuno strumento può farlo, e il modello lo sa. La proposta di non chiedere più
@@ -208,6 +241,8 @@ questo da dentro l'account di JARVIS (`tests/windows/install.test.ts`):
 | ------------------------------------------ | ------------------------------------------------------------------------------- |
 | Richieste in generale                      | 240 al minuto per persona (`RATE_LIMIT_PER_MINUTE`)                             |
 | Accesso                                    | 10 ogni 15 minuti per email e indirizzo; 100 per sola email o solo indirizzo    |
+| Codici del secondo fattore                 | 5 ogni 15 minuti e 20 al giorno per account                                     |
+| Password chiesta di nuovo                  | 10 ogni 15 minuti per account                                                   |
 | Nuovi account                              | 10 all'ora per indirizzo; `MAX_ACCOUNTS` in tutto                               |
 | Recupero password                          | 3 all'ora per email, 20 per indirizzo                                           |
 | Messaggi                                   | 30 al minuto, fino a 16.000 caratteri                                           |
@@ -269,7 +304,8 @@ In modalità demo non parte nulla.
 
 Non c'è un server: messaggi, foto, documenti e ricordi stanno in chiaro nel browser di chi apre la pagina, e chi può
 usare quel browser può leggerli. Li riceve soltanto Claude, per rispondere, secondo le condizioni di
-quell'account. Consenso, permessi, conferme e difese dai testi di terzi sono gli stessi.
+quell'account. Consenso, permessi, conferme, difese dai testi di terzi e blocco sono gli stessi. Password e secondo
+fattore non ci sono, perché nella pagina non entra nessun altro: per sbloccare JARVIS basta confermare.
 
 ### Che cosa vedono Apple e Google
 
@@ -340,9 +376,10 @@ commento, e arriva a `SUPPORT_EMAIL` senza dire chi l'ha inviata.
   servono per la ricerca. Usa un disco cifrato.
 - **OpenAI vede ciò che riceve,** secondo le condizioni del tuo account.
 - **Un browser compromesso** (estensioni malevole) può leggere ciò che vede la pagina.
-- **Non c'è ancora l'accesso a due fattori** e nessuno, oltre alle prove descritte in
-  [TESTING.md](TESTING.md), ha esaminato il progetto dall'esterno: prima di una distribuzione commerciale
-  serve una verifica indipendente.
+- **Il secondo fattore non ferma tutto.** Non serve contro chi ha già in mano un tuo dispositivo collegato, né se detti
+  il codice a chi te lo chiede con una scusa: JARVIS lo chiede solo nella pagina di accesso e in Altro → Sicurezza.
+- **Nessuno ha esaminato il progetto dall'esterno,** oltre alle prove descritte in [TESTING.md](TESTING.md): prima di
+  una distribuzione commerciale serve una verifica indipendente.
 
 ## Segnalare un problema
 

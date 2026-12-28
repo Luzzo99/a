@@ -76,7 +76,7 @@ const GROUPS = [
 }[];
 
 /** What makes no sense when the server lives inside the page. */
-const NOT_STANDALONE: readonly Href[] = ['/settings/integrations', '/settings/security'];
+const NOT_STANDALONE: readonly Href[] = ['/settings/integrations'];
 
 export default function More() {
   const { t } = useTranslation();

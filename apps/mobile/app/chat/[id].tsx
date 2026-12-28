@@ -13,6 +13,7 @@ import { Button, IconButton } from '@/components/button';
 import { Composer } from '@/components/composer';
 import { Failure } from '@/components/failure';
 import { Loaded } from '@/components/feedback';
+import { LockNotice } from '@/components/lock';
 import { Markdown } from '@/components/markdown';
 import { MessageItem, UserMessage } from '@/components/message';
 import { Steps } from '@/components/steps';
@@ -233,13 +234,16 @@ function Conversation({ id }: { id: string }) {
         />
       }
       composer={
-        <Composer
-          draft={draft}
-          placeholder={t('chat.placeholder')}
-          running={running}
-          onSend={submit}
-          {...(writing || speaking ? { onStop: interrupt } : {})}
-        />
+        <>
+          <LockNotice style={styles.lock} />
+          <Composer
+            draft={draft}
+            placeholder={t('chat.placeholder')}
+            running={running}
+            onSend={submit}
+            {...(writing || speaking ? { onStop: interrupt } : {})}
+          />
+        </>
       }
     >
       <Loaded query={{ ...messages, refetch: messages.refetch }}>
@@ -380,6 +384,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingTop: space.sm,
   },
+  lock: { marginBottom: space.sm },
   list: { paddingVertical: space.md },
   floating: {
     position: 'absolute',

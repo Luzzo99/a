@@ -574,14 +574,7 @@ export class RunExecutor {
     const { db, runs, metrics } = this.options;
     const user = await getUser(db, run.user_id);
     const state = run.state as RunState;
-    const prepared = await this.options.context.build({
-      user,
-      agentId: run.agent_id,
-      mode: run.mode,
-      channel: 'voice',
-      memoryEnabled: false,
-      query: '',
-    });
+    const prepared = await this.options.context.duringCall(user, run.agent_id);
     const options = this.runnerOptions(run, executor, user, prepared, state, null);
     const activities: ToolActivity[] = [];
     options.hooks.onActivity = (activity) => {

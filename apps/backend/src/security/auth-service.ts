@@ -5,6 +5,7 @@ import {
   type DeviceInfo,
   type RegisterRequestSchema,
   type LoginRequestSchema,
+  type SecurityOverview,
   type Session,
   type TokenPair,
 } from '@jarvis/types';
@@ -14,6 +15,7 @@ import { say } from '../core/language';
 import type { Database, Queryable, Transaction } from '../database/client';
 import {
   findUserByEmail,
+  getSettings,
   insertUser,
   toUser,
   updateSettings,
@@ -26,9 +28,9 @@ import type { AuditLog } from './audit';
 import { hashToken, randomToken } from './crypto';
 import type { PasswordHasher } from './passwords';
 import type { RateLimiter } from './rate-limiter';
+import type { SecondFactor } from './second-factor';
 
 const DAY_MS = 86_400_000;
-const REFRESH_TOKEN_DAYS = 60;
 const RESET_TOKEN_MINUTES = 30;
 /** Two pages of the same browser may renew the session together. */
 const REUSE_GRACE_MS = 30_000;
@@ -74,6 +76,7 @@ export interface AuthServiceOptions {
   db: Database;
   hasher: PasswordHasher;
   accessTokens: AccessTokens;
+  secondFactor: SecondFactor;
   limiter: RateLimiter;
   audit: AuditLog;
   notifications: NotificationService;
@@ -127,7 +130,7 @@ export class AuthService {
   }
 
   async login(input: z.output<typeof LoginRequestSchema>, { ip }: Origin): Promise<AuthResponse> {
-    const { db, hasher, limiter, audit, notifications } = this.options;
+    const { db, hasher, secondFactor, limiter, audit, notifications } = this.options;
     const origin = ip ?? 'unknown';
     // The strict limit includes the address, so nobody can lock out somebody else's account.
     const attempt = `${input.email}:${origin}`;
@@ -151,6 +154,8 @@ export class AuthService {
       });
       throw wrongCredentials();
     }
+    // Before forgetting the attempts: who has only the password must not have as many as they want.
+    await secondFactor.check(user, input.code, { ip, device: input.device });
     await limiter.reset('login', attempt);
     const upgraded = outdated ? await hasher.hash(input.password) : null;
 
@@ -337,6 +342,55 @@ export class AuthService {
     }));
   }
 
+  /**
+   * A shorter limit counts at once also for the devices that have already signed in, each from the
+   * last time it was used. A longer one begins the next time.
+   */
+  async limitSessions(userId: string, days: number, db: Queryable = this.options.db) {
+    await db.query(
+      `update refresh_tokens t
+       set expires_at = least(t.expires_at, t.created_at + make_interval(days => $2))
+       from sessions s where s.id = t.session_id and s.user_id = $1`,
+      [userId, days],
+    );
+  }
+
+  /** Passwords and codes that were wrong in the last week. */
+  async failedSignIns(userId: string): Promise<number> {
+    const { rows } = await this.options.db.query<{ count: number }>(
+      `select count(*) as count from audit_log
+       where user_id = $1 and created_at > $2::timestamptz - interval '7 days'
+         and action in ('auth.login', 'auth.second_factor_failed') and outcome = 'failure'`,
+      [userId, this.options.clock()],
+    );
+    return Number(rows[0]?.count);
+  }
+
+  /**
+   * The last time that somebody gave the password of now and then not the code. Who comes in a moment
+   * later from the same place was looking for the phone, and who has just begun may still be.
+   */
+  async passwordKnown(userId: string): Promise<SecurityOverview['passwordKnown']> {
+    const { rows } = await this.options.db.query<{ created_at: Date; device: string | null }>(
+      `select asked.created_at, asked.metadata ->> 'device' as device from audit_log asked
+       where asked.user_id = $1 and asked.action = 'auth.second_factor_asked'
+         and asked.created_at > $2::timestamptz - interval '30 days'
+         and asked.created_at < $2::timestamptz - interval '15 minutes'
+         and not exists (
+           select 1 from audit_log later where later.user_id = $1 and later.id > asked.id and (
+             later.action in ('auth.password_changed', 'auth.password_reset')
+             or later.action = 'auth.login' and later.outcome = 'success'
+               and later.ip is not distinct from asked.ip
+               and later.created_at < asked.created_at + interval '15 minutes'
+           )
+         )
+       order by asked.id desc limit 1`,
+      [userId, this.options.clock()],
+    );
+    const row = rows[0];
+    return row ? { at: row.created_at.toISOString(), device: row.device ?? '' } : null;
+  }
+
   async revokeSession(
     userId: string,
     sessionId: string,
@@ -504,7 +558,8 @@ export class AuthService {
     const { accessTokens, clock } = this.options;
     const access = await accessTokens.issue(userId, sessionId);
     const refreshToken = randomToken();
-    const refreshExpiresAt = new Date(clock().getTime() + REFRESH_TOKEN_DAYS * DAY_MS);
+    const { sessionDays } = await getSettings(db, userId);
+    const refreshExpiresAt = new Date(clock().getTime() + sessionDays * DAY_MS);
     await db.query(
       `insert into refresh_tokens (token_hash, session_id, expires_at, created_at)
        values ($1, $2, $3, $4)`,

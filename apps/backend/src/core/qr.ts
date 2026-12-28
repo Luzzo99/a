@@ -7,15 +7,21 @@ const HALVES = { '00': ' ', '01': '▄', '10': '▀', '11': '█' } as const;
 /** White on black, whatever the colours of the window are. */
 const COLOURS = { on: '\x1b[97;40m', off: '\x1b[0m' };
 
-/** A code to frame with the phone, written with letters: it can be read on a dark background. */
-export function qrCode(text: string, coloured = false): string {
+/** A code to frame with the phone, for who draws it: a row for each text, 1 where it is dark. */
+export function qrRows(text: string): string[] {
   const cells = toQR(text);
   const side = Math.sqrt(cells.length);
-  /** What is printed is the white part. */
-  const isWhite = (row: number, column: number) => {
-    const inside = [row, column].every((place) => place >= 0 && place < side);
-    return !inside || cells[row * side + column] === 0;
-  };
+  return Array.from({ length: side }, (_, row) =>
+    Array.from(cells.slice(row * side, (row + 1) * side)).join(''),
+  );
+}
+
+/** The same, written with letters: it can be read on a dark background. */
+export function qrCode(text: string, coloured = false): string {
+  const rows = qrRows(text);
+  const side = rows.length;
+  /** What is printed is the white part, which goes on outside. */
+  const isWhite = (row: number, column: number) => rows[row]?.[column] !== '1';
   const lines: string[] = [];
   for (let row = -MARGIN; row < side + MARGIN; row += 2) {
     let line = '';

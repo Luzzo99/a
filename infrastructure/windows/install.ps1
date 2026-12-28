@@ -1413,10 +1413,10 @@ public static class JarvisRights {
       open = 'Apri JARVIS'; phone = "Mostra il codice per l'iPhone"; status = "Com'è la situazione"
       folders = 'Le cartelle dove può lavorare'; stop = 'Ferma subito tutti i lavori'; restart = 'Riavvia JARVIS'
       brain = 'Cambia chi risponde'; claude = 'Accedi di nuovo a Claude'; copy = 'Fai una copia dei dati'
-      password = 'Scegli una nuova password'; update = 'Aggiorna JARVIS'
-      remove = 'Togli JARVIS da questo computer'; exit = 'Esci'
+      password = 'Scegli una nuova password'; factor = 'Spegni il secondo fattore'
+      update = 'Aggiorna JARVIS'; remove = 'Togli JARVIS da questo computer'; exit = 'Esci'
     }
-    if ($Server) { foreach ($name in 'open', 'phone', 'brain', 'copy', 'password') { $lines.Remove($name) } }
+    if ($Server) { foreach ($name in 'open', 'phone', 'brain', 'copy', 'password', 'factor') { $lines.Remove($name) } }
     $choices.Programmer = (Get-Note 'Choices').Programmer
     while ($true) {
       Write-Host
@@ -1464,6 +1464,11 @@ public static class JarvisRights {
           }
           copy { Invoke-Server @('copy') | ForEach-Object { Say $_ } }
           password { Open-Page (ConvertFrom-Output (Invoke-Server @('password', '--json'))).link }
+          factor {
+            if (Ask 'Per accedere basterà di nuovo la password. Lo spengo?' $false) {
+              Invoke-Server @('second-factor-off') | ForEach-Object { Say $_ }
+            }
+          }
           update {
             # What to install is written in the newest script, not in this one.
             $newest = [scriptblock]::Create("$(Invoke-RestMethod (Get-Address))")

@@ -57,9 +57,14 @@ export const ErrorCodeSchema = z.enum([
   'validation_error',
   'unauthenticated',
   'invalid_credentials',
+  /** The password is right: a code is needed too. */
+  'second_factor_required',
+  'wrong_code',
   'session_revoked',
   'forbidden',
   'consent_required',
+  /** The user has locked JARVIS. */
+  'locked',
   'not_found',
   'conflict',
   'rate_limited',

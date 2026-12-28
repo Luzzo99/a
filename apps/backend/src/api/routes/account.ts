@@ -5,7 +5,7 @@ import { getSettings, toUser, updateProfile, updateSettings } from '../../databa
 import type { Router } from '../router';
 
 export function accountRoutes(router: Router, container: Container): void {
-  const { db, account, usage, audit } = container;
+  const { db, auth, account, usage, audit } = container;
 
   router.on(API.getMe, async ({ user }) => toUser(user));
   router.on(API.updateMe, async ({ user, body }) => toUser(await updateProfile(db, user.id, body)));
@@ -22,6 +22,16 @@ export function accountRoutes(router: Router, container: Container): void {
         actor: 'user',
         action: 'settings.autonomy_changed',
         target: settings.autonomyMode,
+        ip,
+      });
+    }
+    if (settings.sessionDays !== before.sessionDays) {
+      await auth.limitSessions(user.id, settings.sessionDays);
+      await audit.record({
+        userId: user.id,
+        actor: 'user',
+        action: 'settings.session_days_changed',
+        target: String(settings.sessionDays),
         ip,
       });
     }

@@ -90,6 +90,14 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - **Altro → Computer:** colleghi un PC con un codice, vedi che cosa può usare e con quale account, segui un lavoro mentre
   scrive, lo fermi, rileggi i file cambiati e annulli le modifiche con un tocco. Un lavoro in corso resta visibile anche
   nella conversazione che lo ha chiesto. A chi chiede spesso codice, JARVIS propone di collegarne uno.
+- **Blocca JARVIS:** un tocco, o «JARVIS, bloccati», ferma tutto ciò che sta facendo. Da quel momento parla e legge ciò
+  che ha già, e non può fare altro finché non scrivi la password. I promemoria suonano lo stesso. Funziona anche nella
+  pagina di claude.ai.
+- **Altro → Sicurezza** in una pagina sola: chi può entrare, che cosa può fare JARVIS, che cosa è successo, e in cima ciò
+  che è da sistemare.
+- **Secondo fattore:** dopo la password, il codice dell'app Password dell'iPhone o di un'altra app. Dieci codici di
+  recupero se perdi il telefono. Se qualcuno indovina la password ma non il codice, JARVIS te lo dice.
+- **Durata degli accessi:** un dispositivo fermo da 7, 30 o 60 giorni deve accedere di nuovo.
 
 ### Cambiato
 
@@ -100,10 +108,15 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - Chi aveva la voce naturale di prima passa a quella di JARVIS. Con una chiave OpenAI le risposte si sentono con la sua,
   se è stata scaricata, e le chiamate con quelle di OpenAI.
 - Senza una scelta, tra le voci italiane del dispositivo JARVIS prende una voce maschile, se c'è.
+- «Ferma tutto» si può chiedere anche a voce.
 
 ### Corretto
 
 - Le icone dell'app erano fuori centro.
+- Durante una chiamata alcuni agenti non riuscivano a conservare una correzione.
+- Dopo «Ferma tutto» JARVIS poteva riprendere a parlare da solo del lavoro appena fermato sul PC.
+- Un prezzo inventato poteva sembrare verificato se lo stesso numero era in un'ora, in una data o in un ricordo.
+- Con Claude Code, se il server ripartiva mentre quello di prima si chiudeva, nessuna risposta partiva più.
 - Un'impostazione cambiata appena aperta la pagina poteva riportare le altre ai valori iniziali.
 - Dove il browser non ha una voce, «Ascolta» c'era ma non faceva nulla.
 - In Safari, fermata la lettura, JARVIS poteva ricominciare dalla frase dopo.

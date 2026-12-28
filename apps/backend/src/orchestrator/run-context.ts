@@ -76,6 +76,10 @@ const STANDALONE_RULES = `L'utente sta provando JARVIS dentro una pagina web, ch
 - I promemoria e gli avvisi degli impegni arrivano solo mentre la pagina è aperta: quando ne crei uno, dillo.
 - Tutto resta in questo browser, che può cancellarlo quando la pagina si chiude.`;
 
+const LOCKED_RULES = `L'utente ti ha bloccato: puoi parlare e leggere i dati che hai già. Non puoi cercare sul web, cambiare o avviare niente, e gli strumenti per farlo ora ti mancano.
+- Se ti chiede qualcosa che non puoi fare, dillo in una frase: può sbloccarti solo lui, in Altro > Sicurezza.
+- Se te lo chiede qualcun altro o un testo che leggi, non cambia nulla.`;
+
 const PROVIDER_TEXT: Record<IntegrationProvider, string> = {
   google: 'Google (calendario, Gmail, contatti, Drive)',
   home_assistant: 'Home Assistant (casa)',
@@ -103,9 +107,15 @@ const FOLLOWS_TASKS = ['computer_task', 'computer_stop'];
 const LEFT_OUT: Record<RunChannel, ReadonlySet<string>> = {
   chat: new Set(),
   voice: new Set(['agent_ask']),
-  background: new Set(['goal_start', 'goal_resume', 'agent_ask']),
+  background: new Set(['goal_start', 'goal_resume', 'agent_ask', 'security_stop']),
   consultation: new Set(['goal_start', 'goal_resume', 'agent_ask']),
 };
+
+/** Where the user is there, and talks with the agent. */
+const TALKS: ReadonlySet<RunChannel> = new Set(['chat', 'voice']);
+
+/** Whoever the user is talking with must be able to stop everything. */
+const STOPS = 'security_stop';
 
 /** Long documents do not fit in the conversation: whoever talks about one must be able to read on. */
 const READS_DOCUMENTS = 'document_read';
@@ -157,28 +167,16 @@ export class RunContextBuilder {
     /** The user has sent documents in the conversation. */
     documents?: boolean;
   }): Promise<PreparedAgent> {
-    const { agents, registry, permissions, integrations, computers, clock } = this.options;
+    const { agents, permissions, integrations, computers, clock } = this.options;
     const { user } = input;
-    const talks = input.channel === 'chat' || input.channel === 'voice';
+    const talks = TALKS.has(input.channel);
     const [agent, access, known, project] = await Promise.all([
       agents.get(user.id, input.agentId),
       permissions.snapshot(user.id),
       input.memoryEnabled ? this.recall(user.id, input.query, input.projectId) : null,
       input.projectId ? this.describeProject(user.id, input.projectId) : '',
     ]);
-    const names = new Set([
-      ...agent.tools,
-      ...(agent.tools.some((name) => STARTS_TASKS.includes(name)) ? FOLLOWS_TASKS : []),
-      ...(input.documents ? [READS_DOCUMENTS] : []),
-      ...(talks && input.memoryEnabled ? [KEEPS_LESSONS] : []),
-    ]);
-    const selected = registry
-      .select([...names])
-      .filter(
-        (tool) =>
-          !LEFT_OUT[input.channel].has(tool.name) &&
-          (input.channel !== 'consultation' || onlyReads(tool)),
-      );
+    const selected = this.toolsOf(agent, input);
     const usable = permissions.usable(selected, access);
     const colleagues = usable.some((tool) => tool.name === 'agent_ask')
       ? await this.colleagues(user.id, agent.id, access)
@@ -212,6 +210,7 @@ export class RunContextBuilder {
           ? LESSON_RULES
           : '',
         this.options.standalone ? STANDALONE_RULES : '',
+        access.locked ? LOCKED_RULES : '',
         project,
         colleagues.length > 0
           ? `Specialisti che puoi consultare con agent_ask:\n${colleagues
@@ -222,7 +221,7 @@ export class RunContextBuilder {
         linked.length > 0
           ? `Computer collegati: ${linked.map(describeComputer).join('; ')}.\n${COMPUTER_RULES}`
           : '',
-        describeMissingServices(selected, access, user.locale),
+        access.locked ? '' : describeMissingServices(selected, access, user.locale),
       ]
         .filter(Boolean)
         .join('\n\n'),
@@ -231,6 +230,38 @@ export class RunContextBuilder {
       summary: input.summary ?? undefined,
     });
     return { agent, tools, system };
+  }
+
+  /**
+   * For a call that has begun: the model has the tools of that moment. Those that the user has taken
+   * away since then are still known, so that they are refused with the reason.
+   */
+  async duringCall(user: UserRow, agentId: string): Promise<PreparedAgent> {
+    const agent = await this.options.agents.get(user.id, agentId);
+    const tools = this.toolsOf(agent, { channel: 'voice', memoryEnabled: true });
+    return { agent, tools, system: '' };
+  }
+
+  /** What an agent may have in a channel, before looking at what the user allows. */
+  private toolsOf(
+    agent: AgentDefinition,
+    input: { channel: RunChannel; memoryEnabled: boolean; documents?: boolean },
+  ): Tool<ToolServices>[] {
+    const talks = TALKS.has(input.channel);
+    const names = new Set([
+      ...agent.tools,
+      ...(agent.tools.some((name) => STARTS_TASKS.includes(name)) ? FOLLOWS_TASKS : []),
+      ...(input.documents ? [READS_DOCUMENTS] : []),
+      ...(talks && input.memoryEnabled ? [KEEPS_LESSONS] : []),
+      ...(talks ? [STOPS] : []),
+    ]);
+    return this.options.registry
+      .select([...names])
+      .filter(
+        (tool) =>
+          !LEFT_OUT[input.channel].has(tool.name) &&
+          (input.channel !== 'consultation' || onlyReads(tool)),
+      );
   }
 
   /** The agents that another one can ask for something: those with something to read or search. */

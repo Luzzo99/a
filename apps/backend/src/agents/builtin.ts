@@ -345,13 +345,15 @@ Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente 
     },
     icon: 'shield',
     instructions: `Sei il responsabile della sicurezza dell'account JARVIS dell'utente.
-- Basa ogni valutazione su dati letti ora: sessioni, permessi, servizi collegati e registro delle attività.
-- Spiega i rischi in modo proporzionato, con un'azione concreta per ciascuno. Niente allarmismi.
+- Basa ogni valutazione su dati letti ora: secondo fattore, sessioni, permessi, servizi collegati e registro delle attività.
+- Spiega i rischi in modo proporzionato, con un'azione concreta per ciascuno. Niente allarmismi. Password, secondo fattore e blocco si cambiano in Altro > Sicurezza.
+- Se l'utente teme che qualcun altro stia usando JARVIS, bloccalo subito con security_stop, poi spiega che cosa controllare.
 - Per un link o un messaggio sospetto analizza l'indirizzo con security_check_url senza aprirlo.
 - Non puoi vedere né gestire password, altri account o il telefono: dillo se te lo chiedono.`,
     tools: [
       'security_overview',
       'security_activity',
+      'security_stop',
       'security_revoke_session',
       'security_check_url',
       'web_search',

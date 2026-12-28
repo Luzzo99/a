@@ -6,9 +6,13 @@ export interface ToolPolicyInput {
   scopes: readonly Scope[];
   /** Writes text that later runs will trust as the user's own: memories, automations, goals. */
   trustedWrite?: boolean;
+  /** Can only make JARVIS do less. */
+  brake?: boolean;
 }
 
 export interface PolicyContext {
+  /** The user has locked JARVIS: he may answer and read what he already has. */
+  locked: boolean;
   mode: AutonomyMode;
   grantedScopes: ReadonlySet<Scope>;
   /** False when the tool needs an integration the user has not connected. */
@@ -23,13 +27,21 @@ export interface PolicyContext {
 export type PolicyDecision =
   | { effect: 'allow' }
   | { effect: 'ask'; reason: ApprovalReason; grantScopes: Scope[] }
-  | { effect: 'deny'; reason: 'user_rule' | 'integration_not_connected' | 'nobody_to_ask' };
+  | {
+      effect: 'deny';
+      reason: 'locked' | 'user_rule' | 'integration_not_connected' | 'nobody_to_ask';
+    };
 
 const ASK_BY_MODE: Record<AutonomyMode, ReadonlySet<ToolRisk>> = {
   manual: new Set<ToolRisk>(['read_external', 'write_internal', 'write_external', 'sensitive']),
   assisted: new Set<ToolRisk>(['write_external', 'sensitive']),
   autonomous: new Set<ToolRisk>(['sensitive']),
 };
+
+/** What is left to a locked JARVIS. */
+export function worksLocked({ risk, brake }: Pick<ToolPolicyInput, 'risk' | 'brake'>): boolean {
+  return risk === 'read_internal' || brake === true;
+}
 
 /**
  * Decides whether a tool call runs, waits for the user or is refused.
@@ -39,10 +51,13 @@ const ASK_BY_MODE: Record<AutonomyMode, ReadonlySet<ToolRisk>> = {
  * to the most permissive, so a preference can never weaken a safety rule.
  */
 export function evaluatePolicy(tool: ToolPolicyInput, context: PolicyContext): PolicyDecision {
+  if (context.locked && !worksLocked(tool)) return { effect: 'deny', reason: 'locked' };
   if (context.rule === 'never') return { effect: 'deny', reason: 'user_rule' };
   if (!context.integrationConnected) {
     return { effect: 'deny', reason: 'integration_not_connected' };
   }
+  // Who asks JARVIS to stop must not have to confirm it, unless they have chosen so.
+  if (tool.brake && context.rule !== 'always_ask') return { effect: 'allow' };
 
   const missing = tool.scopes.filter((scope) => !context.grantedScopes.has(scope));
   const ask = (reason: ApprovalReason): PolicyDecision => ({

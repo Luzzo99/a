@@ -20,6 +20,8 @@ export interface UserRow {
   timezone: string;
   plan: 'free' | 'pro';
   ai_consent_at: Date | null;
+  /** Since when JARVIS may only answer and read. */
+  locked_at: Date | null;
   created_at: Date;
 }
 

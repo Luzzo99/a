@@ -58,7 +58,7 @@ export function attend(
   container: Container,
   stop: () => void,
 ): void {
-  const { config, auth, computers, notifications, scheduler, logger } = container;
+  const { config, auth, secondFactor, computers, notifications, scheduler, logger } = container;
   const { copies, restored } = keeper;
 
   const tell = async (
@@ -145,6 +145,7 @@ export function attend(
     },
     code: async () => computers.createCode((await owner()).id),
     password: async () => auth.createResetLink((await owner()).id),
+    'second-factor-off': async () => secondFactor.turnOff((await owner()).id),
   };
   keeper.answer = (request) => {
     const command = Object.hasOwn(commands, request) ? commands[request] : null;
@@ -164,6 +165,8 @@ const HELP = `Comandi del server di JARVIS, su questo computer:
   restore <file>      torna ai dati di una copia; "latest" è l'ultima
   code                dà un codice per collegare un computer
   password            dà l'indirizzo per scegliere una nuova password
+  second-factor-off   spegne il secondo fattore, per chi non ha più né il telefono né i codici
+                      di recupero
   qr [indirizzo]      mostra il codice da inquadrare con il telefono per aprire JARVIS,
                       o l'indirizzo che scrivi
 
@@ -239,6 +242,7 @@ const TOLD: Record<string, (answer: never) => string> = {
     `Il codice per collegare un computer è ${code}\nVale fino a ${moment(expiresAt)}`,
   password: ({ link, expiresAt }: { link: string; expiresAt: string }) =>
     `Apri questo indirizzo e scegli la nuova password:\n${link}\nVale una volta sola, fino a ${moment(expiresAt)}`,
+  'second-factor-off': () => 'Il secondo fattore è spento: per accedere ora basta la password',
 };
 
 /** What to write in the terminal. */

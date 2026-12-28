@@ -145,7 +145,7 @@ describe('what the server offers', () => {
     'deleteAccount',
   ];
   const endOf = ([name, { method }]: [string, Endpoint]) =>
-    method === 'DELETE' ? 2 : Number(name === 'stopActivities');
+    method === 'DELETE' ? 2 : Number(['stopActivities', 'lockJarvis'].includes(name));
   const endpoints = (Object.entries(API) as [string, Endpoint][])
     .filter(([name, endpoint]) => !endpoint.public && !LEFT_OUT.includes(name))
     // What is stopped or deleted cannot be asked for any more.

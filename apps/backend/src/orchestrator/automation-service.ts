@@ -29,6 +29,7 @@ import { getUser, localeOf, type UserRow } from '../database/users';
 import type { NotificationService } from '../notifications/notification-service';
 import type { AuditLog } from '../security/audit';
 import { hashToken, randomToken } from '../security/crypto';
+import { jarvisIsLocked } from '../security/lock';
 import { dayToTell } from './briefing';
 import type { GoalService } from './goal-service';
 
@@ -420,9 +421,14 @@ export class AutomationService {
 
   async runNow(userId: string, id: string): Promise<AutomationRun> {
     const { db, clock } = this.options;
-    return db.transaction(async (tx) =>
-      toRun(await this.start(tx, await this.lock(tx, userId, id), clock(), null)),
-    );
+    return db.transaction(async (tx) => {
+      const automation = await this.lock(tx, userId, id);
+      // Later it would only be found among the runs that have failed.
+      if (automation.action.type === 'goal' && (await getUser(tx, userId)).locked_at) {
+        throw jarvisIsLocked();
+      }
+      return toRun(await this.start(tx, automation, clock(), null));
+    });
   }
 
   /** Called by another service. Its content is third-party text and is always treated as such. */
@@ -567,6 +573,8 @@ export class AutomationService {
         run.id,
         reason,
       ]);
+      // Who has locked JARVIS knows it: hearing it at every occurrence would be noise.
+      if (error.code === 'locked') return;
       await notifications.notify(
         run.user_id,
         {

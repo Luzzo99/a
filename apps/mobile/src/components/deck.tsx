@@ -31,8 +31,9 @@ export function Deck({ size, busy }: { size: number; busy: boolean }) {
     {
       place: 'topLeft',
       label: t('autonomy.title'),
-      value: t(`autonomy.${settings.autonomyMode}`),
-      href: '/settings/autonomy',
+      ...(data?.lockedAt
+        ? { value: t('home.state.locked'), href: '/settings/security' }
+        : { value: t(`autonomy.${settings.autonomyMode}`), href: '/settings/autonomy' }),
     },
     {
       place: 'topRight',

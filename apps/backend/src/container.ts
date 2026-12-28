@@ -70,11 +70,13 @@ import { AccountService } from './security/account-service';
 import { AuditLog } from './security/audit';
 import { AuthService } from './security/auth-service';
 import { SecretBox } from './security/crypto';
+import { LockService } from './security/lock';
 import { PasswordHasher, type ScryptCost } from './security/passwords';
 import { PermissionService } from './security/permission-service';
 import { RateLimiter } from './security/rate-limiter';
 import { ReportService } from './security/report-service';
 import { SafeFetcher } from './security/safe-fetch';
+import { SecondFactor } from './security/second-factor';
 import { UsageService } from './security/usage-service';
 import { createToolRegistry, TOOL_NAMES } from './tools';
 import { ComputerService, type ComputerServiceOptions } from './tools/computers/computer-service';
@@ -227,17 +229,27 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const fetcher = overrides.fetcher ?? new SafeFetcher();
 
   // Security
-  const audit = new AuditLog(db);
+  const audit = new AuditLog(db, clock);
   const limiter = new RateLimiter(kv);
   const permissions = new PermissionService(db);
   const externalAi = config.ai.provider !== 'demo';
   const usage = new UsageService(db, config.limits, externalAi, metrics, clock);
   const notifications = new NotificationService(db, jobs, events);
   const mailer = overrides.mailer ?? createMailer(config, logger);
+  const secondFactor = new SecondFactor({
+    db,
+    box,
+    limiter,
+    audit,
+    notifications,
+    standalone: config.standalone,
+    clock,
+  });
   const auth = new AuthService({
     db,
     hasher: new PasswordHasher(overrides.passwordCost),
     accessTokens: new AccessTokens(config.jwtSecret, clock),
+    secondFactor,
     limiter,
     audit,
     notifications,
@@ -490,8 +502,10 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     computerTasks,
     audit,
   });
+  const lock = new LockService({ db, auth, activities, audit, events, clock });
   const suggestions = new SuggestionService({
     db,
+    auth,
     registry,
     integrations,
     naturalVoice,
@@ -553,6 +567,9 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     isolated,
     provenance,
     auth,
+    secondFactor,
+    lock,
+    activities,
     audit,
     permissions,
     usage,
@@ -639,6 +656,8 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     limiter,
     audit,
     auth,
+    secondFactor,
+    lock,
     account,
     answers,
     reports,

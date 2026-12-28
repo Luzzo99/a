@@ -91,10 +91,16 @@ export const NotificationSettingsSchema = z.object({
 });
 export type NotificationSettings = z.infer<typeof NotificationSettingsSchema>;
 
+/** After how many days a device that is not used has to sign in again. */
+export const SESSION_DAYS = [7, 30, 60] as const;
+export const SessionDaysSchema = z.literal(SESSION_DAYS);
+export type SessionDays = z.infer<typeof SessionDaysSchema>;
+
 export const UserSettingsSchema = z.object({
   autonomyMode: AutonomyModeSchema,
   memoryEnabled: z.boolean(),
   biometricApprovals: z.boolean(),
+  sessionDays: SessionDaysSchema,
   voice: VoiceSettingsSchema,
   personality: PersonalitySchema,
   notifications: NotificationSettingsSchema,
@@ -106,6 +112,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   autonomyMode: 'assisted',
   memoryEnabled: true,
   biometricApprovals: false,
+  sessionDays: 60,
   voice: { voice: 'jarvis', speakReplies: true, speed: 1 },
   // Like the butler of the films, until somebody says that they would rather be called otherwise.
   personality: { style: 'professional', formal: true, address: 'signore' },

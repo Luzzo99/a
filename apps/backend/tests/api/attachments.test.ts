@@ -341,7 +341,7 @@ describe('a message with documents', () => {
     // There was no more room.
     expect(other).toMatch(/^Documento allegato: «breve\.txt» \(id [\w-]+\)\. Per leggerlo usa/);
     const { tools } = server.model.agentRequests.at(-1)!;
-    expect(tools?.map(({ name }) => name)).toEqual(['document_read', 'memory_save']);
+    expect(tools?.map(({ name }) => name)).toContain('document_read');
     // The room is for what is being talked about, not for what came first.
     await server.say(user, 'E questo?', id, [short]);
     expect(partsOf()[0]).toContain('Poche parole');

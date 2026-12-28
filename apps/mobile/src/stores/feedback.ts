@@ -34,6 +34,8 @@ export type DialogRequest = {
       action: string;
       initial: string;
       secure: boolean;
+      /** A code of the app that makes them, which the phone may know how to write by itself. */
+      oneTimeCode: boolean;
       inputMode: 'text' | 'url';
       /** An empty text is an answer too. */
       optional: boolean;
@@ -122,6 +124,7 @@ export const prompt = (options: {
   action: string;
   initial?: string;
   secure?: boolean;
+  oneTimeCode?: boolean;
   inputMode?: 'text' | 'url';
   optional?: boolean;
   placeholder?: string;
@@ -130,6 +133,7 @@ export const prompt = (options: {
     kind: 'prompt',
     initial: '',
     secure: false,
+    oneTimeCode: false,
     inputMode: 'text',
     optional: false,
     placeholder: '',

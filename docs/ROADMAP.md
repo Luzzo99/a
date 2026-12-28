@@ -36,7 +36,7 @@ Il dettaglio di ogni funzione è in [TASKS.md](TASKS.md). Queste nove fasi hanno
 
 In ordine di utilità. Nessuna di queste funzioni compare nell'app finché non esiste.
 
-1. Accesso a due fattori e con Apple o Google.
+1. Accesso con Apple o Google.
 2. Acquisto del piano pro dagli store.
 3. Altri servizi collegati: Outlook, Microsoft 365, Slack, Notion.
 4. Widget e comandi rapidi per iPhone e Android.

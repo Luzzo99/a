@@ -17,6 +17,7 @@ import { Button, IconButton } from '@/components/button';
 import { Empty, Loaded } from '@/components/feedback';
 import { Segmented, Switch } from '@/components/form';
 import { GoalCard } from '@/components/goal-card';
+import { LockButton } from '@/components/lock';
 import { PushStatus } from '@/components/push-status';
 import { Header, Screen } from '@/components/screen';
 import { Chip, Divider, Row, Section } from '@/components/surface';
@@ -106,7 +107,11 @@ function Now() {
                   </View>
                 ))}
               </Section>
-              <StopAll />
+              <View style={styles.stop}>
+                <StopAll />
+                {/* Stopped, JARVIS can begin again: locked, it cannot. */}
+                <LockButton small />
+              </View>
             </>
           )
         }
@@ -292,5 +297,6 @@ function Todos({ onAdd }: { onAdd: () => void }) {
 
 const styles = StyleSheet.create({
   list: { gap: space.md },
+  stop: { gap: space.sm },
   chips: { flexDirection: 'row', gap: space.sm },
 });

@@ -133,8 +133,9 @@ collegato alla corrente.
 
 **Ogni giorno** basta «JARVIS» nel menu Start, o l'icona sull'iPhone. «Gestisci JARVIS» mostra il codice per il telefono,
 dice com'è la situazione, cambia le cartelle dove può lavorare e chi risponde, ferma i lavori, fa una copia dei dati,
-sceglie una nuova password, rinnova l'accesso a Claude. Da un terminale aperto come amministratore ci sono anche
-`jarvis-server` e `jarvis-computer`: il primo ha i [comandi](#a-mano-su-qualsiasi-sistema) spiegati più avanti.
+sceglie una nuova password, spegne il secondo fattore, rinnova l'accesso a Claude. Da un terminale aperto come
+amministratore ci sono anche `jarvis-server` e `jarvis-computer`: il primo ha i
+[comandi](#a-mano-su-qualsiasi-sistema) spiegati più avanti.
 
 **Aggiornarlo.** La stessa riga, oppure «Gestisci JARVIS» → «Aggiorna JARVIS». La versione nuova si prepara accanto a
 quella in uso; se poi non risponde torna quella di prima. I dati restano, e prima di cambiarli se ne fa una copia.
@@ -150,6 +151,7 @@ elimina da solo al prossimo **Riavvia** (con «Arresta il sistema» di solito Wi
 | «PowerShell è limitato…»                     | È acceso il Controllo intelligente delle app (Smart App Control), o il PC è di un'azienda. Sta in Sicurezza di Windows → Controllo delle app e del browser. È una difesa: spegnila solo se vuoi, e riaccendila alla fine, se il tuo Windows lo permette |
 | L'iPhone non trova JARVIS                    | Tailscale è acceso sul telefono? Il PC è sveglio?                                                                                                                                                                                                       |
 | JARVIS dice che l'accesso a Claude è scaduto | «Gestisci JARVIS» → «Accedi di nuovo a Claude»                                                                                                                                                                                                          |
+| Hai perso il telefono con i codici           | «Gestisci JARVIS» → «Spegni il secondo fattore»: per accedere basta di nuovo la password                                                                                                                                                                |
 | Non lavora in una cartella                   | «Gestisci JARVIS» → «Le cartelle dove può lavorare»                                                                                                                                                                                                     |
 | L'installazione si è fermata                 | Il motivo è scritto alla fine; i dettagli sono in `C:\ProgramData\JARVIS\install.log`. Poi rilancia la riga                                                                                                                                             |
 | Altro                                        | I log sono in `server\log\server.log` e `computer\state\log.txt`, nella cartella dei dati                                                                                                                                                               |
@@ -188,14 +190,15 @@ AI_PROVIDER=claude
 
 Lo stesso programma, con le stesse impostazioni e un comando in fondo, parla con il server acceso:
 
-| Comando          | Che cosa fa                                                                      |
-| ---------------- | -------------------------------------------------------------------------------- |
-| `status`         | Dice come sta: indirizzo, account, dati, copie                                   |
-| `stop`           | Lo ferma, dopo aver salvato tutto                                                |
-| `copy`           | Fa subito una copia dei dati                                                     |
-| `restore latest` | Torna all'ultima copia, o a quella del file indicato. I dati di prima restano    |
-| `code`           | Dà il codice per collegare un computer                                           |
-| `password`       | Dà un indirizzo per scegliere una nuova password: vale mezz'ora e una volta sola |
+| Comando             | Che cosa fa                                                                      |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `status`            | Dice come sta: indirizzo, account, dati, copie                                   |
+| `stop`              | Lo ferma, dopo aver salvato tutto                                                |
+| `copy`              | Fa subito una copia dei dati                                                     |
+| `restore latest`    | Torna all'ultima copia, o a quella del file indicato. I dati di prima restano    |
+| `code`              | Dà il codice per collegare un computer                                           |
+| `password`          | Dà un indirizzo per scegliere una nuova password: vale mezz'ora e una volta sola |
+| `second-factor-off` | Spegne il secondo fattore, per chi non ha più né telefono né codici di recupero  |
 
 **Copie.** Ce n'è una al giorno in `DATA_DIR/backups`. Per tenerle su un altro disco scrivi la sua cartella in
 `BACKUP_DIR`. Non sono cifrate: chi le legge, legge tutto. Conserva anche `jarvis.env`: senza `ENCRYPTION_KEYS` i

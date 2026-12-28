@@ -320,6 +320,40 @@ export const UsageSchema = z.object({
 });
 export type Usage = z.infer<typeof UsageSchema>;
 
+// --- Security --------------------------------------------------------------------------------
+
+/** What protects the account and what JARVIS may do, counted: each part has a page of its own. */
+export const SecurityOverviewSchema = z.object({
+  lockedAt: TimestampSchema.nullable(),
+  secondFactor: z.object({
+    /** Null when it is off. */
+    enabledAt: TimestampSchema.nullable(),
+    /** Those not used yet. */
+    recoveryCodes: z.number().int(),
+  }),
+  /** The last time that somebody knew the password but not the code, since it is the present one. */
+  passwordKnown: z.object({ at: TimestampSchema, device: z.string() }).nullable(),
+  /** Passwords and codes that were wrong in the last week. */
+  failedSignIns: z.number().int(),
+  tools: z.object({
+    total: z.number().int(),
+    /** Those that JARVIS may never use. */
+    off: z.number().int(),
+    /** Those that never ask. */
+    always: z.number().int(),
+  }),
+  /** The names of the connected services, without the computers. */
+  services: z.array(z.string()),
+  computers: z.number().int(),
+});
+export type SecurityOverview = z.infer<typeof SecurityOverviewSchema>;
+
+export const LockResultSchema = z.object({
+  lockedAt: TimestampSchema,
+  /** How many things were going on. */
+  stopped: z.number().int(),
+});
+
 // --- Activities ------------------------------------------------------------------------------
 
 /** Something that JARVIS is doing or has done, whichever part of it does the work. */
@@ -346,6 +380,8 @@ export type Activity = z.infer<typeof ActivitySchema>;
 // --- Dashboard and live events ---------------------------------------------------------------
 
 export const DashboardSchema = z.object({
+  /** Since when JARVIS may only answer and read. Null when he may act. */
+  lockedAt: TimestampSchema.nullable(),
   approvals: z.array(ApprovalSchema),
   /** What is going on now. */
   activities: z.array(ActivitySchema),
@@ -385,6 +421,8 @@ export const UserEventSchema = z.discriminatedUnion('type', [
     status: RunStatusSchema,
   }),
   z.object({ type: z.literal('goal.updated'), goal: GoalSchema }),
+  /** JARVIS has been locked, or unlocked, from here or from another device. */
+  z.object({ type: z.literal('lock.changed'), lockedAt: TimestampSchema.nullable() }),
   /** Written outside a run the app can follow, such as the result of a goal. */
   z.object({ type: z.literal('message.created'), message: MessageSchema }),
   /** JARVIS has given it a title, or has learnt something from it. */

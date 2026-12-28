@@ -547,10 +547,16 @@ describe('stopping', () => {
 
   it('everything, also what the server does not know', async () => {
     const { computer } = await start();
+    const asked = server.model.agentRequests.length;
     expect(await user.api.call(API.stopComputers)).toEqual({ stopped: 1 });
     expect(computer.received.map(({ type }) => type)).toContain('stop_all');
     expect(await tasks()).toMatchObject([{ status: 'stopped' }]);
     expect(await actions()).toContain('computer.stopped');
+    // Who stops everything does not want to hear about each thing that has stopped.
+    await server.idle();
+    expect(server.model.agentRequests).toHaveLength(asked);
+    const { items } = await user.api.call(API.listNotifications, { query: {} });
+    expect(items.map(({ title }) => title)).not.toContain('Lavoro fermato su MSI');
   });
 
   it('a computer that is not there: it finds out when it returns', async () => {

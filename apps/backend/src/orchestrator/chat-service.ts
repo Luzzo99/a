@@ -24,6 +24,7 @@ import { getSettings, type UserRow } from '../database/users';
 import type { WorkRepository } from '../database/work';
 import type { DocumentService } from '../memory/document-service';
 import type { ImageService } from '../memory/image-service';
+import { assertUnlocked } from '../security/lock';
 import type { UsageService } from '../security/usage-service';
 import type { VoiceService } from '../voice/voice-service';
 import { describeAttachments } from './attachments';
@@ -233,6 +234,7 @@ export class ChatService {
     state.messages.push({ role: 'assistant', content: '', toolCalls: [call] });
     state.pending = [call];
     return db.transaction(async (tx) => {
+      await assertUnlocked(tx, user.id);
       const run = await runs.create(
         { userId: user.id, kind: 'chat', agentId, mode: autonomyMode, conversationId, state },
         tx,

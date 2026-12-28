@@ -165,6 +165,10 @@ onUserEvent((event) => {
       refresh(API.listComputerTasks, API.getDashboard);
       if (event.task.finishedAt) refresh(API.listActivities);
       break;
+    case 'lock.changed':
+      refresh(API.getSecurity);
+      refreshAfterWork();
+      break;
     case 'voice.changed':
       void onVoiceChanged().catch(showError);
       break;

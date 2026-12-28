@@ -157,6 +157,7 @@ function setup(
     return evaluatePolicy(
       { risk: input.risk, scopes: input.tool.scopes },
       {
+        locked: false,
         mode: overrides.mode ?? 'assisted',
         grantedScopes: new Set<Scope>(),
         integrationConnected: true,
