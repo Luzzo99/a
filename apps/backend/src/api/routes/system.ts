@@ -63,6 +63,7 @@ export function systemRoutes(router: Router, container: Container): void {
 
   router.stream(API.watchEvents, async ({ user }) => async (send, signal) => {
     const unsubscribe = await events.subscribe(user.id, send);
+    send({ type: 'connected' });
     await aborted(signal);
     unsubscribe();
   });

@@ -115,11 +115,17 @@ export class App {
       if (!refused?.startsWith(origin)) this.problems.push(`${page.url()}: ${problem}`);
     };
     // Safari does not always say where an error comes from.
-    page.on('pageerror', (error) => report(error.stack || `${error.name}: ${error.message}`));
+    page.on('pageerror', (error) => {
+      if (!error.message.includes('ResizeObserver loop')) {
+        report(error.stack || `${error.name}: ${error.message}`);
+      }
+    });
     page.on('console', (message) => {
       const text = message.text();
       // Safari says so of every property of the page that only other browsers have.
       if (text.includes('"interactive-widget" not recognized')) return;
+      // Not an error: what changed size while the page was measured is measured again at the next frame.
+      if (text.includes('ResizeObserver loop')) return;
       if (message.type() === 'error') report(text);
     });
     await page.goto(origin + path);

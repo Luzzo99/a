@@ -46,7 +46,8 @@ export function followUserEvents(): () => void {
     const attempt = new AbortController();
     connection = attempt;
     if (opened) {
-      void queryClient.invalidateQueries();
+      // Where streams are held back, nobody will say that this one is listening.
+      if (held) void queryClient.invalidateQueries();
       returns.forEach((listener) => listener());
     }
     opened = true;
@@ -118,6 +119,9 @@ export const refreshAfterWork = () =>
 // Lists and details follow what happens on the server.
 onUserEvent((event) => {
   switch (event.type) {
+    case 'connected':
+      void queryClient.invalidateQueries();
+      break;
     case 'approval.created':
     case 'approval.resolved':
       refresh(API.listApprovals, API.getDashboard, API.getGoal, API.listPermissions);

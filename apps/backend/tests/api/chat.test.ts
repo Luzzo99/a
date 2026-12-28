@@ -476,20 +476,22 @@ describe('live updates', () => {
       user.api.stream(API.watchEvents, (event) => mine.push(event), undefined, stop),
       stranger.api.stream(API.watchEvents, (event) => others.push(event), undefined, stop),
     ];
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const connected = { type: 'connected' } as const;
+    await eventually(() => expect([mine, others]).toEqual([[connected], [connected]]));
     const { runId, conversationId } = await server.say(user, 'Ciao');
     const updated = { type: 'run.updated', runId, conversationId } as const;
     // The title and what JARVIS learns come later.
     const known = { type: 'conversation.updated', conversationId } as const;
     await eventually(() =>
       expect(mine).toEqual([
+        connected,
         { ...updated, status: 'running' },
         { ...updated, status: 'completed' },
         known,
         known,
       ]),
     );
-    expect(others).toEqual([]);
+    expect(others).toEqual([connected]);
     stop.abort();
     await Promise.all(watching);
   });

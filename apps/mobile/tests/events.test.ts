@@ -1,8 +1,9 @@
 import { API, type UserEvent } from '@jarvis/types';
+import { QueryObserver } from '@tanstack/react-query';
 import { AppState } from 'react-native';
 import { followUserEvents, onReconnect, streamsHeld } from '@/services/events';
 import { askSystem } from '@/services/on-screen';
-import { onRefresh } from '@/services/query';
+import { onRefresh, queryClient } from '@/services/query';
 import { api, endSession } from '@/services/session';
 import { signIn } from './support';
 
@@ -84,6 +85,19 @@ it('closes when the app leaves the screen, and says so when it opens again', asy
   last().end();
   await wait(1_100);
   expect(channels).toHaveLength(3);
+});
+
+it('reads everything again once it listens: what happened a moment before was told to nobody', async () => {
+  const load = jest.fn(() => Promise.resolve(0));
+  const watching = new QueryObserver(queryClient, { queryKey: ['something'], queryFn: load });
+  const leave = watching.subscribe(() => undefined);
+  await wait();
+  expect(load).toHaveBeenCalledTimes(1);
+  last().open();
+  last().say({ type: 'connected' });
+  await wait();
+  expect(load).toHaveBeenCalledTimes(2);
+  leave();
 });
 
 it('reads the automations again when one of them has something to say', () => {

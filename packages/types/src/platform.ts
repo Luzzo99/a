@@ -312,6 +312,8 @@ export type Dashboard = z.infer<typeof DashboardSchema>;
 
 /** Events of the per-user channel, delivered over Server-Sent Events. */
 export const UserEventSchema = z.discriminatedUnion('type', [
+  /** From here on nothing is missed. What was read before may already be out of date. */
+  z.object({ type: z.literal('connected') }),
   z.object({ type: z.literal('approval.created'), approval: ApprovalSchema }),
   z.object({
     type: z.literal('approval.resolved'),
