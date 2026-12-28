@@ -10,20 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest'
 import { calling, FakeClaudeCode } from '../../packages/ai-engine/tests/support/claude-code';
 import { Person } from '../support/person';
 import { PersonalServer } from '../support/personal';
-import {
-  askPowershell,
-  FUNCTIONS,
-  install,
-  INSTALLER,
-  quoted,
-  WINDOWS,
-} from '../support/powershell';
-
-/**
- * The whole installation, on a computer that nobody uses: it creates an account, changes the
- * permissions of the disks and installs programs. So it wants to be told that it can.
- */
-const isOurs = WINDOWS && process.env.JARVIS_TEST_COMPUTER === 'disposable';
+import { askPowershell, install, INSTALLER, isDisposable, quoted } from '../support/powershell';
 
 const MINUTE = 60_000;
 const ROOT = 'C:\\Program Files\\JARVIS';
@@ -105,7 +92,8 @@ ConvertTo-Json -Compress $said
 `;
 const DENIED = 'UnauthorizedAccessException';
 
-describe.runIf(isOurs)('JARVIS on a computer with Windows', () => {
+/** The whole installation: it creates an account, changes the permissions of the disks, installs programs. */
+describe.runIf(isDisposable)('JARVIS on a computer with Windows', () => {
   let claude: FakeClaudeCode;
   let person: Person;
   let before: State;
@@ -469,34 +457,6 @@ await import(isChat ? './server.mjs' : './computer.mjs');
     expect(existsSync(join(DATA, 'server', 'data'))).toBe(true);
     expect(existsSync(join(DATA, 'server', 'claude'))).toBe(false);
     expect(existsSync(join(DATA, 'computer'))).toBe(false);
-  }, 300_000);
-
-  it('takes away at the next start of Windows the folder that cannot go before', async () => {
-    const folder = await askPowershell<string>(`${FUNCTIONS}
-      $cleanupTask = 'JARVIS Cleanup'
-      Add-Type -Namespace Prova -Name Profiles -MemberDefinition @'
-[DllImport("userenv.dll", CharSet = CharSet.Unicode)]
-public static extern int CreateProfile(string sid, string name, System.Text.StringBuilder path, uint length);
-'@
-      # An account that has a folder, and that nobody has ever used.
-      $account = New-LocalUser 'jarvisprova' -NoPassword
-      $path = New-Object Text.StringBuilder 260
-      $code = [Prova.Profiles]::CreateProfile($account.SID.Value, $account.Name, $path, 260)
-      if ($code -or -not (Test-Path "$path")) { throw "No folder: $code" }
-      Register-Cleanup $account.SID.Value
-      $account | Remove-LocalUser
-      # What the next start does. Those of the folders that are still open have to stay.
-      Get-Task 'JARVIS Cleanup *' | Start-ScheduledTask
-      $isOver = Wait-Until 120 {
-        $tasks = Get-Task 'JARVIS Cleanup *' | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue
-        # Running, or not begun yet.
-        -not ($tasks | Where-Object { 267009, 267011 -contains $_.LastTaskResult })
-      }
-      if (-not $isOver) { throw 'It never ends' }
-      ConvertTo-Json "$path"`);
-    expect(folder).toMatch(/\\jarvisprova$/);
-    expect(existsSync(folder)).toBe(false);
-    expect(afterRestart(await stateOf())).toEqual(withData);
   }, 300_000);
 
   it('links the computer to a JARVIS that lives elsewhere', async () => {

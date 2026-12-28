@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const WINDOWS = process.platform === 'win32';
+/** A computer that nobody uses, where a test may change what it wants. It has to be told. */
+export const isDisposable = WINDOWS && process.env.JARVIS_TEST_COMPUTER === 'disposable';
 export const INSTALLER = fileURLToPath(
   new URL('../../infrastructure/windows/install.ps1', import.meta.url),
 );

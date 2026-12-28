@@ -382,7 +382,7 @@ $given = $PSBoundParameters
       throw 'JARVIS ha bisogno di Windows 11, oppure di Windows 10 aggiornato (versione 1809 o successiva).'
     }
     if ("$($ExecutionContext.SessionState.LanguageMode)" -ne 'FullLanguage') {
-      throw "Su questo computer PowerShell è limitato da chi lo amministra o da Smart App Control: l'installazione non può lavorare."
+      throw "Su questo computer PowerShell è limitato e l'installazione non può lavorare: lo ha deciso chi lo amministra, oppure è acceso il Controllo intelligente delle app (Smart App Control), che sta in Sicurezza di Windows."
     }
     return $kind
   }
@@ -642,19 +642,27 @@ $given = $PSBoundParameters
   # Takes away the personal folder of an account. Windows can keep it open until the next start, also when no
   # program of that account is left.
   function Remove-Profile([string] $Sid) {
+    $filter = "SID='$Sid'"
+    $personal = Get-CimInstance Win32_UserProfile -Filter $filter
+    if (-not $personal) { return }
+    $folder = $personal.LocalPath
     $isGone = Wait-Until 10 {
-      $personal = Get-CimInstance Win32_UserProfile -Filter "SID='$Sid'"
-      if (-not $personal) { return $true }
-      $personal | Remove-CimInstance -ErrorAction SilentlyContinue
+      Get-CimInstance Win32_UserProfile -Filter $filter | Remove-CimInstance -ErrorAction SilentlyContinue
+      -not (Test-Path -LiteralPath $folder) -and -not (Get-CimInstance Win32_UserProfile -Filter $filter)
     } 2000
-    if (-not $isGone) { Register-Cleanup $Sid }
+    if (-not $isGone) { Register-Cleanup $Sid $folder }
   }
   # Has Windows do it as soon as it starts. The task goes away only once it has succeeded.
-  function Register-Cleanup([string] $Sid) {
+  function Register-Cleanup([string] $Sid, [string] $Folder) {
     $name = "$cleanupTask $($Sid.Split('-')[-1])"
-    # Not encoded: who finds it must be able to read what it does.
-    $code = "`$ErrorActionPreference = 'Stop'; " +
-    "Get-CimInstance Win32_UserProfile | Where-Object SID -eq '$Sid' | Remove-CimInstance; schtasks.exe /Delete /TN '$name' /F"
+    $path = $Folder.Replace("'", "''")
+    # Not encoded: who finds it must be able to read what it does. It insists for ten minutes: with a file
+    # that another program has open, Windows can forget the account and leave a part of its folder.
+    $code = "foreach (`$time in 1..120) { " +
+    "`$known = Get-CimInstance Win32_UserProfile | Where-Object SID -eq '$Sid'; " +
+    "if (`$known) { `$known | Remove-CimInstance -ErrorAction SilentlyContinue } " +
+    "elseif (Test-Path -LiteralPath '$path') { cmd.exe /c rd /s /q '$path' } " +
+    "else { schtasks.exe /Delete /TN '$name' /F; exit }; Start-Sleep 5 }"
     $task = @{
       TaskName    = $name
       Description = 'Elimina la cartella personale di un account che non serve più, poi si toglie da sola.'

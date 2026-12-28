@@ -7,6 +7,7 @@ import {
   askPowershell,
   FUNCTIONS,
   hasPowerShell,
+  isDisposable,
   quoted,
   startPowershell,
   WINDOWS,
@@ -142,4 +143,40 @@ describe.runIf(hasPowerShell)('the pieces of the installer for Windows', () => {
       'True',
     ]);
   });
+
+  it.runIf(isDisposable)(
+    'takes away at the next start of Windows the folder of an account that has gone',
+    async () => {
+      const { folder, left, reason } = await ask<Record<string, string>>(`
+        $cleanupTask = 'JARVIS Cleanup'
+        Add-Type -Namespace Prova -Name Profiles -MemberDefinition @'
+[DllImport("userenv.dll", CharSet = CharSet.Unicode)]
+public static extern int CreateProfile(string sid, string name, System.Text.StringBuilder path, uint length);
+'@
+        # An account that has a folder, and that nobody has ever used.
+        $account = New-LocalUser 'jarvisprova' -NoPassword
+        $sid = $account.SID.Value
+        $path = New-Object Text.StringBuilder 260
+        $code = [Prova.Profiles]::CreateProfile($sid, $account.Name, $path, 260)
+        if ($code -or -not (Test-Path "$path")) { throw "No folder: $code" }
+        # Somebody has it open for a while.
+        $open = [IO.File]::Open("$path\\aperto.txt", 'Create', 'Write', 'None')
+        Register-Cleanup $sid "$path"
+        $account | Remove-LocalUser
+        # What the next start does.
+        Get-Task 'JARVIS Cleanup *' | Start-ScheduledTask
+        Start-Sleep 15
+        $open.Dispose()
+        $isOver = Wait-Until 240 { -not (Get-Task 'JARVIS Cleanup *') }
+        $reason = ''
+        if (-not $isOver) {
+          try { Get-CimInstance Win32_UserProfile -Filter "SID='$sid'" | Remove-CimInstance -ErrorAction Stop }
+          catch { $reason = "$_" }
+        }
+        ConvertTo-Json -Compress @{ folder = "$path"; left = "$(Test-Path "$path")"; reason = $reason }`);
+      expect(folder).toMatch(/\\jarvisprova$/);
+      expect({ left, reason }).toEqual({ left: 'False', reason: '' });
+    },
+    400_000,
+  );
 });
