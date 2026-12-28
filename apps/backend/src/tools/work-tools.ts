@@ -3,11 +3,8 @@ import { TodoPrioritySchema, type Automation, type AutomationTrigger } from '@ja
 import { z } from 'zod';
 import { formatLocal, parseUserTime } from '../core/time';
 import { say, showTime, tool } from './define';
+import { TimeField } from './fields';
 
-const TimeField = z
-  .string()
-  .max(40)
-  .describe("Data e ora locali dell'utente, AAAA-MM-GGThh:mm, per esempio 2026-03-29T09:30");
 const CronField = z
   .string()
   .max(100)
@@ -51,7 +48,9 @@ function describeAutomation(automation: Automation, timezone: string) {
           : 'webhook',
     ...(action.type === 'reminder'
       ? { reminder: action.message }
-      : { objective: action.objective }),
+      : action.type === 'goal'
+        ? { objective: action.objective }
+        : { dailySummary: true }),
     enabled: automation.enabled,
     nextRun: automation.nextRunAt && formatLocal(new Date(automation.nextRunAt), timezone),
   };
@@ -221,7 +220,13 @@ export const workTools = [
       "Avvisa l'utente con una notifica a un'ora precisa (at) o a intervalli regolari (repeat, almeno 15 minuti). Indica solo uno dei due.",
     input: z.object({
       title: z.string().min(1).max(120),
-      message: z.string().min(1).max(500).describe('Testo della notifica'),
+      message: z.string().min(1).max(500).optional().describe('Testo della notifica'),
+      dailySummary: z
+        .boolean()
+        .default(false)
+        .describe(
+          'Al posto di message: la notifica porta il riepilogo della giornata, con impegni, scadenze e attività in ritardo. Per esempio ogni mattina alle 7:30',
+        ),
       at: TimeField.optional(),
       repeat: CronField.optional(),
     }),
@@ -238,7 +243,10 @@ export const workTools = [
         {
           name: input.title,
           trigger: requireTrigger(input, timezone),
-          action: { type: 'reminder', message: input.message },
+          action: input.dailySummary
+            ? { type: 'briefing' }
+            : // Without other words the notification would say its title twice.
+              { type: 'reminder', message: input.message ?? input.title },
         },
         'agent',
       );
@@ -340,13 +348,21 @@ export const workTools = [
     execute: async (input, { services, userId, timezone }) => {
       const current = (await services.automations.list(userId)).find(({ id }) => id === input.id);
       if (!current) throw new AppError('not_found', 'Automazione non trovata');
-      const isReminder = current.action.type === 'reminder';
-      if ((isReminder ? input.objective : input.message) !== undefined) {
+      const { type } = current.action;
+      if (type !== 'reminder' && input.message !== undefined) {
         throw new AppError(
           'validation_error',
-          isReminder
+          type === 'goal'
+            ? 'È un\'automazione: per cambiarne il compito usa "objective"'
+            : 'È il riepilogo della giornata: il suo testo si compone da solo',
+        );
+      }
+      if (type !== 'goal' && input.objective !== undefined) {
+        throw new AppError(
+          'validation_error',
+          type === 'reminder'
             ? 'È un promemoria: per cambiarne il testo usa "message"'
-            : 'È un\'automazione: per cambiarne il compito usa "objective"',
+            : 'È il riepilogo della giornata: il suo testo si compone da solo',
         );
       }
       const { automation } = await services.automations.update(

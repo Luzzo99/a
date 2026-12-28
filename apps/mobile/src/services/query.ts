@@ -1,5 +1,5 @@
 import { ConnectionError, isAppError, type EndpointRequest } from '@jarvis/shared';
-import type { Endpoint, EndpointResponse, Page } from '@jarvis/types';
+import { API, type Endpoint, type EndpointResponse, type Page } from '@jarvis/types';
 import {
   QueryClient,
   useInfiniteQuery,
@@ -58,6 +58,13 @@ export function onRefresh({ path }: Endpoint, listener: () => void): void {
 export function refresh(...endpoints: Endpoint[]): void {
   refreshAfter(null, endpoints);
 }
+
+/** What shows the days of the user, wherever the things in them are kept. */
+export const AGENDA = [API.getAgenda, API.getBriefing] as const satisfies readonly Endpoint[];
+
+/** The same, for what is shown only by a page that is about to go away. */
+export const forget = ({ path }: Endpoint): void =>
+  void queryClient.invalidateQueries({ queryKey: [path], refetchType: 'none' });
 
 /** The page of what was just deleted stays open for a moment: it must not ask for it again. */
 function refreshAfter(deletedId: string | null, endpoints: Endpoint[]): void {

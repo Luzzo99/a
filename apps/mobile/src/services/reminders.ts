@@ -5,6 +5,8 @@ import { onRefresh } from './query';
 import { saidSince } from './said';
 import { api, onSessionEnd } from './session';
 
+type Words = Pick<Notifications.NotificationContent, 'title' | 'body' | 'data'>;
+
 const PREFIX = 'reminder';
 /** Several changes in a row become one update. */
 const DELAY_MS = 1_500;
@@ -19,7 +21,9 @@ async function sync(): Promise<void> {
   const items = state === 'on' ? [] : (await api.call(API.listUpcomingReminders)).items;
   // Those prepared without the permission to be exact are prepared again once it is given.
   const kind = `${PREFIX}:${(await areExact()) ? 'exact' : 'about'}`;
-  const missing = new Map(items.map((item) => [`${kind}:${item.automationId}:${item.at}`, item]));
+  const missing = new Map(
+    items.map((item) => [`${kind}:${item.kind}:${item.id}:${item.at}`, item]),
+  );
   for (const { identifier, content } of await Notifications.getAllScheduledNotificationsAsync()) {
     if (!identifier.startsWith(PREFIX)) continue;
     const item = missing.get(identifier);
@@ -28,33 +32,36 @@ async function sync(): Promise<void> {
       continue;
     }
     await Notifications.cancelScheduledNotificationAsync(identifier);
-    const { automationId = '', at = '' } = content.data as Partial<Record<string, string>>;
+    const { id = '', at = '' } = content.data as Partial<Record<string, string>>;
     const time = Date.parse(at);
     // Android can be late by minutes: who opens the app in the meantime must hear it all the same.
-    if (time <= Date.now() && !saidSince(automationId, time)) {
-      const { title, body } = content;
-      await ring(identifier, { automationId, title: title ?? '', message: body ?? '', at });
-    }
+    if (time <= Date.now() && !saidSince(id, time)) await ring(identifier, content, time);
   }
-  for (const [identifier, item] of missing) await ring(identifier, item);
+  for (const [identifier, item] of missing) {
+    await ring(identifier, wordsOf(item), Date.parse(item.at));
+  }
 }
 
+const wordsOf = ({ kind, id, title, message, at, day }: UpcomingReminder): Words => ({
+  title,
+  body: message,
+  data: { screen: kind === 'reminder' ? 'automations' : 'agenda', id, at, day, onPhone: 'true' },
+});
+
 /** At its time, or now if it has passed. */
-async function ring(identifier: string, reminder: UpcomingReminder): Promise<void> {
-  const { automationId, title, message, at } = reminder;
+async function ring(identifier: string, words: Words, time: number): Promise<void> {
+  const { title, body, data } = words;
   const channelId = 'default';
-  const date = new Date(at);
   await Notifications.scheduleNotificationAsync({
     identifier,
-    content: {
-      title,
-      body: message,
-      sound: true,
-      data: { screen: 'automations', automationId, at, onPhone: 'true' },
-    },
+    content: { title, body, data, sound: true },
     trigger:
-      date.getTime() > Date.now()
-        ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId }
+      time > Date.now()
+        ? {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: new Date(time),
+            channelId,
+          }
         : { channelId },
   });
 }
@@ -77,10 +84,12 @@ export function syncReminders(): Promise<void> {
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
-onRefresh(API.listAutomations, () => {
-  clearTimeout(timer);
-  timer = setTimeout(() => void syncReminders().catch(() => undefined), DELAY_MS);
-});
+for (const source of [API.listAutomations, API.getAgenda]) {
+  onRefresh(source, () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void syncReminders().catch(() => undefined), DELAY_MS);
+  });
+}
 
 // They belong to who has just left.
 onSessionEnd(() => {

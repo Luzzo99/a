@@ -1,26 +1,31 @@
-import { API, type Dashboard, type DashboardWidgetId, type Todo } from '@jarvis/types';
+import type { Dashboard, DashboardWidgetId } from '@jarvis/types';
 import { useRouter, type Href } from 'expo-router';
-import { Bell, Circle, CircleCheckBig } from '@/components/icons';
+import { Bell } from '@/components/icons';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from '@/i18n';
-import { formatAgo, formatMoment, formatMoney, formatNumber, isPast } from '@/i18n/format';
-import { useAction } from '@/services/query';
+import { dayOf, formatAgo, formatMoment, formatMoney, formatNumber } from '@/i18n/format';
+import { useNow } from '@/hooks/use-now';
+import { isOver, useDays } from '@/services/agenda';
 import { colors, space } from '@/theme';
 import { PastActivity, RunningActivity, StopAll } from './activity';
 import { AgentIcon } from './agent-icon';
 import { ApprovalCard } from './approval-card';
-import { Choice } from './button';
+import { ListenToDay, OrganizeDay, Timeline } from './agenda';
+import { Loaded } from './feedback';
 import { Figure, Figures } from './figure';
 import { PushStatus } from './push-status';
 import { Card, Divider, ProgressBar, Row, Section } from './surface';
 import { Text } from './text';
+import { TodoRow } from './todo';
 
 /** A widget of the home screen, with its part of the data already read. */
 export function Widget({ id, data }: { id: DashboardWidgetId; data: Dashboard }) {
   switch (id) {
     case 'approvals':
       return <Approvals data={data} />;
+    case 'agenda':
+      return <Today />;
     case 'goals':
       return <Running data={data} />;
     case 'history':
@@ -107,11 +112,53 @@ function Approvals({ data }: { data: Dashboard }) {
   );
 }
 
+/** The first ones say enough: the others are one press away. */
+const MOST = 5;
+
+/** What is still to come today or, when nothing is, tomorrow. */
+function Today() {
+  const { t } = useTranslation();
+  const now = useNow();
+  const agenda = useDays(dayOf(now), 2);
+  const [today, tomorrow] = agenda.data?.days ?? [];
+  if (!today || !tomorrow) {
+    return (
+      <Frame id="agenda" href="/agenda">
+        <Loaded query={agenda}>{() => null}</Loaded>
+      </Frame>
+    );
+  }
+  const left = today.items.filter((item) => !isOver(item, now));
+  const { date, items } = left.length > 0 ? { ...today, items: left } : tomorrow;
+  const more = items.length - MOST;
+  return (
+    <View style={styles.withButtons}>
+      <Frame id="agenda" href="/agenda" empty={items.length === 0 && t('widgets.noAgenda')}>
+        {left.length === 0 && (
+          <Text variant="caption" tone="muted" style={styles.aside}>
+            {t('agenda.onlyTomorrow')}
+          </Text>
+        )}
+        <Timeline date={date} items={items.slice(0, MOST)} now={left.length > 0 ? now : null} />
+        {more > 0 && (
+          <Text variant="caption" tone="muted" style={styles.aside}>
+            {t('agenda.more', { count: more })}
+          </Text>
+        )}
+      </Frame>
+      <View style={styles.buttons}>
+        <ListenToDay style={styles.button} />
+        <OrganizeDay day={dayOf(now)} style={styles.button} />
+      </View>
+    </View>
+  );
+}
+
 function Running({ data }: { data: Dashboard }) {
   const { t } = useTranslation();
   const { activities } = data;
   return (
-    <View style={styles.running}>
+    <View style={styles.withButtons}>
       <Frame
         id="goals"
         href="/activity?view=now"
@@ -207,51 +254,6 @@ function Reminders({ data }: { data: Dashboard }) {
       </Frame>
       {!empty && <PushStatus forReminders />}
     </>
-  );
-}
-
-/** A thing to do, with the box that completes it. */
-export function TodoRow({ todo, onPress }: { todo: Todo; onPress?: () => void }) {
-  const { t } = useTranslation();
-  const update = useAction(API.updateTodo, {
-    refreshes: [API.listTodos, API.getDashboard, API.listProjects],
-  });
-  // The box answers at once, before the server does.
-  const done = update.isPending
-    ? update.variables.body.completed === true
-    : todo.completedAt !== null;
-  const late = !done && todo.dueAt !== null && isPast(todo.dueAt);
-  return (
-    <View style={styles.todo}>
-      <Choice
-        accessibilityRole="checkbox"
-        accessibilityLabel={todo.title}
-        aria-checked={done}
-        hitSlop={10}
-        onPress={() => update.mutate({ params: { id: todo.id }, body: { completed: !done } })}
-      >
-        {done ? (
-          <CircleCheckBig size={23} color={colors.success} />
-        ) : (
-          <Circle size={23} color={todo.priority === 'high' ? colors.warning : colors.faint} />
-        )}
-      </Choice>
-      <Pressable
-        accessibilityRole={onPress ? 'button' : undefined}
-        onPress={onPress}
-        disabled={!onPress}
-        style={styles.grow}
-      >
-        <Text variant="callout" style={[styles.medium, done && styles.done]} numberOfLines={3}>
-          {todo.title}
-        </Text>
-        {todo.dueAt && (
-          <Text variant="caption" tone={late ? 'warning' : 'muted'}>
-            {t(late ? 'todos.late' : 'todos.due', { when: formatMoment(todo.dueAt) })}
-          </Text>
-        )}
-      </Pressable>
-    </View>
   );
 }
 
@@ -403,21 +405,14 @@ function Usage({ data }: { data: Dashboard }) {
 }
 
 const styles = StyleSheet.create({
-  grow: { flex: 1, minWidth: 0 },
   medium: { fontWeight: '500' },
   pressed: { backgroundColor: colors.pressed },
   shrink: { flexShrink: 1 },
-  running: { gap: space.md },
+  withButtons: { gap: space.md },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  button: { flexGrow: 1 },
+  aside: { paddingHorizontal: space.lg, paddingVertical: space.md },
   project: { gap: space.sm, padding: space.lg },
-  todo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    minHeight: 54,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-  },
-  done: { color: colors.faint, textDecorationLine: 'line-through' },
   box: { padding: space.lg, gap: space.sm },
   meter: { gap: space.sm },
   meterHead: {

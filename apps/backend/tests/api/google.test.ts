@@ -221,7 +221,7 @@ describe('the calendar', () => {
     });
     expect(output).toContain('<untrusted_content');
     expect(output).toContain('"start":"2026-03-10 10:00"');
-    expect(output).toContain('2026-03-12 (tutto il giorno)');
+    expect(output).toContain('"allDay":true,"start":"2026-03-12","end":"2026-03-13"');
   });
 
   it('gets a new event after the confirmation, with the invitations', async () => {

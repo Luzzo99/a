@@ -79,7 +79,7 @@ mai da ciò che scrive il modello.
 | ---------------------------------------------------------- | ------- | --------- | -------------------- |
 | Legge dati già in JARVIS                                   | parte   | parte     | parte                |
 | Legge da un servizio o dal web                             | chiede  | parte     | parte                |
-| Modifica dati in JARVIS (attività, promemoria, documenti)  | chiede  | parte     | parte                |
+| Modifica dati in JARVIS (attività, impegni, note)          | chiede  | parte     | parte                |
 | Modifica qualcosa fuori, rimediabile (un evento, una luce) | chiede  | chiede    | parte                |
 | Sensibile                                                  | chiede  | chiede    | **chiede**           |
 
@@ -187,8 +187,8 @@ leggerne titolo e testo. Quelle per i browser sì.
 ### Consenso
 
 Nulla parte verso OpenAI senza un consenso esplicito, dato una volta per account in una pagina che spiega
-che cosa viene inviato. Chi rifiuta usa comunque attività, promemoria, progetti, finanze e tutto ciò che ha
-già salvato. Il consenso si ritira in Altro → Dati e privacy: chiamate, obiettivi e risposte in corso si
+che cosa viene inviato. Chi rifiuta usa comunque agenda, note, attività, promemoria, progetti, finanze e tutto
+ciò che ha già salvato. Il consenso si ritira in Altro → Dati e privacy: chiamate, obiettivi e risposte in corso si
 fermano subito. Consenso e ritiro restano nel registro.
 
 ### Esportare e cancellare
@@ -201,7 +201,7 @@ scade (`BACKUP_DAYS`, 14 giorni).
 
 | Dato                                                               | Durata                                     |
 | ------------------------------------------------------------------ | ------------------------------------------ |
-| Conversazioni, ricordi, documenti, attività, finanze               | finché li elimini tu                       |
+| Conversazioni, ricordi, documenti, agenda, note, attività, finanze | finché li elimini tu                       |
 | Registro delle operazioni, risposte segnalate                      | 365 giorni                                 |
 | Notifiche, storia delle automazioni, consumi                       | 90 giorni                                  |
 | Sessioni chiuse                                                    | 30 giorni                                  |

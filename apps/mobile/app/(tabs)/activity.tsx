@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   AlarmClock,
   Bell,
+  CalendarDays,
   CircleCheckBig,
   ListChecks,
   Plus,
@@ -20,11 +21,11 @@ import { PushStatus } from '@/components/push-status';
 import { Header, Screen } from '@/components/screen';
 import { Chip, Divider, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
-import { TodoRow } from '@/components/widgets';
+import { TodoRow } from '@/components/todo';
 import { useTranslation } from '@/i18n';
 import { formatMoment } from '@/i18n/format';
 import { useStandalone } from '@/services/capabilities';
-import { useAction, useApi, usePages } from '@/services/query';
+import { AGENDA, useAction, useApi, usePages } from '@/services/query';
 import { describeTrigger } from '@/services/schedule';
 import { space } from '@/theme';
 
@@ -37,6 +38,7 @@ const LABELS = {
   todos: 'todos.open',
 } as const;
 type Tab = (typeof VIEWS)[number];
+const ICONS = { reminder: Bell, briefing: CalendarDays, goal: Target } as const;
 
 export default function Activity() {
   const { t } = useTranslation();
@@ -179,7 +181,7 @@ function Automations({ onAdd }: { onAdd: () => void }) {
   const automations = useApi(API.listAutomations);
   const standalone = useStandalone();
   const update = useAction(API.updateAutomation, {
-    refreshes: [API.listAutomations, API.getDashboard],
+    refreshes: [API.listAutomations, API.getDashboard, ...AGENDA],
   });
   return (
     <Loaded query={automations}>
@@ -193,7 +195,7 @@ function Automations({ onAdd }: { onAdd: () => void }) {
           />
         ) : (
           <>
-            {items.some((item) => item.enabled && item.action.type === 'reminder') && (
+            {items.some((item) => item.enabled && item.action.type !== 'goal') && (
               <PushStatus forReminders />
             )}
             <Section>
@@ -206,13 +208,7 @@ function Automations({ onAdd }: { onAdd: () => void }) {
                   <View key={item.id}>
                     {index > 0 && <Divider />}
                     <Row
-                      icon={
-                        item.trigger.type === 'webhook'
-                          ? Webhook
-                          : item.action.type === 'reminder'
-                            ? Bell
-                            : Target
-                      }
+                      icon={item.trigger.type === 'webhook' ? Webhook : ICONS[item.action.type]}
                       title={item.name}
                       subtitle={
                         item.enabled && item.nextRunAt && item.trigger.type === 'cron'

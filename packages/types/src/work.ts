@@ -162,6 +162,8 @@ export type AutomationTrigger = z.infer<typeof AutomationTriggerSchema>;
 export const AutomationActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('reminder'), message: z.string().trim().min(1).max(500) }),
   z.object({ type: z.literal('goal'), objective: z.string().trim().min(5).max(4_000) }),
+  /** The day in a few words: see `BriefingSchema`. */
+  z.object({ type: z.literal('briefing') }),
 ]);
 export type AutomationAction = z.infer<typeof AutomationActionSchema>;
 
@@ -213,12 +215,16 @@ export const AutomationRunSchema = z.object({
 });
 export type AutomationRun = z.infer<typeof AutomationRunSchema>;
 
-/** One of the next times a reminder rings. */
+/** One of the next times the user is told something at an hour that is already known. */
 export const UpcomingReminderSchema = z.object({
-  automationId: IdSchema,
+  kind: z.enum(['reminder', 'briefing', 'appointment']),
+  /** Of the automation or of the appointment. */
+  id: IdSchema,
   title: z.string(),
   message: z.string(),
   at: TimestampSchema,
+  /** Of the agenda, to be shown to who opens it. */
+  day: DateSchema,
 });
 export type UpcomingReminder = z.infer<typeof UpcomingReminderSchema>;
 

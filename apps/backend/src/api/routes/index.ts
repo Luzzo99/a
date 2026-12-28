@@ -1,6 +1,7 @@
 import type { Container } from '../../container';
 import type { Router } from '../router';
 import { accountRoutes } from './account';
+import { agendaRoutes } from './agenda';
 import { agentRoutes } from './agents';
 import { authRoutes } from './auth';
 import { chatRoutes } from './chat';
@@ -21,6 +22,7 @@ export function connectRoutes(router: Router, container: Container): void {
   chatRoutes(router, container);
   memoryRoutes(router, container);
   workRoutes(router, container);
+  agendaRoutes(router, container);
   goalRoutes(router, container);
   agentRoutes(router, container);
   integrationRoutes(router, container);

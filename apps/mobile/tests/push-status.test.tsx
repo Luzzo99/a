@@ -1,4 +1,4 @@
-import { API } from '@jarvis/types';
+import { API, type UpcomingReminder } from '@jarvis/types';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { PushStatus } from '@/components/push-status';
@@ -9,13 +9,15 @@ import { signIn } from './support';
 
 jest.mock('expo-device', () => ({ isDevice: false }));
 
-const reminder = {
-  automationId: '5d1a3f9e-6c0b-4b3e-9a55-000000000001',
+const reminder: UpcomingReminder = {
+  kind: 'reminder',
+  id: '5d1a3f9e-6c0b-4b3e-9a55-000000000001',
   title: 'Piante',
   message: 'Annaffia',
   at: new Date(Date.now() + 3_600_000).toISOString(),
+  day: '2026-05-31',
 };
-const invitation = /I promemoria non suoneranno/;
+const invitation = /I promemoria e gli avvisi degli impegni non suoneranno/;
 
 beforeAll(async () => {
   await i18n.changeLanguage('it');
@@ -61,5 +63,5 @@ it('is silent next to the reminders when they will ring', async () => {
       <PushStatus />
     </QueryClientProvider>,
   );
-  await screen.findByText(/suona per i promemoria anche con JARVIS chiuso/);
+  await screen.findByText(/suona per promemoria e impegni anche con JARVIS chiuso/);
 });

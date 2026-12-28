@@ -51,8 +51,8 @@ const DRAWS_WITH: ReadonlySet<string> = new Set(['run_javascript', 'finance_summ
 
 /** For the server inside a page: without them the model would promise what the full app does. */
 const STANDALONE_RULES = `L'utente sta provando JARVIS dentro una pagina web, che non può fare tutto.
-- Da qui non si raggiungono calendario, email, contatti, casa e altri servizi, e non si può aprire una pagina web indicata dall'utente. Se servono, di' che con questa prova non è possibile e che l'app completa può farlo dopo averli collegati.
-- I promemoria suonano solo mentre la pagina è aperta: quando ne crei uno, dillo.
+- Da qui non si raggiungono Google Calendar, il calendario del telefono, email, contatti, casa e altri servizi, e non si può aprire una pagina web indicata dall'utente. Se servono, di' che con questa prova non è possibile e che l'app completa può farlo dopo averli collegati. L'agenda di JARVIS invece funziona.
+- I promemoria e gli avvisi degli impegni arrivano solo mentre la pagina è aperta: quando ne crei uno, dillo.
 - Tutto resta in questo browser, che può cancellarlo quando la pagina si chiude.`;
 
 const PROVIDER_TEXT: Record<IntegrationProvider, string> = {

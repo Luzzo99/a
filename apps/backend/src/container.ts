@@ -30,6 +30,7 @@ import { createMetrics } from './core/metrics';
 import { openDatabase, type Database } from './database/client';
 import { ConversationRepository } from './database/conversations';
 import { FinanceRepository } from './database/finance';
+import { NoteRepository } from './database/notes';
 import { getSettings, getUser } from './database/users';
 import { WorkRepository } from './database/work';
 import { DocumentService } from './memory/document-service';
@@ -40,6 +41,8 @@ import { ApnsSender, FcmSender } from './notifications/push';
 import { PushService, type PushServiceOptions } from './notifications/push-service';
 import { WebPushSender } from './notifications/web-push';
 import { ActivityService } from './orchestrator/activity-service';
+import { AgendaService } from './orchestrator/agenda-service';
+import { AppointmentService } from './orchestrator/appointment-service';
 import { ApprovalService } from './orchestrator/approval-service';
 import { AutomationService } from './orchestrator/automation-service';
 import { ChatService } from './orchestrator/chat-service';
@@ -231,6 +234,8 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   // Data
   const conversations = new ConversationRepository(db);
   const work = new WorkRepository(db);
+  const notes = new NoteRepository(db, work);
+  const appointments = new AppointmentService({ db, notifications, clock });
   const finance = new FinanceRepository(db);
   const memoryStore = new PgMemoryStore(db);
   const memory = new MemoryEngine({ store: memoryStore, embeddings, model, clock });
@@ -371,10 +376,21 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     db,
     jobs,
     goals: standalone ? null : () => goals,
+    briefing: (user) => agenda.briefing(user),
     notifications,
     audit,
     publicUrl: config.publicUrl,
     clock,
+  });
+  const agenda: AgendaService = new AgendaService({
+    db,
+    appointments,
+    automations,
+    work,
+    integrations,
+    permissions,
+    clock,
+    logger,
   });
   const approvals = new ApprovalService({
     db,
@@ -451,11 +467,15 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     logger,
   });
   const toolServices: ToolServices = {
+    clock,
     users: { get: (id) => getUser(db, id), settings: (id) => getSettings(db, id) },
     memory,
     memoryStore,
     conversations,
     work,
+    notes,
+    appointments,
+    agenda,
     finance,
     rates: new ExchangeRates(clock, overrides.exchangeRatesUrl),
     documents,
@@ -524,6 +544,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const scheduler = new Scheduler(
     [
       { name: 'automations', everyMs: 15_000, run: () => automations.fireDue() },
+      { name: 'appointments', everyMs: 15_000, run: () => appointments.announceDue() },
       { name: 'approvals', everyMs: 15_000, run: () => approvals.expire() },
       { name: 'voice-sessions', everyMs: 15_000, run: () => voice.closeAbandoned() },
       { name: 'device-commands', everyMs: 60_000, run: () => device.expire() },
@@ -563,6 +584,9 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     push,
     conversations,
     work,
+    notes,
+    appointments,
+    agenda,
     finance,
     memory,
     memoryStore,

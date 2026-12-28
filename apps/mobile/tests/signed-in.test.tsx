@@ -41,6 +41,7 @@ const { arrive } = jest.requireMock<{ arrive: Listener }>('@/services/events');
 const CONVERSATION = '5d1a3f9e-6c0b-4b3e-9a55-0000000000bb';
 const MEDICINE = '5d1a3f9e-6c0b-4b3e-9a55-000000000001';
 const PLANTS = '5d1a3f9e-6c0b-4b3e-9a55-000000000002';
+const DENTIST = '5d1a3f9e-6c0b-4b3e-9a55-000000000003';
 const notice = (
   data: Record<string, string>,
   kind: Notification['kind'] = 'approval',
@@ -101,6 +102,9 @@ it('says what happens elsewhere, not what is already in front of the user', asyn
   // This phone has rung for it by itself, on time: the server comes up to a quarter of a minute later.
   saidAlready(MEDICINE, 'phone');
   await say({ screen: 'automations', automationId: MEDICINE }, 'reminder');
+  expect(toasts()).toHaveLength(1);
+  saidAlready(DENTIST, 'phone');
+  await say({ screen: 'agenda', appointmentId: DENTIST }, 'reminder');
   expect(toasts()).toHaveLength(1);
   await say({ screen: 'automations', automationId: PLANTS }, 'reminder');
   expect(toasts().map(({ text }) => text)).toContain('Medicina');

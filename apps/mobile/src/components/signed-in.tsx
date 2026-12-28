@@ -34,7 +34,8 @@ export function SignedIn() {
         if (event.type !== 'notification.created') return;
         const { kind, title, body, data } = event.notification;
         if (isShown(event.notification)) return;
-        if (kind === 'reminder' && saidAlready(data.automationId ?? '', 'server')) return;
+        const about = data.appointmentId ?? data.automationId ?? '';
+        if (kind === 'reminder' && saidAlready(about, 'server')) return;
         const href = hrefOf(data);
         showToast(body ? `${title}\n${body}` : title, {
           ...(href ? { onPress: () => router.push(href) } : {}),

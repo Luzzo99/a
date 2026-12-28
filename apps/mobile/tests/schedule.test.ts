@@ -2,6 +2,7 @@ import type { AutomationTrigger } from '@jarvis/types';
 import { i18n } from '@/i18n';
 import {
   defaultSchedule,
+  describeNotice,
   describeTrigger,
   instantOf,
   toSchedule,
@@ -80,4 +81,21 @@ describe('a schedule', () => {
     expect(describeTrigger(cron('0 9 * * 1,3'))).toMatch(/lun.*mer.*09:00/i);
     expect(describeTrigger({ type: 'webhook' })).toBeTruthy();
   });
+});
+
+it.each([
+  [null, false, 'Nessuno'],
+  [0, false, 'All’inizio'],
+  [1, false, '1 minuto prima'],
+  [45, false, '45 minuti prima'],
+  [120, false, '2 ore prima'],
+  [1_440, false, '1 giorno prima'],
+  [-480, true, 'Quel giorno alle 08:00'],
+  [0, true, 'Quel giorno alle 00:00'],
+  [240, true, 'Il giorno prima alle 20:00'],
+  [960, true, 'Il giorno prima alle 08:00'],
+  [1_440, true, 'Il giorno prima alle 00:00'],
+  [9_600, true, '7 giorni prima alle 08:00'],
+])('%s minutes before, whole day %s: %s', (minutes, allDay, words) => {
+  expect(describeNotice(minutes, allDay)).toBe(words);
 });

@@ -1,8 +1,10 @@
 /** Screens that need an account. A screen missing from this list would be open to everybody. */
 export const PRIVATE_SCREENS = [
   '(tabs)',
+  'agenda/index',
   'agents/[id]',
   'agents/index',
+  'appointments/[id]',
   'approvals/index',
   'automations/[id]',
   'chat/[id]',
@@ -14,6 +16,8 @@ export const PRIVATE_SCREENS = [
   'goals/[id]',
   'memory/[id]',
   'memory/index',
+  'notes/[id]',
+  'notes/index',
   'notifications/index',
   'oauth/google',
   'profile/index',

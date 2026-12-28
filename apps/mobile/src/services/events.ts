@@ -1,7 +1,7 @@
 import { API, type UserEvent } from '@jarvis/types';
 import { AppState } from 'react-native';
 import { systemIsAsking } from './on-screen';
-import { queryClient, refresh } from './query';
+import { AGENDA, queryClient, refresh } from './query';
 import { api } from './session';
 
 const FIRST_RETRY_MS = 1_000;
@@ -115,6 +115,10 @@ export const refreshAfterWork = () =>
     API.listTodos,
     API.listTransactions,
     API.getFinanceSummary,
+    API.listNotes,
+    API.getNote,
+    API.getAppointment,
+    ...AGENDA,
   );
 
 // Lists and details follow what happens on the server.
@@ -145,7 +149,7 @@ onUserEvent((event) => {
     case 'notification.created':
       refresh(API.listNotifications, API.getDashboard);
       // A reminder that has rung is no longer waiting.
-      if (event.notification.data.automationId) refresh(API.listAutomations);
+      if (event.notification.data.automationId) refresh(API.listAutomations, ...AGENDA);
       break;
     case 'document.updated':
       refresh(API.listDocuments);

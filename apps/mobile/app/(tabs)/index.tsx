@@ -23,7 +23,7 @@ import { useTranslation } from '@/i18n';
 import { dayOf } from '@/i18n/format';
 import { useCapabilities } from '@/services/capabilities';
 import { startConversation } from '@/services/conversations';
-import { refresh, useApi } from '@/services/query';
+import { AGENDA, refresh, useApi } from '@/services/query';
 import { useSession } from '@/services/session';
 import { useSettings } from '@/services/settings';
 import { showError } from '@/stores/feedback';
@@ -94,6 +94,7 @@ export default function Home() {
             refreshing={pulling}
             onRefresh={() => {
               setPulling(true);
+              refresh(...AGENDA);
               void dashboard.refetch().finally(() => setPulling(false));
             }}
           />

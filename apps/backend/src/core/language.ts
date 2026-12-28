@@ -6,6 +6,16 @@ export function say(locale: Locale, it: string, en: string): string {
   return locale === 'it' ? it : en;
 }
 
+/** "lunedì 4 gennaio", from `2027-01-04`. */
+export function longDay(day: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale === 'it' ? 'it-IT' : 'en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`));
+}
+
 /** Why something did not work. The errors are written in Italian, where they say more than this. */
 export function explain({ code, message }: AppError, locale: Locale): string {
   return say(locale, message, REASONS[code]);

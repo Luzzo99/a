@@ -6,6 +6,7 @@ import type {
   AutomationCreated,
   AutomationRun,
   AutomationTrigger,
+  Briefing,
   CreateAutomationRequest,
   Page,
   PageQuery,
@@ -15,6 +16,7 @@ import type {
 import { Cron } from 'croner';
 import type { JobContext, JobQueue } from '../core/jobs';
 import { explain, say } from '../core/language';
+import { addDays, dayOf, startOf } from '../core/time';
 import {
   buildUpdate,
   toJson,
@@ -23,18 +25,18 @@ import {
   type Transaction,
 } from '../database/client';
 import { decodeCursor, toPage } from '../database/pagination';
-import { getSettings, getUser, localeOf } from '../database/users';
+import { getUser, localeOf, type UserRow } from '../database/users';
 import type { NotificationService } from '../notifications/notification-service';
 import type { AuditLog } from '../security/audit';
 import { hashToken, randomToken } from '../security/crypto';
+import { dayToTell } from './briefing';
 import type { GoalService } from './goal-service';
 
 const MAX_AUTOMATIONS = 100;
 const MIN_INTERVAL_MS = 15 * 60_000;
 const MAX_WEBHOOK_CHARS = 20_000;
-/** iOS keeps at most 64 notifications waiting for their time. */
-const MAX_REMINDERS_AHEAD = 50;
-const REMINDERS_AHEAD_MS = 14 * 86_400_000;
+/** What happens more often than this in one day is told once. */
+const MOST_IN_A_DAY = 4;
 
 interface AutomationRow {
   id: string;
@@ -119,10 +121,10 @@ export function nextOccurrence(trigger: AutomationTrigger, now: Date): Date | nu
   }
 }
 
-function occurrences(trigger: AutomationTrigger, now: Date, until: Date): Date[] {
+function occurrences(trigger: AutomationTrigger, now: Date, until: Date, most: number): Date[] {
   if (trigger.type === 'cron') {
     return parseCron(trigger.expression, trigger.timezone)
-      .nextRuns(MAX_REMINDERS_AHEAD, now)
+      .nextRuns(most, now)
       .filter((at) => at <= until);
   }
   const at = nextOccurrence(trigger, now);
@@ -155,6 +157,7 @@ export interface AutomationServiceOptions {
   jobs: JobQueue;
   /** Null where nothing may be asked to the artificial intelligence while nobody is looking. */
   goals: (() => GoalService) | null;
+  briefing: (user: UserRow) => Promise<Briefing>;
   notifications: NotificationService;
   audit: AuditLog;
   publicUrl: string;
@@ -184,29 +187,73 @@ export class AutomationService {
     return rows.map(toAutomation);
   }
 
-  /** Every time a reminder rings in the next days, soonest first. */
-  async upcomingReminders(userId: string): Promise<UpcomingReminder[]> {
+  /** Every time that one of them tells the user something, until a moment. */
+  async upcomingReminders(
+    { id: userId, locale, timezone }: UserRow,
+    until: Date,
+    most: number,
+  ): Promise<UpcomingReminder[]> {
     const { db, clock } = this.options;
-    const { notifications } = await getSettings(db, userId);
-    if (!notifications.reminders) return [];
-    const now = clock();
-    const until = new Date(now.getTime() + REMINDERS_AHEAD_MS);
     const { rows } = await db.query<AutomationRow>(
       `select * from automations
-       where user_id = $1 and enabled and next_run_at <= $2 and action->>'type' = 'reminder'`,
+       where user_id = $1 and enabled and next_run_at <= $2 and action->>'type' <> 'goal'`,
       [userId, until],
     );
-    return rows
-      .flatMap(({ id, name, trigger, action }) =>
-        occurrences(trigger, now, until).map((at) => ({
-          automationId: id,
-          title: name,
-          message: action.type === 'reminder' ? action.message : '',
-          at: at.toISOString(),
-        })),
-      )
-      .sort((a, b) => a.at.localeCompare(b.at))
-      .slice(0, MAX_REMINDERS_AHEAD);
+    return rows.flatMap(({ id, name, trigger, action }) =>
+      occurrences(trigger, clock(), until, most).map((at) => ({
+        kind: action.type === 'briefing' ? ('briefing' as const) : ('reminder' as const),
+        id,
+        title: name,
+        message:
+          action.type === 'reminder'
+            ? action.message
+            : // What the day will hold is not known yet.
+              say(locale, 'Tocca per leggere la tua giornata', 'Tap to read your day'),
+        at: at.toISOString(),
+        day: action.type === 'briefing' ? dayToTell(at, timezone) : dayOf(at, timezone),
+      })),
+    );
+  }
+
+  /**
+   * When each one starts between two moments, from now on. The summaries of the day are not part of
+   * the day.
+   */
+  async planned(
+    user: Pick<UserRow, 'id' | 'timezone'>,
+    from: Date,
+    to: Date,
+  ): Promise<{ automation: Automation; at: Date; often: boolean }[]> {
+    const { db, clock } = this.options;
+    const { rows } = await db.query<AutomationRow>(
+      `select * from automations
+       where user_id = $1 and enabled and next_run_at < $2 and action->>'type' <> 'briefing'
+       order by next_run_at`,
+      [user.id, to],
+    );
+    // The first moment is part of the time that is asked for.
+    const start = new Date(Math.max(from.getTime() - 1, clock().getTime()));
+    return rows.flatMap((row) => {
+      const automation = toAutomation(row);
+      const found: { automation: Automation; at: Date; often: boolean }[] = [];
+      let day = '';
+      let times = 0;
+      let at = nextOccurrence(row.trigger, start);
+      while (at && at < to) {
+        const date = dayOf(at, user.timezone);
+        times = date === day ? times + 1 : 1;
+        day = date;
+        if (times > MOST_IN_A_DAY) {
+          const [first] = found.splice(1 - times);
+          if (first) found.push({ ...first, often: true });
+          at = new Date(startOf(addDays(date, 1), user.timezone).getTime() - 1);
+        } else {
+          found.push({ automation, at, often: false });
+        }
+        at = nextOccurrence(row.trigger, at);
+      }
+      return found;
+    });
   }
 
   async create(
@@ -469,9 +516,27 @@ export class AutomationService {
       return;
     }
 
+    const user = await getUser(db, run.user_id);
+    if (action.type === 'briefing') {
+      const { short, date } = await this.options.briefing(user);
+      await db.transaction(async (tx) => {
+        await notifications.notify(
+          user.id,
+          {
+            kind: 'reminder',
+            text: () => ({ title: run.name, body: short }),
+            data: { screen: 'agenda', automationId: run.automation_id, day: date },
+            dedupeKey: `automation:${run.id}`,
+          },
+          tx,
+        );
+        await tx.query(`update automation_runs set status = 'completed' where id = $1`, [run.id]);
+      });
+      return;
+    }
+
     if (!goals) return this.abandon(automationRunId, onlyReminders());
 
-    const user = await getUser(db, run.user_id);
     try {
       await db.transaction(async (tx) => {
         const goal = await goals().create(

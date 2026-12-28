@@ -45,6 +45,19 @@ sostengono in [TESTING.md](TESTING.md).
 | Leggere, scrivere, correggere, fissare, eliminare i ricordi | Completata |                                                                      |
 | Documenti: caricare, leggere, cercare, riassumere           | Completata | PDF, Word, Excel, HTML, testo, Markdown, CSV, JSON. Non le scansioni |
 
+## La giornata
+
+| Funzione                                                  | Stato         | Note                                                                 |
+| --------------------------------------------------------- | ------------- | -------------------------------------------------------------------- |
+| Agenda del giorno e della settimana, nella Home e a parte | Completata    |                                                                      |
+| Impegni, anche ripetuti, con avviso e sovrapposizioni     | Completata    |                                                                      |
+| Riepilogo della giornata, a voce o ogni mattina           | Completata    | Scritto senza modello                                                |
+| Note scritte, con ricerca                                 | Completata    |                                                                      |
+| Note dettate                                              | Da verificare | Come la dettatura in chat. Nella pagina detta la tastiera            |
+| «Organizzami la giornata», «quali impegni ho?»            | Da verificare | Strumenti e regole sono provati; manca una prova con un modello vero |
+| Google Calendar e calendario del telefono dentro l'agenda | Da verificare | Provati con copie delle risposte                                     |
+| Sveglie                                                   | In corso      | Su iPhone solo con iOS 26 e nell'app installata                      |
+
 ## Agenti e obiettivi
 
 | Funzione                                          | Stato         | Note                                     |

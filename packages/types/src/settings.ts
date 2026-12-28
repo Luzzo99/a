@@ -25,6 +25,7 @@ export type VoiceName = z.infer<typeof VoiceNameSchema>;
 
 export const DashboardWidgetIdSchema = z.enum([
   'approvals',
+  'agenda',
   /** What is going on, goals included. */
   'goals',
   'history',
@@ -91,8 +92,10 @@ export const DEFAULT_SETTINGS: UserSettings = {
   },
   dashboard: [
     { id: 'approvals', visible: true },
+    { id: 'agenda', visible: true },
     { id: 'goals', visible: true },
-    { id: 'reminders', visible: true },
+    // The agenda already shows those of the day.
+    { id: 'reminders', visible: false },
     { id: 'todos', visible: true },
     { id: 'projects', visible: true },
     { id: 'history', visible: true },

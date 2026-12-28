@@ -35,6 +35,17 @@ const SECTIONS: ExportSection[] = [
     order: 'created_at, id',
   },
   {
+    name: 'appointments',
+    columns:
+      'id, title, notes, location, starts_at, ends_at, all_day, timezone, repeat, repeat_until, skipped, notice_minutes, created_at, updated_at',
+    order: 'created_at, id',
+  },
+  {
+    name: 'notes',
+    columns: 'id, project_id, content, created_at, updated_at',
+    order: 'created_at, id',
+  },
+  {
     name: 'custom_agents',
     columns: 'id, name, description, instructions, tools, created_at',
     order: 'created_at, id',

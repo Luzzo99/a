@@ -11,13 +11,13 @@ import { ProjectChooser } from '@/components/project-chooser';
 import { Header, Screen, useBack } from '@/components/screen';
 import { Section } from '@/components/surface';
 import { useTranslation } from '@/i18n';
-import { useAction, useApi } from '@/services/query';
+import { AGENDA, useAction, useApi } from '@/services/query';
 import { instantOf, wallClock } from '@/services/schedule';
 import { useSession } from '@/services/session';
 import { confirm } from '@/stores/feedback';
 import { space } from '@/theme';
 
-const refreshes = [API.listTodos, API.getTodo, API.getDashboard, API.listProjects];
+const refreshes = [API.listTodos, API.getTodo, API.getDashboard, API.listProjects, ...AGENDA];
 
 export default function TodoPage() {
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId?: string }>();

@@ -2,6 +2,7 @@ import { useRouter, type Href } from 'expo-router';
 import {
   Bot,
   Brain,
+  CalendarDays,
   ChartNoAxesColumn,
   ClipboardList,
   FileText,
@@ -11,6 +12,7 @@ import {
   LockKeyhole,
   LogOut,
   Mic,
+  NotebookPen,
   Bell,
   Plug,
   ShieldCheck,
@@ -34,6 +36,8 @@ const GROUPS = [
   {
     title: 'more.space',
     rows: [
+      ['more.agenda', '/agenda', CalendarDays],
+      ['more.notes', '/notes', NotebookPen],
       ['more.memory', '/memory', Brain],
       ['more.agents', '/agents', Bot],
       ['more.documents', '/documents', FileText],

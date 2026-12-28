@@ -17,8 +17,8 @@ Notifications.setNotificationHandler({
   // With the app open, what the server sends is shown inside it, by its event. The reminders of
   // this phone ring, unless that event has been quicker.
   handleNotification: async ({ request }) => {
-    const { onPhone, automationId } = request.content.data ?? {};
-    const rings = onPhone === 'true' && !saidAlready(String(automationId), 'phone');
+    const { onPhone, id } = request.content.data ?? {};
+    const rings = onPhone === 'true' && !saidAlready(String(id), 'phone');
     return {
       shouldShowBanner: rings,
       shouldShowList: true,

@@ -15,11 +15,13 @@ jest.mock('expo-application', () => ({
 
 const PLANTS = '5d1a3f9e-6c0b-4b3e-9a55-000000000001';
 const PILLS = '5d1a3f9e-6c0b-4b3e-9a55-000000000002';
-const reminder = (automationId: string, hours: number, message = 'È ora'): UpcomingReminder => ({
-  automationId,
-  title: automationId === PLANTS ? 'Piante' : 'Pillola',
+const reminder = (id: string, hours: number, message = 'È ora'): UpcomingReminder => ({
+  kind: 'reminder',
+  id,
+  title: id === PLANTS ? 'Piante' : 'Pillola',
   message,
   at: new Date(Date.now() + hours * 3_600_000).toISOString(),
+  day: '2026-05-31',
 });
 const reaching = (ios: boolean, android: boolean) => ({
   ...capabilities,
@@ -54,11 +56,26 @@ describe('a phone the server cannot reach', () => {
     await syncReminders();
     expect(waiting()).toEqual(upcoming.map(({ title, at }) => [title, at]));
     expect([...system.scheduled.values()][0]).toMatchObject({
-      content: { body: 'È ora', data: { screen: 'automations', automationId: PLANTS } },
+      content: { body: 'È ora', data: { screen: 'automations', id: PLANTS } },
       trigger: { channelId: 'default' },
     });
     expect(await pushState()).toBe('reminders');
     expect(server.received(API.registerPushDevice)).toEqual([]);
+  });
+
+  it('opens the day of an appointment and of the summary, which can come at the same time', async () => {
+    const at = reminder(PLANTS, 2).at;
+    upcoming = (['reminder', 'appointment', 'briefing'] as const).map((kind) => ({
+      ...reminder(PLANTS, 2),
+      kind,
+      at,
+    }));
+    await syncReminders();
+    expect([...system.scheduled.values()].map(({ content }) => content.data)).toEqual(
+      ['automations', 'agenda', 'agenda'].map((screen) =>
+        expect.objectContaining({ screen, id: PLANTS, day: '2026-05-31' }),
+      ),
+    );
   });
 
   it('follows the changes: what is new, what moves and what is gone', async () => {
@@ -84,10 +101,13 @@ describe('a phone the server cannot reach', () => {
     expect(waiting()).toHaveLength(2);
   });
 
-  it('reads them again when JARVIS or the user changes an automation', async () => {
+  it.each([
+    ['an automation', API.listAutomations],
+    ['an appointment', API.getAgenda],
+  ])('reads them again when JARVIS or the user changes %s', async (_, changed) => {
     jest.useFakeTimers();
-    refresh(API.listAutomations);
-    refresh(API.listAutomations);
+    refresh(changed);
+    refresh(changed);
     expect(server.received(API.listUpcomingReminders)).toEqual([]);
     await jest.advanceTimersByTimeAsync(2_000);
     expect(server.received(API.listUpcomingReminders)).toHaveLength(1);
@@ -145,7 +165,13 @@ describe('a phone the server cannot reach', () => {
         content: expect.objectContaining({
           title: 'Piante',
           body: 'È ora',
-          data: { screen: 'automations', automationId: PLANTS, at: plants!.at, onPhone: 'true' },
+          data: {
+            screen: 'automations',
+            id: PLANTS,
+            at: plants!.at,
+            day: '2026-05-31',
+            onPhone: 'true',
+          },
         }),
         trigger: { channelId: 'default' },
       }),

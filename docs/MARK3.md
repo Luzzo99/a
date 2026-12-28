@@ -140,7 +140,7 @@ In ordine di valore. Ognuna finisce con prove, documenti e un invio.
 | 3   | Server sul PC, Tailscale, cervello Claude | JARVIS intero dall'iPhone, ovunque, senza chiavi a pagamento                                                            | Da iniziare |
 | 4   | Agenti e intenzioni                       | Computer, Memory e Data Analysis; agenti che si consultano; JARVIS dice come intende una richiesta; grafici             | Completata  |
 | 5   | Voce                                      | Conversazione a mani libere con qualsiasi cervello, personalità, Siri e tasto Azione                                    | Da iniziare |
-| 6   | Assistente quotidiano                     | «Organizzami la giornata», riepilogo del mattino, note vocali, sveglie, priorità                                        | Da iniziare |
+| 6   | Assistente quotidiano                     | Agenda e impegni, «organizzami la giornata», riepilogo del mattino, note scritte e dettate; mancano le sveglie          | In corso    |
 | 7   | Ricerca e allegati                        | Foto e file nei messaggi, prezzi a confronto, rapporti con fonti valutate                                               | Da iniziare |
 | 8   | Miglioramento                             | Lezioni dalle correzioni, errori ricorrenti, proposte                                                                   | Da iniziare |
 | 9   | Interfaccia MARK 3                        | Plancia olografica, attività in corso, progetti, voce a tutto schermo                                                   | Completata  |

@@ -45,10 +45,12 @@ beforeEach(() => {
     .on(API.listUpcomingReminders, {
       items: [
         {
-          automationId: '5d1a3f9e-6c0b-4b3e-9a55-000000000001',
+          kind: 'reminder',
+          id: '5d1a3f9e-6c0b-4b3e-9a55-000000000001',
           title: 'Piante',
           message: 'Annaffiare',
           at: new Date(Date.now() + 3_600_000).toISOString(),
+          day: '2026-05-31',
         },
       ],
     });

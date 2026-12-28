@@ -83,6 +83,15 @@ export async function createEverything(
        'sensitive_action', 'Invia', '{}', '{}', now() + interval '1 hour') returning id`,
     [user.id, runId, conversationId],
   );
+  const appointment = await api.call(API.createAppointment, {
+    body: {
+      title: 'Dentista',
+      startsAt: '2030-01-10T09:00:00.000Z',
+      endsAt: '2030-01-10T10:00:00.000Z',
+      repeat: 'daily',
+    },
+  });
+  const note = await api.call(API.createNote, { body: { text: 'Idee per il salotto' } });
   const task = await createTask(server, computer, conversationId);
   const question = await createQuestion(server, computer);
   const sessions = await api.call(API.listSessions);
@@ -100,6 +109,8 @@ export async function createEverything(
     automations: automation.automation.id,
     agents: agent.id,
     documents: first(document),
+    appointments: appointment.id,
+    notes: note.id,
     'finance/transactions': transaction.id,
     'voice/sessions': rows[0]?.id ?? '',
     'device-commands': first(command),

@@ -172,17 +172,32 @@ riavvii e due worker non fanno mai la stessa cosa.
 ## Automazioni
 
 Un'automazione ha un innesco (a un'ora, secondo un calendario `cron`, da un indirizzo segreto chiamato da
-un altro servizio) e un'azione (un promemoria o un obiettivo). Ogni 15 secondi un worker avvia quelle
-arrivate all'ora prevista; le righe sono bloccate mentre vengono lette, quindi più worker non avviano due
-volte la stessa.
+un altro servizio) e un'azione (un promemoria, il riepilogo della giornata o un obiettivo). Ogni 15 secondi un
+worker avvia quelle arrivate all'ora prevista; le righe sono bloccate mentre vengono lette, quindi più worker non
+avviano due volte la stessa. Gli avvisi degli impegni partono nello stesso modo.
 
-I promemoria arrivano come notifica push. Se il server non può raggiungere quel tipo di telefono, l'app
-installata li programma da sola sul telefono per i 14 giorni seguenti. Con l'app aperta si sente il primo dei due,
+I promemoria e gli avvisi arrivano come notifica push. Se il server non può raggiungere quel tipo di telefono,
+l'app installata li programma da sola sul telefono per i 14 giorni seguenti. Con l'app aperta si sente il primo dei due,
 telefono o server, e l'altro tace. Un promemoria che Android tarda a far suonare suona appena si apre l'app.
 
 Un browser non può programmarli, quindi vengono sempre dal server, anche con la pagina chiusa: la notifica
 passa dal servizio di chi produce il browser, che non può leggerla, e la mostra un piccolo programma che il
 browser avvia da solo (`apps/mobile/public/sw.js`).
+
+## Agenda
+
+L'agenda non è una tabella: `orchestrator/agenda-service.ts` la compone ogni volta da impegni, promemoria e altre
+automazioni, attività con una scadenza e Google Calendar, se è collegato. Se Google non risponde in sei secondi,
+l'agenda arriva senza, e lo dice. Il calendario del telefono lo aggiunge l'app: quei dati non lasciano il telefono.
+
+- **Un impegno che si ripete è una riga sola.** Le sue volte si calcolano quando servono (`recurrence.ts`), con
+  l'orologio del luogo in cui è nato: la lezione delle 9 resta alle 9 anche quando cambia l'ora legale. Una
+  volta tolta è un giorno saltato (`skipped`); una spostata è un giorno saltato e un impegno nuovo.
+- **Un giorno intero va da mezzanotte a mezzanotte** nel fuso dell'impegno, non in quello di chi guarda.
+- **Il riepilogo non usa un modello** (`briefing.ts`): arriva uguale senza chiavi, senza consenso e senza spesa.
+  Dalle 18 racconta il giorno dopo.
+- **Agli agenti l'agenda arriva da `agenda_read`,** con le ore libere già calcolate. Gli eventi di Google restano in
+  uno strumento a parte, con il loro permesso e trattati come testi scritti da altri.
 
 ## Voce
 
@@ -272,18 +287,18 @@ stessi sorgenti e sostituisce solo ciò che un browser non ha.
 
 ## Agenti
 
-| Agente (`id`)             | Di che cosa si occupa                                                            |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| Personal (`personal`)     | Conversazione, promemoria, attività, calendario, email, casa; unisce i risultati |
-| Research (`research`)     | Ricerche sul web con le fonti                                                    |
-| Coding (`coding`)         | Codice, soluzioni tecniche, JavaScript in un ambiente isolato                    |
-| Finance (`finance`)       | Entrate e uscite, budget, rate, interessi, cambi                                 |
-| Planning (`planning`)     | Progetti, attività, scadenze, agenda                                             |
-| Documents (`documents`)   | Documenti caricati e file di Drive: cercare, leggere, riassumere, scrivere       |
-| Data Analysis (`data`)    | Conti su tabelle, CSV ed Excel: totali, medie, andamenti, grafici                |
-| Memory (`memory`)         | Ciò che JARVIS ricorda: ritrovare, correggere, unire, dimenticare                |
-| Smart Home (`smart_home`) | Dispositivi collegati a Home Assistant                                           |
-| Security (`security`)     | Sessioni, permessi, attività recenti, link sospetti                              |
+| Agente (`id`)             | Di che cosa si occupa                                                      |
+| ------------------------- | -------------------------------------------------------------------------- |
+| Personal (`personal`)     | Conversazione, agenda, promemoria, note, email, casa; unisce i risultati   |
+| Research (`research`)     | Ricerche sul web con le fonti                                              |
+| Coding (`coding`)         | Codice, soluzioni tecniche, JavaScript in un ambiente isolato              |
+| Finance (`finance`)       | Entrate e uscite, budget, rate, interessi, cambi                           |
+| Planning (`planning`)     | Progetti, attività, scadenze, giornate da organizzare                      |
+| Documents (`documents`)   | Documenti caricati e file di Drive: cercare, leggere, riassumere, scrivere |
+| Data Analysis (`data`)    | Conti su tabelle, CSV ed Excel: totali, medie, andamenti, grafici          |
+| Memory (`memory`)         | Ciò che JARVIS ricorda: ritrovare, correggere, unire, dimenticare          |
+| Smart Home (`smart_home`) | Dispositivi collegati a Home Assistant                                     |
+| Security (`security`)     | Sessioni, permessi, attività recenti, link sospetti                        |
 
 Ogni persona può crearne altri dall'app (fino a 20), con le proprie istruzioni e gli strumenti che vuole.
 

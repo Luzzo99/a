@@ -21,6 +21,13 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - **Tre agenti nuovi:** Data Analysis per i conti su tabelle, CSV ed Excel, Memory per ciò che JARVIS ricorda,
   Computer per il PC collegato.
 - **Grafici nelle risposte,** a barre e a linee, da toccare per leggere i valori e da aprire come tabella.
+- **Agenda:** la settimana e la giornata lungo le sue ore, con impegni, promemoria, cose da fare con una scadenza,
+  Google Calendar e il calendario del telefono. Un impegno può ripetersi, avvisa prima dell'inizio e dice se si
+  sovrappone a un altro. Ciò che resta della giornata è nella Home.
+- **«Organizzami la giornata»:** JARVIS legge l'agenda e le ore libere, e mette o sposta gli impegni.
+- **Riepilogo della giornata,** da ascoltare con un tocco o da ricevere ogni mattina: lo scrive il server da solo,
+  anche senza intelligenza artificiale.
+- **Note** scritte, dettate o affidate a JARVIS. Si salvano da sole e si ritrovano cercando.
 - **Domanda, ricerca, comando o lavoro in più passaggi:** sopra ogni risposta c'è come JARVIS ha inteso la richiesta,
   con i passaggi svolti.
 - **Fogli Excel** fra i documenti, e conti su un documento intero.

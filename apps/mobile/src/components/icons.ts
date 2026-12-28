@@ -60,6 +60,7 @@ export { default as Mic } from 'lucide-react-native/icons/mic';
 export { default as MicOff } from 'lucide-react-native/icons/mic-off';
 export { default as Minus } from 'lucide-react-native/icons/minus';
 export { default as Monitor } from 'lucide-react-native/icons/monitor';
+export { default as NotebookPen } from 'lucide-react-native/icons/notebook-pen';
 export { default as Pencil } from 'lucide-react-native/icons/pencil';
 export { default as PhoneOff } from 'lucide-react-native/icons/phone-off';
 export { default as Pin } from 'lucide-react-native/icons/pin';

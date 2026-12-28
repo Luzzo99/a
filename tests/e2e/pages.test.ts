@@ -50,6 +50,22 @@ async function fill(): Promise<void> {
   ] as const) {
     await api.call(API.createTransaction, { body: { kind, amountCents, category, occurredOn } });
   }
+  const hour = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  const appointment = await api.call(API.createAppointment, {
+    body: {
+      title: 'Lezione di nuoto',
+      startsAt: hour(-1),
+      endsAt: hour(1),
+      location: 'Piscina comunale',
+      repeat: 'weekly',
+    },
+  });
+  await api.call(API.createAppointment, {
+    body: { title: 'Riunione', startsAt: hour(0.5), endsAt: hour(2) },
+  });
+  const note = await api.call(API.createNote, {
+    body: { text: 'Regali\nMarta: libro di cucina', ...inside },
+  });
   const agent = await api.call(API.createAgent, {
     body: {
       name: 'Sommelier',
@@ -94,11 +110,13 @@ async function fill(): Promise<void> {
 
   Object.assign(examples, {
     'agents/[id]': ['new', 'research', agent.id],
+    'appointments/[id]': ['new', appointment.id],
     'automations/[id]': ['new', automation.id],
     'chat/[id]': ['new', conversationId],
     'documents/[id]': [document.id],
     'goals/[id]': ['new', goal.id],
     'memory/[id]': ['new', memory.id],
+    'notes/[id]': ['new', note.id],
     'projects/[id]': ['new', project.id],
     'settings/integrations/[provider]': ['google', 'device', 'home_assistant', 'http_api'],
     'todos/[id]': ['new', todo.id],
@@ -196,7 +214,7 @@ async function inspect(page: Page): Promise<string[]> {
   ];
 }
 
-/** Words that are not in any English text. */
+/** Words that are not in any English text, except for "Tue" alone, which is Tuesday. */
 const ITALIAN =
   /(?<!\p{L})(il|gli|di|del|della|dei|delle|nel|nella|che|è|una|sono|hai|puoi|tuo|tua|tuoi|tue|più|questo|questa|anche|ogni|senza)(?!\p{L})/iu;
 
@@ -243,7 +261,9 @@ it('says nothing in Italian to those who use it in English', { timeout: 120_000 
       ),
     ]);
     await page.context().close();
-    return texts.filter((text) => ITALIAN.test(text)).map((text) => `${path} ${text}`);
+    return texts
+      .filter((text) => text !== 'Tue' && ITALIAN.test(text))
+      .map((text) => `${path} ${text}`);
   });
   expect(found.flat()).toEqual([]);
 });

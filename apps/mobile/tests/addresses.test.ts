@@ -39,6 +39,11 @@ describe('a notification', () => {
     ],
     [{ screen: 'goal' }, '/activity'],
     [{ screen: 'automations' }, { pathname: '/activity', params: { view: 'automations' } }],
+    [{ screen: 'agenda' }, { pathname: '/agenda', params: {} }],
+    [
+      { screen: 'agenda', day: '2026-05-31' },
+      { pathname: '/agenda', params: { day: '2026-05-31' } },
+    ],
     [{ screen: 'sessions' }, '/settings/security'],
     [{ screen: 'https://example.com' }, null],
     [{}, null],

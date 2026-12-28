@@ -13,6 +13,7 @@ export interface Schedule {
   expression: string;
 }
 
+const DAY = 1_440;
 const pad = (value: number) => String(value).padStart(2, '0');
 
 /** The instant at which the clocks of a time zone show this day and this time. */
@@ -114,6 +115,26 @@ export const weekdayName = (day: number, style: 'short' | 'long' | 'narrow') =>
     // 4 January 2026 was a Sunday.
     new Date(Date.UTC(2026, 0, 4 + day)),
   );
+
+/**
+ * "30 minuti prima", "Il giorno prima alle 20:00". The minutes come before the start or, for a whole
+ * day, before the midnight at which it begins; below zero they come after it.
+ */
+export function describeNotice(minutes: number | null, allDay: boolean): string {
+  if (minutes === null) return t('notices.none');
+  if (allDay) {
+    const days = Math.max(0, Math.ceil(minutes / DAY));
+    const left = days * DAY - minutes;
+    const time = `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
+    return days === 0
+      ? t('notices.sameDay', { time })
+      : t('notices.dayBefore', { count: days, time });
+  }
+  if (minutes === 0) return t('notices.atStart');
+  if (minutes % DAY === 0) return t('notices.days', { count: minutes / DAY });
+  if (minutes % 60 === 0) return t('notices.hours', { count: minutes / 60 });
+  return t('notices.minutes', { count: minutes });
+}
 
 /** "Ogni giorno alle 08:00", for the lists. */
 export function describeTrigger(trigger: AutomationTrigger): string {

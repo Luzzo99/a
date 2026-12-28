@@ -1,20 +1,55 @@
 import { AppError } from '@jarvis/shared';
 
+export { addDays, addMonths, daysBetween, weekdayOf } from '@jarvis/shared';
+
 const LOCAL_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/;
 const WITH_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/;
 
+/** Making a formatter takes much longer than using it, and an agenda uses them by the thousand. */
+function remembered(make: (timezone: string) => Intl.DateTimeFormat) {
+  const made = new Map<string, Intl.DateTimeFormat>();
+  return (timezone: string): Intl.DateTimeFormat => {
+    let formatter = made.get(timezone);
+    if (!formatter) made.set(timezone, (formatter = make(timezone)));
+    return formatter;
+  };
+}
+
+const partsIn = remembered(
+  (timeZone) =>
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    }),
+);
+const dayIn = remembered(
+  (timeZone) =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }),
+);
+const timeIn = remembered(
+  (timeZone) =>
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }),
+);
+
 /** Minutes to add to UTC to get the local time of a zone at a given instant. */
 function offsetMinutes(instant: number, timezone: string): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-  }).formatToParts(instant);
+  const parts = partsIn(timezone).formatToParts(instant);
   const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
   const local = Date.UTC(
     get('year'),
@@ -73,22 +108,15 @@ function truncated(text: string): string {
 }
 
 /** Calendar day of an instant in a time zone, `YYYY-MM-DD`. */
-export function dayOf(instant: Date, timezone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(instant);
-}
+export const dayOf = (instant: Date, timezone: string): string => dayIn(timezone).format(instant);
+
+/** `09:30`, on the clocks of a time zone. */
+export const timeOf = (instant: Date, timezone: string): string => timeIn(timezone).format(instant);
 
 /** `2026-03-29 09:30`: how times are shown to the model and in confirmations. */
 export function formatLocal(instant: Date, timezone: string): string {
-  const time = new Intl.DateTimeFormat('en-GB', {
-    timeZone: timezone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(instant);
-  return `${dayOf(instant, timezone)} ${time}`;
+  return `${dayOf(instant, timezone)} ${timeOf(instant, timezone)}`;
 }
+
+/** The moment at which a day begins on the clocks of a time zone. */
+export const startOf = (day: string, timezone: string): Date => parseUserTime(day, timezone);

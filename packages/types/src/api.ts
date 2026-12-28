@@ -1,5 +1,18 @@
 import { z } from 'zod';
 import {
+  AgendaSchema,
+  AppointmentSchema,
+  BriefingSchema,
+  CreateAppointmentRequestSchema,
+  CreateNoteRequestSchema,
+  MAX_AGENDA_DAYS,
+  NoteSchema,
+  OccurrenceQuerySchema,
+  UpdateAppointmentRequestSchema,
+  UpdateNoteRequestSchema,
+  UpdateOccurrenceQuerySchema,
+} from './agenda';
+import {
   AuthResponseSchema,
   ChangePasswordRequestSchema,
   DeleteAccountRequestSchema,
@@ -485,6 +498,77 @@ export const API = {
     response: TodoSchema,
   }),
   deleteTodo: endpoint({ method: 'DELETE', path: '/v1/todos/:id', params: ById }),
+
+  // Agenda and notes ----------------------------------------------------------------------------------------------
+  /** Everything that has a day, whoever keeps it. */
+  getAgenda: endpoint({
+    method: 'GET',
+    path: '/v1/agenda',
+    query: z.object({
+      from: DateSchema,
+      days: z.coerce.number().int().min(1).max(MAX_AGENDA_DAYS).default(7),
+    }),
+    response: AgendaSchema,
+  }),
+  getBriefing: endpoint({ method: 'GET', path: '/v1/agenda/briefing', response: BriefingSchema }),
+  createAppointment: endpoint({
+    method: 'POST',
+    path: '/v1/appointments',
+    body: CreateAppointmentRequestSchema,
+    response: AppointmentSchema,
+  }),
+  /** With a day, its hours are those of the time that begins on it. */
+  getAppointment: endpoint({
+    method: 'GET',
+    path: '/v1/appointments/:id',
+    params: ById,
+    query: OccurrenceQuerySchema,
+    response: AppointmentSchema,
+  }),
+  updateAppointment: endpoint({
+    method: 'PATCH',
+    path: '/v1/appointments/:id',
+    params: ById,
+    query: UpdateOccurrenceQuerySchema,
+    body: UpdateAppointmentRequestSchema,
+    response: AppointmentSchema,
+  }),
+  /** With a day, only that time goes away. */
+  deleteAppointment: endpoint({
+    method: 'DELETE',
+    path: '/v1/appointments/:id',
+    params: ById,
+    query: OccurrenceQuerySchema,
+  }),
+  listNotes: endpoint({
+    method: 'GET',
+    path: '/v1/notes',
+    query: PageQuerySchema.extend({
+      search: z.string().trim().max(200).optional(),
+      projectId: IdSchema.optional(),
+    }),
+    response: pageOf(NoteSchema),
+  }),
+  createNote: endpoint({
+    method: 'POST',
+    path: '/v1/notes',
+    body: CreateNoteRequestSchema,
+    response: NoteSchema,
+  }),
+  getNote: endpoint({
+    method: 'GET',
+    path: '/v1/notes/:id',
+    params: ById,
+    response: NoteSchema,
+  }),
+  updateNote: endpoint({
+    method: 'PATCH',
+    path: '/v1/notes/:id',
+    params: ById,
+    body: UpdateNoteRequestSchema,
+    response: NoteSchema,
+  }),
+  deleteNote: endpoint({ method: 'DELETE', path: '/v1/notes/:id', params: ById }),
 
   // Goals and automations ----------------------------------------------------------------------------------------
   listGoals: endpoint({

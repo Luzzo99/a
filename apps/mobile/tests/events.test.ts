@@ -1,7 +1,7 @@
 import { API, type UserEvent } from '@jarvis/types';
 import { QueryObserver } from '@tanstack/react-query';
 import { AppState } from 'react-native';
-import { followUserEvents, onReconnect, streamsHeld } from '@/services/events';
+import { followUserEvents, onReconnect, refreshAfterWork, streamsHeld } from '@/services/events';
 import { askSystem } from '@/services/on-screen';
 import { onRefresh, queryClient } from '@/services/query';
 import { api, endSession } from '@/services/session';
@@ -120,6 +120,20 @@ it('reads the automations again when one of them has something to say', () => {
   expect(read).not.toHaveBeenCalled();
   notice({ screen: 'automations', automationId: '5d1a3f9e-6c0b-4b3e-9a55-000000000001' });
   expect(read).toHaveBeenCalledTimes(1);
+});
+
+it('reads the agenda and the notes again after an answer, which may have changed them', () => {
+  const endpoints = [
+    API.getAgenda,
+    API.getBriefing,
+    API.getAppointment,
+    API.listNotes,
+    API.getNote,
+  ];
+  const read = jest.fn();
+  for (const endpoint of endpoints) onRefresh(endpoint, () => read(endpoint.path));
+  refreshAfterWork();
+  expect(read.mock.calls.flat()).toEqual(expect.arrayContaining(endpoints.map(({ path }) => path)));
 });
 
 it('shows the title and the memories that arrive after an answer', () => {

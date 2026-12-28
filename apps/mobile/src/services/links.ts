@@ -6,6 +6,8 @@ import { confirm } from '@/stores/feedback';
 /** The screen a notification is about. */
 export function hrefOf(data: Record<string, string>): Href | null {
   switch (data.screen) {
+    case 'agenda':
+      return { pathname: '/agenda', params: data.day ? { day: data.day } : {} };
     case 'approvals':
       return '/approvals';
     case 'chat':

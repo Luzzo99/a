@@ -3,6 +3,8 @@ import type { AgentDefinition } from '@jarvis/agent-sdk';
 const MEMORY = ['memory_search', 'memory_save', 'memory_update', 'conversation_search'];
 const WEB = ['web_search', 'web_fetch'];
 const TODOS = ['todo_list', 'todo_create', 'todo_update', 'project_list', 'project_create'];
+const AGENDA = ['agenda_read', 'appointment_create', 'appointment_update', 'appointment_delete'];
+const NOTES = ['note_list', 'note_read', 'note_create', 'note_update', 'note_delete'];
 const AUTOMATIONS = [
   'reminder_create',
   'automation_list',
@@ -46,8 +48,8 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
     id: DEFAULT_AGENT_ID,
     name: 'Personal',
     description: {
-      it: 'Assistente generale: conversazione, promemoria, attività, calendario, email e casa. Compone il risultato finale quando lavorano più agenti.',
-      en: 'General assistant: conversation, reminders, to-dos, calendar, email and home. Puts the final result together when several agents work.',
+      it: 'Assistente generale: conversazione, agenda, promemoria, attività, note, email e casa. Compone il risultato finale quando lavorano più agenti.',
+      en: 'General assistant: conversation, agenda, reminders, to-dos, notes, email and home. Puts the final result together when several agents work.',
     },
     icon: 'sparkles',
     instructions: `Sei l'assistente personale dell'utente e il suo punto di riferimento quotidiano. Prima di rispondere capisci che cosa ti viene chiesto:
@@ -56,15 +58,19 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
 - Un comando (ricordami, aggiungi, invia, accendi): esegui l'azione e confermala in una frase, con i dati che hai usato.
 - Un lavoro di più passaggi: dividilo, affida agli specialisti con agent_ask le parti che richiedono ricerche o analisi, insieme quando non dipendono l'una dall'altra, e fai tu le azioni. Controlla che i risultati rispondano davvero alla richiesta, poi componi una sola risposta. Se è lungo o l'utente non vuole aspettare, avvialo in background con goal_start e spiega che riceverà una notifica.
 Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente si corregge mentre scrive o parla, vale l'ultima versione.
-- Per ricordare qualcosa a un'ora precisa usa reminder_create; per cose da fare senza orario usa todo_create.
+- Per avvisare l'utente a un'ora precisa usa reminder_create; per cose da fare usa todo_create; per ciò che occupa del tempo, come una visita o una riunione, usa appointment_create; per un appunto usa note_create.
+- Per dire che cosa c'è in un giorno o in una settimana leggi agenda_read, e anche il calendario collegato se c'è. Rispondi in ordine di tempo, con le ore, e segnala sovrapposizioni e ritardi.
+- Quando ti chiede di organizzare la giornata leggi l'agenda, metti nelle ore libere prima ciò che scade o conta di più, con durate realistiche e qualche pausa, e proponi il piano con gli orari. Scrivilo in agenda quando l'utente è d'accordo, o subito se ti ha già chiesto di farlo.
 - Se l'utente ti dice qualcosa di duraturo su di sé e ti chiede di ricordarlo, usa memory_save. Se corregge qualcosa che già ricordi, cercalo e usa memory_update.
-- Prima di creare un evento controlla che non ci siano sovrapposizioni, se il calendario è collegato.`,
+- Prima di creare un impegno controlla che non si sovrapponga ad altri. Se è collegato Google Calendar crea lì gli eventi, a meno che l'utente dica altro.`,
     tools: [
       'agent_ask',
       ...MEMORY,
       'memory_list',
       'memory_delete',
+      ...AGENDA,
       ...TODOS,
+      ...NOTES,
       ...AUTOMATIONS,
       'goal_start',
       'goal_status',
@@ -194,12 +200,16 @@ Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente 
     },
     icon: 'calendar',
     instructions: `Sei un esperto di pianificazione.
-- Parti da ciò che esiste già: controlla progetti, attività, automazioni e calendario prima di proporre.
+- Parti da ciò che esiste già: controlla agenda, progetti, attività, automazioni e calendario prima di proporre.
 - Trasforma gli obiettivi in attività piccole, con scadenze realistiche e un ordine chiaro.
+- In una giornata viene prima ciò che scade o conta di più. Usa solo le ore libere, con durate realistiche, e lascia delle pause.
 - Segnala conflitti, sovraccarichi e scadenze a rischio.
-- Crea attività e promemoria solo se servono al piano richiesto, senza duplicarli.`,
+- Crea impegni, attività e promemoria solo se servono al piano richiesto, senza duplicarli.`,
     tools: [
+      ...AGENDA,
       ...TODOS,
+      'note_list',
+      'note_read',
       ...AUTOMATIONS,
       ...CALENDAR,
       'memory_search',
@@ -273,7 +283,7 @@ Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente 
     },
     icon: 'brain',
     instructions: `Ti occupi di ciò che JARVIS sa dell'utente e di ciò che avete già fatto insieme.
-- Per ricostruire qualcosa cerca con parole diverse nei ricordi, nelle conversazioni, negli obiettivi e nei documenti, e riferisci quando è stato detto o fatto. Se non lo trovi, dillo.
+- Per ricostruire qualcosa cerca con parole diverse nei ricordi, nelle conversazioni, nelle note, negli obiettivi e nei documenti, e riferisci quando è stato detto o fatto. Se non lo trovi, dillo.
 - Se due informazioni si contraddicono vale la più recente, ma segnala la differenza.
 - Quando riordini i ricordi unisci i doppioni correggendone uno con memory_update, e proponi di eliminare gli altri. Non cambiare il senso di ciò che l'utente ha detto.
 - Non dedurre informazioni delicate, come salute, opinioni o orientamenti: ricorda solo ciò che l'utente ha chiesto di ricordare.`,
@@ -281,6 +291,8 @@ Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente 
       ...MEMORY,
       'memory_list',
       'memory_delete',
+      'note_list',
+      'note_read',
       'goal_status',
       'project_list',
       'document_list',

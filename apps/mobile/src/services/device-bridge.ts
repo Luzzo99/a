@@ -12,6 +12,7 @@ import * as Calendar from 'expo-calendar';
 import { Contact, ContactField, getPermissionsAsync, requestPermissionsAsync } from 'expo-contacts';
 import { t } from '@/i18n';
 import { onReconnect, onUserEvent } from './events';
+import { canReadPhoneCalendar, readPhoneCalendar } from './phone-calendar';
 import { refresh } from './query';
 import { api } from './session';
 
@@ -23,23 +24,7 @@ type Handlers = {
 const HANDLERS: Handlers = {
   async 'calendar.list_events'({ from, to }) {
     await requireCalendar();
-    const calendars = await Calendar.getCalendars(Calendar.EntityTypes.EVENT);
-    if (calendars.length === 0) return { events: [] };
-    const titles = new Map(calendars.map((calendar) => [calendar.id, calendar.title]));
-    const events = await Calendar.listEvents(calendars, new Date(from), new Date(to));
-    return {
-      events: events
-        .map((event) => ({
-          title: event.title ?? '',
-          start: new Date(event.startDate).toISOString(),
-          end: new Date(event.endDate).toISOString(),
-          allDay: event.allDay ?? false,
-          location: event.location ?? '',
-          calendar: titles.get(event.calendarId ?? '') ?? '',
-        }))
-        .sort((a, b) => a.start.localeCompare(b.start))
-        .slice(0, 200),
-    };
+    return { events: await readPhoneCalendar(new Date(from), new Date(to)) };
   },
   async 'calendar.create_event'({ title, start, end, allDay, location, notes }) {
     await requireCalendar();
@@ -77,7 +62,7 @@ const HANDLERS: Handlers = {
 };
 
 async function requireCalendar(): Promise<void> {
-  if ((await Calendar.getCalendarPermissions()).granted) return;
+  if (await canReadPhoneCalendar()) return;
   throw new AppError('forbidden', t('integrations.device.noCalendarAccess'));
 }
 

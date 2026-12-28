@@ -104,6 +104,8 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
   controlla i risultati, riprova e consegna una sintesi.
 - **Lavorare in squadra:** durante una risposta consulta gli specialisti che servono, anche insieme, e unisce ciò
   che trovano. Fa i conti sulle tue tabelle e li disegna in un grafico.
+- **Organizzare la giornata:** agenda con impegni, scadenze e calendari collegati, note scritte o dettate, riepilogo
+  da ascoltare o da ricevere ogni mattina.
 - **Agire da solo quando serve:** promemoria, attività programmate, avvio da altri servizi.
 - **Usare strumenti:** web, documenti, finanze, codice, Google Calendar, Gmail, Contatti, Drive, Home
   Assistant, calendario e contatti del telefono, API tue.

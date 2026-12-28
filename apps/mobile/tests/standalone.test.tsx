@@ -172,16 +172,17 @@ describe('inside', () => {
     expect(useFeedback.getState().toasts).toMatchObject([{ text: 'Tutto cancellato' }]);
   });
 
-  it('promises only reminders, and only while the page is open', async () => {
+  it('promises reminders and the summary of the day, and only while the page is open', async () => {
     server.on(API.listAutomations, { items: [] });
     mockParams = { view: 'automations' };
     const { unmount } = await show(<Activity />);
-    await screen.findByText('Promemoria che suonano all’ora che decidi tu.');
+    await screen.findByText('Promemoria e riepilogo della giornata, all’ora che decidi tu.');
     await unmount();
 
     mockParams = { id: 'new' };
     await show(<Automation />);
     await screen.findByText(/Suona mentre la pagina è aperta/);
+    screen.getByText('Dirmi la giornata');
     expect(screen.queryByText('Svolgere un compito')).toBeNull();
   });
 

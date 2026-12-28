@@ -5,7 +5,7 @@ import type { Router } from '../router';
 const START_LIMIT = { limit: 20, windowSeconds: 3_600 };
 
 /** Goals and automations. */
-export function goalRoutes(router: Router, { goals, automations, usage }: Container): void {
+export function goalRoutes(router: Router, { goals, automations, agenda, usage }: Container): void {
   router.on(API.listGoals, ({ user, query }) => goals.list(user.id, query));
   router.on(
     API.createGoal,
@@ -27,7 +27,7 @@ export function goalRoutes(router: Router, { goals, automations, usage }: Contai
 
   router.on(API.listAutomations, async ({ user }) => ({ items: await automations.list(user.id) }));
   router.on(API.listUpcomingReminders, async ({ user }) => ({
-    items: await automations.upcomingReminders(user.id),
+    items: await agenda.upcomingReminders(user),
   }));
   router.on(API.createAutomation, ({ user, body }) => automations.create(user.id, body));
   router.on(API.updateAutomation, ({ user, params, body }) =>

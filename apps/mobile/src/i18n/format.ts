@@ -28,6 +28,10 @@ export const formatDate = (date: string | Date) =>
 export const formatDay = (day: string) =>
   format(`${day}T12:00:00Z`, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
+/** "lunedì 28 dicembre" */
+export const formatLongDay = (day: string) =>
+  format(`${day}T12:00:00Z`, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+
 /** "Oggi 15:30", "Domani 09:00", "ven 12 giu, 18:00": for moments the user has to act on. */
 export function formatMoment(date: string | Date, now = new Date()): string {
   const moment = typeof date === 'string' ? new Date(date) : date;

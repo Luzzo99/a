@@ -11,14 +11,21 @@ import { Field, Segmented } from '@/components/form';
 import { Header, Screen, useBack } from '@/components/screen';
 import { Divider, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
-import { TodoRow } from '@/components/widgets';
+import { TodoRow } from '@/components/todo';
 import { useTranslation } from '@/i18n';
 import { formatAgo } from '@/i18n/format';
-import { useAction, useApi, usePages } from '@/services/query';
+import { AGENDA, useAction, useApi, usePages } from '@/services/query';
 import { confirm } from '@/stores/feedback';
 import { colors, space } from '@/theme';
 
-const refreshes = [API.listProjects, API.listTodos, API.listDocuments, API.listConversations];
+const refreshes = [
+  API.listProjects,
+  API.listTodos,
+  API.listDocuments,
+  API.listConversations,
+  API.listNotes,
+  ...AGENDA,
+];
 
 export default function ProjectPage() {
   const { t } = useTranslation();

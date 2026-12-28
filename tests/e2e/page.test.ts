@@ -187,6 +187,47 @@ describe('the page', () => {
     expect(said).toContain('La media è di 2.500 euro.');
   });
 
+  it('keeps the agenda and the notes', async () => {
+    const page = await begin();
+    // Always tomorrow, also for who tries it a minute before midnight.
+    const day = new Date(Date.now() + 86_400_000).toLocaleDateString('en-CA', {
+      timeZone: 'Europe/Rome',
+    });
+    claude.reply(
+      {
+        name: 'appointment_create',
+        input: {
+          title: 'Visita dal medico',
+          start: `${day}T09:00`,
+          end: `${day}T09:30`,
+        },
+      },
+      { name: 'note_create', input: { text: 'Domande per il medico\nLa schiena' } },
+      'Segnato, con gli appunti per la visita.',
+    );
+    await write(page, 'Domani alle 9 ho il medico, gli devo chiedere della schiena');
+    await see(page, 'Segnato, con gli appunti per la visita.').waitFor();
+    await press(page, 'Indietro');
+    await tab(page, 'Altro');
+    await press(page, 'Note');
+    await see(page, 'Domande per il medico').waitFor();
+    await press(page, 'Indietro');
+    await press(page, 'Agenda');
+    await page.getByRole('radio', { name: /, 1 cosa in agenda$/ }).click();
+    await press(page, /Visita dal medico/);
+    await type(page, 'Dove (facoltativo)', 'Via Verdi 4');
+    await press(page, 'Salva');
+    await see(page, 'Via Verdi 4').waitFor();
+    // Nothing of this has asked Claude again.
+    const { length } = claude.asked;
+    await page.close();
+
+    const again = await open();
+    await see(again, 'Agenda di oggi').waitFor();
+    await see(again, 'Visita dal medico').waitFor();
+    expect(claude.asked).toHaveLength(length);
+  });
+
   it('carries on a goal, and rings a reminder while it is open', async () => {
     const page = await begin();
     const soon = new Date(Date.now() + 4_000).toISOString();

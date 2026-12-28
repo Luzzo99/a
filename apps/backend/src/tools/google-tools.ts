@@ -1,34 +1,16 @@
-import { AppError, collapseWhitespace, truncate } from '@jarvis/shared';
+import { AppError, truncate } from '@jarvis/shared';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import { z } from 'zod';
-import { dayOf, formatLocal, parseUserTime } from '../core/time';
+import { addDays, dayOf, formatLocal, parseUserTime } from '../core/time';
 import { detectFormat, decodeText } from '../memory/document-service';
 import { say, showTime, tool } from './define';
+import { EventSchema, eventsUrl, listEvents } from './google-calendar';
 import type { GoogleClient } from './integrations/google';
 import type { ToolServices } from './services';
 
 const DateOrTime = z.string().max(40);
 
 // Calendar ------------------------------------------------------------------------------------------
-
-const WhenSchema = z.object({ date: z.string().optional(), dateTime: z.string().optional() });
-const EventSchema = z.object({
-  id: z.string(),
-  summary: z.string().default('(senza titolo)'),
-  description: z.string().optional(),
-  location: z.string().optional(),
-  start: WhenSchema.default({}),
-  end: WhenSchema.default({}),
-  htmlLink: z.string().optional(),
-  attendees: z.array(z.object({ email: z.string().default('') })).optional(),
-});
-
-function showWhen(value: z.infer<typeof WhenSchema>, timezone: string): string {
-  if (value.date) return `${value.date} (tutto il giorno)`;
-  return value.dateTime ? formatLocal(new Date(value.dateTime), timezone) : '';
-}
-
-const eventsUrl = (google: GoogleClient) => `${google.urls.calendar}/calendars/primary/events`;
 
 export const calendarTools = [
   tool({
@@ -56,30 +38,26 @@ export const calendarTools = [
       ),
     execute: async ({ from, to, query }, { services, userId, timezone, signal }) => {
       const google = await services.integrations.google(userId);
-      const { items } = await google.json(
-        eventsUrl(google),
-        z.object({ items: z.array(EventSchema).default([]) }),
-        {
-          query: {
-            timeMin: parseUserTime(from, timezone).toISOString(),
-            timeMax: parseUserTime(to, timezone).toISOString(),
-            q: query,
-            singleEvents: true,
-            orderBy: 'startTime',
-            maxResults: 60,
-          },
-          signal,
-        },
-      );
+      const events = await listEvents(google, {
+        from: parseUserTime(from, timezone),
+        to: parseUserTime(to, timezone),
+        query,
+        most: 60,
+        signal,
+      });
       return {
-        content: items.map((event) => ({
-          id: event.id,
-          title: event.summary,
-          start: showWhen(event.start, timezone),
-          end: showWhen(event.end, timezone),
-          location: event.location,
-          notes: event.description && truncate(collapseWhitespace(event.description), 300),
-          guests: event.attendees?.length,
+        content: events.map(({ id, title, when, location, notes, guests }) => ({
+          id,
+          title,
+          ...(when.allDay
+            ? { allDay: true, start: when.first, end: when.last }
+            : {
+                start: formatLocal(when.startsAt, timezone),
+                end: formatLocal(when.endsAt, timezone),
+              }),
+          location: location || undefined,
+          notes: truncate(notes, 300) || undefined,
+          guests,
         })),
         source: 'Google Calendar',
       };
@@ -133,7 +111,7 @@ export const calendarTools = [
             ? {
                 // Google does not include the last day.
                 start: { date: dayOf(start, timezone) },
-                end: { date: dayAfter(dayOf(end, timezone)) },
+                end: { date: addDays(dayOf(end, timezone), 1) },
               }
             : {
                 start: { dateTime: start.toISOString(), timeZone: timezone },
@@ -172,12 +150,6 @@ export const calendarTools = [
     },
   }),
 ];
-
-function dayAfter(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + 1);
-  return date.toISOString().slice(0, 10);
-}
 
 // Gmail ---------------------------------------------------------------------------------------------------
 

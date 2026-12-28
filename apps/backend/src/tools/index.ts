@@ -1,4 +1,5 @@
 import { ToolRegistry } from '@jarvis/agent-sdk';
+import { agendaTools } from './agenda-tools';
 import { agentTools } from './agent-tools';
 import { codeTools } from './code-tools';
 import { computerTools } from './computer-tools';
@@ -10,6 +11,7 @@ import { calendarTools, contactTools, driveTools, emailTools } from './google-to
 import { homeTools } from './home-tools';
 import { httpApiTools } from './http-api-tools';
 import { memoryTools } from './memory-tools';
+import { noteTools } from './note-tools';
 import { securityTools } from './security-tools';
 import type { ToolServices } from './services';
 import { webTools } from './web-tools';
@@ -20,6 +22,8 @@ const ALL_TOOLS: JarvisTool[] = [
   ...agentTools,
   ...memoryTools,
   ...workTools,
+  ...agendaTools,
+  ...noteTools,
   ...webTools,
   ...documentTools,
   ...financeTools,

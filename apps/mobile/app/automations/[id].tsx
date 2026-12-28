@@ -14,7 +14,7 @@ import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
 import { formatMoment } from '@/i18n/format';
 import { useStandalone } from '@/services/capabilities';
-import { useAction, useApi } from '@/services/query';
+import { AGENDA, useAction, useApi } from '@/services/query';
 import {
   defaultSchedule,
   toSchedule,
@@ -26,15 +26,19 @@ import { useSession } from '@/services/session';
 import { confirm, showToast } from '@/stores/feedback';
 import { colors, space } from '@/theme';
 
-const refreshes = [API.listAutomations, API.getDashboard];
+const refreshes = [API.listAutomations, API.getDashboard, ...AGENDA];
+/** When most people begin their day. */
+const MORNING = { repeat: 'daily', time: '07:30' } as const;
 
 export default function AutomationPage() {
   const { t } = useTranslation();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, kind } = useLocalSearchParams<{ id: string; kind?: string }>();
   const automations = useApi(API.listAutomations);
   // The address of a new webhook is shown once: it must survive the passage to the saved page.
   const [webhookUrl, setWebhookUrl] = useState<string | null>(null);
-  if (id === 'new') return <Editor automation={null} onWebhook={setWebhookUrl} />;
+  if (id === 'new') {
+    return <Editor automation={null} briefing={kind === 'briefing'} onWebhook={setWebhookUrl} />;
+  }
   const automation = automations.data?.items.find((item) => item.id === id);
   if (automation) {
     return (
@@ -52,10 +56,13 @@ export default function AutomationPage() {
 
 function Editor({
   automation,
+  briefing = false,
   webhookUrl = null,
   onWebhook,
 }: {
   automation: Automation | null;
+  /** The new one is the summary of the day, unless the user chooses something else. */
+  briefing?: boolean;
   webhookUrl?: string | null;
   onWebhook: (url: string | null) => void;
 }) {
@@ -64,17 +71,15 @@ function Editor({
   const goBack = useBack();
   const timezone = useSession((state) => state.user?.timezone) ?? 'Europe/Rome';
   const standalone = useStandalone();
-  const [kind, setKind] = useState<AutomationAction['type']>(automation?.action.type ?? 'reminder');
-  const [name, setName] = useState(automation?.name ?? '');
-  const [text, setText] = useState(
-    automation === null
-      ? ''
-      : automation.action.type === 'reminder'
-        ? automation.action.message
-        : automation.action.objective,
+  const [kind, setKind] = useState<AutomationAction['type']>(
+    automation?.action.type ?? (briefing ? 'briefing' : 'reminder'),
   );
+  const [name, setName] = useState(automation?.name ?? '');
+  const [text, setText] = useState(automation ? wordsOf(automation.action) : '');
   const [schedule, setSchedule] = useState<Schedule>(
-    automation ? toSchedule(automation.trigger, timezone) : defaultSchedule(timezone),
+    automation
+      ? toSchedule(automation.trigger, timezone)
+      : { ...defaultSchedule(timezone), ...(briefing ? MORNING : {}) },
   );
   const create = useAction(API.createAutomation, {
     refreshes,
@@ -93,17 +98,21 @@ function Editor({
   });
 
   const trimmed = text.trim();
+  const choose = (next: AutomationAction['type']) => {
+    setKind(next);
+    if (next === 'briefing' && !automation) setSchedule({ ...schedule, ...MORNING });
+  };
   const valid =
-    trimmed.length >= (kind === 'goal' ? 5 : 1) &&
+    trimmed.length >= { reminder: 1, briefing: 0, goal: 5 }[kind] &&
     (schedule.repeat !== 'weekly' || schedule.weekdays.length > 0) &&
     (schedule.repeat !== 'custom' || schedule.expression.trim().length >= 9);
   const save = () => {
     const body = {
       // The first words are a good name when the user gives none.
-      name: name.trim() || trimmed.slice(0, 60),
+      name:
+        name.trim() || (kind === 'briefing' ? t('automations.dailySummary') : trimmed.slice(0, 60)),
       trigger: toTrigger(schedule, timezone),
-      action:
-        kind === 'reminder' ? { type: kind, message: trimmed } : { type: kind, objective: trimmed },
+      action: actionOf(kind, trimmed),
     };
     if (automation) update.mutate({ params: { id: automation.id }, body });
     else create.mutate({ body });
@@ -128,28 +137,32 @@ function Editor({
       }
     >
       {webhookUrl && <WebhookAddress url={webhookUrl} />}
-      {!standalone && (
-        <Labelled label={t('automations.action')}>
-          <Segmented
-            label={t('automations.action')}
-            value={kind}
-            onChange={setKind}
-            options={[
-              { value: 'reminder', label: t('automations.reminder') },
-              { value: 'goal', label: t('automations.goal') },
-            ]}
-          />
-        </Labelled>
+      <Labelled label={t('automations.action')}>
+        <Segmented
+          label={t('automations.action')}
+          value={kind}
+          onChange={choose}
+          options={(['reminder', 'briefing', 'goal'] as const)
+            .filter((value) => !(standalone && value === 'goal'))
+            .map((value) => ({ value, label: t(`automations.${value}`) }))}
+        />
+      </Labelled>
+      {kind === 'briefing' ? (
+        <Text variant="callout" tone="muted">
+          {t('automations.briefingText')}
+        </Text>
+      ) : (
+        <Field
+          key={kind}
+          label={t(kind === 'reminder' ? 'automations.message' : 'automations.objective')}
+          hint={kind === 'goal' ? t('automations.objectiveHint') : undefined}
+          value={text}
+          onChangeText={setText}
+          multiline={kind === 'goal'}
+          maxLength={kind === 'reminder' ? 500 : 4_000}
+          autoFocus={!automation}
+        />
       )}
-      <Field
-        label={t(kind === 'reminder' ? 'automations.message' : 'automations.objective')}
-        hint={kind === 'goal' ? t('automations.objectiveHint') : undefined}
-        value={text}
-        onChangeText={setText}
-        multiline={kind === 'goal'}
-        maxLength={kind === 'reminder' ? 500 : 4_000}
-        autoFocus={!automation}
-      />
       <Field
         label={`${t('automations.name')} (${t('common.optional')})`}
         value={name}
@@ -165,6 +178,16 @@ function Editor({
       {automation && <Manage automation={automation} onWebhook={onWebhook} onDeleted={goBack} />}
     </Screen>
   );
+}
+
+function wordsOf(action: AutomationAction): string {
+  if (action.type === 'briefing') return '';
+  return action.type === 'reminder' ? action.message : action.objective;
+}
+
+function actionOf(type: AutomationAction['type'], words: string): AutomationAction {
+  if (type === 'briefing') return { type };
+  return type === 'reminder' ? { type, message: words } : { type, objective: words };
 }
 
 function When({

@@ -1,5 +1,6 @@
 import { API, type AutomationTrigger } from '@jarvis/types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { dayOf } from '../../src/core/time';
 import { nextOccurrence } from '../../src/orchestrator/automation-service';
 import { codeOf } from '../support/errors';
 import { Harness, type TestUser } from '../support/harness';
@@ -140,12 +141,14 @@ describe('the reminders of the next days', () => {
 
     const items = await upcoming();
     expect(items).toHaveLength(15);
-    expect(items.filter((item) => item.automationId === daily.id)).toHaveLength(14);
-    expect(items.find((item) => item.automationId === single.id)).toEqual({
-      automationId: single.id,
+    expect(items.filter((item) => item.id === daily.id)).toHaveLength(14);
+    expect(items.find((item) => item.id === single.id)).toEqual({
+      kind: 'reminder',
+      id: single.id,
       title: 'Mattina',
       message: 'Prendi le chiavi',
       at: single.nextRunAt,
+      day: dayOf(new Date(single.nextRunAt ?? ''), 'Europe/Rome'),
     });
     expect(items.map((item) => item.at)).toEqual(items.map((item) => item.at).toSorted());
     expect(items[0]?.at).toBe(daily.nextRunAt);

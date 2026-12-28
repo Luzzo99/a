@@ -21,6 +21,8 @@ const BODIES: Record<string, object> = {
   updateMemory: { content: 'Contenuto cambiato' },
   updateProject: { name: 'Rubato' },
   updateTodo: { title: 'Rubata' },
+  updateAppointment: { title: 'Rubato' },
+  updateNote: { text: 'Rubata' },
   decidePlan: { decision: 'approve' },
   updateAutomation: { name: 'Rubata' },
   updateAgent: {
