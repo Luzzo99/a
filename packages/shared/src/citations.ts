@@ -35,6 +35,9 @@ export function mergeCitations(...all: readonly Citations[]): Citations {
 const linksIn = (text: string) => extractUrls(text.replaceAll('\\/', '/'));
 
 const NUMBER = /\d(?:[\d.,'’\u00a0\u202f]*\d)?/g;
+/** Hours, dates and identifiers: what is written in them is the price of nothing. */
+const NO_PRICE =
+  /\d{1,2}:\d{2}(?::\d{2})?|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/gi;
 
 /** `1.299,00`, `1,299.00` and `1299` are one number: only one or two digits at the end are decimals. */
 function numberOf(written: string): number {
@@ -46,17 +49,19 @@ function numberOf(written: string): number {
 /**
  * What a text rests on, given everything that was seen before writing it. `earlier` is what is known
  * of the texts it comes from: what was in doubt there stays so, because repeating something does not
- * make it true.
+ * make it true. An address can also be in what is `remembered`, while a shop's price cannot.
  */
 export function citationsOf(
   text: string,
   seen: readonly string[],
   earlier: Citations = NO_CITATIONS,
+  remembered = '',
 ): Citations {
   const links = linksIn(text);
   const mentioned = new Map(links.map((url, index) => [addressKey(url), index]));
   const known = new Set<string | null>();
-  for (const url of [...seen.flatMap(linksIn), ...earlier.sources.map(({ url }) => url)]) {
+  const read = [...seen, remembered].flatMap(linksIn);
+  for (const url of [...read, ...earlier.sources.map(({ url }) => url)]) {
     known.add(addressKey(url));
     known.add(homeKey(url));
   }
@@ -85,9 +90,8 @@ export function citationsOf(
 function doubtfulPrices(text: string, seen: readonly string[], earlier: Citations): string[] {
   const offers = offersIn(text).flatMap((compared) => compared.offers);
   if (offers.length === 0) return [];
-  const numbers = new Set(
-    seen.flatMap((part) => [...part.matchAll(NUMBER)].map(([written]) => numberOf(written))),
-  );
+  const numbersIn = (part: string) => [...part.replace(NO_PRICE, ' ').matchAll(NUMBER)];
+  const numbers = new Set(seen.flatMap(numbersIn).map(([written]) => numberOf(written)));
   const opened = new Set(
     earlier.sources.filter(({ read }) => read).map(({ url }) => addressKey(url)),
   );

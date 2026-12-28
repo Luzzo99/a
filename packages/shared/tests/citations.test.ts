@@ -1,6 +1,7 @@
 import { NO_CITATIONS, type Citations, type Source } from '@jarvis/types';
 import { describe, expect, it } from 'vitest';
 import { citationsOf, mergeCitations, mergeSources } from '../src';
+import { workOf } from './work';
 
 const page = (url: string, title = '', read = false): Source => ({ url, title, read });
 const known = (change: Partial<Citations>): Citations => ({ ...NO_CITATIONS, ...change });
@@ -118,6 +119,21 @@ describe('prices in a text', () => {
     expect(prices(text, ['Prezzo: 120 €'], opened)).toEqual(['https://a.it/1']);
   });
 
+  it('are not proved by an hour, a date, an identifier or what is remembered', () => {
+    const text = comparison(['https://a.it/1', 59]);
+    const id = '7b1f0a59-0059-4059-8059-0a0a0a0a0a59';
+    for (const seen of ['Sono le 18:59', 'Alle 9:07:59', '2059-01-02', 'il 3/12/59', id])
+      expect(prices(text, [seen]), seen).toEqual(['https://a.it/1']);
+    expect(citationsOf(text, [], NO_CITATIONS, 'Budget: 59 €')).toMatchObject({
+      unverifiedLinks: ['https://a.it/1'],
+      unverifiedPrices: ['https://a.it/1'],
+    });
+    const { unverifiedLinks } = citationsOf(text, [], NO_CITATIONS, 'Il sito: https://a.it/1');
+    expect(unverifiedLinks).toEqual([]);
+    // A range is made of prices.
+    expect(prices(text, ['Da 49-59 €'])).toEqual([]);
+  });
+
   it('are looked for only in a comparison that can be shown', () => {
     expect(prices('La lavatrice costa 300 €', [])).toEqual([]);
     expect(prices('```offers\n{"product":', [])).toEqual([]);
@@ -136,12 +152,13 @@ it('hostile texts take no time', () => {
     '*',
   ]) {
     const text = `https://a.it/${piece.repeat(100_000 / piece.length)}`;
-    const started = performance.now();
-    citationsOf(text, [text], known({ sources: [page('https://a.it')] }));
-    citationsOf(
-      `\`\`\`offers\n{"product":"a","currency":"EUR","offers":[{"shop":"a","price":1,"url":"https://a.it"}]}\n\`\`\``,
-      [text],
-    );
-    expect(performance.now() - started, piece).toBeLessThan(500);
+    const work = workOf(() => {
+      citationsOf(text, [text], known({ sources: [page('https://a.it')] }));
+      citationsOf(
+        `\`\`\`offers\n{"product":"a","currency":"EUR","offers":[{"shop":"a","price":1,"url":"https://a.it"}]}\n\`\`\``,
+        [text],
+      );
+    });
+    expect(work, piece).toBeLessThan(500);
   }
 });

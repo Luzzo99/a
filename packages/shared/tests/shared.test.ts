@@ -19,6 +19,7 @@ import {
   truncate,
   withTimeout,
 } from '../src';
+import { workOf } from './work';
 
 describe('errors', () => {
   it('maps codes to HTTP status and retryability', () => {
@@ -181,10 +182,11 @@ describe('plain text', () => {
   });
 
   it('is quick on hostile texts', () => {
-    const started = performance.now();
-    for (const piece of ['**a', '[', '![a](', '|---', '_a ', '`', '- - ', '# '])
-      plainText(piece.repeat(2_000));
-    expect(performance.now() - started).toBeLessThan(500);
+    const work = workOf(() => {
+      for (const piece of ['**a', '[', '![a](', '|---', '_a ', '`', '- - ', '# '])
+        plainText(piece.repeat(2_000));
+    });
+    expect(work).toBeLessThan(500);
   });
 });
 
@@ -215,10 +217,10 @@ describe('hostile texts', () => {
     for (const piece of pieces) {
       for (const ending of endings) {
         const text = piece.repeat(length / piece.length) + ending;
-        const started = performance.now();
-        read(text);
-        const took = performance.now() - started;
-        expect(took, `${piece} … ${JSON.stringify(ending)}`).toBeLessThan(400);
+        expect(
+          workOf(() => read(text)),
+          `${piece} … ${JSON.stringify(ending)}`,
+        ).toBeLessThan(400);
       }
     }
   });

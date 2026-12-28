@@ -79,11 +79,11 @@ export function hasUnverifiedUrl(state: RunState, urls: readonly string[]): bool
   });
 }
 
-/** What the answer of a run rests on. The instructions count too: they contain what is remembered. */
+/** What the answer of a run rests on. In the instructions there is what is remembered. */
 export function citationsOfRun(state: RunState, system = ''): Citations {
   // Before the request there are the other answers, whose doubts are in the state. After it there is
   // what the model has just written, which proves nothing.
   const request = state.messages.findLastIndex(({ role }) => role === 'user');
   const seen = state.messages.filter(({ role }, index) => index <= request || role !== 'assistant');
-  return citationsOf(state.text, [system, ...seen.map(textOf)], state.citations);
+  return citationsOf(state.text, seen.map(textOf), state.citations, system);
 }
