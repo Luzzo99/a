@@ -348,6 +348,22 @@ it('gives up without a word where there is no voice at all', () => {
   }
 });
 
+it('frees a voice that says it is speaking and never begins', () => {
+  jest.useFakeTimers();
+  try {
+    speak('one', 'Prima frase.');
+    jest.advanceTimersByTime(20_000);
+    expect(reading()).toBeNull();
+    expect(SystemSpeech.stop).toHaveBeenCalled();
+    speak('two', 'Seconda frase.');
+    begin(1);
+    jest.advanceTimersByTime(20_000);
+    expect(reading()).toBe('two');
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 describe('reading while JARVIS writes', () => {
   const conversationId = 'a3c1f5de-1111-4222-8333-444455556666';
   const live = (change: Partial<LiveRun> | null) =>

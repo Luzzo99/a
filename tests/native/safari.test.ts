@@ -42,8 +42,7 @@ beforeAll(async () => {
   });
   user = lasting(server, await server.signUp({ password: PASSWORD }));
   // What is read aloud here is only what somebody asks to hear.
-  const { voice } = await user.api.call(API.getSettings);
-  await user.api.call(API.updateSettings, { body: { voice: { ...voice, speakReplies: false } } });
+  await server.readAloud(user, false);
 }, 120_000);
 
 afterAll(async () => {

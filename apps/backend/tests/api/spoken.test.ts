@@ -152,8 +152,7 @@ describe('an answer to what was written', () => {
 
   it('begins with something to listen to, as long as the answers are read aloud', async () => {
     expect(await systemAfter({ content: 'ciao' })).toContain(READ);
-    const { voice } = await user.api.call(API.getSettings);
-    await user.api.call(API.updateSettings, { body: { voice: { ...voice, speakReplies: false } } });
+    await server.readAloud(user, false);
     expect(await systemAfter({ content: 'ciao' })).not.toContain(READ);
   });
 

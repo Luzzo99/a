@@ -266,6 +266,12 @@ export class Harness {
     return this.container.jobs.idle();
   }
 
+  /** Whether JARVIS reads his answers aloud to this person. */
+  async readAloud({ api }: TestUser, speakReplies: boolean): Promise<void> {
+    const { voice } = await api.call(API.getSettings);
+    await api.call(API.updateSettings, { body: { voice: { ...voice, speakReplies } } });
+  }
+
   /** Sends a message and collects the events until the run stops. */
   async say(
     { api }: TestUser,

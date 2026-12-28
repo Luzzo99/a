@@ -10,6 +10,8 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   user = await app.server.signUp();
+  // The engine of Safari has a voice of its own, which would read these long answers to the end.
+  await app.server.readAloud(user, false);
 });
 checkPages(() => app);
 afterAll(() => app.close());

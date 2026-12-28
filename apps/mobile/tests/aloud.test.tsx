@@ -249,8 +249,8 @@ describe('a conversation in writing', () => {
     await writes({ runId: id(902), text: 'Domani sole. E dopo' });
     expect(said()).toHaveLength(1);
     await press('Rispondi a voce');
-    await waitFor(() => expect(settings.voice.speakReplies).toBe(true));
-    expect(said().at(-1)).toBe('Domani sole.');
+    await waitFor(() => expect(said().at(-1)).toBe('Domani sole.'));
+    expect(settings.voice.speakReplies).toBe(true);
   });
 
   it('offers the voice when the browser wants something to be pressed first', async () => {

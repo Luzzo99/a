@@ -56,6 +56,8 @@ interface Voice {
 
 /** A voice that never says a word, nor why, is not going to. */
 const START_MS = 700;
+/** Some say that they are speaking and are stuck: only being stopped makes them talk again. */
+const STUCK_MS = 8_000;
 const LOUD = { playsInSilentMode: true, allowsRecording: false };
 
 function systemVoice(speed: number): Voice {
@@ -64,16 +66,20 @@ function systemVoice(speed: number): Voice {
   // The app is heard also when the iPhone is in silent mode, as a video would be.
   void setAudioModeAsync(LOUD).catch(() => undefined);
   let waiting: ReturnType<typeof setTimeout> | undefined;
+  let hasBegun = false;
   return {
     longest: 0,
     say(text, { onReach, onEnd }) {
       clearTimeout(waiting);
-      waiting = setTimeout(() => {
-        const reason = whySilent();
-        if (reason === 'refused') onEnd(new Error('NotAllowedError'));
-        // There is nothing to press, nor to explain at every answer.
-        if (reason === 'mute') stopSpeaking();
-      }, START_MS);
+      if (!hasBegun) {
+        waiting = setTimeout(() => {
+          const reason = whySilent();
+          if (reason === 'refused') onEnd(new Error('NotAllowedError'));
+          // There is nothing to press, nor to explain at every answer.
+          else if (reason === 'mute') stopSpeaking();
+          else waiting = setTimeout(stopSpeaking, STUCK_MS);
+        }, START_MS);
+      }
       const over = () => {
         clearTimeout(waiting);
         onEnd();
@@ -84,6 +90,7 @@ function systemVoice(speed: number): Voice {
         ...(voice ? { voice } : {}),
         onStart: () => {
           clearTimeout(waiting);
+          hasBegun = true;
           onReach(0);
         },
         onBoundary: ({ charIndex }: { charIndex: number }) => onReach(charIndex),
