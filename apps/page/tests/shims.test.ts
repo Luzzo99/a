@@ -74,6 +74,15 @@ describe('crypto', () => {
     expect(() => timingSafeEqual(Buffer.from('uno'), Buffer.from('quattro'))).toThrow(RangeError);
     expect(new Set([1, 2, 3].map(() => hex(pageCrypto.randomBytes(16)))).size).toBe(3);
   });
+
+  it('draws numbers from zero up to a limit', () => {
+    const drawn = Array.from({ length: 2_000 }, () => pageCrypto.randomInt(32));
+    expect(new Set(drawn).size).toBe(32);
+    expect(Math.min(...drawn)).toBe(0);
+    expect(Math.max(...drawn)).toBe(31);
+    expect(pageCrypto.randomInt(1)).toBe(0);
+    expect(() => pageCrypto.randomInt(0)).toThrow(RangeError);
+  });
 });
 
 describe('the other modules', () => {

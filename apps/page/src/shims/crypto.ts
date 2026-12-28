@@ -56,6 +56,17 @@ export function randomBytes(size: number): Buffer {
   return result;
 }
 
+/** From 0 to `max`, which is left out. Every number has the same chance. */
+export function randomInt(max: number): number {
+  if (!Number.isSafeInteger(max) || max < 1 || max > 2 ** 32) throw new RangeError('Out of range');
+  // The last numbers of 32 bits would favour the first results.
+  const fair = 2 ** 32 - (2 ** 32 % max);
+  for (;;) {
+    const [value = 0] = crypto.getRandomValues(new Uint32Array(1));
+    if (value < fair) return value % max;
+  }
+}
+
 export const randomUUID = () => crypto.randomUUID();
 
 export function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
