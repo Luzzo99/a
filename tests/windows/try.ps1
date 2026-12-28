@@ -1,4 +1,4 @@
-﻿# Why does the personal folder of an account stay in use after all its programs have ended?
+﻿# How is the personal folder of an account taken away, when Windows keeps its registry open?
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Set-StrictMode -Version 3
@@ -13,69 +13,89 @@ $accountRights = 'SeBatchLogonRight', 'SeDenyInteractiveLogonRight', 'SeDenyRemo
 $serverTask = 'JARVIS Server'
 $computerTask = 'JARVIS Computer'
 $root = "$env:ProgramFiles\JARVIS"
+$list = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList'
 New-Folder "$root\node"
 Copy-Item (Get-Command node).Source "$root\node\node.exe"
-$tools = "$env:TEMP\handle"
-New-Folder $tools
-& "$env:SystemRoot\System32\curl.exe" -sSL -o "$tools\handle.zip" https://download.sysinternals.com/files/Handle.zip
-Expand-Archive "$tools\handle.zip" $tools -Force
-$handle = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { "$tools\handle64a.exe" } else { "$tools\handle64.exe" }
 
 function Find-Profile([string] $Sid) { return Get-CimInstance Win32_UserProfile -Filter "SID='$Sid'" }
 function Look([string] $Sid) {
   $personal = Find-Profile $Sid
   if (-not $personal) { return '  no profile' }
   $hives = @([Microsoft.Win32.Registry]::Users.GetSubKeyNames() | Where-Object { $_ -like "$Sid*" })
-  $owned = @(Get-CimInstance Win32_Process | Where-Object {
-      try { (Invoke-CimMethod $_ GetOwner).User -eq $accountName } catch { $false }
-    } | ForEach-Object { "$($_.Name) $($_.ProcessId)" })
-  return "  $($personal.LocalPath) loaded=$($personal.Loaded) references=$($personal.RefCount) status=$($personal.Status) hives=$($hives.Count) programs=[$($owned -join ', ')]"
+  $key = Get-ItemProperty "$list\$Sid" -ErrorAction SilentlyContinue
+  $counts = if ($key) { ($key.PSObject.Properties | Where-Object { $_.Name -match 'Ref|State' } | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ' ' }
+  $sessions = @(Get-CimInstance Win32_LoggedOnUser | Where-Object { $_.Antecedent.Name -eq $accountName } | ForEach-Object { $_.Dependent.LogonId })
+  return "  $($personal.LocalPath) loaded=$($personal.Loaded) hives=$($hives.Count) $counts sessions=[$($sessions -join ', ')]"
 }
-
-$works = [ordered] @{
-  'node alone'      = 'setInterval(() => {}, 1000)'
-  'with PowerShell' = "child_process.spawn('powershell', ['-NoProfile', '-Command', 'whoami; Start-Sleep 600'], { stdio: 'ignore' }); setInterval(() => {}, 1000)"
+function Show-Program {
+  & "$env:SystemRoot\System32\tasklist.exe" /FI "USERNAME eq $accountName" 2>&1 | ForEach-Object { Write-Host "    $_" }
+  Get-Process -IncludeUserName | Where-Object { "$($_.UserName)" -like "*\$accountName" } | ForEach-Object { Write-Host "    $($_.Name) $($_.Id) $($_.UserName)" }
 }
-foreach ($name in $works.Keys) {
-  Write-Host "`n=== $name"
+function Begin([string] $Note) {
+  Write-Host "`n=== $Note"
   $account = Set-Account
-  $sid = $account.Sid
-  if ($name -eq 'with PowerShell') {
-    foreach ($disk in Get-DiskRoot) {
-      $spent = Measure-Command { Invoke-Icacls @($disk, '/deny', "*${sid}:(OI)(CI)(IO)(F)", "*${sid}:(AD,WD)") }
-      Write-Host "closing $disk takes $([int] $spent.TotalSeconds) s"
-    }
-  }
   $who = "<UserId>$env:COMPUTERNAME\$accountName</UserId><LogonType>Password</LogonType>"
-  $xml = New-TaskXml 'Prova' $who "-e `"$($works[$name])`""
+  $code = 'setInterval(() => {}, 1000)'
+  $xml = New-TaskXml 'Prova' $who "-e `"$code`""
   Register-ScheduledTask $computerTask -Xml $xml -User "$env:COMPUTERNAME\$accountName" -Password $account.Password -Force | Out-Null
   Start-Task $computerTask
-  if (-not (Wait-Until 60 { Find-Profile $sid })) { Write-Host 'it has not started' }
-  Start-Sleep 10
+  $null = Wait-Until 90 { Get-Process -IncludeUserName -Name node -ErrorAction SilentlyContinue | Where-Object { "$($_.UserName)" -like "*\$accountName" } }
+  Start-Sleep 5
   Write-Host 'running'
-  Write-Host (Look $sid)
-  $stopped = Get-Date
+  Write-Host (Look $account.Sid)
+  Show-Program
   Get-Task | Disable-ScheduledTask | Out-Null
   Get-Task | Stop-ScheduledTask
   Stop-Account
-  for ($turn = 0; $turn -lt 16; $turn += 1) {
-    Write-Host "$([int] ((Get-Date) - $stopped).TotalSeconds) s after the end"
-    Write-Host (Look $sid)
-    $personal = Find-Profile $sid
-    if (-not $personal) { break }
-    try { $personal | Remove-CimInstance -ErrorAction Stop; Write-Host '  removed' }
-    catch { Write-Host "  $($_.Exception.Message) [$($_.FullyQualifiedErrorId)]" }
-    if ($turn -in 1, 8) {
-      Write-Host '  who holds it:'
-      & $handle -accepteula -nobanner -a $sid 2>&1 | Select-Object -First 30 | ForEach-Object { Write-Host "    $_" }
-      & $handle -accepteula -nobanner -a 'C:\Users\jarvis' 2>&1 | Select-Object -First 30 | ForEach-Object { Write-Host "    $_" }
-    }
-    if ($turn -eq 10) {
-      Write-Host '  without the task'
-      Get-Task | Unregister-ScheduledTask -Confirm:$false
-    }
-    Start-Sleep 4
-  }
   Get-Task | Unregister-ScheduledTask -Confirm:$false
-  Get-LocalUser $accountName | Remove-LocalUser
+  Write-Host 'stopped'
+  Start-Sleep 2
+  Write-Host (Look $account.Sid)
+  Show-Program
+  return $account.Sid
 }
+function Remove-Personal([string] $Sid) {
+  try { Find-Profile $Sid | Remove-CimInstance -ErrorAction Stop; Write-Host '  removed' }
+  catch { Write-Host "  $($_.Exception.Message) [$($_.FullyQualifiedErrorId)]" }
+}
+function Unload([string] $Sid) {
+  foreach ($name in "${Sid}_Classes", $Sid) {
+    $ErrorActionPreference = 'Continue'
+    $said = & "$env:SystemRoot\System32\reg.exe" unload "HKU\$name" 2>&1
+    Write-Host "  unload ${name}: $LASTEXITCODE $said"
+  }
+}
+
+$sid = Begin 'closing the registry'
+for ($turn = 0; $turn -lt 4; $turn += 1) {
+  Unload $sid
+  Write-Host (Look $sid)
+  Remove-Personal $sid
+  if (-not (Find-Profile $sid)) { break }
+  Start-Sleep 5
+}
+Write-Host (Look $sid)
+Write-Host "  folder: $(Test-Path C:\Users\jarvis)"
+Get-LocalUser $accountName | Remove-LocalUser
+
+$sid = Begin 'waiting'
+for ($turn = 0; $turn -lt 20; $turn += 1) {
+  Start-Sleep 20
+  Write-Host "$(($turn + 1) * 20) s"
+  Write-Host (Look $sid)
+  if ((Find-Profile $sid) -and -not (Find-Profile $sid).Loaded) { break }
+}
+Remove-Personal $sid
+Write-Host (Look $sid)
+if (Find-Profile $sid) { Unload $sid; Remove-Personal $sid; Write-Host (Look $sid) }
+Get-LocalUser $accountName | Remove-LocalUser
+
+# The account goes away first.
+$sid = Begin 'without the account'
+Get-LocalUser $accountName | Remove-LocalUser
+Start-Sleep 5
+Write-Host (Look $sid)
+Remove-Personal $sid
+Unload $sid
+Remove-Personal $sid
+Write-Host (Look $sid)
