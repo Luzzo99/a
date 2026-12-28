@@ -58,7 +58,7 @@ const SECTIONS: ExportSection[] = [
   {
     name: 'messages',
     columns:
-      'conversation_id, role, content, attachments, agent_id, source, activities, citations, created_at',
+      'conversation_id, role, content, attachments, correction, agent_id, source, activities, citations, created_at',
     order: 'seq',
   },
   {
@@ -75,7 +75,8 @@ const SECTIONS: ExportSection[] = [
   },
   {
     name: 'memories',
-    columns: 'id, kind, content, importance, pinned, project_id, source, created_at, updated_at',
+    columns:
+      'id, kind, content, importance, pinned, corrections, project_id, source, created_at, updated_at',
     order: 'created_at, id',
   },
   {
@@ -116,6 +117,7 @@ const SECTIONS: ExportSection[] = [
   },
   { name: 'permission_grants', columns: 'scope, granted_at', order: 'scope' },
   { name: 'tool_rules', columns: 'tool, rule', order: 'tool' },
+  { name: 'suggestion_dismissals', columns: 'key, created_at', order: 'key' },
   {
     name: 'integrations',
     columns: 'provider, status, account_label, connected_at',

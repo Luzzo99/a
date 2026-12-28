@@ -93,6 +93,11 @@ chiedono conferma le azioni verso l'esterno, quelle che lasciano istruzioni per 
 automazioni, obiettivi) e gli indirizzi composti dal modello. «Non chiedere più» compare solo dove la
 regola lo rispetterebbe.
 
+**JARVIS non cambia i propri permessi.** Se confermi o rifiuti sempre la stessa azione può proporti una regola, ma a
+scriverla è l'app, dopo il tuo sì: nessuno strumento può farlo, e il modello lo sa. La proposta di non chiedere più
+arriva solo per le azioni che chiedono conferma a causa della modalità scelta, mai per quelle sensibili o fermate da
+una difesa.
+
 Permessi, regole degli strumenti e servizi collegati si gestiscono da Altro. Scollegare un servizio
 cancella le sue credenziali; per Google chiede anche a Google di revocare l'accesso.
 
@@ -110,7 +115,10 @@ cancella le sue credenziali; per Google chiede anche a Google di revocare l'acce
 4. **Seguiti da un agente all'altro.** Un agente che ne consulta un altro gli passa anche il sospetto, e
    ne riceve la risposta come testo di terzi se per scriverla ha letto testi di terzi. Chi è consultato non compie
    azioni che chiedono conferma: non avrebbe a chi chiederla.
-5. **Resi innocui.** I primi quattro punti riducono il rischio ma non lo annullano. La garanzia è la regola dei
+5. **Anche quando correggi.** Se la risposta da correggere nasce da una pagina, salvare la lezione chiede la tua
+   conferma, e ciò che JARVIS impara da solo dopo viene soltanto dalle tue parole: un sito non può insegnargli una
+   regola attraverso di te. I titoli delle attività scritti da altri non entrano nelle istruzioni.
+6. **Resi innocui.** I primi cinque punti riducono il rischio ma non lo annullano. La garanzia è la regola dei
    permessi: da quel momento le azioni verso l'esterno le decidi tu.
 
 Le fonti di una risposta le raccoglie il server, non il modello. Un indirizzo o un prezzo che non compare in nessuna
@@ -221,6 +229,7 @@ scade (`BACKUP_DAYS`, 14 giorni).
 | Ricerche sul web                                                   | quanto la loro conversazione; al massimo le ultime 500  |
 | Registro delle operazioni, risposte segnalate                      | 365 giorni                                              |
 | Notifiche, storia delle automazioni, consumi                       | 90 giorni                                               |
+| Suggerimenti messi da parte                                        | 90 giorni                                               |
 | Sessioni chiuse                                                    | 30 giorni                                               |
 | Gettoni di rinnovo sostituiti                                      | 7 giorni, per riconoscere chi ne riusa uno              |
 | Richieste al telefono (calendario, contatti), password dimenticate | 1 giorno                                                |

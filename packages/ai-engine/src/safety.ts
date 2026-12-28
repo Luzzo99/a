@@ -6,6 +6,8 @@
  * external effects need the user's confirmation.
  */
 
+import { collapseWhitespace, truncate } from '@jarvis/shared';
+
 // Zero-width characters, bidirectional overrides and Unicode "tag" characters can hide text.
 const INVISIBLE =
   /[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]/gu;
@@ -25,6 +27,12 @@ function randomBoundary(): string {
 /** Removes characters used to smuggle invisible instructions. */
 export function stripInvisible(text: string): string {
   return text.replace(INVISIBLE, '');
+}
+
+/** A few words of others to quote in a sentence, without what could pass for something else. */
+export function safeWords(words: string, maxLength: number): string {
+  const plain = stripInvisible(words).replace(/[«»<>[\]{}"`]/g, ' ');
+  return truncate(collapseWhitespace(plain), maxLength);
 }
 
 /**

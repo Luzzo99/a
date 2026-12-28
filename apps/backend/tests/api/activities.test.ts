@@ -285,6 +285,7 @@ describe('the rest of the home page', () => {
       'finance',
       'approvals',
       'agenda',
+      'suggestions',
       'goals',
       'reminders',
     ]);

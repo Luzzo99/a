@@ -2,6 +2,7 @@ import type { EmbeddingModel } from '@jarvis/ai-engine';
 import type { Database } from '../database/client';
 import { toVector } from '../database/client';
 import type { AuditLog } from '../security/audit';
+import { LONGEST_PUT_ASIDE_DAYS } from './suggestion-service';
 
 /** Deletes what is no longer needed. Durations are described in docs/SECURITY.md. */
 export async function cleanUp(db: Database, audit: AuditLog): Promise<void> {
@@ -28,6 +29,10 @@ export async function cleanUp(db: Database, audit: AuditLog): Promise<void> {
   );
   await db.query(`delete from automation_runs where created_at < now() - interval '90 days'`);
   await db.query(`delete from usage_daily where day < current_date - 90`);
+  await db.query(
+    'delete from suggestion_dismissals where created_at < now() - make_interval(days => $1)',
+    [LONGEST_PUT_ASIDE_DAYS],
+  );
   await db.query(`delete from reports where created_at < now() - interval '365 days'`);
   await db.query(
     `delete from jobs where state = 'dead' and created_at < now() - interval '30 days'`,

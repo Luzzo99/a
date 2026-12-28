@@ -5,17 +5,20 @@ import { MemoryEngine, rankMemories, splitWindow, type MemoryRecord, type NewMem
 import { InMemoryMemoryStore } from '../src/testing';
 
 const NOW = new Date('2026-06-01T10:00:00Z');
+const HOUR = 3_600_000;
 
 function setup(script: (ScriptedReply | string)[] = []) {
-  const store = new InMemoryMemoryStore(() => NOW);
+  let now = NOW.getTime();
+  const clock = () => new Date(now);
+  const store = new InMemoryMemoryStore(clock);
   const model = new ScriptedChatModel(script);
   const engine = new MemoryEngine({
     store,
     model,
     embeddings: new HashEmbeddingModel(512),
-    clock: () => NOW,
+    clock,
   });
-  return { store, model, engine };
+  return { store, model, engine, later: (hours: number) => void (now += hours * HOUR) };
 }
 
 const memory = (content: string, extra: Partial<NewMemory> = {}): NewMemory => ({
@@ -29,6 +32,10 @@ const memory = (content: string, extra: Partial<NewMemory> = {}): NewMemory => (
   conversationId: null,
   ...extra,
 });
+
+/** What the user has corrected in a conversation. */
+const lesson = (content: string, conversationId: string | null = 'c1'): NewMemory =>
+  memory(content, { kind: 'lesson', source: 'agent', conversationId });
 
 describe('remember and recall', () => {
   it('finds a memory by meaning and by words, best first', async () => {
@@ -89,14 +96,110 @@ describe('prompt context', () => {
         memory(`Riunione numero ${index} del progetto ponte ${'x'.repeat(index)}`),
       );
     }
-    const context = await engine.contextFor('anna', 'riunione del progetto ponte', 120);
-    expect(context).toContain('arachidi');
-    expect(context.length).toBeLessThan(120 * 3.5 + 1);
+    const { memories } = await engine.contextFor('anna', 'riunione del progetto ponte', {
+      maxTokens: 120,
+    });
+    expect(memories).toContain('arachidi');
+    expect(memories.length).toBeLessThan(120 * 3.5 + 1);
     expect([...store.rows.values()].some((row) => row.accessCount > 0)).toBe(true);
   });
 
+  it('knows the project it is about, whatever the words', async () => {
+    const { engine } = setup();
+    await engine.remember(memory('Il committente è lo studio Bruni', { projectId: 'casa' }));
+    await engine.remember(memory('La barca si chiama Nina', { projectId: 'barca' }));
+    const { memories } = await engine.contextFor('anna', 'a che punto siamo?', {
+      projectId: 'casa',
+    });
+    expect(memories).toBe('- (fatto) Il committente è lo studio Bruni');
+  });
+
   it('is empty when nothing is known', async () => {
-    await expect(setup().engine.contextFor('anna', 'ciao')).resolves.toBe('');
+    await expect(setup().engine.contextFor('anna', 'ciao')).resolves.toEqual({
+      memories: '',
+      lessons: '',
+    });
+  });
+});
+
+describe('lessons', () => {
+  const RULE = 'Quando propone una ricetta, usa i grammi e non le tazze';
+
+  it('are given to the agents whatever is asked, always in the same order', async () => {
+    const { engine, later } = setup();
+    await engine.remember(memory(RULE, { kind: 'lesson' }));
+    later(1);
+    await engine.remember(lesson('Rispondi in tre righe quando chiede il meteo'));
+    later(1);
+    await engine.remember(memory('Il gatto si chiama Leo'));
+    const expected = `- [mem-1] ${RULE}\n- [mem-2] Rispondi in tre righe quando chiede il meteo`;
+    for (const query of ['come si chiama il gatto?', 'che meteo fa?']) {
+      await expect(engine.contextFor('anna', query)).resolves.toMatchObject({ lessons: expected });
+    }
+    const { memories } = await engine.contextFor('anna', 'ricetta in grammi');
+    expect(memories).not.toContain('grammi');
+  });
+
+  it('leave room to those about the request when they are too many', async () => {
+    const { engine, later } = setup();
+    await engine.remember(memory(RULE, { kind: 'lesson', importance: 0.1 }));
+    for (let index = 0; index < 40; index += 1) {
+      later(1);
+      const topic = `Argomento${index} `.repeat(6);
+      await engine.remember(memory(`${topic}va trattato con calma`, { kind: 'lesson' }));
+    }
+    const about = async (query: string) => (await engine.contextFor('anna', query)).lessons;
+    expect(await about('una ricetta con i grammi')).toContain(RULE);
+    expect(await about('buongiorno')).not.toContain(RULE);
+    expect((await about('una ricetta con i grammi')).length).toBeLessThan(500 * 3.5 + 1);
+  });
+
+  it('are never mixed up with what the user is like', async () => {
+    const { engine, store } = setup();
+    await engine.remember(memory('Voli del mattino', { kind: 'preference' }));
+    const { created } = await engine.remember(lesson('Voli del mattino'));
+    expect(created).toBe(true);
+    expect([...store.rows.values()].map(({ kind }) => kind)).toEqual(['preference', 'lesson']);
+  });
+
+  it('count how many times they had to be said, once for each time', async () => {
+    const { engine, later } = setup();
+    const corrected = async (content: string, conversationId: string, code?: string) =>
+      (await engine.remember(lesson(content, conversationId), code)).memory;
+    expect(await corrected(RULE, 'c1')).toMatchObject({ id: 'mem-1', corrections: 1 });
+    // What is learnt after the answer finds what the answer has just saved.
+    expect((await corrected(RULE, 'c1')).corrections).toBe(1);
+    // In other words it is recognised by its code.
+    const other = await corrected('Nelle ricette servono i grammi', 'c2', 'mem-1');
+    expect(other).toMatchObject({
+      id: 'mem-1',
+      corrections: 2,
+      content: 'Nelle ricette servono i grammi',
+    });
+    later(2);
+    expect((await corrected('Nelle ricette servono i grammi', 'c2')).corrections).toBe(3);
+    // A code that is not there does not lose the lesson.
+    expect(await corrected('Dai del tu', 'c3', 'mem-9')).toMatchObject({
+      id: 'mem-2',
+      corrections: 1,
+    });
+  });
+
+  it('written again start from zero, while a pin changes nothing', async () => {
+    const { engine } = setup();
+    await engine.remember(lesson(RULE, 'c1'));
+    const { id } = (await engine.remember(lesson(RULE, 'c2'))).memory;
+    expect(await engine.revise('anna', id, { pinned: true })).toMatchObject({ corrections: 2 });
+    const revised = await engine.revise('anna', id, { content: 'Ricette: solo grammi' });
+    expect(revised).toMatchObject({ kind: 'lesson', corrections: 0, pinned: true });
+  });
+
+  it('written by hand are no corrections', async () => {
+    const { engine } = setup();
+    const { memory: written } = await engine.remember(memory(RULE, { kind: 'lesson' }));
+    expect(written.corrections).toBe(0);
+    const { memory: repeated } = await engine.remember(lesson(RULE));
+    expect(repeated.corrections).toBe(1);
   });
 });
 
@@ -132,6 +235,39 @@ describe('learning from conversations', () => {
     ]);
     expect(store.rows.get(old.id)?.content).toBe('Vive a Milano dal 2026');
     expect(JSON.stringify(model.requests[0]?.messages)).not.toContain(old.id);
+  });
+
+  it('makes a lesson of a correction, and notices when it is needed again', async () => {
+    const RULE = 'Quando riassume un documento, scrive al massimo cinque righe';
+    const { engine, model, later } = setup([
+      JSON.stringify({ operations: [operation({ kind: 'lesson', content: RULE })] }),
+      // The same words, and a kind that would make it something else.
+      JSON.stringify({
+        operations: [
+          operation({ action: 'update', targetId: 'm1', kind: 'preference', content: RULE }),
+        ],
+      }),
+    ]);
+    const corrected = (conversationId: string) =>
+      engine.learn({
+        userId: 'anna',
+        messages: [
+          { role: 'assistant', content: 'Ecco il riassunto. '.repeat(40) },
+          { role: 'user', content: 'Troppo lungo, te l’ho già detto' },
+        ],
+        conversationId,
+        projectId: 'casa',
+      });
+    const first = await corrected('c1');
+    expect(first.memories).toMatchObject([
+      { kind: 'lesson', content: RULE, corrections: 1, projectId: null },
+    ]);
+    later(48);
+    const second = await corrected('c2');
+    expect(second.memories).toMatchObject([
+      { id: first.memories[0]?.id, kind: 'lesson', corrections: 2, conversationId: 'c2' },
+    ]);
+    expect(JSON.stringify(model.requests[1]?.messages)).toContain(`m1 (lezione): ${RULE}`);
   });
 
   it('drops secrets and does not send them to the model', async () => {
@@ -176,6 +312,7 @@ describe('ranking', () => {
   const record = (id: string, extra: Partial<MemoryRecord> = {}): MemoryRecord => ({
     ...memory(id),
     id,
+    corrections: 0,
     createdAt: NOW,
     updatedAt: NOW,
     ...extra,

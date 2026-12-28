@@ -123,6 +123,7 @@ export const it = {
   widgets: {
     approvals: 'Da approvare',
     agenda: 'Agenda di oggi',
+    suggestions: 'Suggerimenti',
     goals: 'In corso',
     history: 'Cronologia',
     projects: 'Progetti',
@@ -517,6 +518,8 @@ export const it = {
     cancelTitle: 'Fermare questo obiettivo?',
     cancelText: 'Il lavoro già fatto resta visibile, i passaggi successivi non partiranno.',
     openChat: 'Apri la conversazione',
+    resume: 'Riprendi da dove si è fermato',
+    resumeText: 'I passaggi riusciti restano, gli altri vengono ritentati.',
     attempts: 'tentativo {{count}}',
     criteria: 'Riuscito se: {{text}}',
     issues: 'La verifica ha trovato: {{text}}',
@@ -635,9 +638,13 @@ export const it = {
     kinds: {
       fact: 'Informazioni',
       preference: 'Preferenze',
+      lesson: 'Lezioni',
       project: 'Progetti',
       episode: 'Eventi',
     },
+    lessonText: 'Nasce da una tua correzione: JARVIS la segue ogni volta che ti risponde.',
+    corrected_one: 'corretto {{count}} volta',
+    corrected_other: 'corretto {{count}} volte',
     pinned: 'Sempre presente',
     pinnedText: 'JARVIS lo tiene in mente in ogni conversazione.',
     sources: {
@@ -873,6 +880,52 @@ export const it = {
       'Verranno cancellati per sempre conversazioni, ricordi, documenti, obiettivi, impegni, note e promemoria. Non si può annullare.',
     restarted: 'Tutto cancellato',
   },
+  correction: {
+    action: 'Correggi',
+    title: 'Che cosa non va in questa risposta?',
+    text: 'JARVIS risponde di nuovo e impara per le prossime volte.',
+    textForgetful:
+      'JARVIS risponde di nuovo. La memoria è spenta, quindi non se lo ricorderà nelle altre conversazioni.',
+    reasons: {
+      wrong: 'C’è un errore',
+      misunderstood: 'Non è ciò che ho chiesto',
+      incomplete: 'È incompleta',
+      too_long: 'È troppo lunga',
+      tone: 'Il tono o la forma non vanno',
+      other: 'Altro',
+    },
+    hints: {
+      wrong: 'Qual è l’errore? (facoltativo)',
+      misunderstood: 'Che cosa volevi? (facoltativo)',
+      incomplete: 'Che cosa manca? (facoltativo)',
+      too_long: 'Vuoi aggiungere altro? (facoltativo)',
+      tone: 'Come la vorresti? (facoltativo)',
+      other: 'Che cosa deve cambiare?',
+    },
+    send: 'Correggi',
+    wait: 'Aspetta che JARVIS abbia finito di rispondere',
+    said: {
+      wrong: 'Correzione: risposta sbagliata',
+      misunderstood: 'Correzione: richiesta non capita',
+      incomplete: 'Correzione: risposta incompleta',
+      too_long: 'Correzione: troppo lunga',
+      tone: 'Correzione: tono o forma',
+      other: 'Correzione',
+    },
+  },
+  suggestions: {
+    later: 'Non ora',
+    more_one: 'Un altro suggerimento',
+    more_other: 'Altri {{count}} suggerimenti',
+    rules: {
+      always_allow:
+        'JARVIS lo farà senza chiederti conferma. Puoi cambiare idea in Altro > Strumenti e permessi.',
+      always_ask:
+        'JARVIS te lo chiederà ogni volta. Puoi cambiare idea in Altro > Strumenti e permessi.',
+      never: 'JARVIS non lo userà più. Puoi cambiare idea in Altro > Strumenti e permessi.',
+    },
+    ruled: 'Fatto: da ora JARVIS fa così',
+  },
   report: {
     action: 'Segnala',
     title: 'Che cosa non va in questa risposta?',
@@ -938,6 +991,7 @@ export const it = {
       goal_cancelled: 'Obiettivo fermato',
       goal_created: 'Obiettivo affidato',
       goal_plan_approved: 'Piano approvato',
+      goal_resumed: 'Obiettivo ripreso',
       integration_connected: 'Servizio collegato',
       integration_disconnected: 'Servizio scollegato',
       memory_deleted_all: 'Tutti i ricordi cancellati',

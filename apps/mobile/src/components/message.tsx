@@ -1,5 +1,5 @@
-import type { Attachment, Message } from '@jarvis/types';
-import { Copy, Flag, Volume2, VolumeX } from '@/components/icons';
+import type { Attachment, Correction, Message } from '@jarvis/types';
+import { Copy, Flag, ThumbsDown, Volume2, VolumeX } from '@/components/icons';
 import { memo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useTranslation } from '@/i18n';
@@ -21,16 +21,26 @@ import { Text } from './text';
 export function UserMessage({
   content,
   attachments,
+  correction,
   faded = false,
 }: {
   content: string;
   attachments: Attachment[];
+  correction?: Correction | null;
   faded?: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <View style={[styles.user, faded && styles.faded]}>
       <Attachments items={attachments} />
+      {correction && (
+        <View style={styles.correction}>
+          <ThumbsDown size={14} color={colors.muted} />
+          <Text variant="caption" tone="muted">
+            {t(`correction.said.${correction.reason}`)}
+          </Text>
+        </View>
+      )}
       {content ? (
         <View
           style={styles.bubble}
@@ -45,7 +55,13 @@ export function UserMessage({
   );
 }
 
-export const MessageItem = memo(function MessageItem({ message }: { message: Message }) {
+export const MessageItem = memo(function MessageItem({
+  message,
+  onCorrect,
+}: {
+  message: Message;
+  onCorrect?: (message: Message) => void;
+}) {
   const { t } = useTranslation();
   const speaking = useSpeech((state) => state.messageId === message.id);
   const serverVoice = useCapabilities()?.speech ?? false;
@@ -80,6 +96,16 @@ export const MessageItem = memo(function MessageItem({ message }: { message: Mes
           style={styles.tool}
         />
         <SaveAnswer kind="message" id={message.id} style={styles.tool} />
+        {onCorrect && (
+          <IconButton
+            icon={ThumbsDown}
+            size={17}
+            color={colors.faint}
+            label={t('correction.action')}
+            onPress={() => onCorrect(message)}
+            style={styles.tool}
+          />
+        )}
         {canReport && (
           <IconButton
             icon={Flag}
@@ -110,6 +136,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 6,
     backgroundColor: '#16305A',
   },
+  correction: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   faded: { opacity: 0.6 },
   assistant: { gap: space.sm },
   tools: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -10 },

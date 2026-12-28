@@ -193,6 +193,9 @@ stateDiagram-v2
   running --> completed: tutti i passi verificati
   running --> partial: solo alcuni passi riusciti
   running --> failed: nessun passo riuscito
+  partial --> running: ripresa
+  failed --> running: ripresa
+  cancelled --> running: ripresa
 ```
 
 - **Piano.** Il modello scompone l'obiettivo in al massimo 8 passi e sceglie un agente per ognuno. Il
@@ -206,6 +209,8 @@ stateDiagram-v2
   risultato lo dice. Se è la verifica a non funzionare, il risultato dice che nessuno l'ha controllato.
 - **Chat.** Un obiettivo nato in una chat vi mostra fino alla fine il suo stato, il piano da approvare e le
   conferme che chiede; poi vi lascia il risultato.
+- **Ripresa.** Un obiettivo che si è fermato riparte dalla sua pagina o chiedendolo a JARVIS. I passi riusciti restano
+  con il loro risultato, gli altri ricominciano; se non c'era ancora un piano, se ne scrive uno.
 
 Ogni passaggio di stato è una transazione breve seguita da un lavoro in coda: il lavoro sopravvive ai
 riavvii e due worker non fanno mai la stessa cosa.
@@ -275,14 +280,38 @@ una voce, l'app usa quella del telefono.
 
 - **A breve termine:** i messaggi recenti della conversazione, fino a 24.000 token, più un riassunto della
   parte precedente.
-- **A lungo termine:** fatti, preferenze, progetti ed episodi. Vengono dal modello (fino a 6 per volta,
+- **A lungo termine:** fatti, preferenze, progetti, episodi e lezioni. Vengono dal modello (fino a 6 per volta,
   mai duplicati) o da te. Si leggono, correggono, fissano ed eliminano dalla pagina «Memoria».
+- **Un progetto** porta con sé il suo stato: chi risponde in una sua conversazione ne conosce la descrizione e le
+  prossime attività, e con `project_read` legge anche note, documenti, obiettivi e ciò che si è detto altrove.
 - **Ricerca:** ogni ricordo si trova per significato (pgvector) e per parole; le due classifiche si
   fondono e contano anche importanza ed età. Entrano nel contesto al massimo 600 token di ricordi.
 - **Che cosa non si salva:** password, codici e carte sono riconosciuti e rifiutati. Salute, religione,
   politica, orientamento sessuale e questioni giudiziarie si ricordano solo se lo chiedi tu.
 
 I documenti usano la stessa ricerca, divisi in parti di 1.200 caratteri.
+
+## Imparare e suggerire
+
+**Una correzione** è un messaggio che dice quale risposta non va e perché («C'è un errore», «È troppo lunga»…), con o
+senza altre parole. Il modello la legge subito, risponde di nuovo e, se serve, salva una **lezione**: una regola breve
+su come lavorare per te. Le lezioni valgono per tutti gli agenti e in ogni conversazione, qualunque cosa si chieda:
+fino a 500 token, e quando sono di più vengono prima quelle fissate e quelle vicine alla richiesta. Correggere due
+volte la stessa cosa non crea un doppione: la lezione conta quante volte è servita.
+
+**I suggerimenti** nella Home li scrive il server guardando i tuoi dati (`orchestrator/suggestion-service.ts`), senza
+chiedere nulla a un modello: non costano e non fanno uscire niente.
+
+| Che cosa nota                          | Esempi                                                                                          | Messo da parte, torna dopo |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------- |
+| Ciò che continua ad andare male        | un servizio da ricollegare o che fallisce, un'automazione che non riesce, la stessa correzione  | 7 giorni                   |
+| Ciò che è rimasto a metà               | un obiettivo fermo, un progetto che nessuno tocca da due settimane, attività scadute            | 30 giorni                  |
+| Ciò che fai sempre allo stesso modo    | la stessa domanda in giorni diversi, lo stesso promemoria, una conferma sempre data o rifiutata | 90 giorni                  |
+| Ciò che sarebbe utile e ancora non usi | il riepilogo del mattino, Google Calendar, cento ricordi da mettere in ordine                   | 90 giorni                  |
+
+Un suggerimento propone e basta: apre una pagina, scrive a JARVIS una richiesta che si può leggere, oppure chiede se
+cambiare la regola di uno strumento. Le soglie sono in cima al file; una nuova osservazione è un metodo in più e una
+riga nell'elenco di `notice`.
 
 ## Dati
 
@@ -296,7 +325,7 @@ messaggi tra processi, e si può svuotare senza perdere nulla.
 | Lavoro             | `projects`, `todos`, `goals`, `goal_steps`, `automations`, `automation_runs`, `custom_agents`          |
 | Giornata           | `appointments`, `notes`                                                                                |
 | Computer collegato | `computers`, `computer_tasks`                                                                          |
-| Conoscenza         | `memories`, `documents`, `document_chunks`, `transactions`                                             |
+| Conoscenza         | `memories`, `documents`, `document_chunks`, `transactions`, `suggestion_dismissals`                    |
 | Permessi e servizi | `permission_grants`, `tool_rules`, `integrations`                                                      |
 | Voce e telefoni    | `voice_sessions`, `push_devices`, `notifications`, `device_commands`                                   |
 | Gestione           | `jobs`, `usage_daily`, `audit_log`, `reports`, `backups`                                               |

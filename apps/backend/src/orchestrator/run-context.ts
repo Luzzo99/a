@@ -5,7 +5,7 @@ import {
   type Tool,
   type ToolRegistry,
 } from '@jarvis/agent-sdk';
-import type { MemoryEngine } from '@jarvis/memory-engine';
+import type { MemoryContext, MemoryEngine } from '@jarvis/memory-engine';
 import { scopeDefinition } from '@jarvis/permissions';
 import type { Clock, Logger } from '@jarvis/shared';
 import {
@@ -22,6 +22,7 @@ import type { UserRow } from '../database/users';
 import type { AccessSnapshot, PermissionService } from '../security/permission-service';
 import type { ComputerService } from '../tools/computers/computer-service';
 import type { IntegrationService } from '../tools/integrations/integration-service';
+import type { Provenance } from '../tools/provenance';
 import type { ToolServices } from '../tools/services';
 import type { WorkRepository } from '../database/work';
 
@@ -62,6 +63,10 @@ Prezzi: quando confronti ciò che chiedono più negozi per lo stesso prodotto, m
 "price" è il prezzo esatto letto adesso nella pagina, "shipping" le spese di spedizione oppure null se non sono indicate, "url" la pagina del prodotto. Al massimo ${MAX_OFFERS} offerte, tutte dello stesso prodotto e nella stessa valuta. A parole di' quale conviene e perché, senza ripetere tutti i prezzi. Se uno specialista ti restituisce un confronto, riportalo tale e quale.`;
 const SEARCHES_WITH = 'web_search';
 
+/** Whoever talks with the user can keep what they correct, whatever its other tools are. */
+const KEEPS_LESSONS = 'memory_save';
+const LESSON_RULES = `Imparare: quando l'utente ti corregge, o ti dice come vuole che lavori, e ciò vale anche per le prossime volte, salva subito la regola con ${KEEPS_LESSONS} e kind "lesson", poi rispondi. La regola dice in quale caso vale e che cosa fare. Se ripete o precisa una lezione che hai già, indica il suo codice in "repeats". Ciò che riguarda solo questa risposta non si salva.`;
+
 /** For the server inside a page: without them the model would promise what the full app does. */
 const STANDALONE_RULES = `L'utente sta provando JARVIS dentro una pagina web, che non può fare tutto.
 - Da qui non si raggiungono Google Calendar, il calendario del telefono, email, contatti, casa e altri servizi, e non si può aprire una pagina web indicata dall'utente. Se servono, di' che con questa prova non è possibile e che l'app completa può farlo dopo averli collegati. L'agenda di JARVIS invece funziona.
@@ -95,12 +100,15 @@ const FOLLOWS_TASKS = ['computer_task', 'computer_stop'];
 const LEFT_OUT: Record<RunChannel, ReadonlySet<string>> = {
   chat: new Set(),
   voice: new Set(['agent_ask']),
-  background: new Set(['goal_start', 'agent_ask']),
-  consultation: new Set(['goal_start', 'agent_ask']),
+  background: new Set(['goal_start', 'goal_resume', 'agent_ask']),
+  consultation: new Set(['goal_start', 'goal_resume', 'agent_ask']),
 };
 
 /** Long documents do not fit in the conversation: whoever talks about one must be able to read on. */
 const READS_DOCUMENTS = 'document_read';
+
+/** How many to-dos of its project a conversation knows from the beginning. */
+const PROJECT_TODOS = 6;
 
 const onlyReads = (tool: Tool<ToolServices>) => tool.risk.startsWith('read_');
 
@@ -120,6 +128,7 @@ export class RunContextBuilder {
       integrations: IntegrationService;
       computers: ComputerService;
       work: WorkRepository;
+      provenance: Provenance;
       memory: MemoryEngine;
       standalone: boolean;
       clock: Clock;
@@ -140,18 +149,20 @@ export class RunContextBuilder {
     /** The user has sent documents in the conversation. */
     documents?: boolean;
   }): Promise<PreparedAgent> {
-    const { agents, registry, permissions, integrations, computers, work, clock } = this.options;
+    const { agents, registry, permissions, integrations, computers, clock } = this.options;
     const { user } = input;
-    const [agent, access, memories, project] = await Promise.all([
+    const talks = input.channel === 'chat' || input.channel === 'voice';
+    const [agent, access, known, project] = await Promise.all([
       agents.get(user.id, input.agentId),
       permissions.snapshot(user.id),
-      input.memoryEnabled ? this.recall(user.id, input.query) : '',
-      input.projectId ? work.getProject(user.id, input.projectId) : null,
+      input.memoryEnabled ? this.recall(user.id, input.query, input.projectId) : null,
+      input.projectId ? this.describeProject(user.id, input.projectId) : '',
     ]);
     const names = new Set([
       ...agent.tools,
       ...(agent.tools.some((name) => STARTS_TASKS.includes(name)) ? FOLLOWS_TASKS : []),
       ...(input.documents ? [READS_DOCUMENTS] : []),
+      ...(talks && input.memoryEnabled ? [KEEPS_LESSONS] : []),
     ]);
     const selected = registry
       .select([...names])
@@ -187,10 +198,11 @@ export class RunContextBuilder {
         input.channel !== 'voice' && tools.some((tool) => tool.name === SEARCHES_WITH)
           ? WEB_RULES
           : '',
-        this.options.standalone ? STANDALONE_RULES : '',
-        project
-          ? `Questa conversazione fa parte del progetto "${project.name}" (id ${project.id}). ${project.description}`.trim()
+        talks && input.memoryEnabled && tools.some((tool) => tool.name === KEEPS_LESSONS)
+          ? LESSON_RULES
           : '',
+        this.options.standalone ? STANDALONE_RULES : '',
+        project,
         colleagues.length > 0
           ? `Specialisti che puoi consultare con agent_ask:\n${colleagues
               .map(({ id, name, description }) => `- ${id} (${name}): ${description.it}`)
@@ -204,7 +216,8 @@ export class RunContextBuilder {
       ]
         .filter(Boolean)
         .join('\n\n'),
-      memories,
+      lessons: known?.lessons,
+      memories: known?.memories,
       summary: input.summary ?? undefined,
     });
     return { agent, tools, system };
@@ -229,13 +242,38 @@ export class RunContextBuilder {
     );
   }
 
+  /** What the user has written about a project. The rest is read with a tool, as text of others. */
+  private async describeProject(userId: string, projectId: string): Promise<string> {
+    const { work, provenance } = this.options;
+    const [project, { items }] = await Promise.all([
+      work.getProject(userId, projectId),
+      work.listTodos(userId, { status: 'open', projectId, limit: PROJECT_TODOS }),
+    ]);
+    const [[known], todos] = await Promise.all([
+      provenance.onlyTrusted(userId, [project]),
+      provenance.onlyTrusted(userId, items.slice(0, PROJECT_TODOS)),
+    ]);
+    return [
+      `Questa conversazione fa parte ${known ? `del progetto "${known.name}"` : 'di un progetto'} (id ${projectId}).`,
+      known?.description,
+      todos.length > 0 &&
+        `Prossime attività: ${todos.map(({ title }) => `«${title}»`).join(', ')}.`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+
   /** Memories improve the answer but are not essential: a failure here must not block it. */
-  private async recall(userId: string, query: string): Promise<string> {
+  private async recall(
+    userId: string,
+    query: string,
+    projectId: string | null | undefined,
+  ): Promise<MemoryContext | null> {
     try {
-      return await this.options.memory.contextFor(userId, query);
+      return await this.options.memory.contextFor(userId, query, { projectId });
     } catch (error) {
       this.options.logger.warn({ err: error, userId }, 'memories not available');
-      return '';
+      return null;
     }
   }
 }
@@ -274,7 +312,7 @@ function describeMissingServices(
     permissions.size > 0
       ? `Autorizzazioni non concesse ai servizi collegati: ${[...permissions].join(', ')}.`
       : '',
-    "Se servono, di' all'utente che può aggiungerli in Impostazioni > Integrazioni.",
+    "Se servono, di' all'utente che può aggiungerli in Altro > Servizi collegati.",
   ]
     .filter(Boolean)
     .join(' ');

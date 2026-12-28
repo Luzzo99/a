@@ -24,6 +24,15 @@ export function goalRoutes(router: Router, { goals, automations, agenda, usage }
     await goals.cancel(user.id, params.id);
     return goals.get(user.id, params.id);
   });
+  router.on(
+    API.resumeGoal,
+    async ({ user, params }) => {
+      await usage.assertTokens(user);
+      await goals.resume(user.id, params.id);
+      return goals.get(user.id, params.id);
+    },
+    { limit: START_LIMIT },
+  );
 
   router.on(API.listAutomations, async ({ user }) => ({ items: await automations.list(user.id) }));
   router.on(API.listUpcomingReminders, async ({ user }) => ({

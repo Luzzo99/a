@@ -14,6 +14,7 @@ import { memoryTools } from './memory-tools';
 import { noteTools } from './note-tools';
 import { securityTools } from './security-tools';
 import type { ToolServices } from './services';
+import { suggestionTools } from './suggestion-tools';
 import { webTools } from './web-tools';
 import { workTools } from './work-tools';
 
@@ -22,6 +23,7 @@ const ALL_TOOLS: JarvisTool[] = [
   ...agentTools,
   ...memoryTools,
   ...workTools,
+  ...suggestionTools,
   ...agendaTools,
   ...noteTools,
   ...webTools,

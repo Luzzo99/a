@@ -1,4 +1,6 @@
 import { ErrorCodeSchema } from '@jarvis/types';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { en } from '@/i18n/en';
 import { it as italian } from '@/i18n/it';
 import { newId } from '@/services/id';
@@ -29,6 +31,27 @@ describe('the texts', () => {
 
   it('explain every error of the server', () => {
     expect(Object.keys(italian.errors.codes).sort()).toEqual([...ErrorCodeSchema.options].sort());
+  });
+
+  it('call the pages as JARVIS does when it says where to go', () => {
+    const root = join(__dirname, '../../..');
+    const said = ['apps/backend/src', 'packages/agent-sdk/src', 'apps/mobile/src/i18n']
+      .flatMap((folder) =>
+        readdirSync(join(root, folder), { recursive: true, encoding: 'utf8' })
+          .filter((file) => file.endsWith('.ts'))
+          .map((file) => readFileSync(join(root, folder, file), 'utf8')),
+      )
+      .flatMap((code) => [...code.matchAll(/(?:Altro|More) > ([^.,:'"`}]+)/g)])
+      .map(([, page]) => page);
+    expect(said.length).toBeGreaterThan(5);
+    const names: string[] = [
+      ...Object.values(italian.more),
+      ...Object.values(en.more),
+      // Still to be written: until then no computer can be linked, and nobody reads these.
+      'Computer',
+      'Computers',
+    ];
+    expect([...new Set(said)].filter((page) => !names.includes(page!))).toEqual([]);
   });
 });
 

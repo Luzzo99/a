@@ -33,11 +33,12 @@ const steady = async (place: Locator) => {
     .toBe(true);
   return before;
 };
-/** Scrolls the list as a finger does: the phones of WebKit have no wheel. */
+/** Scrolls the list as a wheel does: Playwright has none for the phones of WebKit. */
 const scroll = (inside: Locator, by: number) =>
   inside.evaluate((node, distance) => {
     let list = node.parentElement;
     while (list && !/auto|scroll/.test(getComputedStyle(list).overflowY)) list = list.parentElement;
+    list?.dispatchEvent(new WheelEvent('wheel', { deltaY: distance, bubbles: true }));
     list?.scrollBy(0, distance);
   }, by);
 

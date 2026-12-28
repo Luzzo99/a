@@ -27,6 +27,7 @@ import { announce } from '@/services/announce';
 import { useCapabilities } from '@/services/capabilities';
 import { useNeedsConsent } from '@/services/consent';
 import { manageConversation } from '@/services/conversations';
+import { askCorrection } from '@/services/corrections';
 import { call, refresh, useApi, usePages } from '@/services/query';
 import { useSettings } from '@/services/settings';
 import { speak, stopSpeaking } from '@/services/speech';
@@ -40,7 +41,7 @@ import {
   type LiveRun,
   type Outgoing,
 } from '@/stores/chat';
-import { choose, showError } from '@/stores/feedback';
+import { choose, showError, showToast } from '@/stores/feedback';
 import { MAX_WIDTH, PAGE_MARGIN, colors, radius, space } from '@/theme';
 
 /** A conversation. With `new` as identifier it exists only after the first message. */
@@ -192,6 +193,7 @@ function Conversation({ id }: { id: string }) {
     approvals.length > 0 ||
     goals.some(({ status }) => status === 'awaiting_plan_approval');
   const voiceRealtime = useCapabilities()?.voiceRealtime ?? false;
+  const { memoryEnabled } = useSettings();
 
   // An answer may have started elsewhere, or while the app was closed.
   useFocusEffect(
@@ -208,10 +210,18 @@ function Conversation({ id }: { id: string }) {
 
   // Writing something else is a way of answering a request too.
   const running = live != null && live.phase !== 'failed' && !stopped;
-  const submit = (message: Outgoing) => {
-    draft.clear();
+  const say = (message: Outgoing) => {
     void send(id, message);
     requestAnimationFrame(toEnd);
+  };
+  const submit = (message: Outgoing) => {
+    draft.clear();
+    say(message);
+  };
+  const correct = async (message: Message) => {
+    if (running) return showToast(t('correction.wait'));
+    const correction = await askCorrection(message, { learns: memoryEnabled });
+    if (correction) say(correction);
   };
   const agent = agents.find((item) => item.id === conversation.data?.agentId);
   return (
@@ -266,11 +276,11 @@ function Conversation({ id }: { id: string }) {
             renderItem={({ item }) => (
               <View style={styles.item}>
                 {'phase' in item ? (
-                  <Live id={id} live={item} onCorrect={draft.restore} />
+                  <Live id={id} live={item} onEdit={draft.restore} />
                 ) : 'approvals' in item ? (
                   <Going {...item} />
                 ) : (
-                  <MessageItem message={item} />
+                  <MessageItem message={item} onCorrect={(message) => void correct(message)} />
                 )}
               </View>
             )}
@@ -354,11 +364,11 @@ function Going({ goals, approvals, stopped }: Underway) {
 function Live({
   id,
   live,
-  onCorrect,
+  onEdit,
 }: {
   id: string;
   live: LiveRun;
-  onCorrect: (message: Outgoing) => void;
+  onEdit: (message: Outgoing) => void;
 }) {
   const { t } = useTranslation();
   const failed = live.phase === 'failed';
@@ -389,8 +399,12 @@ function Live({
                 <Button
                   small
                   kind="ghost"
-                  label={t('common.edit')}
-                  onPress={() => onCorrect(discard(id))}
+                  // The words of a correction say little without the answer they are about.
+                  label={t(live.pending.correction ? 'common.cancel' : 'common.edit')}
+                  onPress={() => {
+                    const message = discard(id);
+                    if (!live.pending?.correction) onEdit(message);
+                  }}
                 />
               )}
             </View>

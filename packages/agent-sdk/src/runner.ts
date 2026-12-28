@@ -139,7 +139,7 @@ export type RunOutcome =
 const DENIALS: Record<Extract<PolicyDecision, { effect: 'deny' }>['reason'], string> = {
   user_rule: "Azione non consentita: l'utente ha disattivato questo strumento.",
   integration_not_connected:
-    "Azione non disponibile: il servizio non è collegato. Spiega all'utente che può collegarlo in Impostazioni > Integrazioni.",
+    "Azione non disponibile: il servizio non è collegato. Spiega all'utente che può collegarlo in Altro > Servizi collegati.",
   nobody_to_ask:
     "Azione non disponibile qui: serve la conferma dell'utente, che può darla solo a chi ti ha chiesto aiuto. Riferisci che cosa andrebbe fatto, con tutti i dettagli.",
 };

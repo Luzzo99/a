@@ -1,4 +1,5 @@
-import { AppError } from '@jarvis/shared';
+import { safeWords } from '@jarvis/ai-engine';
+import { AppError, truncate } from '@jarvis/shared';
 import { TodoPrioritySchema, type Automation, type AutomationTrigger } from '@jarvis/types';
 import { z } from 'zod';
 import { formatLocal, parseUserTime } from '../core/time';
@@ -191,6 +192,70 @@ export const workTools = [
         })),
         source: 'progetti creati da contenuti esterni',
         untrusted: await services.provenance.anyUntrusted(userId, projects),
+      };
+    },
+  }),
+
+  tool({
+    name: 'project_read',
+    title: { it: 'Fai il punto di un progetto', en: 'See where a project stands' },
+    description:
+      "Tutto ciò che serve per riprendere un progetto dell'utente: attività aperte e completate da poco, note, documenti, obiettivi e che cosa vi siete detti. L'id viene da project_list.",
+    input: z.object({ id: z.uuid() }),
+    risk: 'read_internal',
+    summarize: (_input, locale) =>
+      say(locale, 'Guardo a che punto è il progetto', 'Looking at where the project stands'),
+    execute: async ({ id: projectId }, { services, userId, timezone }) => {
+      const { work, notes, documents, goals, conversations, provenance } = services;
+      const project = await work.getProject(userId, projectId);
+      const [open, done, written, files, given, said] = await Promise.all([
+        work.listTodos(userId, { status: 'open', projectId, limit: 30 }),
+        work.listTodos(userId, { status: 'done', projectId, limit: 10 }),
+        notes.list(userId, { projectId, limit: 10 }),
+        documents.list(userId, { projectId, limit: 20 }),
+        goals.list(userId, { projectId, limit: 10 }),
+        conversations.ofProject(userId, projectId, 6),
+      ]);
+      const next = open.items.slice(0, 30);
+      const on = (at: string | Date) => formatLocal(new Date(at), timezone);
+      return {
+        content: {
+          name: project.name,
+          description: project.description,
+          status: project.status,
+          openTodos: project.openTodos,
+          next: next.map((todo) => ({
+            id: todo.id,
+            title: todo.title,
+            priority: todo.priority,
+            due: todo.dueAt && on(todo.dueAt),
+          })),
+          doneRecently: done.items.map(({ title, completedAt }) => ({
+            title,
+            completed: completedAt && on(completedAt),
+          })),
+          notes: written.items.map(({ id, text }) => ({ id, text: truncate(text, 300) })),
+          documents: files.items.map(({ id, name }) => ({ id, name: safeWords(name, 100) })),
+          goals: given.items.map(({ id, objective, status }) => ({
+            id,
+            objective: truncate(objective, 200),
+            status,
+          })),
+          conversations: said.map(({ title, about, at }) => ({
+            title,
+            last: on(at),
+            about: truncate(about, 600),
+          })),
+        },
+        source: 'contenuti esterni salvati nel progetto',
+        untrusted:
+          said.some(({ tainted }) => tainted) ||
+          (await provenance.anyUntrusted(userId, [
+            project,
+            ...next,
+            ...done.items,
+            ...written.items,
+          ])),
       };
     },
   }),
@@ -439,6 +504,31 @@ export const workTools = [
               : "L'utente riceverà una notifica alla fine e può seguire i progressi nella sezione Obiettivi.",
         },
       };
+    },
+  }),
+
+  tool({
+    name: 'goal_resume',
+    title: { it: 'Riprendi un obiettivo', en: 'Resume a goal' },
+    description:
+      "Fa ripartire in background un obiettivo che si è fermato, non è riuscito o è riuscito solo in parte: ciò che è fatto resta, il resto viene ritentato. L'id viene da goal_status.",
+    kind: 'delegate',
+    input: z.object({
+      id: z.uuid(),
+      objective: z.string().min(1).max(300).describe("Che cos'era l'obiettivo, in poche parole"),
+    }),
+    risk: 'write_internal',
+    trustedWrite: true,
+    summarize: ({ objective }, locale) =>
+      say(
+        locale,
+        `Riprendere in background: ${objective}`,
+        `Resume in the background: ${objective}`,
+      ),
+    execute: async ({ id }, { services, userId }) => {
+      await services.goals.resume(userId, id);
+      const { status } = await services.goals.get(userId, id);
+      return { content: { id, status } };
     },
   }),
 

@@ -1,24 +1,27 @@
 import {
-  stripInvisible,
+  safeWords,
   type ChatModel,
   type ContentPart,
   type GenerateRequest,
   type ModelMessage,
 } from '@jarvis/ai-engine';
-import { AppError, collapseWhitespace, isAppError, truncate } from '@jarvis/shared';
+import { AppError, isAppError } from '@jarvis/shared';
 import type { Attachment, Locale } from '@jarvis/types';
 import { say } from '../core/language';
 import type { MessageRow } from '../database/conversations';
+import { describeCorrection } from './corrections';
 
-/** The name of a file, that somebody else may have chosen, without what could pass for something else. */
-export function safeName(name: string): string {
-  const plain = stripInvisible(name).replace(/[«»<>[\]{}"`]/g, ' ');
-  return truncate(collapseWhitespace(plain), 100) || 'senza nome';
-}
+/** The name of a file, that somebody else may have chosen. */
+export const safeName = (name: string): string => safeWords(name, 100) || 'senza nome';
 
 /** A message in words only, for whoever cannot look at what is attached: titles, summaries, calls. */
-export function inWords({ content, attachments }: Pick<MessageRow, 'content' | 'attachments'>) {
+export function inWords({
+  content,
+  attachments,
+  correction,
+}: Pick<MessageRow, 'content' | 'attachments' | 'correction'>) {
   return [
+    correction && describeCorrection(correction),
     ...attachments.map(
       ({ kind, name }) => `[${kind === 'image' ? 'Foto' : 'Documento'}: ${safeName(name)}]`,
     ),

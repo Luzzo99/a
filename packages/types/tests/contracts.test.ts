@@ -181,13 +181,27 @@ describe('API contracts', () => {
   it('wants something in a message, in words or attached', () => {
     const photo = { kind: 'image' as const, id: crypto.randomUUID() };
     const accepts = (body: object) => SendMessageRequestSchema.safeParse(body);
-    expect(accepts({ content: ' Ciao ' }).data).toEqual({ content: 'Ciao', attachments: [] });
+    expect(accepts({ content: ' Ciao ' }).data).toEqual({
+      content: 'Ciao',
+      attachments: [],
+      correction: null,
+    });
     expect(accepts({ content: '', attachments: [photo] }).success).toBe(true);
     expect(accepts({ content: '  ' }).error?.issues).toMatchObject([
       { path: ['content'], message: 'Scrivi qualcosa o allega un file' },
     ]);
     const many = Array.from({ length: MAX_ATTACHMENTS + 1 }, () => photo);
     expect(accepts({ content: 'Ciao', attachments: many }).success).toBe(false);
+  });
+
+  it('takes a correction without words when its reason says enough', () => {
+    const correcting = (reason: string, content = '') =>
+      SendMessageRequestSchema.safeParse({ content, correction: { messageId: ID, reason } })
+        .success;
+    expect(correcting('too_long')).toBe(true);
+    expect(correcting('other')).toBe(false);
+    expect(correcting('other', 'Parla del gatto, non del cane')).toBe(true);
+    expect(correcting('boh', 'Ciao')).toBe(false);
   });
 
   it('discriminates run events', () => {

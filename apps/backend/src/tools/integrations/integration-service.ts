@@ -222,7 +222,7 @@ export class IntegrationService {
     if (!row?.credentials || row.status !== 'connected') {
       throw new AppError(
         'integration_not_connected',
-        `${TEXT[provider].it.name} non è collegato: puoi collegarlo in Impostazioni > Integrazioni`,
+        `${TEXT[provider].it.name} non è collegato: puoi collegarlo in Altro > Servizi collegati`,
       );
     }
     const text = this.options.box.decrypt(row.credentials, this.context(userId, provider));

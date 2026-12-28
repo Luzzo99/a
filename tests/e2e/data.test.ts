@@ -174,8 +174,11 @@ describe('the finances', () => {
     await page.goto(`${app.server.url}/settings/dashboard`);
     await page.getByRole('switch', { name: 'Finanze del mese' }).click();
     await press(page, 'Sposta su Finanze del mese');
-    const layout = async () => (await user.api.call(API.getSettings)).dashboard;
-    await expect.poll(async () => (await layout())[8]).toEqual({ id: 'finance', visible: true });
+    const place = async () => {
+      const { dashboard } = await user.api.call(API.getSettings);
+      return dashboard.slice(dashboard.findIndex(({ id }) => id === 'finance')).slice(0, 2);
+    };
+    await expect.poll(place).toMatchObject([{ id: 'finance', visible: true }, { id: 'memory' }]);
     await page.goto(app.server.url);
     await see(page, 'Finanze del mese').waitFor();
     await see(page, /^2\.?000,00/).waitFor();

@@ -16,8 +16,20 @@ export function hrefOf(data: Record<string, string>): Href | null {
         : '/chats';
     case 'goal':
       return data.goalId ? { pathname: '/goals/[id]', params: { id: data.goalId } } : '/activity';
+    case 'automation':
+      return data.automationId
+        ? { pathname: '/automations/[id]', params: { id: data.automationId } }
+        : { pathname: '/automations/[id]', params: { id: 'new', kind: data.kind ?? '' } };
     case 'automations':
       return { pathname: '/activity', params: { view: 'automations' } };
+    case 'integration':
+      return data.provider
+        ? { pathname: '/settings/integrations/[provider]', params: { provider: data.provider } }
+        : '/settings/integrations';
+    case 'memory':
+      return data.memoryId
+        ? { pathname: '/memory/[id]', params: { id: data.memoryId } }
+        : '/memory';
     case 'sessions':
       return '/settings/security';
     default:

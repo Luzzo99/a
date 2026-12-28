@@ -110,7 +110,7 @@ export class ComputerService {
     if (!owner) {
       throw new AppError(
         'invalid_credentials',
-        "Il codice non è valido o è scaduto: creane un altro nell'app, in Impostazioni > Computer",
+        "Il codice non è valido o è scaduto: creane un altro nell'app, in Altro > Computer",
       );
     }
     const token = `jvc_${randomToken()}`;
@@ -142,8 +142,8 @@ export class ComputerService {
         title: say(locale, 'Nuovo computer collegato', 'New computer linked'),
         body: say(
           locale,
-          `«${computer.name}» può lavorare per te con JARVIS. Se non sei stato tu, scollegalo in Impostazioni > Computer.`,
-          `“${computer.name}” can now work for you with JARVIS. If it was not you, unlink it in Settings > Computers.`,
+          `«${computer.name}» può lavorare per te con JARVIS. Se non sei stato tu, scollegalo in Altro > Computer.`,
+          `“${computer.name}” can now work for you with JARVIS. If it was not you, unlink it in More > Computers.`,
         ),
       }),
       data: { screen: 'computers' },
@@ -255,7 +255,7 @@ export class ComputerService {
     if (all.length === 0) {
       throw new AppError(
         'integration_not_connected',
-        'Nessun computer è collegato: si collega in Impostazioni > Computer',
+        'Nessun computer è collegato: si collega in Altro > Computer',
       );
     }
     const online: ComputerRow[] = [];

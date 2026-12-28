@@ -107,6 +107,7 @@ import {
 } from './platform';
 import { SearchSchema } from './research';
 import { UpdateSettingsRequestSchema, UserSettingsSchema } from './settings';
+import { DismissSuggestionRequestSchema, SuggestionSchema } from './suggestions';
 import {
   AutomationCreatedSchema,
   AutomationRunSchema,
@@ -291,6 +292,18 @@ export const API = {
     response: ServerCapabilitiesSchema,
   }),
   getDashboard: endpoint({ method: 'GET', path: '/v1/dashboard', response: DashboardSchema }),
+  /** What JARVIS would put right, resume or try, the most urgent first. */
+  listSuggestions: endpoint({
+    method: 'GET',
+    path: '/v1/suggestions',
+    response: itemsOf(SuggestionSchema),
+  }),
+  /** Not now: it comes back later, if there is still a reason. */
+  dismissSuggestion: endpoint({
+    method: 'POST',
+    path: '/v1/suggestions/dismiss',
+    body: DismissSuggestionRequestSchema,
+  }),
   watchEvents: endpoint({ method: 'GET', path: '/v1/events', events: UserEventSchema }),
   /** What JARVIS has done, the most recent first. */
   listActivities: endpoint({
@@ -620,6 +633,13 @@ export const API = {
   cancelGoal: endpoint({
     method: 'POST',
     path: '/v1/goals/:id/cancel',
+    params: ById,
+    response: GoalDetailSchema,
+  }),
+  /** Goes on from the steps that have not succeeded. */
+  resumeGoal: endpoint({
+    method: 'POST',
+    path: '/v1/goals/:id/resume',
     params: ById,
     response: GoalDetailSchema,
   }),

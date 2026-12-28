@@ -6,7 +6,7 @@ import {
   type ChatModel,
   type Usage,
 } from '@jarvis/ai-engine';
-import { splitWindow, type MemoryEngine } from '@jarvis/memory-engine';
+import { splitWindow, type MemoryEngine, type TurnMessage } from '@jarvis/memory-engine';
 import { collapseWhitespace, truncate } from '@jarvis/shared';
 import { z } from 'zod';
 import type { UserEvents } from '../core/events';
@@ -21,6 +21,7 @@ import { getSettings, getUser, type UserRow } from '../database/users';
 import { userReference } from '../security/crypto';
 import type { UsageService } from '../security/usage-service';
 import { inWords } from './attachments';
+import { describeCorrection } from './corrections';
 
 const WINDOW_TOKENS = 12_000;
 const MIN_WINDOW_MESSAGES = 4;
@@ -145,11 +146,7 @@ export class ConversationMaintenance {
     if ((await getSettings(db, context.user.id)).memoryEnabled) {
       const learned = await memory.learn({
         userId: context.user.id,
-        // An answer based on third-party text could carry someone else's words into the memories, and
-        // so could what is attached to a message: here there are only the words of the user.
-        messages: fresh.filter(
-          ({ content, untrusted_sources: sources }) => content && sources.length === 0,
-        ),
+        messages: fresh.flatMap(whatTeaches),
         conversationId: conversation.id,
         projectId: conversation.project_id,
         userRef: context.userRef,
@@ -168,4 +165,25 @@ export class ConversationMaintenance {
   private tell({ id, user_id }: ConversationRow): void {
     this.options.events.publish(user_id, { type: 'conversation.updated', conversationId: id });
   }
+}
+
+/**
+ * An answer based on third-party text could carry someone else's words into the memories, and so could
+ * what is attached to a message. Here there are only the words of the user, with what JARVIS has said
+ * by itself and a sign of what it has said from the words of others, or a correction would make no
+ * sense.
+ */
+function whatTeaches({
+  role,
+  content,
+  correction,
+  untrusted_sources: sources,
+}: MessageRow): TurnMessage[] {
+  if (role === 'assistant' && sources.length > 0) {
+    return [{ role, content: '(risposta basata su testi di altri, qui omessa)' }];
+  }
+  const words = correction
+    ? `${describeCorrection({ ...correction, about: null })} ${content}`.trim()
+    : content;
+  return words && (correction || sources.length === 0) ? [{ role, content: words }] : [];
 }

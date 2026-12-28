@@ -161,7 +161,8 @@ describe('agents of the user', () => {
     await server.say(user, 'Che cosa cucino?', id);
     const request = server.model.agentRequests.at(-1);
     expect(request?.system).toContain('Proponi ricette con pochi ingredienti');
-    expect(request?.tools?.map((tool) => tool.name)).toEqual(['todo_create']);
+    // Whoever talks with the user can learn from what they correct.
+    expect(request?.tools?.map((tool) => tool.name)).toEqual(['todo_create', 'memory_save']);
 
     const params = { id: agent.id };
     await user.api.call(API.updateAgent, {

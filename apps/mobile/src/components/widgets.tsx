@@ -15,6 +15,7 @@ import { ListenToDay, OrganizeDay, Timeline } from './agenda';
 import { Loaded } from './feedback';
 import { Figure, Figures } from './figure';
 import { PushStatus } from './push-status';
+import { Suggestions } from './suggestions';
 import { Card, Divider, ProgressBar, Row, Section } from './surface';
 import { Text } from './text';
 import { TodoRow } from './todo';
@@ -26,6 +27,8 @@ export function Widget({ id, data }: { id: DashboardWidgetId; data: Dashboard })
       return <Approvals data={data} />;
     case 'agenda':
       return <Today />;
+    case 'suggestions':
+      return <Suggestions />;
     case 'goals':
       return <Running data={data} />;
     case 'history':

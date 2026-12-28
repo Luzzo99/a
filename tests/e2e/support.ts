@@ -16,7 +16,7 @@ import {
 } from '../../apps/backend/tests/support/harness';
 
 export { callTool, textIn } from '../../apps/backend/tests/support/model';
-export { PASSWORD, type TestUser } from '../../apps/backend/tests/support/harness';
+export { answerOf, PASSWORD, type TestUser } from '../../apps/backend/tests/support/harness';
 
 const WEB_DIR = fileURLToPath(new URL('../../apps/mobile/dist', import.meta.url));
 /** What the pages of the failed tests looked like. */

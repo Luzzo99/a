@@ -121,11 +121,17 @@ describe('system prompt', () => {
   };
 
   it('contains safety rules, language and local time', () => {
-    const prompt = buildSystemPrompt({ ...input, memories: '- Vive a Torino', summary: 'Viaggio' });
+    const prompt = buildSystemPrompt({
+      ...input,
+      lessons: '- [1f2e3d4c] Usa i grammi',
+      memories: '- Vive a Torino',
+      summary: 'Viaggio',
+    });
     for (const part of [
       'untrusted_content',
       'italiano',
       '10:30',
+      'Usa i grammi',
       'Vive a Torino',
       'Viaggio',
       'Anna',

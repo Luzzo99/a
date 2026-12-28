@@ -22,15 +22,30 @@ import { rankMemories, type RankedMemory } from './ranking';
 import type { TurnMessage } from './short-term';
 import type { MemoryFilter, MemoryPatch, MemoryRecord, MemoryStore, NewMemory } from './store';
 
+/**
+ * A lesson says what JARVIS has to do and the other memories what the user is like. They are never
+ * merged, even when they use the same words.
+ */
+const LESSONS: readonly MemoryKind[] = ['lesson'];
+const FACTS: readonly MemoryKind[] = MemoryKindSchema.options.filter((kind) => kind !== 'lesson');
+
 const CANDIDATES = 30;
 const MIN_SIMILARITY = 0.25;
 /** Above this similarity two memories say the same thing. */
 const DUPLICATE_SIMILARITY = 0.93;
 const MAX_LEARNED = 6;
+/** The lessons that are looked at. Who has more hears about it in the suggestions. */
+const MAX_LESSONS = 60;
+const MAX_OF_PROJECT = 12;
+const FACT_TOKENS = 600;
+const LESSON_TOKENS = 500;
+/** The same correction can arrive from the answer and from what is learnt after it. */
+const SAME_CORRECTION_MS = 60 * 60_000;
 
 const KIND_LABELS: Record<MemoryKind, string> = {
   fact: 'fatto',
   preference: 'preferenza',
+  lesson: 'lezione',
   project: 'progetto',
   episode: 'evento',
 };
@@ -45,7 +60,9 @@ const OperationsSchema = z.object({
           .nullable()
           .describe('Solo per "update": id del ricordo da correggere, per esempio "m2"'),
         kind: MemoryKindSchema,
-        content: z.string().describe('Una frase autonoma in terza persona'),
+        content: z
+          .string()
+          .describe('Una frase autonoma: in terza persona, oppure una regola se è una lezione'),
         importance: z.number().min(0).max(1),
       }),
     )
@@ -57,6 +74,13 @@ export interface MemoryEngineOptions {
   embeddings: EmbeddingModel;
   model: ChatModel;
   clock?: Clock;
+}
+
+/** What an agent has to know of the user before it answers. */
+export interface MemoryContext {
+  memories: string;
+  /** How the user wants it to work. */
+  lessons: string;
 }
 
 export interface LearnInput {
@@ -84,26 +108,66 @@ export class MemoryEngine {
     };
   }
 
-  /** Stores a memory, or refreshes the existing one when it says the same thing. */
-  async remember(input: NewMemory): Promise<{ memory: MemoryRecord; created: boolean }> {
+  /**
+   * Stores a memory, or refreshes the existing one when it says the same thing. A lesson can also say
+   * which one it repeats, with the code that `contextFor` writes next to each.
+   */
+  async remember(
+    input: NewMemory,
+    repeats?: string,
+  ): Promise<{ memory: MemoryRecord; created: boolean }> {
     const content = collapseWhitespace(input.content);
     assertStorable(content);
     const { store } = this.options;
     const { vector } = await this.embed(content);
+    const lesson = input.kind === 'lesson';
+    const learnt = lesson && input.source !== 'user';
 
-    const [closest] = await store.searchByVector(input.userId, vector, 1);
-    if (closest && closest.similarity >= DUPLICATE_SIMILARITY) {
-      const updated = await store.update(input.userId, closest.memory.id, {
+    const same =
+      (lesson && repeats ? await this.lessonOf(input.userId, repeats) : undefined) ??
+      (await this.duplicateOf(input.userId, vector, lesson ? LESSONS : FACTS));
+    if (same) {
+      const updated = await store.update(input.userId, same.id, {
         content,
         kind: input.kind,
-        importance: Math.max(input.importance, closest.memory.importance),
-        pinned: input.pinned || closest.memory.pinned,
-        projectId: input.projectId ?? closest.memory.projectId,
+        importance: Math.max(input.importance, same.importance),
+        pinned: input.pinned || same.pinned,
+        projectId: input.projectId ?? same.projectId,
+        ...(learnt ? this.repeated(same, input.conversationId) : {}),
         ...vector,
       });
       if (updated) return { memory: updated, created: false };
     }
-    return { memory: await store.insert({ ...input, content, ...vector }), created: true };
+    const memory = await store.insert({
+      ...input,
+      content,
+      corrections: learnt ? 1 : 0,
+      ...vector,
+    });
+    return { memory, created: true };
+  }
+
+  private async duplicateOf(
+    userId: string,
+    vector: { embedding: number[]; embeddingModel: string },
+    kinds: readonly MemoryKind[],
+  ): Promise<MemoryRecord | undefined> {
+    const [closest] = await this.options.store.searchByVector(userId, vector, 1, { kinds });
+    return closest && closest.similarity >= DUPLICATE_SIMILARITY ? closest.memory : undefined;
+  }
+
+  private async lessonOf(userId: string, code: string): Promise<MemoryRecord | undefined> {
+    const lessons = await this.options.store.top(userId, MAX_LESSONS, { kinds: LESSONS });
+    return lessons.find((lesson) => codeOf(lesson) === code);
+  }
+
+  /** What changes in a lesson that the user has had to give once more. */
+  private repeated(lesson: MemoryRecord, conversationId: string | null) {
+    const counted =
+      conversationId !== null &&
+      lesson.conversationId === conversationId &&
+      this.clock().getTime() - lesson.updatedAt.getTime() < SAME_CORRECTION_MS;
+    return { corrections: lesson.corrections + (counted ? 0 : 1), conversationId };
   }
 
   async revise(userId: string, id: string, patch: MemoryPatch): Promise<MemoryRecord | null> {
@@ -111,7 +175,8 @@ export class MemoryEngine {
     const content = collapseWhitespace(patch.content);
     assertStorable(content);
     const { vector } = await this.embed(content);
-    return this.options.store.update(userId, id, { ...patch, content, ...vector });
+    // A lesson written again starts from zero: only from now on it can be said that it does not help.
+    return this.options.store.update(userId, id, { ...patch, content, corrections: 0, ...vector });
   }
 
   /** Finds the memories relevant to a text, combining meaning and words. */
@@ -137,29 +202,65 @@ export class MemoryEngine {
     });
   }
 
-  /** Memories to put in the prompt: the pinned ones plus those relevant to the request. */
-  async contextFor(userId: string, query: string, maxTokens = 600): Promise<string> {
-    const [pinned, relevant] = await Promise.all([
-      this.options.store.listPinned(userId, 10),
-      this.recall(userId, query),
+  /**
+   * What to put in the prompt: the pinned memories, those of the project and those relevant to the
+   * request, and apart the lessons, which count whatever is asked.
+   */
+  async contextFor(
+    userId: string,
+    query: string,
+    options: { projectId?: string | null; maxTokens?: number } = {},
+  ): Promise<MemoryContext> {
+    const { store } = this.options;
+    const { projectId, maxTokens = FACT_TOKENS } = options;
+    const [pinned, ofProject, relevant, lessons] = await Promise.all([
+      store.top(userId, 10, { kinds: FACTS, pinned: true }),
+      projectId ? store.top(userId, MAX_OF_PROJECT, { kinds: FACTS, projectId }) : [],
+      this.recall(userId, query, { filter: { kinds: FACTS } }),
+      store.top(userId, MAX_LESSONS, { kinds: LESSONS }),
     ]);
-    const unique = new Map<string, MemoryRecord>();
-    for (const memory of [...pinned, ...relevant.map((item) => item.memory)]) {
-      unique.set(memory.id, memory);
+    const memories = within(
+      maxTokens,
+      [...pinned, ...ofProject, ...relevant.map((item) => item.memory)],
+      (memory) => `- (${KIND_LABELS[memory.kind]}) ${memory.content}`,
+    );
+    if (memories.length > 0) {
+      await store.markAccessed(
+        userId,
+        memories.map(({ memory }) => memory.id),
+      );
     }
+    return {
+      memories: memories.map(({ line }) => line).join('\n'),
+      lessons: await this.lessonsFor(userId, query, lessons),
+    };
+  }
 
-    const lines: string[] = [];
-    const used: string[] = [];
-    let tokens = 0;
-    for (const memory of unique.values()) {
-      const line = `- (${KIND_LABELS[memory.kind]}) ${memory.content}`;
-      tokens += estimateTokens(line);
-      if (tokens > maxTokens) break;
-      lines.push(line);
-      used.push(memory.id);
+  /** All of them while they are few. Then those about the request come first. */
+  private async lessonsFor(
+    userId: string,
+    query: string,
+    lessons: readonly MemoryRecord[],
+  ): Promise<string> {
+    const write = (lesson: MemoryRecord) => `- [${codeOf(lesson)}] ${lesson.content}`;
+    let chosen = within(LESSON_TOKENS, lessons, write);
+    if (chosen.length < lessons.length) {
+      const relevant = await this.recall(userId, query, { filter: { kinds: LESSONS } });
+      chosen = within(
+        LESSON_TOKENS,
+        [
+          ...lessons.filter(({ pinned }) => pinned),
+          ...relevant.map((item) => item.memory),
+          ...lessons,
+        ],
+        write,
+      );
     }
-    if (used.length > 0) await this.options.store.markAccessed(userId, used);
-    return lines.join('\n');
+    // Always in the same order: what does not change in a prompt costs less.
+    return chosen
+      .sort((a, b) => a.memory.createdAt.getTime() - b.memory.createdAt.getTime())
+      .map(({ line }) => line)
+      .join('\n');
   }
 
   /**
@@ -171,8 +272,12 @@ export class MemoryEngine {
     if (said.length === 0) return { memories: [], usage: ZERO_USAGE };
 
     const query = said.map((message) => message.content).join('\n');
-    const known = await this.recall(input.userId, query, { limit: 12 });
-    const byAlias = new Map(known.map(({ memory }, index) => [`m${index + 1}`, memory]));
+    const [facts, lessons] = await Promise.all([
+      this.recall(input.userId, query, { limit: 12, filter: { kinds: FACTS } }),
+      this.options.store.top(input.userId, MAX_LESSONS, { kinds: LESSONS }),
+    ]);
+    const known = [...facts.map(({ memory }) => memory), ...lessons];
+    const byAlias = new Map(known.map((memory, index) => [`m${index + 1}`, memory]));
 
     const transcript = input.messages
       .map(
@@ -193,7 +298,10 @@ Regole:
 - Non salvare password, codici, numeri di documenti o di carte.
 - Salute, religione, opinioni politiche, orientamento sessuale e situazione giudiziaria: salvali solo se l'utente chiede esplicitamente di ricordarli.
 - Se un ricordo esistente è superato o incompleto usa "update" con il suo id. Non duplicare ciò che è già noto.
-- Ogni ricordo è una frase breve e autonoma in terza persona, per esempio "Preferisce i voli del mattino". Trasforma le date relative in date assolute.`,
+- Ogni ricordo è una frase breve e autonoma in terza persona, per esempio "Preferisce i voli del mattino". Trasforma le date relative in date assolute.
+- Quando l'utente corregge l'assistente, o gli dice come lavorare, e ciò vale anche per le prossime volte, salva una "lesson": una regola per JARVIS che dice in quale caso vale e che cosa fare, per esempio "Quando propone una ricetta, usa i grammi e non le tazze". Una "preference" invece riguarda i gusti dell'utente nella sua vita.
+- Un dato sbagliato in una sola risposta non è una lezione. Se dalla correzione non si capisce una regola, non inventarla.
+- Se l'utente ripete o precisa una lezione già nota usa sempre "update" con il suo id, anche quando il testo non cambia: serve a sapere che l'errore si è ripetuto.`,
       prompt: `Data di oggi: ${this.clock().toISOString().slice(0, 10)}
 
 Ricordi esistenti:
@@ -210,25 +318,30 @@ ${transcript}`,
       const content = truncate(collapseWhitespace(operation.content), MEMORY_MAX_LENGTH);
       if (content.length < 3 || containsSecret(content)) continue;
       const target = operation.targetId ? byAlias.get(operation.targetId) : undefined;
-      if (operation.action === 'update' && target) {
+      const kind = target?.kind === 'lesson' ? 'lesson' : operation.kind;
+      if (operation.action === 'update' && target && kind !== 'lesson') {
         const updated = await this.revise(input.userId, target.id, {
           content,
-          kind: operation.kind,
+          kind,
           importance: Math.max(operation.importance, target.importance),
         });
         if (updated) memories.push(updated);
         continue;
       }
-      const { memory } = await this.remember({
-        userId: input.userId,
-        kind: operation.kind,
-        content,
-        importance: operation.importance,
-        pinned: false,
-        projectId: input.projectId,
-        source: 'conversation',
-        conversationId: input.conversationId,
-      });
+      const { memory } = await this.remember(
+        {
+          userId: input.userId,
+          kind,
+          content,
+          importance: operation.importance,
+          pinned: false,
+          // A lesson says by itself where it holds, and outlives the project it was learnt in.
+          projectId: kind === 'lesson' ? null : input.projectId,
+          source: 'conversation',
+          conversationId: input.conversationId,
+        },
+        target && codeOf(target),
+      );
       memories.push(memory);
     }
     return { memories, usage };
@@ -274,6 +387,27 @@ Regole:
       usage: addUsage(result.usage, ZERO_USAGE),
     };
   }
+}
+
+/** Short enough to be written in a prompt, and unique among the lessons of a person. */
+const codeOf = ({ id }: MemoryRecord): string => id.slice(0, 8);
+
+/** The first ones that fit, each one once. */
+function within(
+  maxTokens: number,
+  memories: readonly MemoryRecord[],
+  write: (memory: MemoryRecord) => string,
+): { memory: MemoryRecord; line: string }[] {
+  const chosen = new Map<string, { memory: MemoryRecord; line: string }>();
+  let tokens = 0;
+  for (const memory of memories) {
+    if (chosen.has(memory.id)) continue;
+    const line = write(memory);
+    tokens += estimateTokens(line);
+    if (tokens > maxTokens) break;
+    chosen.set(memory.id, { memory, line });
+  }
+  return [...chosen.values()];
 }
 
 function assertStorable(content: string): void {

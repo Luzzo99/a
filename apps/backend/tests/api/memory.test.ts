@@ -268,6 +268,7 @@ describe('the tools', () => {
         content: `Fatto numero ${index}`,
         importance: 0.5,
         pinned: false,
+        corrections: 0,
         projectId: null,
         source: 'user',
         conversationId: null,

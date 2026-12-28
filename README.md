@@ -103,6 +103,8 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
 - **Cercare sul web** e dire da dove viene ogni risposta: che sito è, se ha letto la pagina, quali indirizzi e prezzi
   sono da verificare. Confronta i prezzi e conserva le ricerche.
 - **Ricordare** fatti, preferenze e progetti. I ricordi si leggono, si correggono e si eliminano.
+- **Imparare:** correggi una risposta e la volta dopo ne tiene conto. Nota ciò che va male, che è rimasto a metà o che
+  fai sempre allo stesso modo, e propone una soluzione.
 - **Portare a termine obiettivi:** pianifica, affida i passi a undici agenti (più quelli che crei tu),
   controlla i risultati, riprova e consegna una sintesi.
 - **Lavorare in squadra:** durante una risposta consulta gli specialisti che servono, anche insieme, e unisce ciò

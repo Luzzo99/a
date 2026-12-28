@@ -71,6 +71,8 @@ interface GoalRow {
   citations: Citations | null;
   error: string | null;
   untrusted_sources: string[];
+  /** Grows each time the goal is resumed: every time it ends is told apart. */
+  attempt: number;
   created_at: Date;
   finished_at: Date | null;
   progress: number | null;
@@ -180,18 +182,7 @@ export class GoalService implements StepListener {
     const { db, conversations, jobs, audit } = this.options;
     if (!tx) return db.transaction((own) => this.create(user, input, own));
 
-    // Locking the user makes the limit hold also for requests sent at the same moment.
-    await tx.query('select 1 from users where id = $1 for update', [user.id]);
-    const active = await tx.query<{ count: number }>(
-      `select count(*) as count from goals where user_id = $1 and finished_at is null`,
-      [user.id],
-    );
-    if ((active.rows[0]?.count ?? 0) >= MAX_ACTIVE_GOALS) {
-      throw new AppError(
-        'conflict',
-        `Hai già ${MAX_ACTIVE_GOALS} obiettivi in corso: attendi che ne finisca uno o annullalo`,
-      );
-    }
+    await this.assertRoom(tx, user.id);
     if (input.conversationId) await conversations.get(user.id, input.conversationId, tx);
     const mode = input.mode ?? (await getSettings(tx, user.id)).autonomyMode;
     const { rows } = await tx.query<GoalRow>(
@@ -223,14 +214,26 @@ export class GoalService implements StepListener {
     return goal;
   }
 
-  async list(userId: string, query: PageQuery & { active?: boolean }): Promise<Page<Goal>> {
+  async list(
+    userId: string,
+    query: PageQuery & { active?: boolean; projectId?: string },
+  ): Promise<Page<Goal>> {
     const cursor = decodeCursor(query.cursor);
     const { rows } = await this.options.db.query<GoalRow>(
       `select ${GOAL_COLUMNS} from goals g
        where g.user_id = $1 and ($2::boolean is null or (g.finished_at is null) = $2)
          and ($3::timestamptz is null or (g.created_at, g.id) < ($3, $4::uuid))
+         and ($6::uuid is null or g.conversation_id in (
+           select id from conversations where project_id = $6))
        order by g.created_at desc, g.id desc limit $5`,
-      [userId, query.active ?? null, cursor?.at ?? null, cursor?.id ?? null, query.limit + 1],
+      [
+        userId,
+        query.active ?? null,
+        cursor?.at ?? null,
+        cursor?.id ?? null,
+        query.limit + 1,
+        query.projectId ?? null,
+      ],
     );
     return toPage(rows, query.limit, toGoal, (row) => ({ at: row.created_at, id: row.id }));
   }
@@ -275,6 +278,51 @@ export class GoalService implements StepListener {
         { userId, actor: 'user', action: 'goal.plan_approved', target: goalId },
         tx,
       );
+      this.publishAfterCommit(tx, userId, goalId);
+    });
+  }
+
+  /**
+   * Goes on from where a goal has stopped: what was done stays, the rest is tried again. Without a
+   * plan it begins from there.
+   */
+  async resume(userId: string, goalId: string): Promise<void> {
+    const { db, jobs, audit } = this.options;
+    await db.transaction(async (tx) => {
+      const goal = await this.lockOwned(tx, userId, goalId);
+      if (!RESUMABLE.has(goal.status)) {
+        throw new AppError(
+          'conflict',
+          goal.status === 'completed'
+            ? "L'obiettivo è già completato"
+            : "L'obiettivo è già in corso",
+        );
+      }
+      await this.assertRoom(tx, userId);
+      const steps = await this.steps(tx, goalId);
+      // A plan the user has refused, or has not looked at yet, still has to be approved.
+      const waits = goal.mode === 'manual' && steps.every((step) => step.attempts === 0);
+      await tx.query(
+        `update goal_steps set status = 'pending', attempts = 0, output = null, citations = null,
+           error = null, verification = null, started_at = null, finished_at = null
+         where goal_id = $1 and status <> 'completed'`,
+        [goalId],
+      );
+      await tx.query(
+        `update goals set status = $2, attempt = attempt + 1, result = null, citations = null,
+           error = null, finished_at = null where id = $1`,
+        [goalId, steps.length === 0 ? 'planning' : waits ? 'awaiting_plan_approval' : 'running'],
+      );
+      await tx.query(
+        `update automation_runs set status = 'running', error = null where goal_id = $1`,
+        [goalId],
+      );
+      if (steps.length === 0) {
+        await jobs.enqueue(tx, 'goal.plan', { goalId }, { maxAttempts: 3 });
+      } else if (!waits) {
+        await jobs.enqueue(tx, 'goal.advance', { goalId });
+      }
+      await audit.record({ userId, actor: 'user', action: 'goal.resumed', target: goalId }, tx);
       this.publishAfterCommit(tx, userId, goalId);
     });
   }
@@ -358,7 +406,7 @@ export class GoalService implements StepListener {
               body: `${say(locale, 'Controlla e approva i passi di', 'Check and approve the steps of')}: ${truncate(goal.objective, 120)}`,
             }),
             data: noticeData(current),
-            dedupeKey: `plan:${goalId}`,
+            dedupeKey: `plan:${referenceOf(current)}`,
           },
           tx,
         );
@@ -604,6 +652,20 @@ export class GoalService implements StepListener {
 
   // Internals ---------------------------------------------------------------------------------------
 
+  /** Locking the user makes the limit hold also for requests sent at the same moment. */
+  private async assertRoom(tx: Transaction, userId: string): Promise<void> {
+    await tx.query('select 1 from users where id = $1 for update', [userId]);
+    const { rows } = await tx.query<{ count: number }>(
+      `select count(*) as count from goals where user_id = $1 and finished_at is null`,
+      [userId],
+    );
+    if ((rows[0]?.count ?? 0) < MAX_ACTIVE_GOALS) return;
+    throw new AppError(
+      'conflict',
+      `Hai già ${MAX_ACTIVE_GOALS} obiettivi in corso: attendi che ne finisca uno o annullalo`,
+    );
+  }
+
   private async find(goalId: string, db: Queryable = this.options.db): Promise<GoalRow | null> {
     const { rows } = await db.query<GoalRow>(
       `select ${GOAL_COLUMNS} from goals g where g.id = $1`,
@@ -744,7 +806,7 @@ export class GoalService implements StepListener {
           source: 'automation',
           citations,
           untrustedSources: goal.untrusted_sources,
-          externalId: `goal:${goal.id}`,
+          externalId: `goal:${referenceOf(goal)}`,
         },
         tx,
       );
@@ -763,7 +825,7 @@ export class GoalService implements StepListener {
           body: truncate(plainText(text.slice(0, 2_000)), 180),
         }),
         data: noticeData(goal),
-        dedupeKey: `goal:${goal.id}`,
+        dedupeKey: `goal:${referenceOf(goal)}`,
       },
       tx,
     );
@@ -811,14 +873,24 @@ export class GoalService implements StepListener {
     const { db, memory, logger } = this.options;
     try {
       if (!(await getSettings(db, userId)).memoryEnabled) return '';
-      const text = await memory.contextFor(userId, objective);
-      return text && `Cosa sappiamo dell'utente:\n${text}`;
+      const { memories, lessons } = await memory.contextFor(userId, objective);
+      return [
+        lessons && `Come l'utente vuole che si lavori:\n${lessons}`,
+        memories && `Cosa sappiamo dell'utente:\n${memories}`,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
     } catch (error) {
       logger.warn({ err: error, userId }, 'memories not available');
       return '';
     }
   }
 }
+
+const RESUMABLE: ReadonlySet<GoalStatus> = new Set(['partial', 'failed', 'cancelled']);
+
+/** Tells one end of a goal from the next. */
+const referenceOf = ({ id, attempt }: GoalRow): string => (attempt === 1 ? id : `${id}:${attempt}`);
 
 /** What a notification about a goal opens, and the chat that shows it too. */
 const noticeData = (goal: GoalRow): Record<string, string> => ({

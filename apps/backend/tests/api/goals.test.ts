@@ -391,6 +391,162 @@ describe('the user', () => {
   });
 });
 
+describe('a goal that has stopped', () => {
+  const resume = (id: string, who = user) => who.api.call(API.resumeGoal, { params: { id } });
+
+  it('goes on from what is missing, and is delivered once more', async () => {
+    user = await server.signUp();
+    const { id: conversationId } = await user.api.call(API.createConversation, { body: {} });
+    const steps = [{ key: 'voli' }, { key: 'alberghi' }, { key: 'giro', dependsOn: ['alberghi'] }];
+    prepare(steps, {}, (prompt) =>
+      prompt.includes('Svolgi alberghi') ? { passed: false, issues: ['Manca il prezzo'] } : passed,
+    );
+    const goal = await start(user, { conversationId });
+    await server.idle();
+    const stopped = await read(user, goal.id);
+    expect(stopped.status).toBe('partial');
+    expect(statuses(stopped)).toEqual(['voli:completed', 'alberghi:failed', 'giro:skipped']);
+
+    server.model.reset();
+    prepare(steps, { alberghi: 'Tre alberghi, con i prezzi' });
+    server.model.text(() => 'Ecco tutto il viaggio');
+    const resumed = await resume(goal.id);
+    expect(resumed).toMatchObject({
+      status: 'running',
+      result: null,
+      error: null,
+      finishedAt: null,
+      steps: [
+        { key: 'voli', status: 'completed' },
+        { key: 'alberghi', error: null, verification: null, output: null },
+        { key: 'giro', status: 'pending' },
+      ],
+    });
+    // It may have begun already.
+    expect(['pending', 'running']).toContain(resumed.steps[1]?.status);
+    await server.idle();
+    expect(await read(user, goal.id)).toMatchObject({
+      status: 'completed',
+      result: 'Ecco tutto il viaggio',
+      progress: 1,
+    });
+    const asked = server.model.agentRequests.map((request) => textIn(request, request.messages[0]));
+    expect(asked.filter((text) => text.includes('Svolgi voli'))).toEqual([]);
+
+    // Both times the chat where it began and the phone have heard of it.
+    const { items } = await user.api.call(API.listMessages, {
+      params: { id: conversationId },
+      query: {},
+    });
+    expect(items.map(({ content }) => content)).toEqual([
+      'Ecco tutto il viaggio',
+      'Risultato complessivo',
+    ]);
+    const inbox = await user.api.call(API.listNotifications, { query: {} });
+    expect(inbox.items.filter(({ data }) => data.goalId === goal.id)).toHaveLength(2);
+    const { items: log } = await user.api.call(API.listAudit, { query: { area: 'goal' } });
+    expect(log.map(({ action }) => action)).toContain('goal.resumed');
+    expect(await codeOf(resume(goal.id))).toBe('conflict');
+  });
+
+  it('begins from the plan when it has none', async () => {
+    user = await server.signUp();
+    server.model.structured('plan', () => ({ steps: [] }));
+    const goal = await start(user);
+    await server.idle();
+    expect(await read(user, goal.id)).toMatchObject({ status: 'failed', steps: [] });
+    prepare([{ key: 'uno' }]);
+    expect((await resume(goal.id)).status).toBe('planning');
+    await server.idle();
+    expect((await read(user, goal.id)).status).toBe('completed');
+  });
+
+  it('asks again to approve a plan that was refused', async () => {
+    user = await server.signUp();
+    prepare([{ key: 'uno' }]);
+    const goal = await start(user, { mode: 'manual' });
+    await server.idle();
+    const decide = (decision: 'approve' | 'reject') =>
+      user.api.call(API.decidePlan, { params: { id: goal.id }, body: { decision } });
+    await decide('reject');
+    expect((await resume(goal.id)).status).toBe('awaiting_plan_approval');
+    await server.idle();
+    expect(server.model.agentRequests).toEqual([]);
+    await decide('approve');
+    await server.idle();
+    expect((await read(user, goal.id)).status).toBe('completed');
+  });
+
+  it('cannot be resumed by others, nor beyond the goals that can go on together', async () => {
+    user = await server.signUp();
+    prepare([{ key: 'uno' }]);
+    const goals = [];
+    for (let index = 0; index < 5; index += 1) goals.push(await start(user, { mode: 'manual' }));
+    await server.idle();
+    const [first] = goals;
+    const other = await server.signUp();
+    expect(await codeOf(resume(first!.id, other))).toBe('not_found');
+    // Nor one that is going on.
+    expect(await codeOf(resume(first!.id))).toBe('conflict');
+    await user.api.call(API.cancelGoal, { params: { id: first!.id } });
+    await start(user, { mode: 'manual' });
+    await server.idle();
+    expect(await codeOf(resume(first!.id))).toBe('conflict');
+    expect((await read(user, first!.id)).status).toBe('cancelled');
+  });
+
+  it('can be resumed by talking to JARVIS, but not from inside another one', async () => {
+    user = await server.signUp();
+    server.model.structured('plan', () => ({ steps: [] }));
+    const goal = await start(user);
+    await server.idle();
+    server.model.reset();
+    server.model.structured('plan', () => plan({ key: 'uno' }));
+    server.model.structured('verification', () => passed);
+    const { asked } = await server.use(user, 'goal_resume', {
+      id: goal.id,
+      objective: 'il viaggio a Lisbona',
+    });
+    expect(asked).toEqual([]);
+    await server.idle();
+    const read = server.model.agentRequests.map((request) => textIn(request));
+    expect(read).toContain(JSON.stringify({ id: goal.id, status: 'planning' }));
+    const step = server.model.agentRequests.find((request) =>
+      textIn(request, request.messages[0]).includes('Svolgi uno'),
+    );
+    const offered = step?.tools?.map(({ name }) => name);
+    expect(offered).toContain('goal_status');
+    expect(offered).not.toContain('goal_resume');
+  });
+
+  it('sees the run of its automation through', async () => {
+    user = await server.signUp();
+    const { automation } = await user.api.call(API.createAutomation, {
+      body: {
+        name: 'Rassegna',
+        trigger: { type: 'cron', expression: '0 9 * * *', timezone: 'Europe/Rome' },
+        action: { type: 'goal', objective: 'Prepara la rassegna del mattino' },
+      },
+    });
+    const params = { id: automation.id };
+    server.model.structured('plan', () => ({ steps: [] }));
+    await user.api.call(API.runAutomation, { params });
+    await server.idle();
+    const lastRun = async () =>
+      (await user.api.call(API.listAutomationRuns, { params, query: {} })).items[0];
+    const failed = await lastRun();
+    expect(failed).toMatchObject({ status: 'failed', error: expect.any(String) as string });
+    const held = server.model.hold();
+    prepare([{ key: 'uno' }]);
+    await resume(failed?.goalId ?? '');
+    await held.started;
+    expect(await lastRun()).toMatchObject({ status: 'running', error: null });
+    held.release();
+    await server.idle();
+    expect(await lastRun()).toMatchObject({ status: 'completed', error: null });
+  });
+});
+
 describe('a server that stops in the middle', () => {
   it('leaves the goal to another one, which goes on from where it was', async () => {
     user = await server.signUp();

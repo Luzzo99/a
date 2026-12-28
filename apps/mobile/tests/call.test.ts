@@ -23,6 +23,7 @@ const message: Message = {
   source: 'voice',
   attachments: [],
   activities: [],
+  correction: null,
   citations: NO_CITATIONS,
   createdAt: '2026-01-01T00:00:00.000Z',
 };

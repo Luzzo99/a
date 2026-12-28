@@ -16,6 +16,7 @@ import type { AppointmentService } from '../orchestrator/appointment-service';
 import type { AutomationService } from '../orchestrator/automation-service';
 import type { Consultations } from '../orchestrator/consultations';
 import type { GoalService } from '../orchestrator/goal-service';
+import type { SuggestionService } from '../orchestrator/suggestion-service';
 import type { AuditLog } from '../security/audit';
 import type { AuthService } from '../security/auth-service';
 import type { PermissionService } from '../security/permission-service';
@@ -48,6 +49,7 @@ export interface ToolServices {
   documents: DocumentService;
   automations: AutomationService;
   goals: GoalService;
+  suggestions: SuggestionService;
   consultations: Consultations;
   integrations: IntegrationService;
   device: DeviceBridge;

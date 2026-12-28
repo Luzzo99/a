@@ -3,6 +3,7 @@ import {
   API,
   RUN_STOP_EVENTS,
   type Attachment,
+  type Correction,
   type ErrorCode,
   type Message,
   type Page,
@@ -28,6 +29,8 @@ const POLL_MS = 2_000;
 export interface Outgoing {
   content: string;
   attachments: Attachment[];
+  /** Which answer it corrects, and why. */
+  correction?: Correction;
 }
 
 export interface LiveRun {
@@ -289,12 +292,13 @@ export async function resume(conversationId: string): Promise<void> {
 
 export async function send(conversationId: string, message: Outgoing, id = newId()): Promise<void> {
   const givesUp = liveOf(conversationId)?.phase === 'awaiting_approval';
-  const { content, attachments } = message;
-  update(conversationId, { ...IDLE, phase: 'sending', pending: { id, content, attachments } });
+  const { content, attachments, correction = null } = message;
+  update(conversationId, { ...IDLE, phase: 'sending', pending: { ...message, id } });
   const params = { id: conversationId };
   const body = {
     content,
     attachments: attachments.map(({ kind, id }) => ({ kind, id })),
+    correction,
     clientMessageId: id,
   };
   await follow(conversationId, (onEvent, { live, signal }) =>

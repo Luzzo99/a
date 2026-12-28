@@ -21,7 +21,7 @@ const HELP = `JARVIS Computer ${VERSION}: lavora su questo computer per JARVIS, 
 
   link --server https://… --code ABCD-EFGH [--name "Il mio PC"]
                               collega questo computer al tuo JARVIS. Il codice si legge nell'app,
-                              in Impostazioni > Computer
+                              in Altro > Computer
   unlink                      scollega questo computer
   run                         resta in ascolto (di solito lo avvia Windows)
   status                      dice com'è la situazione
@@ -42,9 +42,7 @@ const links = new LinkFile(places.state);
 
 async function link(options: { server?: string; code?: string; name?: string }): Promise<void> {
   if (!options.server || !options.code) {
-    throw invalid(
-      'Servono --server e --code: il codice si legge nell’app, in Impostazioni > Computer',
-    );
+    throw invalid('Servono --server e --code: il codice si legge nell’app, in Altro > Computer');
   }
   const server = serverAddress(options.server);
   const before = links.read();

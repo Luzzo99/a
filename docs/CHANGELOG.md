@@ -42,6 +42,14 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
   per sapere che cosa è cambiato. Le ricorda anche lui.
 - **Risposte salvate nei documenti** con un tocco, complete di tabelle e fonti. I documenti Markdown si leggono
   impaginati.
+- **«Correggi» sotto ogni risposta:** scegli che cosa non va, se vuoi con parole tue, e JARVIS risponde di nuovo. Ciò
+  che ne impara diventa una **lezione**: la segue in ogni conversazione, la trovi in Memoria e lì la riscrivi o la
+  elimini.
+- **Suggerimenti nella Home:** un servizio da ricollegare, un'automazione che non riesce più, un obiettivo o un
+  progetto lasciato a metà, una domanda che fai spesso e che può diventare automatica, una conferma che dai sempre.
+  Propone soltanto: decidi tu, e «Non ora» lo mette da parte.
+- **«Riprendi da dove si è fermato»** negli obiettivi: i passaggi riusciti restano, gli altri vengono ritentati.
+- **Progetti da riprendere:** nella conversazione di un progetto JARVIS sa già a che punto è e che cosa viene dopo.
 - **Fogli Excel** fra i documenti, e conti su un documento intero.
 - **Voce a tutto schermo** con il microfono, la durata e lo stato.
 - **Nella pagina risponde il modello di Claude che hai scelto,** e un avviso distingue chi fa troppe domande insieme da
@@ -58,7 +66,11 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - La barra di un progetto o di un obiettivo quasi finito diventava ambra, come un limite che si esaurisce.
 - Ciò che cambiava mentre una pagina si apriva poteva non comparire: il titolo di una chat nuova, ma anche una
   richiesta di conferma.
-- Nel browser, tornando alla chat da un'altra pagina, una richiesta di conferma poteva restare sotto lo schermo.
+- Una richiesta di conferma poteva restare sotto lo schermo: nel browser tornando alla chat da un'altra pagina, e
+  ovunque aprendola con una connessione lenta.
+- Su Android la tastiera poteva suggerire, e imparare, una password mostrata.
+- JARVIS mandava a pagine che nell'app hanno un altro nome («Impostazioni → Integrazioni» invece di «Altro → Servizi
+  collegati»).
 - I risultati di più strumenti usati insieme arrivavano al modello nell'ordine in cui finivano: con Claude nella
   pagina, che non sa a quale richiesta appartengono, potevano scambiarsi.
 

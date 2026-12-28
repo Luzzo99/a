@@ -352,6 +352,58 @@ describe('the page', () => {
     await see(page, 'Spegni il forno').waitFor({ timeout: 30_000 });
   });
 
+  it('learns from a correction, and takes up again a goal that has stopped', async () => {
+    const page = await begin();
+    claude.reply('Serve una tazza di farina.');
+    await write(page, 'Come si fanno le crêpes?');
+    await see(page, 'Serve una tazza di farina.').waitFor();
+    await press(page, 'Correggi');
+    await press(page, 'C’è un errore');
+    claude.reply(
+      { name: 'memory_save', input: { content: 'Nelle ricette usa i grammi', kind: 'lesson' } },
+      'Servono 125 g di farina.',
+    );
+    await confirm(page, 'Correggi');
+    await see(page, 'Servono 125 g di farina.').waitFor();
+    await see(page, 'Correzione: risposta sbagliata').waitFor();
+    await press(page, 'Indietro');
+
+    await tab(page, 'Attività');
+    await press(page, 'Nuovo obiettivo');
+    await type(page, 'Cosa vuoi ottenere', 'Organizza una cena');
+    claude.json('steps', () => ({ steps: [] }));
+    await press(page, 'Affida a JARVIS');
+    await see(page, /^Non riuscito$/).waitFor();
+    await page.close();
+
+    // It is all still there the next time, and nothing asks Claude by itself.
+    const asked = claude.asked.length;
+    const again = await open();
+    await see(again, 'Riprendiamo «Organizza una cena»?').waitFor({ timeout: 60_000 });
+    expect(claude.asked).toHaveLength(asked);
+    claude.json('steps', () => ({
+      steps: [
+        {
+          key: 'menu',
+          title: 'Scegliere il menu',
+          agentId: 'personal',
+          instructions: 'Proponi un menu',
+          dependsOn: [],
+          successCriteria: 'Il menu è completo',
+        },
+      ],
+    }));
+    claude.json('passed', () => ({ passed: true, issues: [] }));
+    claude.reply('Lasagne e tiramisù');
+    await press(again, "Vedi l'obiettivo");
+    await press(again, 'Riprendi da dove si è fermato');
+    await see(again, /^Completato$/).waitFor();
+    await see(again, 'Lasagne e tiramisù').waitFor();
+    // What was learnt in a chat counts in all that JARVIS does.
+    const work = claude.asked.find(({ turns }) => turns[1]?.content.includes('Proponi un menu'));
+    expect(work?.turns[0]?.content).toContain('Nelle ricette usa i grammi');
+  });
+
   it('saves the data in a file, and starts again from nothing', async () => {
     const page = await begin();
     claude.reply('Ciao Luca!');

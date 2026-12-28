@@ -1,4 +1,4 @@
-import { API, type Memory, type MemoryKind } from '@jarvis/types';
+import { API, MemoryKindSchema, type Memory, type MemoryKind } from '@jarvis/types';
 import { useRouter } from 'expo-router';
 import { Brain, Pin, Plus, Search, SearchX } from '@/components/icons';
 import { useDeferredValue, useState } from 'react';
@@ -14,8 +14,6 @@ import { formatAgo } from '@/i18n/format';
 import { useApi, usePages } from '@/services/query';
 import { useSettings } from '@/services/settings';
 import { colors, space } from '@/theme';
-
-const KINDS: MemoryKind[] = ['fact', 'preference', 'project', 'episode'];
 
 export default function Memories() {
   const { t } = useTranslation();
@@ -52,7 +50,7 @@ export default function Memories() {
         <>
           <View style={styles.chips}>
             <Chip label={t('memory.all')} selected={!kind} onPress={() => setKind(null)} />
-            {KINDS.map((value) => (
+            {MemoryKindSchema.options.map((value) => (
               <Chip
                 key={value}
                 label={t(`memory.kinds.${value}`)}
@@ -125,7 +123,13 @@ function Rows({ items }: { items: Memory[] }) {
           {index > 0 && <Divider />}
           <Row
             title={memory.content}
-            subtitle={`${t(`memory.kinds.${memory.kind}`)} · ${formatAgo(memory.updatedAt)}`}
+            subtitle={[
+              t(`memory.kinds.${memory.kind}`),
+              memory.corrections > 1 && t('memory.corrected', { count: memory.corrections }),
+              formatAgo(memory.updatedAt),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
             lines={4}
             {...(memory.pinned ? { trailing: <Pin size={17} color={colors.cyan} /> } : {})}
             onPress={() => router.push({ pathname: '/memory/[id]', params: { id: memory.id } })}

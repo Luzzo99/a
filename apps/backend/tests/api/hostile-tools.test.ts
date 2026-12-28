@@ -12,6 +12,7 @@ import { hostileVariants, sampleOfJson, type Json, type Schema } from '../suppor
 /** What the schema of a tool does not tell about its arguments. */
 const examples = (): Record<string, Record<string, Json>> => ({
   agent_ask: { agentId: 'research', task: 'Riassumi le ultime note' },
+  memory_save: { repeats: owned.memories!.slice(0, 8) },
   memory_update: { id: owned.memories! },
   run_javascript: { documentIds: [owned.documents!] },
   todo_update: { id: owned.todos! },
@@ -23,6 +24,8 @@ const examples = (): Record<string, Record<string, Json>> => ({
   note_update: { id: owned.notes! },
   note_delete: { id: owned.notes! },
   goal_status: { id: owned.goals! },
+  goal_resume: { id: owned.goals! },
+  project_read: { id: owned.projects! },
   document_read: { id: owned.documents! },
   finance_add: { currency: 'EUR' },
   exchange_rate: { from: 'EUR', to: 'USD' },

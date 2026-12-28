@@ -546,7 +546,7 @@ export const computerTools = [
       if (!GIT_READS.has(input.action) && !scopes.has('computer:write')) {
         throw new AppError(
           'forbidden',
-          "Manca l'autorizzazione a modificare file nel computer: si concede in Impostazioni > Integrazioni",
+          "Manca l'autorizzazione a modificare file nel computer: si concede in Altro > Servizi collegati",
         );
       }
       const computer = await choose(context, name);

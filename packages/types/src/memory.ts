@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { IdSchema, TimestampSchema } from './common';
 
-export const MemoryKindSchema = z.enum(['fact', 'preference', 'project', 'episode']);
+/** A `lesson` tells JARVIS how to work: it comes from what the user corrects. */
+export const MemoryKindSchema = z.enum(['fact', 'preference', 'lesson', 'project', 'episode']);
 export type MemoryKind = z.infer<typeof MemoryKindSchema>;
 
 export const MemorySourceSchema = z.enum(['user', 'conversation', 'agent']);
@@ -16,6 +17,8 @@ export const MemorySchema = z.object({
   importance: z.number().min(0).max(1),
   pinned: z.boolean(),
   projectId: IdSchema.nullable(),
+  /** How many times the user had to say it. None when a lesson was written by hand. */
+  corrections: z.number().int().min(0).default(0),
   source: MemorySourceSchema,
   conversationId: IdSchema.nullable(),
   createdAt: TimestampSchema,

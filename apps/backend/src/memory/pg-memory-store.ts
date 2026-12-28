@@ -1,5 +1,6 @@
 import type {
   Embedded,
+  LearntPatch,
   MemoryFilter,
   MemoryPatch,
   MemoryRecord,
@@ -10,8 +11,8 @@ import type { Memory, Page, PageQuery } from '@jarvis/types';
 import { buildUpdate, toVector, type Database } from '../database/client';
 import { decodeCursor, toPage } from '../database/pagination';
 
-const COLUMNS = `id, user_id, kind, content, importance, pinned, project_id, source, conversation_id,
-  created_at, updated_at`;
+const COLUMNS = `id, user_id, kind, content, importance, pinned, project_id, corrections, source,
+  conversation_id, created_at, updated_at`;
 
 interface MemoryRow {
   id: string;
@@ -21,6 +22,7 @@ interface MemoryRow {
   importance: number;
   pinned: boolean;
   project_id: string | null;
+  corrections: number;
   source: MemoryRecord['source'];
   conversation_id: string | null;
   created_at: Date;
@@ -36,6 +38,7 @@ function toRecord(row: MemoryRow): MemoryRecord {
     importance: row.importance,
     pinned: row.pinned,
     projectId: row.project_id,
+    corrections: row.corrections,
     source: row.source,
     conversationId: row.conversation_id,
     createdAt: row.created_at,
@@ -56,11 +59,11 @@ const FILTER = `($2::text[] is null or kind = any($2)) and ($3::uuid is null or 
 export class PgMemoryStore implements MemoryStore {
   constructor(private readonly db: Database) {}
 
-  async insert(memory: NewMemory & Embedded): Promise<MemoryRecord> {
+  async insert(memory: NewMemory & Embedded & { corrections: number }): Promise<MemoryRecord> {
     const { rows } = await this.db.query<MemoryRow>(
       `insert into memories (user_id, kind, content, importance, pinned, project_id, source,
-         conversation_id, embedding, embedding_model)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector, $10) returning ${COLUMNS}`,
+         conversation_id, embedding, embedding_model, corrections)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector, $10, $11) returning ${COLUMNS}`,
       [
         memory.userId,
         memory.kind,
@@ -72,6 +75,7 @@ export class PgMemoryStore implements MemoryStore {
         memory.conversationId,
         toVector(memory.embedding),
         memory.embeddingModel,
+        memory.corrections,
       ],
     );
     return toRecord(rows[0] as MemoryRow);
@@ -80,7 +84,7 @@ export class PgMemoryStore implements MemoryStore {
   async update(
     userId: string,
     id: string,
-    patch: MemoryPatch & Partial<Embedded>,
+    patch: MemoryPatch & LearntPatch & Partial<Embedded>,
   ): Promise<MemoryRecord | null> {
     const update = buildUpdate(
       {
@@ -89,6 +93,8 @@ export class PgMemoryStore implements MemoryStore {
         importance: patch.importance,
         pinned: patch.pinned,
         project_id: patch.projectId,
+        corrections: patch.corrections,
+        conversation_id: patch.conversationId,
         embedding: patch.embedding && toVector(patch.embedding),
         embedding_model: patch.embeddingModel,
       },
@@ -138,11 +144,16 @@ export class PgMemoryStore implements MemoryStore {
     return rows.map(toRecord);
   }
 
-  async listPinned(userId: string, limit: number): Promise<MemoryRecord[]> {
+  async top(
+    userId: string,
+    limit: number,
+    filter: MemoryFilter & { pinned?: true } = {},
+  ): Promise<MemoryRecord[]> {
     const { rows } = await this.db.query<MemoryRow>(
-      `select ${COLUMNS} from memories where user_id = $1 and pinned
-       order by importance desc, updated_at desc limit $2`,
-      [userId, limit],
+      `select ${COLUMNS} from memories
+       where user_id = $1 and ${FILTER} and (pinned or not $4)
+       order by pinned desc, corrections desc, importance desc, updated_at desc, id limit $5`,
+      [userId, filter.kinds ?? null, filter.projectId ?? null, filter.pinned ?? false, limit],
     );
     return rows.map(toRecord);
   }

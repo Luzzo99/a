@@ -7,7 +7,16 @@ import type { AxeResults } from 'axe-core';
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { png } from '../../apps/backend/tests/support/files';
-import { App, callTool, checkPages, DESKTOP, EXTERNAL_AI, PHONE, type TestUser } from './support';
+import {
+  answerOf,
+  App,
+  callTool,
+  checkPages,
+  DESKTOP,
+  EXTERNAL_AI,
+  PHONE,
+  type TestUser,
+} from './support';
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const ROUTES = fileURLToPath(new URL('../../apps/mobile/app', import.meta.url));
@@ -56,6 +65,11 @@ async function fill(): Promise<void> {
   const memory = await api.call(API.createMemory, {
     body: { content: 'Preferisco i voli del mattino', kind: 'preference', pinned: true },
   });
+  // It has not been enough: JARVIS suggests writing it again.
+  const lesson = await api.call(API.createMemory, {
+    body: { content: 'Nelle ricette usa sempre i grammi', kind: 'lesson' },
+  });
+  await app.server.db.query('update memories set corrections = 3 where id = $1', [lesson.id]);
   const form = new FormData();
   form.append('file', new Blob(['Il furgone costa 200 euro'], { type: 'text/plain' }), 'nota.txt');
   const document = await api.upload(API.uploadDocument, form, { query: inside });
@@ -121,7 +135,13 @@ async function fill(): Promise<void> {
   model.reply(
     '# Ecco\n\n- **Uno** e `due`\n- [un sito](https://example.com)\n\n```js\nlet a = 1;\n```\n\n> Citazione',
   );
-  const { conversationId } = await app.server.say(user, 'Come formatti una risposta?');
+  const { conversationId, last } = await app.server.say(user, 'Come formatti una risposta?');
+  model.reply('Così va meglio.');
+  await api.stream(API.sendMessage, () => undefined, {
+    params: { id: conversationId },
+    query: { live: true },
+    body: { content: '', correction: { messageId: answerOf(last).id, reason: 'tone' } },
+  });
   const photo = new FormData();
   photo.append('file', new Blob([new Uint8Array(png(40, 30))], { type: 'image/png' }), 'muro.png');
   const image = await api.upload(API.uploadImage, photo, { query: {} });
@@ -149,14 +169,20 @@ async function fill(): Promise<void> {
   model.reply(callTool('memory_delete', { id: memory.id, content: memory.content }));
   await app.server.say(user, 'Dimentica i voli');
 
+  model.structured('plan', () => ({ steps: [] }));
+  const stopped = await api.call(API.createGoal, {
+    body: { objective: 'Organizza la festa di compleanno di Marta' },
+  });
+  await app.server.idle();
+
   Object.assign(examples, {
     'agents/[id]': ['new', 'research', agent.id],
     'appointments/[id]': ['new', appointment.id],
     'automations/[id]': ['new', automation.id],
     'chat/[id]': ['new', conversationId, compared.conversationId],
     'documents/[id]': [document.id],
-    'goals/[id]': ['new', goal.id],
-    'memory/[id]': ['new', memory.id],
+    'goals/[id]': ['new', goal.id, stopped.id],
+    'memory/[id]': ['new', memory.id, lesson.id],
     'notes/[id]': ['new', note.id],
     'projects/[id]': ['new', project.id],
     'searches/[id]': [search.id],

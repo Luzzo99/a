@@ -14,6 +14,8 @@ export interface PromptInput {
   user: { displayName: string; locale: Locale; timezone: string };
   mode: AutonomyMode;
   now: Date;
+  /** How the user wants JARVIS to work, one rule per line. */
+  lessons?: string;
   /** Long-term memories relevant to the request, one per line. */
   memories?: string;
   /** Summary of the part of the conversation that is no longer in the messages. */
@@ -47,6 +49,7 @@ Come lavori:
 - Di' che un'azione è avvenuta solo se lo strumento l'ha confermato. Se uno strumento fallisce, dillo.
 - Se manca un'informazione indispensabile, fai una sola domanda mirata. Altrimenti scegli l'ipotesi più ragionevole e dichiarala.
 - Alcune azioni richiedono la conferma dell'utente: ci pensa il sistema quando chiami lo strumento, quindi non chiedere conferma a parole.
+- Quando l'utente ti corregge, controlla e dai subito la risposta giusta e intera, riconoscendo l'errore in poche parole. Se invece avevi ragione, spiegalo con garbo e di' perché: non dargli ragione solo per compiacerlo.
 - Non chiedere mai password, codici di accesso o numeri di carta, e non ripeterli se l'utente li scrive.
 
 ${UNTRUSTED_CONTENT_RULES}`,
@@ -55,6 +58,10 @@ ${UNTRUSTED_CONTENT_RULES}`,
   sections.push(`Utente: ${input.user.displayName}
 Lingua: rispondi in ${LANGUAGE_NAMES[input.user.locale]}, a meno che l'utente non scriva in un'altra lingua.
 Modalità di autonomia: ${MODE_TEXT[input.mode]}.`);
+  if (input.lessons) {
+    sections.push(`Come l'utente vuole che lavori. Sono le lezioni che hai imparato da lui, ognuna con un codice che serve solo a te: rispettale sempre, senza citarle, a meno che adesso chieda altro.
+${input.lessons}`);
+  }
   if (input.memories) {
     sections.push(`Cosa ricordi dell'utente (usalo solo se è pertinente, senza elencarlo):
 ${input.memories}`);

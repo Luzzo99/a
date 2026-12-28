@@ -12,11 +12,20 @@ export class Provenance {
   }
 
   async anyUntrusted(userId: string, items: readonly { id: string }[]): Promise<boolean> {
-    if (items.length === 0) return false;
-    const { rowCount } = await this.db.query(
-      'select 1 from untrusted_items where user_id = $1 and item_id = any($2::uuid[]) limit 1',
+    return (await this.onlyTrusted(userId, items)).length < items.length;
+  }
+
+  /** Those that can be repeated as words of the user. */
+  async onlyTrusted<Item extends { id: string }>(
+    userId: string,
+    items: readonly Item[],
+  ): Promise<Item[]> {
+    if (items.length === 0) return [];
+    const { rows } = await this.db.query<{ item_id: string }>(
+      'select item_id from untrusted_items where user_id = $1 and item_id = any($2::uuid[])',
       [userId, items.map((item) => item.id)],
     );
-    return rowCount > 0;
+    const untrusted = new Set(rows.map((row) => row.item_id));
+    return items.filter(({ id }) => !untrusted.has(id));
   }
 }

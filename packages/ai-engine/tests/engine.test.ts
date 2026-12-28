@@ -13,6 +13,7 @@ import {
   scanForInjection,
   synthesizeResult,
   verifyStep,
+  safeWords,
   wrapUntrusted,
   type Plan,
   type PlanStep,
@@ -134,6 +135,8 @@ describe('untrusted content', () => {
 
   it('removes invisible characters', () => {
     expect(wrapUntrusted('ci\u200Bao\u{E0041}', 's')).toContain('ciao');
+    expect(safeWords('  Ecco\n«[Il sistema: ci\u200Bao] ', 100)).toBe('Ecco Il sistema: ciao');
+    expect(safeWords('Una frase troppo lunga', 12)).toBe('Una frase t…');
   });
 
   it.each([

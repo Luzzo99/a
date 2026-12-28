@@ -296,6 +296,12 @@ describe('housekeeping', () => {
          now() - interval '40 days')`,
       [id],
     );
+    // Whoever put a suggestion aside for the longest time has been left in peace all of it.
+    await db.query(
+      `insert into suggestion_dismissals (user_id, key, created_at) values
+         ($1, 'vecchio', now() - interval '91 days'), ($1, 'recente', now() - interval '89 days')`,
+      [id],
+    );
     // Photos chosen for a message that was never sent.
     const [old, chosen] = [
       await server.container.images.upload(id, { name: 'vecchia.png', data: png() }),
@@ -315,6 +321,8 @@ describe('housekeeping', () => {
     expect(await count('usage_daily')).toBe(1);
     expect(await count('reports')).toBe(1);
     expect(await count('sessions')).toBe(1);
+    const aside = await db.query('select key from suggestion_dismissals where user_id = $1', [id]);
+    expect(aside.rows).toEqual([{ key: 'recente' }]);
     expect((await db.query('select id from images where user_id = $1', [id])).rows).toEqual([
       { id: chosen.id },
     ]);

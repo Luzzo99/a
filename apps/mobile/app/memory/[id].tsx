@@ -1,4 +1,10 @@
-import { API, MEMORY_MAX_LENGTH, type Memory, type MemoryKind } from '@jarvis/types';
+import {
+  API,
+  MEMORY_MAX_LENGTH,
+  MemoryKindSchema,
+  type Memory,
+  type MemoryKind,
+} from '@jarvis/types';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MessageSquare, Trash2 } from '@/components/icons';
 import { useState } from 'react';
@@ -83,7 +89,7 @@ function Editor({ memory }: { memory: Memory | null }) {
       />
       <Labelled label={t('memory.kind')}>
         <View style={styles.chips}>
-          {(['fact', 'preference', 'project', 'episode'] as const).map((value) => (
+          {MemoryKindSchema.options.map((value) => (
             <Chip
               key={value}
               label={t(`memory.kinds.${value}`)}
@@ -92,6 +98,11 @@ function Editor({ memory }: { memory: Memory | null }) {
             />
           ))}
         </View>
+        {kind === 'lesson' && (
+          <Text variant="caption" tone="faint">
+            {t('memory.lessonText')}
+          </Text>
+        )}
       </Labelled>
       <Section>
         <Toggle
@@ -106,6 +117,7 @@ function Editor({ memory }: { memory: Memory | null }) {
         <>
           <Text variant="caption" tone="faint">
             {t(`memory.sources.${memory.source}`, { date: formatDate(memory.createdAt) })}
+            {memory.corrections > 1 && ` · ${t('memory.corrected', { count: memory.corrections })}`}
           </Text>
           {memory.conversationId && (
             <Button

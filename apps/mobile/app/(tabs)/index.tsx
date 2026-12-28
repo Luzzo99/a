@@ -96,7 +96,7 @@ export default function Home() {
             refreshing={pulling}
             onRefresh={() => {
               setPulling(true);
-              refresh(...AGENDA);
+              refresh(API.listSuggestions, ...AGENDA);
               void dashboard.refetch().finally(() => setPulling(false));
             }}
           />

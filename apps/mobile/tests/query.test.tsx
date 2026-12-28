@@ -14,6 +14,7 @@ const memory: Memory = {
   content: 'Ho un gatto',
   importance: 0.5,
   pinned: false,
+  corrections: 0,
   projectId: null,
   source: 'user',
   conversationId: null,
@@ -97,6 +98,7 @@ describe('an answer that arrives while its conversation is being read', () => {
     source: 'text',
     attachments: [],
     activities: [],
+    correction: null,
     citations: NO_CITATIONS,
     createdAt: '2026-01-01T00:00:00.000Z',
   };

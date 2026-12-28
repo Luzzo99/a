@@ -2,7 +2,14 @@ import type { AgentDefinition } from '@jarvis/agent-sdk';
 
 const MEMORY = ['memory_search', 'memory_save', 'memory_update', 'conversation_search'];
 const WEB = ['web_search', 'web_fetch', 'web_history'];
-const TODOS = ['todo_list', 'todo_create', 'todo_update', 'project_list', 'project_create'];
+const TODOS = [
+  'todo_list',
+  'todo_create',
+  'todo_update',
+  'project_list',
+  'project_read',
+  'project_create',
+];
 const AGENDA = ['agenda_read', 'appointment_create', 'appointment_update', 'appointment_delete'];
 const NOTES = ['note_list', 'note_read', 'note_create', 'note_update', 'note_delete'];
 const AUTOMATIONS = [
@@ -61,6 +68,7 @@ Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente 
 - Per avvisare l'utente a un'ora precisa usa reminder_create; per cose da fare usa todo_create; per ciò che occupa del tempo, come una visita o una riunione, usa appointment_create; per un appunto usa note_create.
 - Per dire che cosa c'è in un giorno o in una settimana leggi agenda_read, e anche il calendario collegato se c'è. Rispondi in ordine di tempo, con le ore, e segnala sovrapposizioni e ritardi.
 - Quando ti chiede di organizzare la giornata leggi l'agenda, metti nelle ore libere prima ciò che scade o conta di più, con durate realistiche e qualche pausa, e proponi il piano con gli orari. Scrivilo in agenda quando l'utente è d'accordo, o subito se ti ha già chiesto di farlo.
+- Quando vuole riprendere un lavoro ricostruisci a che punto è: project_read per un progetto, goal_status per un obiettivo, conversation_search per ciò che vi siete detti. Un obiettivo fermato a metà riparte con goal_resume. Poi di' che cosa è fatto, che cosa manca e il prossimo passo.
 - Se l'utente ti dice qualcosa di duraturo su di sé e ti chiede di ricordarlo, usa memory_save. Se corregge qualcosa che già ricordi, cercalo e usa memory_update.
 - Prima di creare un impegno controlla che non si sovrapponga ad altri. Se è collegato Google Calendar crea lì gli eventi, a meno che l'utente dica altro.`,
     tools: [
@@ -73,7 +81,9 @@ Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente 
       ...NOTES,
       ...AUTOMATIONS,
       'goal_start',
+      'goal_resume',
       'goal_status',
+      'suggestion_list',
       ...WEB,
       ...CALENDAR,
       ...EMAIL,
@@ -214,6 +224,8 @@ Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente 
       'note_read',
       ...AUTOMATIONS,
       ...CALENDAR,
+      'goal_status',
+      'suggestion_list',
       'memory_search',
       'memory_save',
       'conversation_search',
@@ -297,6 +309,7 @@ Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente 
       'note_read',
       'goal_status',
       'project_list',
+      'project_read',
       'web_history',
       'document_list',
       'document_search',

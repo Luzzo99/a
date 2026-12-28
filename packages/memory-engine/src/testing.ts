@@ -1,5 +1,6 @@
 import type {
   Embedded,
+  LearntPatch,
   MemoryFilter,
   MemoryPatch,
   MemoryRecord,
@@ -22,7 +23,7 @@ export class InMemoryMemoryStore implements MemoryStore {
 
   constructor(private readonly clock: () => Date = () => new Date()) {}
 
-  async insert(memory: NewMemory & Embedded): Promise<MemoryRecord> {
+  async insert(memory: NewMemory & Embedded & { corrections: number }): Promise<MemoryRecord> {
     const now = this.clock();
     const row = {
       ...memory,
@@ -35,7 +36,7 @@ export class InMemoryMemoryStore implements MemoryStore {
     return row;
   }
 
-  async update(userId: string, id: string, patch: MemoryPatch & Partial<Embedded>) {
+  async update(userId: string, id: string, patch: MemoryPatch & LearntPatch & Partial<Embedded>) {
     const row = this.rows.get(id);
     if (!row || row.userId !== userId) return null;
     const updated = { ...row, ...patch, updatedAt: this.clock() };
@@ -78,9 +79,16 @@ export class InMemoryMemoryStore implements MemoryStore {
       .map(({ memory }) => memory);
   }
 
-  async listPinned(userId: string, limit: number) {
-    return this.visible(userId)
-      .filter((row) => row.pinned)
+  async top(userId: string, limit: number, filter?: MemoryFilter & { pinned?: true }) {
+    return this.visible(userId, filter)
+      .filter((row) => !filter?.pinned || row.pinned)
+      .sort(
+        (a, b) =>
+          Number(b.pinned) - Number(a.pinned) ||
+          b.corrections - a.corrections ||
+          b.importance - a.importance ||
+          b.updatedAt.getTime() - a.updatedAt.getTime(),
+      )
       .slice(0, limit);
   }
 

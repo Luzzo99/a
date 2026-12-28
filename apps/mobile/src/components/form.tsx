@@ -1,5 +1,6 @@
 import { Eye, EyeOff } from '@/components/icons';
 import {
+  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -57,6 +58,7 @@ export function Field({
   const { t } = useTranslation();
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
+  const shown = useShownPassword(secure && visible);
   const input = useRef<TextInputInstance>(null);
   useImperativeHandle(ref, () => input.current as TextInputInstance, []);
   // When a password is shown or hidden, Chrome 153 takes the caret to the start as soon as it draws it.
@@ -86,10 +88,7 @@ export function Field({
           inputMode={inputMode}
           secureTextEntry={secure && !visible}
           {...(exact && { autoCapitalize: 'none', autoCorrect: false, spellCheck: false })}
-          // Google's keyboard suggests, and learns, whatever is not said to be a password.
-          {...(Platform.OS === 'android' &&
-            secure &&
-            visible && { keyboardType: 'visible-password' })}
+          {...(shown && { keyboardType: 'visible-password' })}
           {...(next && {
             returnKeyType: 'next',
             submitBehavior: 'submit',
@@ -128,6 +127,23 @@ export function Field({
       ) : null}
     </View>
   );
+}
+
+/**
+ * Google's keyboard suggests, and learns, whatever is not said to be a password. Showing one, Android
+ * forgets that it is: said in the same moment it can go lost.
+ */
+function useShownPassword(visible: boolean): boolean {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !visible) return;
+    const timer = setTimeout(() => setShown(true), 100);
+    return () => {
+      clearTimeout(timer);
+      setShown(false);
+    };
+  }, [visible]);
+  return visible && shown;
 }
 
 export function Switch({

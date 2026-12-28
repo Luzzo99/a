@@ -8,6 +8,7 @@ import {
   Flag,
   Hourglass,
   MessageSquare,
+  RotateCw,
   SkipForward,
   type LucideIcon,
 } from '@/components/icons';
@@ -102,6 +103,7 @@ function GoalDetail({ id }: { id: string }) {
   const refreshes = [API.getGoal, API.listGoals, API.getDashboard, API.listApprovals];
   const decide = useAction(API.decidePlan, { refreshes });
   const cancel = useAction(API.cancelGoal, { refreshes });
+  const resume = useAction(API.resumeGoal, { refreshes });
   const askCancel = async () => {
     const agreed = await confirm({
       title: t('goals.cancelTitle'),
@@ -190,6 +192,20 @@ function GoalDetail({ id }: { id: string }) {
                     onPress={() => decide.mutate({ params, body: { decision: 'approve' } })}
                     style={styles.grow}
                   />
+                </View>
+              )}
+              {finished && data.status !== 'completed' && (
+                <View style={styles.resume}>
+                  <Button
+                    kind="primary"
+                    icon={RotateCw}
+                    label={t('goals.resume')}
+                    busy={resume.isPending}
+                    onPress={() => resume.mutate({ params })}
+                  />
+                  <Text variant="caption" tone="faint">
+                    {t('goals.resumeText')}
+                  </Text>
                 </View>
               )}
               {data.conversationId && (
@@ -286,4 +302,5 @@ const styles = StyleSheet.create({
   stepHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
   stepBody: { gap: space.md, padding: space.lg, paddingTop: 0 },
   actions: { flexDirection: 'row', gap: space.md },
+  resume: { gap: space.sm },
 });

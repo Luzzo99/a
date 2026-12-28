@@ -4,6 +4,7 @@ import {
   type Attachment,
   type Citations,
   type Conversation,
+  type Correction,
   type Message,
   type MessageSearchResult,
   type Page,
@@ -31,6 +32,11 @@ export interface ConversationRow {
   created_at: Date;
 }
 
+export interface StoredCorrection extends Correction {
+  /** How the answer began, when others have come after it. */
+  about: string | null;
+}
+
 export interface MessageRow {
   id: string;
   seq: number;
@@ -41,6 +47,7 @@ export interface MessageRow {
   run_id: string | null;
   source: Message['source'];
   attachments: Attachment[];
+  correction: StoredCorrection | null;
   activities: ToolActivity[];
   citations: Citations | null;
   untrusted_sources: string[];
@@ -48,7 +55,7 @@ export interface MessageRow {
 }
 
 const MESSAGE_COLUMNS = `id, seq, conversation_id, role, content, agent_id, run_id, source, attachments,
-  activities, citations, untrusted_sources, created_at`;
+  correction, activities, citations, untrusted_sources, created_at`;
 
 export function toConversation(row: ConversationRow): Conversation {
   return {
@@ -73,6 +80,10 @@ export function toMessage(row: MessageRow): Message {
     runId: row.run_id,
     source: row.source,
     attachments: row.attachments,
+    correction: row.correction && {
+      messageId: row.correction.messageId,
+      reason: row.correction.reason,
+    },
     activities: row.activities,
     citations: row.citations ?? NO_CITATIONS,
     createdAt: row.created_at.toISOString(),
@@ -92,6 +103,7 @@ export interface NewMessage {
   role: 'user' | 'assistant';
   content: string;
   attachments?: Attachment[];
+  correction?: StoredCorrection | null;
   /** How the list of conversations sums it up, when it is not by its first words. */
   preview?: string;
   agentId?: string | null;
@@ -200,8 +212,8 @@ export class ConversationRepository {
   async addMessage(message: NewMessage, db: Queryable = this.db): Promise<MessageRow | null> {
     const { rows } = await db.query<MessageRow>(
       `insert into messages (conversation_id, user_id, role, content, agent_id, run_id, source,
-         activities, untrusted_sources, external_id, attachments, citations)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         activities, untrusted_sources, external_id, attachments, citations, correction)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        on conflict (conversation_id, external_id) do nothing returning ${MESSAGE_COLUMNS}`,
       [
         message.conversationId,
@@ -216,6 +228,7 @@ export class ConversationRepository {
         message.externalId ?? null,
         toJson(message.attachments ?? []),
         citationsToJson(message.citations),
+        message.correction ? toJson(message.correction) : null,
       ],
     );
     const row = rows[0];
@@ -240,6 +253,22 @@ export class ConversationRepository {
     const { rows } = await db.query<MessageRow>(
       `select ${MESSAGE_COLUMNS} from messages where conversation_id = $1 and external_id = $2`,
       [conversationId, externalId],
+    );
+    return rows[0] ?? null;
+  }
+
+  /** Something JARVIS has written in a conversation, and whether anything has been said since. */
+  async findAnswer(
+    conversationId: string,
+    id: string,
+  ): Promise<(MessageRow & { followed: boolean }) | null> {
+    const { rows } = await this.db.query<MessageRow & { followed: boolean }>(
+      `select ${MESSAGE_COLUMNS}, exists (
+         select 1 from messages later
+         where later.conversation_id = messages.conversation_id and later.seq > messages.seq
+       ) as followed
+       from messages where conversation_id = $1 and id = $2 and role = 'assistant'`,
+      [conversationId, id],
     );
     return rows[0] ?? null;
   }
@@ -278,6 +307,30 @@ export class ConversationRepository {
          where conversation_id = $1 and seq > $2 order by seq desc limit $3
        ) recent order by seq`,
       [conversationId, seq, limit],
+    );
+    return rows;
+  }
+
+  /** The conversations of a project in a few words, and whether those words may be of others. */
+  async ofProject(
+    userId: string,
+    projectId: string,
+    limit: number,
+  ): Promise<{ title: string | null; about: string; at: Date; tainted: boolean }[]> {
+    const { rows } = await this.db.query<{
+      title: string | null;
+      about: string;
+      at: Date;
+      tainted: boolean;
+    }>(
+      `select title, coalesce(summary, last_message_preview, '') as about,
+         coalesce(last_message_at, created_at) as at,
+         exists (
+           select 1 from messages m where m.conversation_id = c.id and m.untrusted_sources <> '{}'
+         ) as tainted
+       from conversations c where user_id = $1 and project_id = $2
+       order by coalesce(last_message_at, created_at) desc, id desc limit $3`,
+      [userId, projectId, limit],
     );
     return rows;
   }

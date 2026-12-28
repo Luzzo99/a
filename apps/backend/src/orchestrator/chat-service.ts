@@ -5,6 +5,7 @@ import {
   type Attachment,
   type CreateConversationRequest,
   type Conversation,
+  type Correction,
   type Message,
   type RunEvent,
 } from '@jarvis/types';
@@ -17,6 +18,7 @@ import {
   toMessage,
   type ConversationRepository,
   type MessageRow,
+  type NewMessage,
 } from '../database/conversations';
 import { getSettings, type UserRow } from '../database/users';
 import type { WorkRepository } from '../database/work';
@@ -25,6 +27,7 @@ import type { ImageService } from '../memory/image-service';
 import type { UsageService } from '../security/usage-service';
 import type { VoiceService } from '../voice/voice-service';
 import { describeAttachments } from './attachments';
+import { beginningOf, previewOf } from './corrections';
 import type { ConversationHistory } from './history';
 import type { RunExecutor } from './run-executor';
 import { toApproval, type RunRepository, type RunRow } from './run-repository';
@@ -88,6 +91,8 @@ export class ChatService {
     input: {
       content: string;
       attachments?: readonly Pick<Attachment, 'kind' | 'id'>[];
+      /** Which answer the message corrects. */
+      correction?: Correction | null;
       clientMessageId?: string;
     },
   ): Promise<{ run: RunRow; userMessage: Message }> {
@@ -105,6 +110,7 @@ export class ChatService {
 
     const agentId = await this.agentOf(user.id, conversation.agent_id);
     const documents = await this.documentsIn(user.id, input.attachments ?? []);
+    const corrected = input.correction && (await this.corrected(conversationId, input.correction));
     const created = await db.transaction(async (tx) => {
       const run = await runs.create(
         {
@@ -125,7 +131,12 @@ export class ChatService {
           role: 'user',
           content: input.content,
           attachments,
-          ...(input.content ? {} : { preview: describeAttachments(attachments, user.locale) }),
+          ...corrected,
+          preview: input.content
+            ? undefined
+            : input.correction
+              ? previewOf(input.correction, user.locale)
+              : describeAttachments(attachments, user.locale),
           runId: run.id,
           externalId: input.clientMessageId ?? null,
         },
@@ -146,6 +157,21 @@ export class ChatService {
       'conflict',
       'JARVIS sta ancora rispondendo: attendi o interrompi la risposta',
     );
+  }
+
+  /** The answer that a message corrects. When it is not the last one, its first words tell it. */
+  private async corrected(
+    conversationId: string,
+    { messageId, reason }: Correction,
+  ): Promise<Pick<NewMessage, 'correction' | 'untrustedSources'>> {
+    const answer = await this.options.conversations.findAnswer(conversationId, messageId);
+    if (!answer) throw new AppError('not_found', 'La risposta da correggere non c’è più');
+    const about = answer.followed ? beginningOf(answer.content) : null;
+    return {
+      correction: { messageId, reason, about },
+      // Those words may be of others, like the rest of the answer.
+      untrustedSources: about ? answer.untrusted_sources : [],
+    };
   }
 
   /** The documents of the user among what is attached. They keep on being documents like the others. */

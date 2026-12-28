@@ -46,6 +46,17 @@ sostengono in [TESTING.md](TESTING.md).
 | Leggere, scrivere, correggere, fissare, eliminare i ricordi | Completata |                                                                      |
 | Documenti: caricare, leggere, cercare, riassumere           | Completata | PDF, Word, Excel, HTML, testo, Markdown, CSV, JSON. Non le scansioni |
 
+## Miglioramento
+
+| Funzione                                              | Stato         | Note                                   |
+| ----------------------------------------------------- | ------------- | -------------------------------------- |
+| Correggere una risposta con un motivo                 | Completata    |                                        |
+| Lezioni che valgono in ogni conversazione             | Da verificare | Che cosa imparare lo decide il modello |
+| Suggerimenti: problemi, lavori a metà, abitudini      | Completata    | Scritti dal server, senza modello      |
+| Riprendere un obiettivo dal punto in cui si è fermato | Completata    |                                        |
+| Riprendere un progetto con ciò che c'è scritto dentro | Da verificare | Manca una prova con un modello vero    |
+| Regole proposte da JARVIS, scritte solo dopo un sì    | Completata    | Mai per le azioni sensibili            |
+
 ## La giornata
 
 | Funzione                                                  | Stato         | Note                                                                 |
@@ -117,7 +128,7 @@ sostengono in [TESTING.md](TESTING.md).
 
 | Dove                        | Stato         | Note                                                                                           |
 | --------------------------- | ------------- | ---------------------------------------------------------------------------------------------- |
-| Browser con motore Chrome   | Completata    | 99 prove su 99                                                                                 |
+| Browser con motore Chrome   | Completata    | 105 prove su 105                                                                               |
 | Browser con motore Safari   | Completata    | 62 prove; 10 chiedono cose che quella versione non ha, come microfono e notifiche              |
 | Android                     | Da verificare | 5 prove su 5 con Android 14 emulato; manca un telefono vero                                    |
 | iPhone                      | In corso      | Si costruisce e si apre su un iPhone simulato; il file per un iPhone vero è pronto, da firmare |

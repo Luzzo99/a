@@ -8,7 +8,7 @@ async function assertMemoryEnabled(services: ToolServices, userId: string): Prom
   if ((await services.users.settings(userId)).memoryEnabled) return;
   throw new AppError(
     'forbidden',
-    "L'utente ha disattivato la memoria: può riattivarla in Impostazioni > Memoria",
+    "L'utente ha disattivato la memoria: può riattivarla in Altro > Dati e privacy",
   );
 }
 
@@ -33,6 +33,7 @@ export const memoryTools = [
           id: memory.id,
           kind: memory.kind,
           content: memory.content,
+          corrections: memory.corrections || undefined,
           savedOn: memory.createdAt.toISOString().slice(0, 10),
         })),
       };
@@ -64,6 +65,7 @@ export const memoryTools = [
             kind: memory.kind,
             content: memory.content,
             pinned: memory.pinned || undefined,
+            corrections: memory.corrections || undefined,
             savedOn: memory.createdAt.slice(0, 10),
           })),
           nextCursor: nextCursor ?? undefined,
@@ -76,30 +78,40 @@ export const memoryTools = [
     name: 'memory_save',
     title: { it: 'Salva un ricordo', en: 'Save a memory' },
     description:
-      "Salva un'informazione duratura sull'utente quando chiede di ricordarla. Una frase autonoma in terza persona, con date assolute. Mai password, codici o numeri di carta.",
+      "Salva un'informazione duratura sull'utente quando chiede di ricordarla, oppure una lezione su come vuole che tu lavori quando ti corregge. Una frase autonoma, con date assolute: in terza persona, o una regola se è una lezione. Mai password, codici o numeri di carta.",
     input: z.object({
       content: z.string().min(3).max(MEMORY_MAX_LENGTH),
       kind: MemoryKindSchema.describe(
-        'fact: fatto; preference: gusto o abitudine; project: progetto in corso; episode: evento con una data',
+        'fact: fatto; preference: gusto o abitudine; lesson: come devi lavorare tu, per esempio "Quando propone una ricetta, usa i grammi"; project: progetto in corso; episode: evento con una data',
       ),
       importance: z.number().min(0).max(1).default(0.7),
+      repeats: z
+        .string()
+        .regex(/^[0-9a-f]{8}$/)
+        .optional()
+        .describe('Solo per una lezione che ne ripete o precisa una che hai già: il suo codice'),
     }),
     risk: 'write_internal',
     trustedWrite: true,
-    summarize: ({ content }, locale) =>
-      say(locale, `Ricordare: ${content}`, `Remember: ${content}`),
+    summarize: ({ content, kind }, locale) =>
+      kind === 'lesson'
+        ? say(locale, `Imparare: ${content}`, `Learn: ${content}`)
+        : say(locale, `Ricordare: ${content}`, `Remember: ${content}`),
     execute: async (input, { services, userId, conversationId }) => {
       await assertMemoryEnabled(services, userId);
-      const { memory, created } = await services.memory.remember({
-        userId,
-        kind: input.kind,
-        content: input.content,
-        importance: input.importance,
-        pinned: false,
-        projectId: null,
-        source: 'agent',
-        conversationId,
-      });
+      const { memory, created } = await services.memory.remember(
+        {
+          userId,
+          kind: input.kind,
+          content: input.content,
+          importance: input.importance,
+          pinned: false,
+          projectId: null,
+          source: 'agent',
+          conversationId,
+        },
+        input.repeats,
+      );
       return { content: { id: memory.id, saved: memory.content, updatedExisting: !created } };
     },
   }),

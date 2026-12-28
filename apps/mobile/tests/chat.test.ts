@@ -1,5 +1,12 @@
 import { ConnectionError } from '@jarvis/shared';
-import { API, NO_CITATIONS, type Endpoint, type Message, type RunEvent } from '@jarvis/types';
+import {
+  API,
+  NO_CITATIONS,
+  type Correction,
+  type Endpoint,
+  type Message,
+  type RunEvent,
+} from '@jarvis/types';
 import { AppState } from 'react-native';
 import type * as Events from '@/services/events';
 import { i18n } from '@/i18n';
@@ -35,6 +42,7 @@ const message: Message = {
   source: 'text',
   attachments: [],
   activities: [],
+  correction: null,
   citations: NO_CITATIONS,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
@@ -59,7 +67,12 @@ interface Line {
   endpoint: Endpoint;
   params: { id: string };
   query: { live: boolean };
-  body?: { content: string; attachments: { kind: string; id: string }[]; clientMessageId: string };
+  body?: {
+    content: string;
+    attachments: { kind: string; id: string }[];
+    correction: Correction | null;
+    clientMessageId: string;
+  };
   say: (event: RunEvent) => void;
   end: (error?: Error) => void;
   left: boolean;
@@ -143,6 +156,28 @@ describe('a message', () => {
     expect(live()).toMatchObject({ phase: 'failed', pending: message });
     expect(discard(CONVERSATION)).toEqual(message);
     expect(live()).toBeUndefined();
+  });
+
+  it('says which answer it corrects, also when it leaves again', async () => {
+    const correction = { messageId: message.id, reason: 'wrong' } as const;
+    void send(CONVERSATION, { ...say('È Canberra'), correction });
+    expect(live()?.pending).toMatchObject({ content: 'È Canberra', correction });
+    last().end(lost());
+    await wait(600);
+    last().end(lost());
+    await wait();
+    void retry(CONVERSATION);
+    expect(lines.map(({ body }) => body)).toEqual(
+      lines.map(() => ({
+        content: 'È Canberra',
+        attachments: [],
+        correction,
+        clientMessageId: lines[0]?.body?.clientMessageId,
+      })),
+    );
+    expect(lines).toHaveLength(3);
+    void send(CONVERSATION, say('Grazie'));
+    expect(last().body).toMatchObject({ correction: null });
   });
 
   it('is not lost when the app comes back while it waits to leave', async () => {

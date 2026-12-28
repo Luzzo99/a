@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
 import { Platform } from 'react-native';
 import { Field } from '@/components/form';
@@ -32,8 +32,13 @@ it('says to the keyboard of Android that a password is one even when it is shown
     return [secureTextEntry, keyboardType];
   };
   expect(kind()).toEqual([true, undefined]);
-  await fireEvent.press(screen.getByRole('button', { name: 'Mostra la password' }));
-  expect(kind()).toEqual([false, Platform.OS === 'android' ? 'visible-password' : undefined]);
-  await fireEvent.press(screen.getByRole('button', { name: 'Nascondi la password' }));
-  expect(kind()).toEqual([true, undefined]);
+  const said = Platform.OS === 'android' ? 'visible-password' : undefined;
+  for (let time = 0; time < 2; time += 1) {
+    // Said in the same moment, showing the password would make the phone forget it.
+    await fireEvent.press(screen.getByRole('button', { name: 'Mostra la password' }));
+    expect(kind()).toEqual([false, undefined]);
+    await waitFor(() => expect(kind()).toEqual([false, said]));
+    await fireEvent.press(screen.getByRole('button', { name: 'Nascondi la password' }));
+    expect(kind()).toEqual([true, undefined]);
+  }
 });

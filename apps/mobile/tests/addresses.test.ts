@@ -45,6 +45,24 @@ describe('a notification', () => {
       { pathname: '/agenda', params: { day: '2026-05-31' } },
     ],
     [{ screen: 'sessions' }, '/settings/security'],
+    [
+      { screen: 'automation', automationId: 'a' },
+      { pathname: '/automations/[id]', params: { id: 'a' } },
+    ],
+    [
+      { screen: 'automation', kind: 'briefing' },
+      { pathname: '/automations/[id]', params: { id: 'new', kind: 'briefing' } },
+    ],
+    [
+      { screen: 'integration', provider: 'google' },
+      { pathname: '/settings/integrations/[provider]', params: { provider: 'google' } },
+    ],
+    [{ screen: 'integration' }, '/settings/integrations'],
+    [
+      { screen: 'memory', memoryId: 'm' },
+      { pathname: '/memory/[id]', params: { id: 'm' } },
+    ],
+    [{ screen: 'memory' }, '/memory'],
     [{ screen: 'https://example.com' }, null],
     [{}, null],
   ])('%j opens the right page', (data, href) => {

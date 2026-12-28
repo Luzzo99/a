@@ -125,6 +125,7 @@ export const en: Dictionary = {
   widgets: {
     approvals: 'To approve',
     agenda: 'Today’s agenda',
+    suggestions: 'Suggestions',
     goals: 'In progress',
     history: 'History',
     projects: 'Projects',
@@ -515,6 +516,8 @@ export const en: Dictionary = {
     cancelTitle: 'Stop this goal?',
     cancelText: 'The work already done stays visible, the next steps will not start.',
     openChat: 'Open the conversation',
+    resume: 'Resume from where it stopped',
+    resumeText: 'The steps that worked stay, the others are tried again.',
     attempts: 'attempt {{count}}',
     criteria: 'Successful if: {{text}}',
     issues: 'The check found: {{text}}',
@@ -633,9 +636,13 @@ export const en: Dictionary = {
     kinds: {
       fact: 'Facts',
       preference: 'Preferences',
+      lesson: 'Lessons',
       project: 'Projects',
       episode: 'Events',
     },
+    lessonText: 'It comes from a correction of yours: JARVIS follows it every time it answers you.',
+    corrected_one: 'corrected {{count}} time',
+    corrected_other: 'corrected {{count}} times',
     pinned: 'Always present',
     pinnedText: 'JARVIS keeps it in mind in every conversation.',
     sources: {
@@ -867,6 +874,53 @@ export const en: Dictionary = {
       'Conversations, memories, documents, goals, appointments, notes and reminders will be deleted forever. This cannot be undone.',
     restarted: 'Everything was deleted',
   },
+  correction: {
+    action: 'Correct',
+    title: 'What is wrong with this answer?',
+    text: 'JARVIS answers again and learns for the next times.',
+    textForgetful:
+      'JARVIS answers again. Memory is off, so it will not remember this in the other conversations.',
+    reasons: {
+      wrong: 'There is a mistake',
+      misunderstood: 'It is not what I asked',
+      incomplete: 'It is incomplete',
+      too_long: 'It is too long',
+      tone: 'The tone or the form is wrong',
+      other: 'Something else',
+    },
+    hints: {
+      wrong: 'What is the mistake? (optional)',
+      misunderstood: 'What did you want? (optional)',
+      incomplete: 'What is missing? (optional)',
+      too_long: 'Anything to add? (optional)',
+      tone: 'How would you like it? (optional)',
+      other: 'What should change?',
+    },
+    send: 'Correct',
+    wait: 'Wait until JARVIS has finished answering',
+    said: {
+      wrong: 'Correction: wrong answer',
+      misunderstood: 'Correction: request misunderstood',
+      incomplete: 'Correction: incomplete answer',
+      too_long: 'Correction: too long',
+      tone: 'Correction: tone or form',
+      other: 'Correction',
+    },
+  },
+  suggestions: {
+    later: 'Not now',
+    more_one: 'One more suggestion',
+    more_other: '{{count}} more suggestions',
+    rules: {
+      always_allow:
+        'JARVIS will do it without asking you. You can change your mind in More > Tools and permissions.',
+      always_ask:
+        'JARVIS will ask you every time. You can change your mind in More > Tools and permissions.',
+      never:
+        'JARVIS will not use it any more. You can change your mind in More > Tools and permissions.',
+    },
+    ruled: 'Done: from now on JARVIS does so',
+  },
   report: {
     action: 'Report',
     title: 'What is wrong with this answer?',
@@ -932,6 +986,7 @@ export const en: Dictionary = {
       goal_cancelled: 'Goal stopped',
       goal_created: 'Goal handed over',
       goal_plan_approved: 'Plan approved',
+      goal_resumed: 'Goal resumed',
       integration_connected: 'Service connected',
       integration_disconnected: 'Service disconnected',
       memory_deleted_all: 'All memories deleted',

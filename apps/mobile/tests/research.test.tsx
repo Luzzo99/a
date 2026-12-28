@@ -87,6 +87,7 @@ const message = (values: Partial<Message> = {}): Message => ({
   source: 'text',
   attachments: [],
   activities: [],
+  correction: null,
   citations: NO_CITATIONS,
   createdAt: '2026-06-01T10:00:00.000Z',
   ...values,

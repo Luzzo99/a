@@ -58,6 +58,7 @@ import { RunContextBuilder } from './orchestrator/run-context';
 import { RunExecutor } from './orchestrator/run-executor';
 import { RunRepository } from './orchestrator/run-repository';
 import { RunStreams } from './orchestrator/run-stream';
+import { SuggestionService } from './orchestrator/suggestion-service';
 import { TaskFollowUp } from './orchestrator/task-follow-up';
 import { Scheduler } from './orchestrator/scheduler';
 import { ToolRecords } from './orchestrator/tool-records';
@@ -312,6 +313,8 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     ...overrides.computerWait,
   });
 
+  const provenance = new Provenance(db);
+
   // Agents. The executor, the goals and the tools need each other: functions break the circle.
   const { standalone } = config;
   const registry = createToolRegistry({ webSearch: webSearch !== null, standalone });
@@ -331,6 +334,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     integrations,
     computers,
     work,
+    provenance,
     memory,
     standalone,
     clock,
@@ -463,6 +467,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     computerTasks,
     audit,
   });
+  const suggestions = new SuggestionService({ db, registry, integrations, standalone, clock });
   const maintenance = new ConversationMaintenance({
     db,
     conversations,
@@ -507,6 +512,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     documents,
     automations,
     goals,
+    suggestions,
     consultations,
     integrations,
     device,
@@ -515,7 +521,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     webSearch,
     fetcher,
     isolated,
-    provenance: new Provenance(db),
+    provenance,
     auth,
     audit,
     permissions,
@@ -633,6 +639,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     approvals,
     chat,
     activities,
+    suggestions,
     voice,
     toolServices,
     startWorkers(): void {

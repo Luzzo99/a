@@ -8,6 +8,7 @@ export * from './chart';
 export * from './offers';
 export * from './memory';
 export * from './work';
+export * from './suggestions';
 export * from './agenda';
 export * from './computer';
 export * from './platform';
