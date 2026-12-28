@@ -6,7 +6,7 @@ import { t, voiceLanguage } from '@/i18n';
 import { useChat } from '@/stores/chat';
 import { currentManners } from '../manners';
 import { canStartAlone } from '../sound';
-import { canSpeak, prepareVoice, speak, useSpeech } from '../speech';
+import { canSpeak, prepareVoice, speak, stopSpeaking, useSpeech } from '../speech';
 import { canHear, openEars, type Deafness, type Ears } from './ears';
 import {
   asksForSilence,
@@ -111,6 +111,8 @@ function follow(): void {
 }
 
 function open(): void {
+  clearTimeout(opening);
+  opening = undefined;
   waitForWords();
   ears = openEars(voiceLanguage(), {
     onOpen: () => {
@@ -172,6 +174,8 @@ export function endTurn(): void {
 /** From now on the user is heard without pressing anything. To be called while they do it once. */
 export function startListening(): void {
   if (!canHear) return;
+  // He may still be saying hello.
+  stopSpeaking();
   const isPlaying = prepareVoice();
   useListening.setState({ ...OFF, on: true });
   // At once, if possible: a browser may want to see the touch.

@@ -11,7 +11,7 @@ OpenAI o Google.
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti |       |
 | `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   530 |
 | `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.375 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    | 1.052 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    | 1.054 |
 | `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato  |    69 |
 | `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri    |   153 |
 | `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   131 |

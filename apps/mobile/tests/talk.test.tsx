@@ -12,7 +12,7 @@ import {
 } from '@jarvis/types';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type * as SystemSpeech from 'expo-speech';
+import * as SystemSpeech from 'expo-speech';
 import type * as React from 'react';
 import { AppState } from 'react-native';
 import type * as SafeArea from 'react-native-safe-area-context';
@@ -161,7 +161,7 @@ const { SafeAreaProvider } = jest.requireActual<typeof SafeArea>('react-native-s
 /** What he said by himself when the page was opened. */
 let greeting = '';
 let settings: UserSettings;
-const show = async () => {
+const show = async ({ finishes = true } = {}) => {
   mockAsked.length = 0;
   // They have been read already, by the page this one is opened from.
   queryClient.setQueryData(keyOf(API.getSettings), settings);
@@ -181,7 +181,7 @@ const show = async () => {
   await wait();
   // He says hello to who comes to talk about nothing yet.
   greeting = mockAsked.map(({ text }) => text).join(' ');
-  await act(() => mockAsked.splice(0).forEach(({ options }) => options.onDone?.()));
+  if (finishes) await act(() => mockAsked.splice(0).forEach(({ options }) => options.onDone?.()));
   return page;
 };
 const field = () => screen.getByLabelText('Parla o scrivi a JARVIS');
@@ -732,6 +732,34 @@ describe('talking without touching anything', () => {
     await wait(1_400);
     expect(last().body).toMatchObject({ content: 'e a Roma', heard: answer.indexOf('piove') });
     expect(mockEars).toHaveLength(1);
+  });
+
+  it('hears who touches him while he is still saying hello', async () => {
+    const page = await show({ finishes: false });
+    await speaks(0, 5);
+    expect(screen.getByText('Tocchi e parli')).toBeOnTheScreen();
+    await start();
+    expect(SystemSpeech.stop).toHaveBeenCalled();
+    expect(isHeard()).toBe(true);
+    expect(screen.getByText('La ascolto')).toBeOnTheScreen();
+    await hear('che ore sono', true);
+    await wait(700);
+    expect(last().body).toMatchObject({ content: 'che ore sono', heard: null });
+    await page.unmount();
+    startOver();
+
+    // Also where he would have listened by himself at the end: nobody has to wait for it.
+    mockEars.length = 0;
+    await wait(11 * 60_000);
+    await show({ finishes: false });
+    await speaks(0, 5);
+    await wait(1_000);
+    expect(mockEars).toEqual([]);
+    expect(screen.getByText('Mi dica')).toBeOnTheScreen();
+    await start();
+    await wait(1_000);
+    expect(mockEars).toHaveLength(1);
+    expect(isHeard()).toBe(true);
   });
 
   it('listens from the beginning where the microphone has already been given', async () => {

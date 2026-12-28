@@ -13,7 +13,7 @@
     "test:deployment": "vitest run deployment",
     "test:perf": "vitest run performance",
     "test:personal": "vitest run personal",
-    "test:security": "vitest run security",
+    "test:security": "vitest run security/",
     "test:windows": "vitest run windows/functions && vitest run windows/install"
   },
   "devDependencies": {

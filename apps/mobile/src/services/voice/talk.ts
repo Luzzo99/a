@@ -124,11 +124,14 @@ function follow({ conversationId, aloud }: TalkState): () => void {
   return () => leave.forEach((end) => end());
 }
 
+/** The name of what JARVIS says when there is nothing to answer yet. */
+export const GREETING = 'greeting';
+
 /** What JARVIS says to who comes to talk with him about nothing yet. */
 function greet(): void {
   if (!useTalk.getState().aloud || !canSpeak() || !canStartAlone() || !knowsSettings()) return;
   const manners = currentManners();
-  speak('greeting', `${t(greetingKey(), manners)}. ${t('talk.state.idle', manners)}.`);
+  speak(GREETING, `${t(greetingKey(), manners)}. ${t('talk.state.idle', manners)}.`);
 }
 
 /** Opens the page where one talks with JARVIS. Returns how to leave it. */

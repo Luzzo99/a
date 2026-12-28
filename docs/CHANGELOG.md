@@ -61,7 +61,7 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
   compaiono mentre le dici.
 - **JARVIS parla da solo,** anche nelle chat scritte: comincia mentre la risposta si sta scrivendo e chiede a voce una
   conferma. Tace se premi il quadrato o tocchi il campo; con l'altoparlante in alto risponde solo per iscritto, finché
-  non lo riaccendi. Quando apri la conversazione è lui a salutarti.
+  non lo riaccendi. Quando apri la conversazione è lui a salutarti: se lo tocchi intanto, smette e ti ascolta.
 - **JARVIS ha una voce sua:** profonda, composta, senza fretta, con un'eco elettronica leggera che si può togliere. Ha
   il carattere di quella del film ma è una voce nuova, di nessuno. È lei a parlare finché non ne scegli un'altra.
 - **Voci naturali e gratuite:** la sua e altre dieci, cinque da uomo e cinque da donna. Si scaricano una volta sola,

@@ -41,7 +41,15 @@ import {
   useListening,
 } from '@/services/voice/listening';
 import { hasMouse } from '@/services/voice/platform';
-import { interrupt, openTalk, say, setAloud, startOver, useTalk } from '@/services/voice/talk';
+import {
+  GREETING,
+  interrupt,
+  openTalk,
+  say,
+  setAloud,
+  startOver,
+  useTalk,
+} from '@/services/voice/talk';
 import { send, useChat, type LiveRun } from '@/stores/chat';
 import { choose } from '@/stores/feedback';
 import { MAX_WIDTH, PAGE_MARGIN, colors, space } from '@/theme';
@@ -76,6 +84,7 @@ export function Talk() {
   const aloud = useCanSpeak() && wantsVoice;
   const live = useChat((state) => (id ? state.live[id] : undefined));
   const speaking = useSpeech(({ words }) => !!words);
+  const greets = useSpeech(({ messageId }) => messageId === GREETING);
   const refused = useSpeech((state) => state.refused);
   const underway = useUnderway(id, live?.phase === 'awaiting_approval');
   const { on: hears, open, words: heard, problem } = useListening();
@@ -97,7 +106,8 @@ export function Talk() {
   useShownHere(({ data }) => data.conversationId === id && !data.goalId);
 
   const answering = busy || live?.phase === 'sending' || live?.phase === 'running';
-  const running = answering || speaking;
+  // Who touches him while he says hello wants to talk, not only silence.
+  const running = answering || (speaking && !greets);
   const mood: NucleusMood = speaking
     ? 'speaking'
     : asks
@@ -109,20 +119,22 @@ export function Talk() {
           : open
             ? 'listening'
             : 'idle';
+  /** Nothing is going on yet, although he may be saying hello. */
+  const quiet = mood === 'idle' || greets;
   const step = live?.activities.findLast(({ status }) => status === 'running');
   const state =
     mood === 'asking'
       ? t('chat.waiting', manners)
       : mood === 'thinking' && step
         ? step.summary || step.title
-        : t(`talk.state.${mood === 'idle' && canHear && !hears ? 'touch' : mood}`, manners);
+        : t(`talk.state.${quiet ? (canHear && !hears ? 'touch' : 'idle') : mood}`, manners);
 
   /** What a touch on the nucleus does. */
   const touch: { label: string; onPress: () => void } = heard
     ? { label: t('talk.finish'), onPress: endTurn }
     : running
       ? { label: t('voice.interrupt'), onPress: () => void interrupt() }
-      : hears
+      : hears && !greets
         ? { label: t('voice.mute'), onPress: stopListening }
         : {
             label: t('nucleus.talk'),
