@@ -11,6 +11,9 @@ import { EmbeddedDatabase } from '../../src/database/embedded';
 import { Keeper, serverDoor } from '../../src/database/keeper';
 import { migrate, readMigrations } from '../../src/database/migrator';
 
+// A thousand small files at a time: some disks, and Windows, are not made for that.
+vi.setConfig({ testTimeout: 60_000 });
+
 const HOUR = 3_600_000;
 
 describe('Keeper', () => {
@@ -90,7 +93,7 @@ describe('Keeper', () => {
     const keeper = keep();
     const db = await keeper.open();
     const copy = keeper.copyOfToday(db);
-    await vi.waitFor(() => expect(readdirSync(dataDir)).toContain('pglite-check'));
+    await vi.waitFor(() => expect(readdirSync(dataDir)).toContain('pglite-check'), 20_000);
     keeper.copies.stop();
     expect(await copy).toBeNull();
     expect(await keeper.copies.list()).toEqual([]);

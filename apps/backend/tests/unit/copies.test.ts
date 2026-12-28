@@ -14,13 +14,17 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { gzipSync } from 'node:zlib';
 import { silentLogger } from '@jarvis/shared';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pack } from '../../src/database/archive';
 import { Copies, outdated, type DataCopy } from '../../src/database/copies';
 import { EmbeddedDatabase, type SnapshotEntry } from '../../src/database/embedded';
 import { migrate } from '../../src/database/migrator';
+
+// A thousand small files at a time: some disks, and Windows, are not made for that.
+vi.setConfig({ testTimeout: 60_000 });
 
 const DAY = 86_400_000;
 
@@ -66,7 +70,7 @@ describe('the copies of the embedded database', () => {
       while (working) {
         await db.query("insert into words (word) values ('durante')");
         written += 1;
-        await new Promise((resolve) => setImmediate(resolve));
+        await sleep(5);
       }
     })();
     const copy = await copies.make(db);

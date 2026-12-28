@@ -58,8 +58,10 @@ export TEST_REDIS_URL=redis://127.0.0.1:6379
 ## Controlli automatici su GitHub
 
 - **Controlli** (`ci.yml`), a ogni invio, in circa 5 minuti: tutte le suite della tabella tranne i telefoni;
-  il server anche con PostgreSQL e Redis; il browser anche con il motore di Safari; il programma per il PC e il
-  server di una persona anche su Windows; l'avvio con un solo comando su Codespaces, Windows e Mac.
+  il server anche con PostgreSQL e Redis; il browser anche con il motore di Safari; l'avvio con un solo
+  comando su Codespaces, Windows e Mac.
+- **PC con Windows** (`windows.yml`), a ogni invio: il programma per il PC e il server di una persona, su un Windows
+  vero.
 - **App per Android e iPhone** (`native.yml`), quando cambia la parte nativa: costruisce le app vere, le
   installa su un Android emulato e su un iPhone simulato e le usa. L'app Android resta scaricabile per 90
   giorni.

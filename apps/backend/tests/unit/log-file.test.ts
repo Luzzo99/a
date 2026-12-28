@@ -14,10 +14,13 @@ describe('LogFile', () => {
     const path = join(folder, 'server.log');
     for (let line = 1; line <= 40; line += 1) {
       // A server that starts again at every line.
-      new LogFile(path, 30).write(`riga ${line}\n`);
+      const short = new LogFile(path, 30);
+      short.write(`riga ${line}\n`);
+      short.close();
     }
     const file = new LogFile(path, 30);
     for (let line = 41; line <= 80; line += 1) file.write(`riga ${line}\n`);
+    file.close();
     expect(readdirSync(folder).sort()).toEqual([
       'server.log',
       'server.log.1',

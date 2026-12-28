@@ -1,0 +1,36 @@
+# What runs on the computer of a person: the program that works on their projects, and the server.
+name: PC con Windows
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# A newer push replaces the checks of the previous one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  programs:
+    name: Programmi
+    # A pull request from this repository has already been checked when it was pushed.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @jarvis/backend build
+      - run: pnpm test:personal
+      - run: pnpm test:computer
+      - run: pnpm --filter @jarvis/shared test
+      - run: pnpm --filter @jarvis/backend exec vitest run tests/unit

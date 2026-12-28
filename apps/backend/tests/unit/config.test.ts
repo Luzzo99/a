@@ -165,6 +165,7 @@ describe('loadConfig', () => {
     expect(first.ai.provider).toBe('demo');
     const file = join(dir, 'dev-secrets.json');
     expect(readFileSync(file, 'utf8')).toContain('jwtSecret');
-    expect(statSync(file).mode & 0o077).toBe(0);
+    // Windows keeps the files of a person private by itself, in another way.
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o077).toBe(0);
   });
 });

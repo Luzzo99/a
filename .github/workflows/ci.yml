@@ -1,4 +1,5 @@
-# Every check that docs/TESTING.md describes, except the ones for the native apps (native.yml).
+# Every check that docs/TESTING.md describes, except the ones for the native apps (native.yml) and
+# for the computer with Windows of a person (windows.yml).
 name: Controlli
 
 on:
@@ -47,20 +48,6 @@ jobs:
       - run: pnpm test:mobile
       - run: pnpm test:page
       - run: pnpm test:computer
-
-  computer:
-    name: PC con Windows
-    if: *outside
-    runs-on: windows-2025
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/setup
-      - run: pnpm test:computer
-      - run: pnpm --filter @jarvis/shared test
-      - run: pnpm --filter @jarvis/backend exec vitest run tests/unit
-      - run: pnpm --filter @jarvis/backend build
-      - run: pnpm test:personal
 
   server:
     name: Server (database incorporato)

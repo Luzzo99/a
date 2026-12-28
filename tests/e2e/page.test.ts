@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, Page } from 'playwright';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { docx, pdf, png, xlsx } from '../../apps/backend/tests/support/files';
 import { FakeClaude, PageHost } from '../support/claude-page';
 import { photoOfPhone } from '../support/photo';
@@ -9,6 +9,9 @@ import { giveVoice } from '../support/voice';
 import { confirm, launchBrowser, PHONE, pick, press, SAFARI, see, type, write } from './support';
 
 /** The page that somebody tries on claude.ai: app, server and database are all inside it. */
+
+// The browser does everything here: app, server and database. On a slow computer it takes its time.
+vi.setConfig({ testTimeout: 90_000 });
 
 const PICTURES = fileURLToPath(new URL('../failures', import.meta.url));
 let host: PageHost;

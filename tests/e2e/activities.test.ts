@@ -114,7 +114,10 @@ it('shows how far the projects are', async () => {
   const page = await app.open('/', user);
   await see(page, '1 di 3 fatte').waitFor();
   await page.getByRole('link', { name: 'Apri: Progetti' }).click();
-  await see(page, 'Nuovo progetto').count();
+  // The home has a button with the same name, and goes away in its own time.
+  await page.getByRole('button', { name: 'Nuovo progetto' }).waitFor();
+  await page.waitForURL('**/projects');
+  await expect.poll(() => see(page, '1 di 3 fatte').count()).toBe(1);
   await press(page, /^Trasloco/);
   await see(page, 'Scatole').waitFor();
 });

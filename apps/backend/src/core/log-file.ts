@@ -25,6 +25,11 @@ export class LogFile {
     }
   }
 
+  close(): void {
+    if (this.file !== null) closeSync(this.file);
+    this.file = null;
+  }
+
   private open(): number {
     mkdirSync(dirname(this.path), { recursive: true });
     const file = openSync(this.path, 'a', 0o600);
@@ -33,8 +38,7 @@ export class LogFile {
   }
 
   private turn(): void {
-    if (this.file !== null) closeSync(this.file);
-    this.file = null;
+    this.close();
     try {
       for (let age = KEPT - 1; age > 0; age -= 1) {
         const old = `${this.path}.${age}`;
