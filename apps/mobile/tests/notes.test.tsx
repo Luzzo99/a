@@ -27,11 +27,10 @@ jest.mock('@/services/voice/platform', () => ({ allowMicrophone: jest.fn() }));
 let mockCanHear = false;
 const mockHeard: { onWords: (words: string, settled: boolean) => void; close: jest.Mock }[] = [];
 jest.mock('@/services/voice/ears', () => ({
-  get canHear() {
-    return mockCanHear;
-  },
+  useCanHear: () => mockCanHear,
+  useOwnEars: () => false,
   openEars: (_language: string, { onWords }: { onWords: (words: string) => void }) => {
-    const ears = { onWords, forget: jest.fn(), close: jest.fn() };
+    const ears = { onWords, forget: jest.fn(), finish: () => false, close: jest.fn() };
     mockHeard.push(ears);
     return ears;
   },

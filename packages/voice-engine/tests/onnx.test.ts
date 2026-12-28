@@ -3,7 +3,7 @@ import { beforeAll, expect, it } from 'vitest';
 import { FILES, VoiceEngine } from '../src/engine.ts';
 import { onnxRuntime } from '../src/onnx.ts';
 import { lighten } from '../src/prepare/lighten.ts';
-import { HUM_PACE, humFiles } from '../src/testing.ts';
+import { HUM_PACE, humFiles } from '../src/testing/index.ts';
 
 const runtime = onnxRuntime(ort);
 const files = humFiles();
@@ -44,7 +44,8 @@ it('makes a model lighter without changing what it answers', async () => {
   };
   const [before, after] = await Promise.all(
     [model, light].map(
-      async (one) => (await (await runtime.open(one)).run(inputs)).denoised_latent,
+      async (one) =>
+        (await (await runtime.open(one)).run(inputs)).denoised_latent?.data as Float32Array,
     ),
   );
   expect(before).toHaveLength(144 * 3);
@@ -94,7 +95,7 @@ it('makes whole numbers of the big tables that are not yet', async () => {
   };
   const [before, after] = await Promise.all(
     [model, light].map(
-      async (one) => (await (await runtime.open(one)).run({ x })).y as Float32Array,
+      async (one) => (await (await runtime.open(one)).run({ x })).y?.data as Float32Array,
     ),
   );
   const error = before?.reduce((sum, value, i) => sum + (value - (after?.[i] ?? 0)) ** 2, 0) ?? 1;

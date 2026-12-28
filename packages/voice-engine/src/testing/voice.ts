@@ -1,18 +1,8 @@
-import { FILES } from './engine.ts';
-import {
-  bytesOf,
-  FLOAT,
-  GRAPH,
-  INT64,
-  INT8,
-  MODEL,
-  operators,
-  writeNode,
-  writeTensor,
-  type Node,
-} from './prepare/onnx-file.ts';
-import { field, join } from './prepare/protobuf.ts';
-import { wav } from './wav.ts';
+import { FILES } from '../engine.ts';
+import { bytesOf, FLOAT, INT64 } from '../prepare/onnx-file.ts';
+import { join } from '../prepare/protobuf.ts';
+import { wav } from '../wav.ts';
+import { model, place } from './onnx.ts';
 
 /**
  * A voice of a few kilobytes that can only hum: for the tests, which then run the same models, the
@@ -25,42 +15,6 @@ const WIDTH = 144;
 /** Seconds for every character. */
 export const HUM_PACE = 0.06;
 const HUM_HZ = 220;
-
-type Values = Float32Array | Int8Array | BigInt64Array;
-type Table = readonly [name: string, dims: number[], values: Values];
-
-/** Something that goes in or out. The sizes that change have a name instead of a number. */
-function place(name: string, type: number, dims: readonly (number | string)[]): Uint8Array {
-  const shape = dims.map((size) => field(1, field(typeof size === 'number' ? 1 : 2, size)));
-  return join([field(1, name), field(2, field(1, join([field(1, type), field(2, join(shape))])))]);
-}
-
-function model(
-  input: readonly Uint8Array[],
-  nodes: readonly (Omit<Node, 'attributes'> & Partial<Pick<Node, 'attributes'>>)[],
-  tables: readonly Table[],
-  output: Uint8Array,
-): Uint8Array {
-  const typeOf = (values: Values) =>
-    values instanceof Float32Array ? FLOAT : values instanceof Int8Array ? INT8 : INT64;
-  const graph = join([
-    ...nodes.map((node) => field(GRAPH.node, writeNode({ attributes: {}, ...node }))),
-    field(GRAPH.name, 'hum'),
-    ...tables.map(([name, dims, values]) =>
-      field(
-        GRAPH.initializer,
-        writeTensor({ name, dims, type: typeOf(values), data: bytesOf(values) }),
-      ),
-    ),
-    ...input.map((one) => field(GRAPH.input, one)),
-    field(GRAPH.output, output),
-  ]);
-  return join([
-    field(MODEL.version, 10),
-    field(MODEL.graph, graph),
-    field(MODEL.operators, operators('', 19)),
-  ]);
-}
 
 const TEXT = place('text_ids', INT64, [1, 'text']);
 const TEXT_MASK = place('text_mask', FLOAT, [1, 1, 'text']);

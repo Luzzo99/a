@@ -1,7 +1,7 @@
 import { API } from '@jarvis/types';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Composer } from '@/components/composer';
 import { ToastHost } from '@/components/feedback';
@@ -19,18 +19,24 @@ import { capabilities, signIn } from './support';
 jest.mock('expo-router', () => ({ useRouter: () => ({}), router: {} }));
 jest.mock('@/services/speech', () => ({ stopSpeaking: jest.fn() }));
 jest.mock('@/services/voice/platform', () => ({ allowMicrophone: jest.fn() }));
-const mockEars: { language: string; listener: EarsListener; isOpen: boolean }[] = [];
+const mockEars: {
+  language: string;
+  listener: EarsListener;
+  isOpen: boolean;
+  finish: jest.Mock;
+}[] = [];
 let mockCanHear = true;
+let mockOwnEars = false;
 jest.mock('@/services/voice/ears', () => ({
-  get canHear() {
-    return mockCanHear;
-  },
+  useCanHear: () => mockCanHear,
+  useOwnEars: () => mockOwnEars,
   openEars: (language: string, listener: EarsListener) => {
     const ears = {
       language,
       listener,
       isOpen: true,
       forget: jest.fn(),
+      finish: jest.fn(() => false),
       close: () => {
         ears.isOpen = false;
       },
@@ -79,6 +85,7 @@ beforeEach(async () => {
   await signIn();
   mockEars.length = 0;
   mockCanHear = true;
+  mockOwnEars = false;
   jest.clearAllMocks();
   useFeedback.setState({ toasts: [], dialog: null });
   queryClient.clear();
@@ -115,6 +122,35 @@ it('writes the words while they are said, and sends them', async () => {
   expect(field().props.value).toBe('');
 });
 
+it('with the ears of JARVIS waits for the last words, also where a service could write them', async () => {
+  mockOwnEars = true;
+  server.on(API.getCapabilities, { ...capabilities, speech: true, ears: 'ready' });
+  queryClient.clear();
+  await readCapabilities();
+  await show();
+  await press('Detta un messaggio');
+  await hear('compra il');
+  ears().finish.mockReturnValue(true);
+  await press('Ferma la dettatura');
+  // They are being understood.
+  expect(ears().isOpen).toBe(true);
+  expect(field().props.value).toBe('compra il');
+  await hear('Compra il latte.');
+  expect(ears().isOpen).toBe(false);
+  expect(field().props.value).toBe('Compra il latte.');
+  await press('Invia');
+  expect(onSend).toHaveBeenLastCalledWith({ content: 'Compra il latte.', attachments: [] });
+
+  // A noise that goes on does not keep them open for ever.
+  await press('Detta un messaggio');
+  await hear('ciao');
+  for (let count = 0; count < 3; count += 1) {
+    await wait(10_000);
+    await hear('ciao');
+  }
+  expect(ears().isOpen).toBe(false);
+});
+
 it('leaves the field to who goes on by hand', async () => {
   await show();
   await press('Detta un messaggio');
@@ -147,9 +183,11 @@ it('ends after a long silence, and when the page is left', async () => {
 });
 
 it('says why it cannot hear, for as long as it takes to read it', async () => {
+  const phone = jest.replaceProperty(Platform, 'OS', 'web' as never);
   await show();
   await press('Detta un messaggio');
   await act(() => ears().listener.onClose('refused'));
+  phone.restore();
   const [toast] = useFeedback.getState().toasts;
   expect(toast?.text).toMatch(/^Il browser non mi lascia usare il microfono/);
   expect(screen.getByRole('button', { name: 'Detta un messaggio' })).toBeOnTheScreen();

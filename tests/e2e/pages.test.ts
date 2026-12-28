@@ -8,7 +8,7 @@ import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FakeComputer, PROFILE } from '../../apps/backend/tests/support/computer';
 import { png } from '../../apps/backend/tests/support/files';
-import { FakeVoiceHome } from '../../apps/backend/tests/support/voice';
+import { FakeEarsHome, FakeVoiceHome } from '../../apps/backend/tests/support/voice';
 import {
   answerOf,
   App,
@@ -47,6 +47,7 @@ beforeAll(async () => {
       ...EXTERNAL_AI.overrides,
       webSearch,
       voiceHome: new FakeVoiceHome(true),
+      earsHome: new FakeEarsHome(true),
       computerWait: { patienceMs: { chat: 500 } },
     },
   });

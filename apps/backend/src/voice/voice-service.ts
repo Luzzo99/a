@@ -21,6 +21,7 @@ import {
   type VoiceToolCallResponse,
   type VoiceTranscriptRequest,
 } from '@jarvis/types';
+import { readWav, type Recording } from '@jarvis/voice-engine/wav';
 import type { AgentService } from '../agents/agent-service';
 import { DEFAULT_AGENT_ID } from '../agents/builtin';
 import type { JobQueue } from '../core/jobs';
@@ -35,7 +36,7 @@ import type { RunRepository } from '../orchestrator/run-repository';
 import type { AuditLog } from '../security/audit';
 import { hashToken, randomToken, userReference, type SecretBox } from '../security/crypto';
 import type { UsageService } from '../security/usage-service';
-import type { NaturalVoice } from './natural-voice';
+import type { NaturalVoice, OwnEars } from './own-model';
 
 /** The provider closes a call after one hour. */
 const MAX_SESSION_SECONDS = 3_600;
@@ -87,6 +88,7 @@ export interface VoiceServiceOptions {
   realtime: RealtimeProvider | null;
   speech: SpeechProvider | null;
   naturalVoice: NaturalVoice | null;
+  ears: OwnEars | null;
   clock: Clock;
   secret: Uint8Array;
 }
@@ -457,6 +459,13 @@ export class VoiceService {
     file: { data: Uint8Array; name: string; mimeType: string },
     signal: AbortSignal,
   ): Promise<string> {
+    const { ears } = this.options;
+    const isWav = isWavFile(file.data);
+    // What stays here costs nothing, and nobody else hears it.
+    if (ears?.state === 'ready' && isWav) return ears.ask(recordingIn(file.data), signal);
+    if (ears?.state === 'ready' && !this.options.speech) {
+      throw new AppError('unsupported_media_type', "L'ascolto privato capisce solo i file WAV");
+    }
     const speech = this.requireSpeech();
     // Some phones do not say the type of what they have just recorded: it arrives as a generic one.
     const generic = ['application/octet-stream', 'text/plain'].includes(file.mimeType);
@@ -466,7 +475,10 @@ export class VoiceService {
     if (!isAudio) {
       throw new AppError('unsupported_media_type', 'Il file non è una registrazione audio');
     }
-    await this.charge(user, file.data.length / AUDIO_BYTES_PER_SECOND);
+    const seconds = isWav
+      ? secondsOf(recordingIn(file.data))
+      : file.data.length / AUDIO_BYTES_PER_SECOND;
+    await this.charge(user, seconds);
     return speech.transcribe({
       audio: file.data,
       fileName: file.name,
@@ -486,9 +498,9 @@ export class VoiceService {
     const { speed } = settings;
     const { text } = input;
     const voice = this.whoReads(input.voice ?? settings.voice);
-    // What stays here costs nothing, and nobody else hears it.
     if (isNaturalVoice(voice) && naturalVoice) {
-      return naturalVoice.say({ text, voice, language: user.locale, speed }, signal);
+      const audio = await naturalVoice.ask({ text, voice, language: user.locale, speed }, signal);
+      return { audio, mimeType: 'audio/wav' };
     }
     const speech = this.requireSpeech();
     await this.charge(user, text.length / SPOKEN_CHARS_PER_SECOND);
@@ -508,6 +520,21 @@ export class VoiceService {
     }
   }
 }
+
+const isWavFile = (data: Uint8Array) =>
+  String.fromCharCode(...data.subarray(0, 4), ...data.subarray(8, 12)) === 'RIFFWAVE';
+
+function recordingIn(file: Uint8Array): Recording {
+  try {
+    return readWav(file);
+  } catch (error) {
+    throw new AppError('unsupported_media_type', 'Il file WAV non si può leggere', {
+      cause: error,
+    });
+  }
+}
+
+const secondsOf = ({ sound, rate }: Recording) => sound.length / rate;
 
 /** Seconds of the call until a certain moment. A session without a call costs nothing. */
 function duration(session: Pick<VoiceSessionRow, 'connected_at'>, until: Date): number {

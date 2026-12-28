@@ -240,9 +240,12 @@ for (const [name, data] of voiceFiles(`${list?.id ?? 'none'}-${version}`, inVoic
 
 // The app -----------------------------------------------------------------------------------------
 
-/** What only a site of its own can use: installation, notifications, icons and compressed copies. */
+/**
+ * What only a site of its own can use: installation, notifications, icons, compressed copies, and the
+ * microphone for the ears of the server.
+ */
 const LEFT_OUT =
-  /^(?:index\.html|sw\.js|metadata\.json|manifest\.webmanifest|[^/]+\.(?:png|ico))$|\.(?:br|gz)$/;
+  /^(?:index\.html|sw\.js|microphone\.js|metadata\.json|manifest\.webmanifest|[^/]+\.(?:png|ico))$|\.(?:br|gz)$/;
 
 const files = (await readdir(app, { recursive: true, withFileTypes: true }))
   .filter((entry) => entry.isFile())

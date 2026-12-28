@@ -3,12 +3,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, it } from 'vitest';
+import { EAR_FILES } from '../src/ears/engine.ts';
+import { EAR_MODEL_ID } from '../src/ears/model.ts';
 import { FILES } from '../src/engine.ts';
 import { MODEL_ID } from '../src/model.ts';
 import { unzip, type Source } from '../src/prepare/bzip2.ts';
-import { prepare } from '../src/prepare/index.ts';
-import { files } from '../src/prepare/tar.ts';
-import { humFiles } from '../src/testing.ts';
+import { prepareEars, prepareVoice, type Save } from '../src/prepare/index.ts';
+import { packedFiles, whole } from '../src/prepare/tar.ts';
+import { earFiles, humFiles } from '../src/testing/index.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'jarvis-voice-'));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
@@ -40,6 +42,16 @@ const random = (length: number) => {
   return Uint8Array.from({ length }, () => (seed = (seed * 48_271) % 2_147_483_647) & 0xff);
 };
 
+/** What is saved, with the pieces in which each file comes. */
+function shelf() {
+  const saved = new Map<string, Uint8Array>();
+  const save: Save = (name, pieces) => {
+    const all = [...pieces];
+    saved.set(name, whole({ size: all.reduce((sum, { length }) => sum + length, 0), pieces: all }));
+  };
+  return { saved, save };
+}
+
 it('reads the archives of bzip2, whatever is inside', () => {
   const contents = new Map([
     ['text', new TextEncoder().encode('Buongiorno, signore. '.repeat(3_000))],
@@ -52,9 +64,9 @@ it('reads the archives of bzip2, whatever is inside', () => {
     ['none', new Uint8Array(0)],
   ]);
   const found = new Map(
-    [...files(unzip(reading(archive(contents))), () => true)].map(({ name, data }) => [
-      name.replace('voice/', ''),
-      data,
+    Array.from(packedFiles(unzip(reading(archive(contents)))), (file) => [
+      file.name.replace('voice/', ''),
+      whole(file),
     ]),
   );
   expect([...found.keys()].sort()).toEqual([...contents.keys()].sort());
@@ -65,7 +77,7 @@ it('reads the archives of bzip2, whatever is inside', () => {
 
 it('says when an archive is damaged, or ends too early', () => {
   const good = archive(new Map([['random', random(300_000)]]));
-  const read = (data: Uint8Array) => () => [...files(unzip(reading(data)), () => true)];
+  const read = (data: Uint8Array) => () => [...packedFiles(unzip(reading(data)))];
   expect(read(good)).not.toThrow();
   expect(read(good.subarray(0, 200_000))).toThrow('damaged');
   expect(read(new TextEncoder().encode('<html>Not found</html>'))).toThrow('bzip2');
@@ -83,11 +95,8 @@ it('prepares the voice, and leaves out what is not needed', async () => {
       ['README.md', new TextEncoder().encode('How to use it')],
     ]),
   );
-  const saved = new Map<string, Uint8Array>();
-  const list = await prepare(reading(source), (name, data) => {
-    saved.set(name, data);
-    return Promise.resolve();
-  });
+  const { saved, save } = shelf();
+  const list = await prepareVoice(reading(source), save);
   expect(list.id).toBe(MODEL_ID);
   expect([...saved.keys()].sort()).toEqual([...contents.keys(), 'LICENSE', 'NOTICE'].sort());
   expect(new TextDecoder().decode(saved.get('NOTICE'))).toContain(FILES.estimator);
@@ -98,7 +107,38 @@ it('prepares the voice, and leaves out what is not needed', async () => {
   expect(saved.get(FILES.vocoder)).toEqual(contents.get(FILES.vocoder));
 
   contents.delete(FILES.voices);
-  await expect(prepare(reading(archive(contents)), () => Promise.resolve())).rejects.toThrow(
-    'voice.bin',
+  await expect(prepareVoice(reading(archive(contents)), save)).rejects.toThrow('voice.bin');
+});
+
+it('prepares the ears, that nobody touches', async () => {
+  const contents = earFiles();
+  const others = ['ort.config', 'bpe.vocab', 'README.md'].map(
+    (name) => [name, new TextEncoder().encode(name)] as const,
   );
+  const { saved, save } = shelf();
+  const list = await prepareEars(reading(archive(new Map([...contents, ...others]))), save);
+  expect(list.id).toBe(EAR_MODEL_ID);
+  expect([...saved.keys()].sort()).toEqual([...contents.keys(), 'NOTICE'].sort());
+  expect(new TextDecoder().decode(saved.get('NOTICE'))).toContain('NVIDIA');
+  for (const [name, data] of contents) expect(saved.get(name)).toEqual(data);
+  for (const { name, size } of list.files) expect(saved.get(name)).toHaveLength(size);
+
+  contents.delete(EAR_FILES.weights);
+  await expect(prepareEars(reading(archive(contents)), save)).rejects.toThrow('weights');
+});
+
+it('gives a big file in pieces, and jumps over what is not read', () => {
+  const contents = new Map([
+    ['big', random(900_000)],
+    ['small', Uint8Array.of(1, 2, 3)],
+  ]);
+  // One piece of the first file, and then straight to the second.
+  const seen = Array.from(packedFiles(unzip(reading(archive(contents)))), ({ name, pieces }) => {
+    for (const piece of pieces) return [name, piece.length < 900_000];
+    return [name, null];
+  });
+  expect(seen.sort()).toEqual([
+    ['voice/big', true],
+    ['voice/small', true],
+  ]);
 });

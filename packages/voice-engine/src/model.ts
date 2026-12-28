@@ -24,8 +24,8 @@ JARVIS has changed ${FILES.estimator}, so that it is faster. The other files are
 come from https://github.com/k2-fsa/sherpa-onnx.
 `;
 
-/** The files of a voice, as they are written beside them. */
-export interface VoiceList {
+/** The files of a model, as they are written beside them. */
+export interface ModelList {
   id: string;
   files: { name: string; size: number }[];
 }

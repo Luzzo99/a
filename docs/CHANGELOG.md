@@ -57,6 +57,10 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
   le parole che si accendono sotto il nucleo, e torna ad ascoltare. Lo interrompi con un tocco o, su un computer,
   parlandogli sopra: sa fin dove l'avevi ascoltato e non scambia la propria voce per la tua. «Basta» lo fa tacere. Dove
   il browser non riconosce la voce si detta con il microfono della tastiera, chiudendo la frase con «Jarvis».
+- **Ascolto privato:** con JARVIS sul tuo computer è lui a capire la voce, senza mandarla a nessuno e senza spese. Si
+  scarica una volta sola (488 MB) da Altro → Voce e personalità, o dal suggerimento nella Home. Dettatura e conversazione
+  a mani libere funzionano così anche dall'icona nella schermata Home dell'iPhone, dove il riconoscimento di Safari non
+  va, e dall'app installata. Scrive anche la punteggiatura e capisce venticinque lingue europee.
 - **«Ehi Siri, parla con JARVIS»:** un comando rapido dell'iPhone apre JARVIS sulla conversazione a voce, da qualsiasi
   schermata. Lo stesso fanno il tasto Azione, due colpetti dietro il telefono e un'icona nella schermata Home. Si
   prepara una volta sola, con i passi in Altro → Ehi Siri. Poi basta toccare il nucleo: prima di un tocco Safari non

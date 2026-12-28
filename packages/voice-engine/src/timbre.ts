@@ -1,8 +1,4 @@
-/** A filter that looks at the last two values: what goes in counts by `b`, what came out by `a`. */
-interface Filter {
-  b: readonly [number, number, number];
-  a: readonly [number, number];
-}
+import { louderAround, running, withoutLows, type Filter } from './filters.ts';
 
 /** Below here a voice has only rumble. */
 const LOWEST_HZ = 70;
@@ -25,34 +21,7 @@ const ECHOES = [
   { seconds: 0.053, level: 0.04 },
 ] as const;
 
-/** Both are from the "Cookbook formulae for audio EQ biquad filter coefficients" of R. Bristow-Johnson. */
-function withoutLows(hertz: number, rate: number): Filter {
-  const turn = (2 * Math.PI * hertz) / rate;
-  const alpha = Math.sin(turn) / Math.SQRT2;
-  const whole = 1 + alpha;
-  const edge = (1 + Math.cos(turn)) / 2 / whole;
-  return { b: [edge, -2 * edge, edge], a: [(-2 * Math.cos(turn)) / whole, (1 - alpha) / whole] };
-}
-function louderAround(hertz: number, decibels: number, width: number, rate: number): Filter {
-  const gain = 10 ** (decibels / 40);
-  const turn = (2 * Math.PI * hertz) / rate;
-  const alpha = Math.sin(turn) / (2 * width);
-  const whole = 1 + alpha / gain;
-  const middle = (-2 * Math.cos(turn)) / whole;
-  return {
-    b: [(1 + alpha * gain) / whole, middle, (1 - alpha * gain) / whole],
-    a: [middle, (1 - alpha / gain) / whole],
-  };
-}
-
-function filtered(sound: Float32Array, { b, a }: Filter): Float32Array {
-  let [in1, in2, out1, out2] = [0, 0, 0, 0];
-  return sound.map((value) => {
-    const result = b[0] * value + b[1] * in1 + b[2] * in2 - a[0] * out1 - a[1] * out2;
-    [in2, in1, out2, out1] = [in1, value, out1, result];
-    return result;
-  });
-}
+const filtered = (sound: Float32Array, filter: Filter): Float32Array => sound.map(running(filter));
 
 /**
  * The voice of a house more than of a person: behind the first one there is another, a hair late and

@@ -14,7 +14,7 @@ import {
   type HarnessOptions,
   type TestUser,
 } from '../../apps/backend/tests/support/harness';
-import { followRecordings, giveEars, giveVoice } from '../support/voice';
+import { followRecordings, giveEars, giveMicrophone, giveVoice } from '../support/voice';
 
 export { callTool, textIn } from '../../apps/backend/tests/support/model';
 export { answerOf, PASSWORD, type TestUser } from '../../apps/backend/tests/support/harness';
@@ -91,7 +91,7 @@ export class App {
    * Opens a page of the app, already signed in when there is a user. `baseURL` is the address of the
    * server for this page, when it is not the usual one, and `voice` how fast the browser speaks, in
    * milliseconds for a word. With `recordings` the page writes down those that it plays. The browser has
-   * no `ears`, unless they are asked for.
+   * no `ears`, unless they are asked for, and with `microphone` it hears what the test says.
    */
   async open(
     path = '/',
@@ -99,11 +99,13 @@ export class App {
     {
       voice,
       recordings = false,
+      microphone = false,
       ears = 'none',
       ...options
     }: BrowserContextOptions & {
       voice?: number;
       recordings?: boolean;
+      microphone?: boolean;
       ears?: Parameters<typeof giveEars>[1];
     } = {},
   ): Promise<Page> {
@@ -122,6 +124,7 @@ export class App {
     });
     if (voice !== undefined) await giveVoice(context, voice);
     if (recordings) await followRecordings(context);
+    if (microphone) await giveMicrophone(context);
     await giveEars(context, ears);
     const page = await context.newPage();
     this.pages.push(page);

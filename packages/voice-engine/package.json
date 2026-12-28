@@ -2,17 +2,20 @@
   "name": "@jarvis/voice-engine",
   "version": "0.1.0",
   "private": true,
-  "description": "La voce naturale di JARVIS: dal testo al suono, senza servizi esterni",
+  "description": "La voce e le orecchie di JARVIS: dal testo al suono e dal suono al testo, senza servizi esterni",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./attention": "./src/ears/attention.ts",
+    "./ears": "./src/ears/engine.ts",
     "./engine": "./src/engine.ts",
     "./onnx": "./src/onnx.ts",
     "./prepare": "./src/prepare/index.ts",
     "./remote": "./src/remote.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing/index.ts",
+    "./wav": "./src/wav.ts"
   },
   "scripts": {
     "lint": "eslint src tests",

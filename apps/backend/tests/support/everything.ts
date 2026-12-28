@@ -139,5 +139,6 @@ export function pathOf(endpoint: Endpoint, id: string): string {
     .replace(':id', id)
     .replace(':name', 'todo_list')
     .replace(':scope', 'web:read')
-    .replace(':provider', 'device');
+    .replace(':provider', 'device')
+    .replace(':model', 'voice');
 }

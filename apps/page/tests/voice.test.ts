@@ -102,7 +102,7 @@ describe('fetching the voice in a page', () => {
       name === 'vocoder-int8-onnx-2.bin' ? new Response(null, { status: 503 }) : null,
     );
     await expect(fetchIt()).rejects.toMatchObject({
-      name: 'VoiceProblem',
+      name: 'ModelProblem',
       it: expect.stringContaining('controlla la connessione') as string,
     });
     expect([...store.kept.keys()]).toEqual(['vocoder-int8-onnx-0.bin', 'vocoder-int8-onnx-1.bin']);
@@ -142,7 +142,7 @@ describe('fetching the voice in a page', () => {
     const { store, fetchIt } = newVoice();
     store.problem = new DOMException('Too much', 'QuotaExceededError');
     await expect(fetchIt()).rejects.toMatchObject({
-      name: 'VoiceProblem',
+      name: 'ModelProblem',
       it: expect.stringContaining('non ha spazio') as string,
     });
     // Something else is not explained with a reason that is not the true one.
@@ -158,7 +158,7 @@ describe('fetching the voice in a page', () => {
     expect(await voice.isReady()).toBe(true);
     store.begun = 2;
     await expect(voice.isReady()).rejects.toMatchObject({
-      name: 'VoiceProblem',
+      name: 'ModelProblem',
       it: expect.stringContaining('non è riuscita a partire') as string,
     });
     // Who asks for it again gets it, without downloading it another time.

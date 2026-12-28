@@ -2,7 +2,7 @@ import type { SpeechProvider } from '@jarvis/ai-engine';
 import { silentLogger } from '@jarvis/shared';
 import { API, type UserEvent } from '@jarvis/types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NaturalVoice, VoiceProblem } from '../../src/voice/natural-voice';
+import { ModelProblem, OwnModel } from '../../src/voice/own-model';
 import { codeOf } from '../support/errors';
 import { Harness, type TestUser } from '../support/harness';
 import { FakeVoiceHome } from '../support/voice';
@@ -22,20 +22,21 @@ beforeEach(async () => {
   user = await server.signUp({ consent: false });
 });
 afterEach(async () => {
-  await user.api.call(API.removeNaturalVoice);
-  home.said.length = 0;
+  await user.api.call(API.removeOwnModel, VOICE);
+  home.asked.length = 0;
   home.opened = 0;
   home.breaks = false;
 });
 afterAll(() => server.close());
 
-const status = ({ api } = user) => api.call(API.getNaturalVoice);
+const VOICE = { params: { model: 'voice' } } as const;
+const status = ({ api } = user) => api.call(API.getOwnModel, VOICE);
 const speak = (text = 'Ciao', voice?: 'm1' | 'cedar') =>
   user.api
     .download(API.speak, { body: { text, ...(voice ? { voice } : {}) } })
     .then(({ data, mimeType }) => ({ said: new TextDecoder().decode(data), mimeType }));
 async function get(): Promise<void> {
-  await user.api.call(API.fetchNaturalVoice);
+  await user.api.call(API.fetchOwnModel, VOICE);
   home.arrive(home.size);
   await expect.poll(async () => (await status()).state).toBe('ready');
 }
@@ -58,10 +59,10 @@ describe('the natural voice of the server', () => {
     });
     expect(await codeOf(speak())).toBe('ai_not_configured');
 
-    expect(await user.api.call(API.fetchNaturalVoice)).toMatchObject({ state: 'arriving' });
+    expect(await user.api.call(API.fetchOwnModel, VOICE)).toMatchObject({ state: 'arriving' });
     home.arrive(400);
     // Asking for it again changes nothing.
-    expect(await user.api.call(API.fetchNaturalVoice)).toMatchObject({
+    expect(await user.api.call(API.fetchOwnModel, VOICE)).toMatchObject({
       state: 'arriving',
       received: 400,
     });
@@ -76,7 +77,7 @@ describe('the natural voice of the server', () => {
         ({ action }) => action,
       );
     expect(await actions()).toEqual(['voice.fetched']);
-    expect(await user.api.call(API.removeNaturalVoice)).toMatchObject({ state: 'absent' });
+    expect(await user.api.call(API.removeOwnModel, VOICE)).toMatchObject({ state: 'absent' });
     expect(home.removed).toBeGreaterThan(0);
     expect(await actions()).toEqual(['voice.removed', 'voice.fetched']);
     connection.abort();
@@ -93,22 +94,22 @@ describe('the natural voice of the server', () => {
       said: 'Buongiorno, signore.',
       mimeType: 'audio/wav',
     });
-    expect(home.said).toEqual([
+    expect(home.asked).toEqual([
       { text: 'Buongiorno, signore.', voice: 'jarvis', language: 'it', speed: 1.25 },
     ]);
     await speak('Ciao', 'm1');
-    expect(home.said.at(-1)?.voice).toBe('m1');
+    expect(home.asked.at(-1)?.voice).toBe('m1');
     expect((await user.api.call(API.getUsage)).voiceSeconds.used).toBe(0);
   });
 
   it('says why it did not arrive, in the language of who asks', async () => {
     const other = await server.signUp({ locale: 'en', consent: false });
-    await user.api.call(API.fetchNaturalVoice);
-    home.arrive(500, new VoiceProblem('Manca lo spazio', 'There is no room'));
+    await user.api.call(API.fetchOwnModel, VOICE);
+    home.arrive(500, new ModelProblem({ it: 'Manca lo spazio', en: 'There is no room' }));
     await expect.poll(async () => (await status()).state).toBe('absent');
     expect((await status()).problem).toBe('Manca lo spazio');
     expect((await status(other)).problem).toBe('There is no room');
-    await user.api.call(API.fetchNaturalVoice);
+    await user.api.call(API.fetchOwnModel, VOICE);
     expect((await status()).problem).toBeNull();
     home.arrive(500, new Error('Something of the computer'));
     await expect.poll(async () => (await status()).state).toBe('absent');
@@ -124,7 +125,7 @@ describe('the natural voice of the server', () => {
         action: { type: 'open', data: { screen: 'voice' } },
       },
     ]);
-    await user.api.call(API.fetchNaturalVoice);
+    await user.api.call(API.fetchOwnModel, VOICE);
     expect(await suggested()).toEqual([]);
     home.arrive(home.size);
     await expect.poll(async () => (await status()).state).toBe('ready');
@@ -132,9 +133,9 @@ describe('the natural voice of the server', () => {
   });
 
   it('can be given up while it arrives', async () => {
-    await user.api.call(API.fetchNaturalVoice);
+    await user.api.call(API.fetchOwnModel, VOICE);
     home.arrive(500);
-    expect(await user.api.call(API.removeNaturalVoice)).toEqual({
+    expect(await user.api.call(API.removeOwnModel, VOICE)).toEqual({
       state: 'absent',
       received: 0,
       size: 1_000,
@@ -146,7 +147,7 @@ describe('the natural voice of the server', () => {
     await get();
     home.breaks = true;
     expect(await codeOf(speak())).toBe('internal_error');
-    expect(server.takeErrors().join('')).toContain('It has lost its voice');
+    expect(server.takeErrors().join('')).toContain('It does not work any more');
     expect(await status()).toMatchObject({
       state: 'ready',
       problem: "L'ultima volta la voce naturale si è fermata.",
@@ -195,7 +196,7 @@ describe('who has more than one voice', () => {
     // Who has chosen the voice of the phone does not ask for one, but would not stay without.
     await read('device');
     expect(spoken).toEqual(['sage', 'cedar']);
-    expect(voices.said.map(({ voice }) => voice)).toEqual(['m4']);
+    expect(voices.asked.map(({ voice }) => voice)).toEqual(['m4']);
     await both.close();
   });
 
@@ -203,8 +204,8 @@ describe('who has more than one voice', () => {
     const plain = await Harness.start();
     const person = await plain.signUp();
     expect((await person.api.call(API.getCapabilities)).naturalVoice).toBeNull();
-    expect(await codeOf(person.api.call(API.getNaturalVoice))).toBe('not_found');
-    expect(await codeOf(person.api.call(API.fetchNaturalVoice))).toBe('not_found');
+    expect(await codeOf(person.api.call(API.getOwnModel, VOICE))).toBe('not_found');
+    expect(await codeOf(person.api.call(API.fetchOwnModel, VOICE))).toBe('not_found');
     await plain.close();
   });
 });
@@ -213,7 +214,7 @@ it('goes to sleep when nobody has anything to say', async () => {
   vi.useFakeTimers();
   try {
     const place = new FakeVoiceHome(true);
-    const voice = await NaturalVoice.at(place, { logger: silentLogger, quietMs: 60_000 });
+    const voice = await OwnModel.voice(place, { logger: silentLogger, quietMs: 60_000 });
     expect(voice.state).toBe('ready');
     voice.wake();
     await vi.advanceTimersByTimeAsync(50_000);

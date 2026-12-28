@@ -33,6 +33,7 @@ export { default as CloudOff } from 'lucide-react-native/icons/cloud-off';
 export { default as CodeXml } from 'lucide-react-native/icons/code-xml';
 export { default as Copy } from 'lucide-react-native/icons/copy';
 export { default as Download } from 'lucide-react-native/icons/download';
+export { default as Ear } from 'lucide-react-native/icons/ear';
 export { default as Ellipsis } from 'lucide-react-native/icons/ellipsis';
 export { default as Eye } from 'lucide-react-native/icons/eye';
 export { default as EyeOff } from 'lucide-react-native/icons/eye-off';

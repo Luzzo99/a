@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import { t, voiceLanguage } from '@/i18n';
 import { useChat } from '@/stores/chat';
 import { currentManners } from '../manners';
+import { systemIsAsking } from '../on-screen';
 import { canStartAlone } from '../sound';
 import { canSpeak, prepareVoice, speak, stopSpeaking, useSpeech } from '../speech';
 import { canHear, openEars, type Deafness, type Ears } from './ears';
@@ -17,7 +18,6 @@ import {
   saysNothing,
   withoutEcho,
 } from './hearing';
-import { beat } from './level';
 import { hasMouse } from './platform';
 import { hush, interrupt, saidLately, say, useTalk } from './talk';
 
@@ -31,18 +31,25 @@ const AWAY_MS = 120_000;
 const HIS_END_MS = 300;
 /** What is said while something else is leaving waits this much, and then tries again. */
 const RETRY_MS = 300;
+/** Whether a voice adds something to what was said, or is only a noise, is known within this. */
+const DOUBT_MS = 4_000;
 
 interface Listening {
   /** The user talks without pressing anything: JARVIS listens whenever it is their turn. */
   on: boolean;
   /** Somebody is listening now. */
   open: boolean;
+  /** Something that may be a voice is being heard: its words, which are still to come, will tell. */
+  speaking: boolean;
   /** What the user is saying. */
   words: string;
+  /** They have pressed something to say that this is all, and the last words are still to come. */
+  finishing: boolean;
   /** Why they cannot be heard. */
   problem: Deafness | null;
 }
-const OFF: Listening = { on: false, open: false, words: '', problem: null };
+const QUIET = { open: false, speaking: false, words: '', finishing: false };
+const OFF: Listening = { ...QUIET, on: false, problem: null };
 export const useListening = create<Listening>(() => OFF);
 
 let ears: Ears | null = null;
@@ -50,6 +57,7 @@ let turn: ReturnType<typeof setTimeout> | undefined;
 let opening: ReturnType<typeof setTimeout> | undefined;
 let silence: ReturnType<typeof setTimeout> | undefined;
 let leftAt: number | null = null;
+let voiceAt = 0;
 /** What could not leave goes back to who showed it. */
 let giveBack: (words: string) => void = () => undefined;
 
@@ -85,7 +93,7 @@ function closeEars(): void {
   ears?.close();
   ears = null;
   const { open, words } = useListening.getState();
-  if (open || words) useListening.setState({ open: false, words: '' });
+  if (open || words) useListening.setState(QUIET);
 }
 
 function waitForWords(): void {
@@ -95,14 +103,18 @@ function waitForWords(): void {
 
 /** Opens or closes the ears, as the conversation requires. */
 function follow(): void {
-  const { on, words } = useListening.getState();
+  const { on, words, speaking } = useListening.getState();
   if (!on) return;
-  if (words && leftAt === null && currentRun()?.phase !== 'awaiting_approval') {
-    // JARVIS begins while the user is adding something: it is still their turn.
-    if (useSpeech.getState().messageId) setTimeout(hush);
-    return;
+  if (leftAt === null && currentRun()?.phase !== 'awaiting_approval') {
+    if (words) {
+      // JARVIS begins while the user is adding something: it is still their turn.
+      if (useSpeech.getState().messageId) setTimeout(hush);
+      return;
+    }
+    // It may be so, and it may be only a noise.
+    if (speaking && Date.now() - voiceAt < DOUBT_MS) return;
   }
-  if (leftAt !== null || mustClose()) return closeEars();
+  if (leftAt !== null || mustClose()) return keepingWords(closeEars);
   if (ears || opening !== undefined) return;
   opening = setTimeout(() => {
     opening = undefined;
@@ -119,10 +131,16 @@ function open(): void {
       if (!useListening.getState().open) useListening.setState({ open: true });
       void AsyncStorage.setItem(KEY, 'given');
     },
+    onVoice: (speaking) => {
+      voiceAt = Date.now();
+      // They have more to say.
+      if (speaking) clearTimeout(turn);
+      useListening.setState({ speaking });
+    },
     onWords: hear,
     onClose: (why) => {
       ears = null;
-      stopListening();
+      mute();
       if (!why) return;
       useListening.setState({ problem: why });
       void AsyncStorage.removeItem(KEY);
@@ -130,23 +148,35 @@ function open(): void {
   });
 }
 
-function hear(heard: string, settled: boolean): void {
-  waitForWords();
-  // One word alone, while he is busy, may be anything.
-  if (isBusy() && !interrupts(heard, saidLately())) return;
+function hear(heard: string, settled: boolean, quietMs = 0): void {
+  const { finishing, speaking, words: before } = useListening.getState();
   const words = withoutEcho(heard, saidLately());
-  if (!words) return;
-  if (words !== useListening.getState().words) {
+  // Who has pressed something without having said anything wants silence.
+  if (!words && finishing) return stopListening();
+  // One word alone, while he is busy, may be anything.
+  if (!words || (!finishing && isBusy() && !interrupts(heard, saidLately()))) {
+    if (speaking) useListening.setState({ speaking: false });
+    return follow();
+  }
+  waitForWords();
+  if (words !== before) {
     if (useSpeech.getState().messageId) hush();
     useListening.setState({ words });
-    beat();
   }
   clearTimeout(turn);
-  turn = setTimeout(endTurn, restAfter(words, settled));
+  if (finishing) return endTurn();
+  if (!speaking) turn = setTimeout(endTurn, Math.max(0, restAfter(words, settled) - quietMs));
 }
 
-/** The user has finished talking: what they said leaves. They can also press something to say so. */
-export function endTurn(): void {
+/** The user presses something to say that they have finished talking. */
+export function finishTalking(): void {
+  clearTimeout(turn);
+  if (ears?.finish()) useListening.setState({ finishing: true });
+  else endTurn();
+}
+
+/** What the user has said leaves. */
+function endTurn(): void {
   clearTimeout(turn);
   if (useTalk.getState().busy) {
     turn = setTimeout(endTurn, RETRY_MS);
@@ -154,7 +184,7 @@ export function endTurn(): void {
   }
   const { words } = useListening.getState();
   ears?.forget();
-  useListening.setState({ words: '' });
+  useListening.setState({ speaking: false, words: '', finishing: false });
   if (saysNothing(words)) return;
   if (asksForSilence(words)) {
     if (isBusy()) void interrupt();
@@ -173,7 +203,7 @@ export function endTurn(): void {
 
 /** From now on the user is heard without pressing anything. To be called while they do it once. */
 export function startListening(): void {
-  if (!canHear) return;
+  if (!canHear()) return;
   // He may still be saying hello.
   stopSpeaking();
   const isPlaying = prepareVoice();
@@ -188,12 +218,20 @@ export function stopListening(): void {
   if (useListening.getState().on) useListening.setState({ on: false });
 }
 
+/** What was said and has not left goes where it can be read and corrected. */
+function keepingWords(end: () => void): void {
+  const { words } = useListening.getState();
+  end();
+  if (words) giveBack(words);
+}
+export const mute = (): void => keepingWords(stopListening);
+
 /**
  * Keeps track of whose turn it is while the page where one talks is open. Where the microphone has already
  * been given, JARVIS listens from the beginning. `onLost` receives what was said and could not leave.
  */
 export function followTurns(onLost: (words: string) => void): () => void {
-  if (!canHear) return () => undefined;
+  if (!canHear()) return () => undefined;
   giveBack = onLost;
   let isHere = true;
   void AsyncStorage.getItem(KEY).then((given) => {
@@ -204,6 +242,8 @@ export function followTurns(onLost: (words: string) => void): () => void {
   });
   const subscription = AppState.addEventListener('change', (state) => {
     if (state === 'background') {
+      // For the microphone itself, perhaps.
+      if (systemIsAsking()) return;
       leftAt = Date.now();
     } else if (state === 'active' && leftAt !== null) {
       if (Date.now() - leftAt > AWAY_MS) stopListening();

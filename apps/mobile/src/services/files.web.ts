@@ -4,6 +4,12 @@ export async function formWithFile(uri: string, name: string): Promise<FormData>
   return form;
 }
 
+export function formWithData(data: Uint8Array<ArrayBuffer>, name: string, type: string): FormData {
+  const form = new FormData();
+  form.append('file', new Blob([data], { type }), name);
+  return form;
+}
+
 export const forgetFile = (uri: string): void => URL.revokeObjectURL(uri);
 
 export async function saveFile(data: ArrayBuffer, name: string, mimeType: string): Promise<void> {

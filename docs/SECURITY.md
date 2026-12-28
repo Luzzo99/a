@@ -291,9 +291,14 @@ JARVIS vede soltanto le foto che scegli, mai la galleria.
 L'indirizzo email con cui accedi a JARVIS, le password e le credenziali dei servizi collegati non vengono
 inviati.
 
-Con Claude restano fuori anche l'audio, che il server non tratta, e i testi per trovare ricordi e documenti, che si
-cercano sul posto. Anche ciò che leggono la voce naturale e quella del telefono resta dov'è. Valgono le condizioni del
-tuo piano Claude, compresa la scelta sull'uso delle conversazioni per migliorare i modelli.
+Con Claude restano fuori anche l'audio e i testi per trovare ricordi e documenti, che si cercano sul posto. Anche ciò che
+leggono la voce naturale e quella del telefono resta dov'è. Valgono le condizioni del tuo piano Claude, compresa la scelta
+sull'uso delle conversazioni per migliorare i modelli.
+
+Con l'**ascolto privato** la voce la trascrive il tuo server: non arriva né a OpenAI né a chi ha fatto il browser, e per
+questo non chiede il consenso. Dal dispositivo parte solo ciò che sembra una voce, cifrato come il resto. La registrazione
+sta in memoria finché diventa testo, e non viene scritta su disco né nei log. Il modello si scarica da GitHub una volta
+sola; se l'impronta non è quella attesa viene buttato.
 
 Un incarico di programmazione lo svolge Claude Code dal PC, con il tuo piano: legge i file del progetto che gli servono,
 mai quelli con i segreti.
@@ -315,10 +320,12 @@ voce: a cominciare è sempre un tocco di chi guarda.
 Le notifiche attive passano dai loro servizi. Quelle dell'app installata non sono cifrate: chi le consegna può
 leggerne titolo e testo. Quelle per i browser sì.
 
-Senza OpenAI, la voce di chi parla o detta diventa testo con il riconoscimento vocale del browser: quello di Safari è di
-Apple, quello di Chrome di Google, e può inviare l'audio a chi l'ha fatto. A JARVIS arrivano solo le parole. L'ascolto
-comincia con un tocco, si vede sempre sullo schermo, e finisce da solo dopo due minuti di silenzio o quando la pagina
-non è più davanti.
+Senza OpenAI e senza ascolto privato, la voce di chi parla o detta diventa testo con il riconoscimento vocale del browser:
+quello di Safari è di Apple, quello di Chrome di Google, e può inviare l'audio a chi l'ha fatto. A JARVIS arrivano solo le
+parole.
+
+In ogni caso l'ascolto comincia quando apri la conversazione o tocchi un microfono, si vede sempre sullo schermo, e
+finisce da solo dopo due minuti di silenzio o quando JARVIS non è più davanti.
 
 ### Consenso
 

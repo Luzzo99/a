@@ -8,7 +8,7 @@ import type { Database } from '../../../backend/src/database/client';
 import { migrate, type Migration } from '../../../backend/src/database/migrator';
 import { randomToken } from '../../../backend/src/security/crypto';
 import type { SafeFetcher } from '../../../backend/src/security/safe-fetch';
-import type { VoiceHome } from '../../../backend/src/voice/natural-voice';
+import type { VoiceHome } from '../../../backend/src/voice/own-model';
 import { PageServer } from './http';
 
 /** One person, with their own Claude plan: these limits only stop something that never ends. */

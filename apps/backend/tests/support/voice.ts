@@ -5,23 +5,33 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Say, VoiceEngine } from '@jarvis/voice-engine/engine';
-import { RemoteVoice, serveVoice, type Port } from '@jarvis/voice-engine/remote';
-import { HUM_PACE, humFiles } from '@jarvis/voice-engine/testing';
-import type { VoiceHome } from '../../src/voice/natural-voice';
+import type { Say } from '@jarvis/voice-engine/engine';
+import { Remote, serve, type Port } from '@jarvis/voice-engine/remote';
+import { earFiles, HUM_PACE, humFiles, recordingOf } from '@jarvis/voice-engine/testing';
+import { wav, type Recording } from '@jarvis/voice-engine/wav';
+import type { ModelHome } from '../../src/voice/own-model';
 
-/** A small voice that hums, in an archive like that of the true one. */
-export function humArchive(files = humFiles()): Buffer {
-  const folder = mkdtempSync(join(tmpdir(), 'jarvis-hum-'));
+function archiveOf(files: ReadonlyMap<string, Uint8Array>): Buffer {
+  const folder = mkdtempSync(join(tmpdir(), 'jarvis-model-'));
   try {
-    mkdirSync(join(folder, 'hum'));
-    const all = new Map([...files, ['LICENSE', new TextEncoder().encode('MIT')]]);
-    for (const [name, data] of all) writeFileSync(join(folder, 'hum', name), data);
-    execFileSync('tar', ['-cjf', 'hum.tar.bz2', 'hum'], { cwd: folder });
-    return readFileSync(join(folder, 'hum.tar.bz2'));
+    mkdirSync(join(folder, 'model'));
+    for (const [name, data] of files) writeFileSync(join(folder, 'model', name), data);
+    execFileSync('tar', ['-cjf', 'model.tar.bz2', 'model'], { cwd: folder });
+    return readFileSync(join(folder, 'model.tar.bz2'));
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+}
+/** A small voice that hums, in an archive like that of the true one. */
+export const humArchive = (files = humFiles()) =>
+  archiveOf(new Map([...files, ['LICENSE', new TextEncoder().encode('MIT')]]));
+/** Small ears that know four words, in an archive like that of the true ones. */
+export const earArchive = () => archiveOf(earFiles());
+
+/** Somebody who says these words, as the app sends it. */
+export function wavOf(...recording: Parameters<typeof recordingOf>): Uint8Array {
+  const { sound, rate } = recordingOf(...recording);
+  return wav([sound], rate);
 }
 
 /** How many seconds it hums for a text that has no numbers. */
@@ -88,31 +98,24 @@ const portOf = <Heard, Said>(port: MessagePort): Port<Heard, Said> => ({
   },
 });
 
-/** A voice that is all in the memory of the test, and that writes down what it says. */
-export class FakeVoiceHome implements VoiceHome {
-  readonly size: number;
-  readonly said: Say[] = [];
+/** A model that is all in the memory of the test, and that writes down what it is asked. */
+class FakeHome<Asked, Answer> implements ModelHome<Asked, Answer> {
+  readonly asked: Asked[] = [];
   opened = 0;
   closed = 0;
   removed = 0;
-  /** The next text will not be said. */
+  /** How many of the things that it was asked nobody waits for any more. */
+  stopped = 0;
+  /** It will not be able to do what comes next. */
   breaks = false;
   /** To be called to go on with what is arriving. */
   arrive: (bytes: number, error?: Error) => void = () => undefined;
 
-  /** What is heard of a text: by itself nothing that could be played. */
-  private readonly soundOf: (text: string) => Uint8Array;
-
   constructor(
-    public here = false,
-    {
-      size = 1_000,
-      soundOf = (text) => new TextEncoder().encode(text),
-    }: { size?: number; soundOf?: (text: string) => Uint8Array } = {},
-  ) {
-    this.size = size;
-    this.soundOf = soundOf;
-  }
+    public here: boolean,
+    readonly size: number,
+    private readonly answer: (asked: Asked) => Answer | Promise<Answer>,
+  ) {}
 
   isReady(): Promise<boolean> {
     return Promise.resolve(this.here);
@@ -134,20 +137,43 @@ export class FakeVoiceHome implements VoiceHome {
     return Promise.resolve();
   }
 
-  open(): RemoteVoice {
+  open(): Remote<Asked, Answer> {
     this.opened += 1;
     const { port1, port2 } = new MessageChannel();
-    const engine: Pick<VoiceEngine, 'say'> = {
-      say: (input) => {
-        if (this.breaks) return Promise.reject(new Error('It has lost its voice'));
-        this.said.push(input);
-        return Promise.resolve(this.soundOf(input.text));
-      },
-    };
-    serveVoice(portOf(port1), () => Promise.resolve(engine));
-    return new RemoteVoice(portOf(port2), () => {
+    serve<Asked, Answer>(portOf(port1), () =>
+      Promise.resolve(async (asked, signal) => {
+        signal.addEventListener('abort', () => (this.stopped += 1));
+        if (this.breaks) throw new Error('It does not work any more');
+        this.asked.push(asked);
+        return this.answer(asked);
+      }),
+    );
+    return new Remote(portOf(port2), () => {
       this.closed += 1;
       port1.close();
     });
+  }
+}
+
+export class FakeVoiceHome extends FakeHome<Say, Uint8Array> {
+  /** What is heard of a text: by itself nothing that could be played. */
+  constructor(
+    here = false,
+    {
+      size = 1_000,
+      soundOf = (text) => new TextEncoder().encode(text),
+    }: { size?: number; soundOf?: (text: string) => Uint8Array } = {},
+  ) {
+    super(here, size, ({ text }) => soundOf(text));
+  }
+}
+
+export class FakeEarsHome extends FakeHome<Recording, string> {
+  /** What is understood of each recording, one after the other. */
+  constructor(
+    here = false,
+    understood: (recording: Recording) => string | Promise<string> = () => 'Ciao',
+  ) {
+    super(here, 2_000, understood);
   }
 }

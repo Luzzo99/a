@@ -76,18 +76,18 @@ flowchart LR
 
 Confrontate per qualità, compatibilità, prestazioni e costo. In grassetto quella scelta.
 
-| Per                     | Alternative                                                    | Perché                                                                                                                                                                                                                                |
-| ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Programmare             | **Claude Code**, agenti scritti da noi, Aider                  | È già tuo, legge, scrive, prova e corregge da solo; `claude -p` si comanda da un programma e riprende le sessioni. Rifarlo darebbe meno a più costo                                                                                   |
-| Isolare                 | **Account Windows dedicato**, WSL 2, macchina virtuale, Docker | Claude Code non ha un recinto proprio su Windows. L'account usa i permessi NTFS, vede gli strumenti di Windows e non consuma memoria. Una macchina virtuale isola di più ma non compila per Windows                                   |
-| Raggiungere il PC       | **Tailscale Serve**, Cloudflare Tunnel, porta aperta           | Cifrato da un capo all'altro, `https` vero (che serve per microfono e notifiche), nulla esposto a Internet, gratuito per uso personale                                                                                                |
-| Collegare PC e server   | **SSE + POST**, WebSocket, SSH                                 | Sono gli stessi mezzi dell'app: stesse difese, stesso contratto tipizzato                                                                                                                                                             |
-| Cervello                | **Claude con il tuo piano, OpenAI, o un modello locale**       | Si sceglie con una riga. Claude non costa nulla in più a chi ha già un piano; un modello locale (Ollama) non fa uscire i dati ma ragiona meno e chiede una scheda video                                                               |
-| Voce in tempo reale     | **OpenAI Realtime**, altri servizi a consumo                   | La più naturale: il modello sente il tono e si lascia interrompere. A consumo                                                                                                                                                         |
-| Parlare senza spese     | **Supertonic 3 sul posto**, voce del telefono, Kokoro, Piper   | Voci naturali con lo stesso motore su iPhone e PC, senza scheda video, che si possono mescolare per farne una nuova. Kokoro è più pesante e in italiano ha un solo uomo; la voce italiana migliore di Piper vieta gli usi commerciali |
-| Ascoltare senza spese   | **Riconoscimento del browser e del telefono**, Whisper sul PC  | Su iPhone quello di sistema è veloce e in italiano. Whisper è open source e parla come OpenAI: chi ha una scheda video lo collega con un indirizzo                                                                                    |
-| Siri e tasto Azione     | **Un comando rapido che apre JARVIS**, App Intents             | Il comando funziona già, anche senza installare l'app: lo prepara la persona una volta sola. App Intents (`expo-app-intents`) dà a Siri una frase pronta, ma soltanto nell'app installata                                             |
-| Database, code, ricerca | **PostgreSQL + pgvector**                                      | Ci sono già e reggono: nessun motivo per cambiarli                                                                                                                                                                                    |
+| Per                     | Alternative                                                     | Perché                                                                                                                                                                                                                                           |
+| ----------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Programmare             | **Claude Code**, agenti scritti da noi, Aider                   | È già tuo, legge, scrive, prova e corregge da solo; `claude -p` si comanda da un programma e riprende le sessioni. Rifarlo darebbe meno a più costo                                                                                              |
+| Isolare                 | **Account Windows dedicato**, WSL 2, macchina virtuale, Docker  | Claude Code non ha un recinto proprio su Windows. L'account usa i permessi NTFS, vede gli strumenti di Windows e non consuma memoria. Una macchina virtuale isola di più ma non compila per Windows                                              |
+| Raggiungere il PC       | **Tailscale Serve**, Cloudflare Tunnel, porta aperta            | Cifrato da un capo all'altro, `https` vero (che serve per microfono e notifiche), nulla esposto a Internet, gratuito per uso personale                                                                                                           |
+| Collegare PC e server   | **SSE + POST**, WebSocket, SSH                                  | Sono gli stessi mezzi dell'app: stesse difese, stesso contratto tipizzato                                                                                                                                                                        |
+| Cervello                | **Claude con il tuo piano, OpenAI, o un modello locale**        | Si sceglie con una riga. Claude non costa nulla in più a chi ha già un piano; un modello locale (Ollama) non fa uscire i dati ma ragiona meno e chiede una scheda video                                                                          |
+| Voce in tempo reale     | **OpenAI Realtime**, altri servizi a consumo                    | La più naturale: il modello sente il tono e si lascia interrompere. A consumo                                                                                                                                                                    |
+| Parlare senza spese     | **Supertonic 3 sul posto**, voce del telefono, Kokoro, Piper    | Voci naturali con lo stesso motore su iPhone e PC, senza scheda video, che si possono mescolare per farne una nuova. Kokoro è più pesante e in italiano ha un solo uomo; la voce italiana migliore di Piper vieta gli usi commerciali            |
+| Ascoltare senza spese   | **Parakeet v3 sul PC**, **riconoscimento del browser**, Whisper | Sul PC la voce non va da nessuno, e JARVIS sente anche dall'icona nella schermata Home, dove quello di Safari non funziona. Senza un PC resta quello del browser. Whisper parla come OpenAI: chi ha una scheda video lo collega con un indirizzo |
+| Siri e tasto Azione     | **Un comando rapido che apre JARVIS**, App Intents              | Il comando funziona già, anche senza installare l'app: lo prepara la persona una volta sola. App Intents (`expo-app-intents`) dà a Siri una frase pronta, ma soltanto nell'app installata                                                        |
+| Database, code, ricerca | **PostgreSQL + pgvector**                                       | Ci sono già e reggono: nessun motivo per cambiarli                                                                                                                                                                                               |
 
 ### La voce di JARVIS
 
@@ -100,6 +100,21 @@ scelta tecnica. È una voce nuova, fatta mescolando quelle di Supertonic 3 e sce
 | Gruppi di vocali al secondo                      |              6,4 |                            5,4 |
 | Parole che un riconoscitore sbaglia, su 22 frasi |            4,7 % |                          1,9 % |
 | Qualità del suono da 1 a 5 (DNSMOS)              |              3,8 | 3,8 al naturale, 3,7 con l'eco |
+
+### Le orecchie di JARVIS
+
+Tre modelli liberi, provati sulle stesse registrazioni di persone vere che leggono frasi in italiano
+([FLEURS](https://huggingface.co/datasets/google/fleurs)), su un computer con 4 processori e senza scheda video:
+
+| Modello                                              | Da scaricare | Parole sbagliate |
+| ---------------------------------------------------- | -----------: | ---------------: |
+| **Parakeet TDT 0.6B v3**, 60 registrazioni           |       488 MB |            2,1 % |
+| FastConformer multilingue (CTC), 200 registrazioni   |       102 MB |            8,8 % |
+| FastConformer multilingue (RNN-T), 200 registrazioni |       107 MB |            9,1 % |
+
+Con un ascolto quattro volte più preciso, quasi mezzo gigabyte da scaricare una volta sola è un buon cambio. Dentro
+JARVIS, dal microfono alla risposta, il risultato è lo stesso: i tempi e i limiti sono in
+[TESTING.md](TESTING.md#lascolto-privato).
 
 ### Il piano Claude e le sue regole
 
@@ -140,24 +155,24 @@ se accetterà la conferma dal telefono; l'alternativa è l'automazione di Window
 | Ascolto permanente ad app chiusa      | **No.** iOS non lo concede a nessuna app. JARVIS non finge: serve un gesto, o Siri                                      |
 | Avvio con la voce o con un tasto      | Sì, con un comando rapido: «Ehi Siri, parla con JARVIS», tasto Azione, due colpetti sul retro. In Safari serve un tocco |
 | Sveglia vera, che suona in silenzioso | Solo con AlarmKit, da iOS 26 e nell'app installata. Altrimenti è una notifica, e l'app lo dice                          |
-| Nella versione web sulla Home         | Microfono e notifiche sì, con `https`. Il riconoscimento vocale di Safari lì è inaffidabile: la voce passa dal server   |
+| Nella versione web sulla Home         | Microfono e notifiche sì, con `https`. Il riconoscimento di Safari lì non funziona: la voce la capisce il tuo PC        |
 | Nella pagina di claude.ai             | Sì in Safari, dopo il permesso di claude.ai. Dentro l'app di Claude il microfono non è concesso: si detta da tastiera   |
 
 ## Tappe
 
 In ordine di valore. Ognuna finisce con prove, documenti e un invio.
 
-| #   | Tappa                                     | Che cosa si potrà fare                                                                                                   | Stato         |
-| --- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| 1   | Audit, architettura, tecnologie           | Questo documento                                                                                                         | Completata    |
-| 2   | Collegamento con il PC e programmatore    | «Correggi questo errore», «crea un'applicazione»: con Claude Code, PowerShell, Git, prove, e un tasto per fermare tutto  | Da verificare |
-| 3   | Server sul PC, Tailscale, cervello Claude | JARVIS intero dall'iPhone, ovunque, senza chiavi a pagamento, con un'installazione guidata. Manca un PC di casa          | Da verificare |
-| 4   | Agenti e intenzioni                       | Computer, Memory e Data Analysis; agenti che si consultano; JARVIS dice come intende una richiesta; grafici              | Completata    |
-| 5   | Voce                                      | A mani libere con qualsiasi cervello, voce naturale, «Ehi Siri». Manca il riconoscimento vocale nell'app installata      | In corso      |
-| 6   | Assistente quotidiano                     | Agenda e impegni, «organizzami la giornata», riepilogo del mattino, note scritte e dettate; mancano le sveglie           | In corso      |
-| 7   | Ricerca e allegati                        | Foto e file nei messaggi, prezzi a confronto, fonti valutate, archivio delle ricerche, risposte salvate                  | Completata    |
-| 8   | Miglioramento                             | Correggere una risposta, lezioni che restano, suggerimenti su errori e lavori a metà, obiettivi e progetti da riprendere | Completata    |
-| 9   | Interfaccia MARK 3                        | Plancia olografica, attività in corso, progetti, voce a tutto schermo                                                    | Completata    |
-| 10  | Security Gateway                          | Una pagina sola per fermare, revocare e controllare; blocco immediato, anche a voce; secondo fattore                     | Completata    |
-| 11  | Verifica finale                           | Prove intere, pagina e file per iPhone aggiornati                                                                        | Da iniziare   |
-| 12  | Schermo del PC                            | JARVIS guarda lo schermo e usa mouse e tastiera, solo quando lo accendi tu                                               | Da iniziare   |
+| #   | Tappa                                     | Che cosa si potrà fare                                                                                                        | Stato         |
+| --- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| 1   | Audit, architettura, tecnologie           | Questo documento                                                                                                              | Completata    |
+| 2   | Collegamento con il PC e programmatore    | «Correggi questo errore», «crea un'applicazione»: con Claude Code, PowerShell, Git, prove, e un tasto per fermare tutto       | Da verificare |
+| 3   | Server sul PC, Tailscale, cervello Claude | JARVIS intero dall'iPhone, ovunque, senza chiavi a pagamento, con un'installazione guidata. Manca un PC di casa               | Da verificare |
+| 4   | Agenti e intenzioni                       | Computer, Memory e Data Analysis; agenti che si consultano; JARVIS dice come intende una richiesta; grafici                   | Completata    |
+| 5   | Voce                                      | A mani libere con qualsiasi cervello, voce naturale, ascolto privato, «Ehi Siri». Manca la frase per Siri già pronta nell'app | In corso      |
+| 6   | Assistente quotidiano                     | Agenda e impegni, «organizzami la giornata», riepilogo del mattino, note scritte e dettate; mancano le sveglie                | In corso      |
+| 7   | Ricerca e allegati                        | Foto e file nei messaggi, prezzi a confronto, fonti valutate, archivio delle ricerche, risposte salvate                       | Completata    |
+| 8   | Miglioramento                             | Correggere una risposta, lezioni che restano, suggerimenti su errori e lavori a metà, obiettivi e progetti da riprendere      | Completata    |
+| 9   | Interfaccia MARK 3                        | Plancia olografica, attività in corso, progetti, voce a tutto schermo                                                         | Completata    |
+| 10  | Security Gateway                          | Una pagina sola per fermare, revocare e controllare; blocco immediato, anche a voce; secondo fattore                          | Completata    |
+| 11  | Verifica finale                           | Prove intere, pagina e file per iPhone aggiornati                                                                             | Da iniziare   |
+| 12  | Schermo del PC                            | JARVIS guarda lo schermo e usa mouse e tastiera, solo quando lo accendi tu                                                    | Da iniziare   |

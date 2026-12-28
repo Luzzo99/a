@@ -14,7 +14,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as SystemSpeech from 'expo-speech';
 import type * as React from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import type * as SafeArea from 'react-native-safe-area-context';
 import { DialogHost } from '@/components/feedback';
 import { Talk } from '@/components/talk';
@@ -54,19 +54,24 @@ jest.mock('@/services/voice/platform', () => ({
     return mockHasMouse;
   },
 }));
-/** The ears of a browser: they hear what the test says. */
+/** Ears that hear what the test says. */
 let mockCanHear = false;
-const mockEars: { listener: EarsListener; isOpen: boolean; forget: jest.Mock }[] = [];
+const mockEars: {
+  listener: EarsListener;
+  isOpen: boolean;
+  forget: jest.Mock;
+  finish: jest.Mock;
+}[] = [];
 jest.mock('@/services/voice/ears', () => ({
-  get canHear() {
-    return mockCanHear;
-  },
+  canHear: () => mockCanHear,
+  useCanHear: () => mockCanHear,
   openEars: (language: string, listener: EarsListener) => {
     const ears = {
       language,
       listener,
       isOpen: true,
       forget: jest.fn(),
+      finish: jest.fn(() => false),
       close: () => {
         ears.isOpen = false;
       },
@@ -547,8 +552,10 @@ describe('talking without touching anything', () => {
   const ears = () => mockEars.at(-1) as (typeof mockEars)[number];
   const isHeard = () => ears()?.isOpen ?? false;
   const opens = () => act(() => ears().listener.onOpen());
-  const hear = (words: string, settled = false) =>
-    act(() => ears().listener.onWords(words, settled));
+  const hear = (words: string, settled = false, quietMs?: number) =>
+    act(() => ears().listener.onWords(words, settled, quietMs));
+  /** Only the ears of JARVIS tell that something has begun, and that its words are coming. */
+  const voice = (isSpeaking: boolean) => act(() => ears().listener.onVoice?.(isSpeaking));
   const start = async () => {
     await press('Parla con JARVIS');
     await opens();
@@ -679,6 +686,101 @@ describe('talking without touching anything', () => {
     expect(screen.getByText('Tocchi e parli')).toBeOnTheScreen();
   });
 
+  it('waits for who is still speaking, and not longer than it has to', async () => {
+    await show();
+    await start();
+    await voice(true);
+    expect(screen.getByRole('button', { name: 'Ho finito di parlare' })).toBeOnTheScreen();
+    await hear('che tempo');
+    await wait(5_000);
+    expect(lines).toEqual([]);
+    expect(screen.getByText('che tempo')).toBeOnTheScreen();
+    // Understanding them has taken some of the time to wait.
+    await voice(false);
+    await hear('Che tempo fa?', true, 400);
+    await wait(200);
+    await voice(true);
+    await wait(5_000);
+    expect(lines).toEqual([]);
+    await voice(false);
+    await hear('Che tempo fa domani?', true, 400);
+    await wait(299);
+    expect(lines).toEqual([]);
+    await wait(1);
+    expect(sent()).toEqual(['Che tempo fa domani?']);
+  });
+
+  it('waits for the last words of who says to have finished', async () => {
+    await show();
+    await start();
+    await voice(true);
+    ears().finish.mockReturnValue(true);
+    await press('Ho finito di parlare');
+    expect(screen.getByText('Un momento…')).toBeOnTheScreen();
+    await wait(1_000);
+    expect(lines).toEqual([]);
+    await hear('Che tempo fa?', true, 0);
+    expect(sent()).toEqual(['Che tempo fa?']);
+    expect(useListening.getState()).toMatchObject({ speaking: false, words: '', finishing: false });
+    await finish('Piove.');
+    await wait(300);
+    await opens();
+
+    // It was only a noise: they wanted silence.
+    await voice(true);
+    ears().finish.mockReturnValue(true);
+    await press('Ho finito di parlare');
+    await hear('', true, 0);
+    expect(isHeard()).toBe(false);
+    expect(lines).toHaveLength(1);
+
+    // They can also change their mind, and correct by hand what was understood.
+    await press('Accendi il microfono');
+    await opens();
+    await voice(true);
+    await hear('e domani che');
+    ears().finish.mockReturnValue(true);
+    await press('Ho finito di parlare');
+    await touch('Spegni il microfono');
+    expect(isHeard()).toBe(false);
+    expect(field().props.value).toBe('e domani che');
+    expect(lines).toHaveLength(1);
+  });
+
+  it('listens until the end to a voice that begins when he is about to answer', async () => {
+    await show();
+    await start();
+    await hear('prenota per due');
+    await wait(1_400);
+    await voice(true);
+    await write('Prenoto un tavolo. Ti');
+    expect(isHeard()).toBe(true);
+    // Somebody has closed a door: he goes on.
+    await voice(false);
+    await hear('', true, 300);
+    expect(isHeard()).toBe(false);
+    await finish('Prenoto un tavolo. Ti avviso io.');
+    await wait(300);
+    await opens();
+
+    await hear('che ore sono');
+    await wait(1_400);
+    await voice(true);
+    await write('Sono le dieci. E');
+    await speaks(mockAsked.length - 1);
+    await voice(false);
+    await hear('Anzi, che giorno è?', true, 700);
+    await wait();
+    expect(sent()).toEqual(['prenota per due', 'che ore sono', 'Anzi, che giorno è?']);
+    expect(SystemSpeech.stop).toHaveBeenCalled();
+
+    // A noise that goes on does not make him speak with the microphone open.
+    await voice(true);
+    await wait(4_000);
+    await write('Lunedì. E');
+    expect(isHeard()).toBe(false);
+  });
+
   it('answers who calls him, by himself', async () => {
     await show();
     await start();
@@ -783,6 +885,7 @@ describe('talking without touching anything', () => {
   });
 
   it('says why he cannot hear, and how to talk all the same', async () => {
+    const phone = jest.replaceProperty(Platform, 'OS', 'web' as never);
     await AsyncStorage.setItem('ears', 'given');
     mockCanStart = false;
     const page = await show();
@@ -798,6 +901,7 @@ describe('talking without touching anything', () => {
     await act(() => ears().listener.onClose('noMicrophone'));
     expect(screen.getByText('Non trovo nessun microfono.')).toBeOnTheScreen();
     await page.unmount();
+    phone.restore();
 
     queryClient.clear();
     server.on(API.getCapabilities, { ...capabilities, ai: 'claude', standalone: true });
@@ -830,6 +934,23 @@ describe('talking without touching anything', () => {
     expect(isHeard()).toBe(true);
     await fireEvent(field(), 'pressIn');
     expect(isHeard()).toBe(false);
+    // What was said until then is there to be corrected, whoever closes the microphone.
+    await press('Accendi il microfono');
+    await hear('domani alle');
+    await fireEvent(field(), 'pressIn');
+    expect(field().props.value).toBe('domani alle');
+    await dictate('');
+    await press('Accendi il microfono');
+    await hear('domani alle nove');
+    await press('Spegni il microfono');
+    expect(field().props.value).toBe('domani alle nove');
+    await dictate('');
+    await press('Accendi il microfono');
+    await hear('domani alle dieci');
+    await act(() => ears().listener.onClose('unreachable'));
+    expect(field().props.value).toBe('domani alle dieci');
+    expect(screen.getByText(/^Per capire la sua voce ho bisogno del computer/)).toBeOnTheScreen();
+    await dictate('');
     await press('Accendi il microfono');
     await dictate('scrivo');
     expect(isHeard()).toBe(false);
@@ -848,11 +969,14 @@ describe('talking without touching anything', () => {
     await goes('active');
     await wait(300);
     expect(isHeard()).toBe(true);
+    await hear('che tempo');
     await goes('background');
+    expect(field().props.value).toBe('che tempo');
     await wait(180_000);
     await goes('active');
     await wait(1_000);
     expect(isHeard()).toBe(false);
+    await dictate('');
 
     await start();
     await wait(119_000);
@@ -862,6 +986,32 @@ describe('talking without touching anything', () => {
     await wait(2_000);
     expect(isHeard()).toBe(false);
     expect(screen.getByText('Tocchi e parli')).toBeOnTheScreen();
+  });
+
+  it('offers ears of his own where nobody hears', async () => {
+    const know = (ears: 'absent' | 'ready' | null) => {
+      queryClient.clear();
+      server.on(API.getCapabilities, { ...capabilities, ai: 'claude', ears });
+    };
+    const offer = () => screen.queryByRole('button', { name: 'Attiva l’ascolto privato' });
+    // The browser hears well enough, until it does not.
+    know('absent');
+    const page = await show();
+    await start();
+    expect(offer()).toBeNull();
+    await act(() => ears().listener.onClose('off'));
+    await press('Attiva l’ascolto privato');
+    expect(mockRouter.push).toHaveBeenCalledWith('/settings/voice');
+    await page.unmount();
+
+    mockCanHear = false;
+    const deaf = await show();
+    expect(offer()).toBeOnTheScreen();
+    await deaf.unmount();
+    // There is no computer to have them on.
+    know(null);
+    await show();
+    expect(offer()).toBeNull();
   });
 
   it('is silent while something waits for a touch', async () => {

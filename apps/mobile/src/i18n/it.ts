@@ -796,7 +796,15 @@ export const it = {
         'Il riconoscimento vocale del browser non risponde. Riprova tra poco, oppure usa il microfono della tastiera.',
       broken_formal:
         'Il riconoscimento vocale del browser non risponde. Riprovi tra poco, oppure usi il microfono della tastiera.',
+      unreachable:
+        'Per capire la tua voce ho bisogno del computer dove gira JARVIS, che ora non risponde. Riprova tra poco.',
+      unreachable_formal:
+        'Per capire la sua voce ho bisogno del computer dove gira JARVIS, che ora non risponde. Riprovi tra poco.',
+      stuck: 'Non riesco a sentirti. Riprova tra poco, oppure usa il microfono della tastiera.',
+      stuck_formal:
+        'Non riesco a sentirla. Riprovi tra poco, oppure usi il microfono della tastiera.',
     },
+    ears: 'Attiva l’ascolto privato',
     how: {
       touch: 'Tocca il nucleo e parla, come faresti con una persona.',
       touch_formal: 'Tocchi il nucleo e parli, come farebbe con una persona.',
@@ -858,11 +866,11 @@ export const it = {
     earsText:
       'Quando gli parli o detti, la tua voce diventa testo con il riconoscimento vocale di questo browser: quello di Safari è di Apple, quello di Chrome di Google. A JARVIS arrivano solo le parole.',
     which: 'Quale voce del dispositivo',
+    get: 'Scarica ({{size}} MB)',
     natural: {
       title: 'Voci naturali',
       text: 'La voce di JARVIS, profonda e composta, e altre dieci tra cui scegliere, da uomo e da donna. Sono gratuite e si scaricano una volta sola: poi JARVIS parla senza bisogno di nessun servizio, e ciò che dice resta tra voi.',
-      get: 'Scarica ({{size}} MB)',
-      wifi: 'Meglio con il Wi-Fi.',
+      needs: 'Meglio con il Wi-Fi.',
       arriving: 'Scarico le voci: {{received}} di {{size}} MB',
       preparing: 'Preparo le voci…',
       keepOpen:
@@ -888,6 +896,22 @@ export const it = {
         f4: 'Da donna: decisa ed espressiva',
         f5: 'Da donna: dolce e rasserenante',
       },
+    },
+    private: {
+      title: 'Ascolto privato',
+      text: 'Ciò che dici diventa testo nel computer dove gira JARVIS: è gratuito, e la tua voce non va a nessun servizio. Così JARVIS ti sente anche dall’icona nella schermata Home dell’iPhone, dove il telefono non riconosce la voce.',
+      calls: 'Nelle conversazioni in tempo reale, invece, la voce va a OpenAI.',
+      needs:
+        'Il computer di JARVIS ha bisogno di 700 MB di disco e, mentre ascolta, di circa 1,5 GB di memoria.',
+      arriving: 'Scarico l’ascolto privato: {{received}} di {{size}} MB',
+      preparing: 'Preparo l’ascolto privato…',
+      here: 'Da adesso ti ascolto con le mie orecchie, {{name}}.',
+      here_formal: 'Da adesso la ascolto con le mie orecchie, {{name}}.',
+      licence: 'Licenza dell’ascolto privato',
+      licenceText: 'Parakeet TDT 0.6B v3, di NVIDIA',
+      remove: 'Elimina l’ascolto privato',
+      removeText:
+        'Si libera spazio nel computer dove gira JARVIS. Potrai scaricarlo di nuovo quando vuoi.',
     },
     better:
       'Per una voce più naturale scaricane una «migliorata» o «premium» nelle impostazioni dell’iPhone: Accessibilità, poi Lettura e voce o Contenuto letto ad alta voce, poi Voci.',
@@ -1252,6 +1276,8 @@ export const it = {
       security_unlocked: 'JARVIS sbloccato',
       settings_autonomy_changed: 'Autonomia cambiata',
       settings_session_days_changed: 'Durata degli accessi cambiata',
+      voice_ears_fetched: 'Ascolto privato richiesto',
+      voice_ears_removed: 'Ascolto privato eliminato',
       voice_fetched: 'Voci naturali richieste',
       voice_removed: 'Voci naturali eliminate',
       voice_session_ended: 'Conversazione a voce terminata',

@@ -11,12 +11,12 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { API, type Note, type Page } from '@jarvis/types';
-import { MODEL_ID } from '@jarvis/voice-engine';
-import { humFiles } from '@jarvis/voice-engine/testing';
+import { EAR_MODEL_ID, MODEL_ID } from '@jarvis/voice-engine';
+import { earFiles, humFiles } from '@jarvis/voice-engine/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ServerStatus } from '../../apps/backend/src/commands';
 import { codeOf, stepAt } from '../../apps/backend/src/security/one-time-codes';
-import { humSeconds, secondsOf } from '../../apps/backend/tests/support/voice';
+import { humSeconds, secondsOf, wavOf } from '../../apps/backend/tests/support/voice';
 import { PersonalServer } from '../support/personal';
 
 const windows = process.platform === 'win32';
@@ -252,25 +252,32 @@ describe('the server of one person', () => {
     expect(server.log).not.toContain(secret);
   });
 
-  it('speaks with the natural voice, once it is there', async () => {
-    expect((await server.api.call(API.getCapabilities)).naturalVoice).toBe('absent');
+  it('speaks and understands by itself, once it has what it takes', async () => {
+    const can = async () => {
+      const { naturalVoice, ears } = await server.api.call(API.getCapabilities);
+      return { naturalVoice, ears };
+    };
+    expect(await can()).toEqual({ naturalVoice: 'absent', ears: 'absent' });
     await server.command('stop');
     expect(await server.ended()).toBe(0);
-    // A small voice that hums, in the place of the true one.
-    const folder = join(server.data, 'voice', 'files');
-    mkdirSync(folder, { recursive: true });
-    const files = [...humFiles()];
-    for (const [name, data] of files) writeFileSync(join(folder, name), data);
-    const list = {
-      id: MODEL_ID,
-      files: files.map(([name, data]) => ({ name, size: data.length })),
+    const put = (name: 'voice' | 'ears', id: string, model: Map<string, Uint8Array>) => {
+      const folder = join(server.data, name, 'files');
+      mkdirSync(folder, { recursive: true });
+      for (const [file, data] of model) writeFileSync(join(folder, file), data);
+      const files = [...model].map(([file, data]) => ({ name: file, size: data.length }));
+      writeFileSync(join(folder, `${name}.json`), JSON.stringify({ id, files }));
     };
-    writeFileSync(join(folder, 'voice.json'), JSON.stringify(list));
+    // A voice that hums and ears that know four words, in the place of the true ones.
+    put('voice', MODEL_ID, humFiles());
+    put('ears', EAR_MODEL_ID, earFiles());
     await server.run();
-    expect((await server.api.call(API.getCapabilities)).naturalVoice).toBe('ready');
+    expect(await can()).toEqual({ naturalVoice: 'ready', ears: 'ready' });
     const { data, mimeType } = await server.api.download(API.speak, { body: { text: 'Ciao.' } });
     expect(mimeType).toBe('audio/wav');
     expect(secondsOf(data)).toBeCloseTo(humSeconds('Ciao.'), 1);
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(wavOf(['ciao', 'domani']))]), 'voce.wav');
+    expect(await server.api.upload(API.transcribe, form)).toEqual({ text: 'ciao domani' });
   });
 
   it('writes what happens in its file, and nothing about the person', () => {

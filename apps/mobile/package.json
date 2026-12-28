@@ -20,6 +20,7 @@
     "@jarvis/permissions": "workspace:*",
     "@jarvis/shared": "workspace:*",
     "@jarvis/types": "workspace:*",
+    "@jarvis/voice-engine": "workspace:*",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/netinfo": "12.0.1",
     "@shopify/flash-list": "~2.3.2",

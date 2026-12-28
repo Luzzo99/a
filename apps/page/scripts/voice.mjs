@@ -6,7 +6,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SOURCE } from '../../../packages/voice-engine/src/model.ts';
-import { prepare } from '../../../packages/voice-engine/src/prepare/index.ts';
+import { prepareVoice } from '../../../packages/voice-engine/src/prepare/index.ts';
 
 const say = (text) => process.stdout.write(`${text}\n`);
 const folder = fileURLToPath(new URL('../voice', import.meta.url));
@@ -29,13 +29,13 @@ const unfinished = `${folder}.new`;
 await rm(unfinished, { recursive: true, force: true });
 await mkdir(unfinished);
 let at = 0;
-const list = await prepare(
+const list = await prepareVoice(
   (buffer) => {
     const length = archive.copy(buffer, 0, at);
     at += length;
     return length;
   },
-  (name, data) => writeFile(join(unfinished, name), data),
+  (name, pieces) => writeFile(join(unfinished, name), pieces),
 );
 await writeFile(join(unfinished, 'voice.json'), JSON.stringify(list));
 await rm(folder, { recursive: true, force: true });

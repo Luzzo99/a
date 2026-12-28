@@ -14,7 +14,7 @@ import { StyleSheet, View } from 'react-native';
 import { IconButton } from '@/components/button';
 import { Labelled, Segmented, Toggle } from '@/components/form';
 import { ChevronRight, Play, Square } from '@/components/icons';
-import { NaturalVoice } from '@/components/natural-voice';
+import { OwnModel } from '@/components/own-model';
 import { Header, Screen } from '@/components/screen';
 import { Divider, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
@@ -27,7 +27,7 @@ import { saveSettings, useSettings } from '@/services/settings';
 import { hasVoice } from '@/services/sound';
 import { speak, stopSpeaking, useCanSpeak, useSpeech } from '@/services/speech';
 import { chooseDeviceVoice, useDeviceVoice, voicesFor } from '@/services/voice/device-voice';
-import { canHear } from '@/services/voice/ears';
+import { useCanHear } from '@/services/voice/ears';
 import { choose, prompt } from '@/stores/feedback';
 import { colors, space } from '@/theme';
 
@@ -37,14 +37,16 @@ const LONGEST_ADDRESS = 40;
 export default function VoiceSettings() {
   const { t } = useTranslation();
   const { voice } = useSettings();
-  const { voiceRealtime = false, naturalVoice = null } = useCapabilities() ?? {};
+  const { voiceRealtime = false, naturalVoice = null, ears = null } = useCapabilities() ?? {};
   const canSpeak = useCanSpeak();
+  const canHear = useCanHear();
   const save = (change: Partial<UserSettings['voice']>) => void saveSettings({ voice: change });
   const speed = SPEEDS.find((value) => Number(value) === voice.speed) ?? '1';
   return (
     <Screen header={<Header title={t('voiceSettings.title')} />}>
       {/* The others come to its place: who has waited for them is looking there. */}
-      {naturalVoice === 'absent' && <NaturalVoice />}
+      {naturalVoice === 'absent' && <OwnModel model="voice" />}
+      {ears === 'absent' && <OwnModel model="ears" />}
       <Voices onChoose={(name) => save({ voice: name })} />
       {(canSpeak || voiceRealtime) && (
         <Labelled label={t('voiceSettings.speed')}>
@@ -71,12 +73,13 @@ export default function VoiceSettings() {
         </Text>
       )}
       <Character />
-      {canHear && !voiceRealtime && (
+      {canHear && ears !== 'ready' && !voiceRealtime && (
         <Section title={t('voiceSettings.ears')} text={t('voiceSettings.earsText')} plain>
           {null}
         </Section>
       )}
-      {naturalVoice === 'ready' && <NaturalVoice />}
+      {ears === 'ready' && <OwnModel model="ears" />}
+      {naturalVoice === 'ready' && <OwnModel model="voice" />}
     </Screen>
   );
 }

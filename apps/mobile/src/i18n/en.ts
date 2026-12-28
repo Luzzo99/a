@@ -772,7 +772,11 @@ export const en: Dictionary = {
       offline: 'To understand your voice the browser needs the connection.',
       broken:
         'The speech recognition of the browser does not answer. Try again in a while, or use the microphone of the keyboard.',
+      unreachable:
+        'To understand your voice I need the computer where JARVIS runs, which is not answering now. Try again in a while.',
+      stuck: 'I cannot hear you. Try again in a while, or use the microphone of the keyboard.',
     },
+    ears: 'Turn on private listening',
     how: {
       touch: 'Touch the nucleus and talk, as you would to a person.',
       talk: 'Just talk, as you would to a person.',
@@ -821,11 +825,11 @@ export const en: Dictionary = {
     earsText:
       'When you talk or dictate, your voice becomes text with the speech recognition of this browser: that of Safari is by Apple, that of Chrome by Google. JARVIS only receives the words.',
     which: 'Which voice of the device',
+    get: 'Download ({{size}} MB)',
     natural: {
       title: 'Natural voices',
       text: 'The voice of JARVIS, deep and composed, and ten more to choose from, of men and of women. They are free and are downloaded only once: then JARVIS speaks without any service, and what he says stays between you.',
-      get: 'Download ({{size}} MB)',
-      wifi: 'Better with Wi-Fi.',
+      needs: 'Better with Wi-Fi.',
       arriving: 'Downloading the voices: {{received}} of {{size}} MB',
       preparing: 'Getting the voices ready…',
       keepOpen:
@@ -851,6 +855,21 @@ export const en: Dictionary = {
         f4: 'A woman: crisp and expressive',
         f5: 'A woman: sweet and soothing',
       },
+    },
+    private: {
+      title: 'Private listening',
+      text: 'What you say becomes text on the computer where JARVIS runs: it is free, and your voice does not go to any service. So JARVIS hears you also from its icon on the Home screen of the iPhone, where the phone does not recognise speech.',
+      calls: 'In real-time conversations, though, your voice goes to OpenAI.',
+      needs:
+        'The computer of JARVIS needs 700 MB of disk and, while it listens, about 1.5 GB of memory.',
+      arriving: 'Downloading private listening: {{received}} of {{size}} MB',
+      preparing: 'Getting private listening ready…',
+      here: 'From now on I listen with my own ears, {{name}}.',
+      licence: 'Licence of private listening',
+      licenceText: 'Parakeet TDT 0.6B v3, by NVIDIA',
+      remove: 'Delete private listening',
+      removeText:
+        'It frees space on the computer where JARVIS runs. You can download it again whenever you like.',
     },
     better:
       'For a more natural voice download an “enhanced” or “premium” one in the settings of the iPhone: Accessibility, then Read & Speak or Spoken Content, then Voices.',
@@ -1213,6 +1232,8 @@ export const en: Dictionary = {
       security_unlocked: 'JARVIS unlocked',
       settings_autonomy_changed: 'Autonomy changed',
       settings_session_days_changed: 'How long sign-ins last changed',
+      voice_ears_fetched: 'Private listening requested',
+      voice_ears_removed: 'Private listening deleted',
       voice_fetched: 'Natural voices requested',
       voice_removed: 'Natural voices deleted',
       voice_session_ended: 'Voice conversation ended',

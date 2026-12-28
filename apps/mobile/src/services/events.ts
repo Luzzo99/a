@@ -4,7 +4,7 @@ import { showError } from '@/stores/feedback';
 import { systemIsAsking } from './on-screen';
 import { AGENDA, queryClient, refresh } from './query';
 import { api } from './session';
-import { onVoiceChanged } from './voice/natural';
+import { onOwnModelChanged } from './voice/own-models';
 
 const FIRST_RETRY_MS = 1_000;
 const LAST_RETRY_MS = 30_000;
@@ -170,7 +170,7 @@ onUserEvent((event) => {
       refreshAfterWork();
       break;
     case 'voice.changed':
-      void onVoiceChanged().catch(showError);
+      void onOwnModelChanged(event.model).catch(showError);
       break;
     case 'device.command':
       break;

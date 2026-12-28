@@ -9,6 +9,8 @@ import {
 
 export const NATURAL_VOICE_LICENCE =
   'https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE';
+/** Where the model that understands is described, with who made it and its licence. */
+export const PRIVATE_LISTENING_LICENCE = 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3';
 
 export const DEFAULT_NATURAL_VOICE: NaturalVoiceName = 'jarvis';
 const DEFAULT_OPENAI_VOICE: OpenAiVoiceName = 'cedar';

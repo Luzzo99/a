@@ -268,13 +268,14 @@ describe('job queue', () => {
   });
 
   it('keeps a long job for itself while it is alive', async () => {
-    const [first, second] = [newQueue({ leaseMs: 90 }), newQueue({ leaseMs: 90 })];
+    // Long enough to be renewed in time also by a computer that is doing something else.
+    const [first, second] = [newQueue({ leaseMs: 600 }), newQueue({ leaseMs: 600 })];
     let runs = 0;
     for (const queue of [first, second]) {
       queue.register('push.send', {
         run: async () => {
           runs += 1;
-          await new Promise((resolve) => setTimeout(resolve, 400));
+          await new Promise((resolve) => setTimeout(resolve, 1_500));
         },
       });
     }

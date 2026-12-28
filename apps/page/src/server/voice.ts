@@ -1,6 +1,7 @@
 import { retry } from '@jarvis/shared';
-import { RemoteVoice, type VoiceReply } from '@jarvis/voice-engine/remote';
-import { VoiceProblem, type VoiceHome } from '../../../backend/src/voice/natural-voice';
+import type { Say } from '@jarvis/voice-engine/engine';
+import { Remote, type Reply } from '@jarvis/voice-engine/remote';
+import { ModelProblem, type VoiceHome } from '../../../backend/src/voice/own-model';
 import type { VoiceFiles } from './voice-list';
 import { VoiceStore } from './voice-store';
 
@@ -42,10 +43,10 @@ export class PageVoice implements VoiceHome {
     const here = await this.store.parts();
     if (!this.parts.every(({ name }) => here.has(name))) return false;
     if ((await this.store.starts()) < MOST_STARTS) return true;
-    throw new VoiceProblem(
-      'Le ultime volte la voce naturale non è riuscita a partire: forse questo dispositivo non ha abbastanza memoria libera. Per ora uso la sua voce.',
-      'The last times the natural voice could not start: this device may not have enough free memory. For now I use its own voice.',
-    );
+    throw new ModelProblem({
+      it: 'Le ultime volte la voce naturale non è riuscita a partire: forse questo dispositivo non ha abbastanza memoria libera. Per ora uso la sua voce.',
+      en: 'The last times the natural voice could not start: this device may not have enough free memory. For now I use its own voice.',
+    });
   }
 
   async fetch(onReceived: (bytes: number) => void, signal: AbortSignal): Promise<void> {
@@ -61,17 +62,21 @@ export class PageVoice implements VoiceHome {
         () => this.download(name, size, (bytes) => onReceived(received + bytes), signal),
         { attempts: ATTEMPTS, baseDelayMs: this.retryBaseMs, signal, shouldRetry: () => true },
       ).catch((error: unknown) => {
-        throw new VoiceProblem(
-          'La voce naturale non arriva: controlla la connessione e riprova. Ciò che è già arrivato resta qui.',
-          'The natural voice does not arrive: check the connection and try again. What has already arrived stays here.',
+        throw new ModelProblem(
+          {
+            it: 'La voce naturale non arriva: controlla la connessione e riprova. Ciò che è già arrivato resta qui.',
+            en: 'The natural voice does not arrive: check the connection and try again. What has already arrived stays here.',
+          },
           { cause: error },
         );
       });
       await store.write(name, data).catch((error: unknown) => {
         if ((error as Error).name !== 'QuotaExceededError') throw error;
-        throw new VoiceProblem(
-          'Il browser non ha spazio per la voce naturale: libera un po’ di memoria sul dispositivo e riprova.',
-          'The browser has no room for the natural voice: free some space on the device and try again.',
+        throw new ModelProblem(
+          {
+            it: 'Il browser non ha spazio per la voce naturale: libera un po’ di memoria sul dispositivo e riprova.',
+            en: 'The browser has no room for the natural voice: free some space on the device and try again.',
+          },
           { cause: error },
         );
       });
@@ -112,14 +117,14 @@ export class PageVoice implements VoiceHome {
     return this.store.clear();
   }
 
-  open(): RemoteVoice {
+  open(): Remote<Say, Uint8Array> {
     const worker = new Worker(new URL('voice.js', import.meta.url), { type: 'module' });
     worker.postMessage(this.list);
-    const voice = new RemoteVoice(
+    const voice = new Remote<Say, Uint8Array>(
       {
         send: (message) => worker.postMessage(message),
         listen: (listener) =>
-          worker.addEventListener('message', ({ data }: MessageEvent<VoiceReply>) =>
+          worker.addEventListener('message', ({ data }: MessageEvent<Reply<Uint8Array>>) =>
             listener(data),
           ),
       },

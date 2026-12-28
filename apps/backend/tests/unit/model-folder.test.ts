@@ -3,10 +3,11 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Say } from '@jarvis/voice-engine/engine';
-import { humFiles } from '@jarvis/voice-engine/testing';
+import { humFiles, recordingOf } from '@jarvis/voice-engine/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { VoiceFolder } from '../../src/voice/voice-folder';
-import { humArchive, humSeconds, Publisher, secondsOf } from '../support/voice';
+import { earsIn, voiceIn } from '../../src/voice/model-folder';
+import type { ModelHome } from '../../src/voice/own-model';
+import { earArchive, humArchive, humSeconds, Publisher, secondsOf } from '../support/voice';
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -26,15 +27,16 @@ afterEach(async () => {
   await rm(join(folder, '..'), { recursive: true, force: true });
 });
 
-const home = (source = publisher.source) => new VoiceFolder(folder, { source, retryBaseMs: 1 });
+const home = (source = publisher.source) => voiceIn(folder, { source, retryBaseMs: 1 });
 const { signal } = new AbortController();
-/** Fetches the voice. Returns how many bytes there were, every time that it was told. */
-async function fetchTo(place: VoiceFolder): Promise<number[]> {
+type Home = Pick<ModelHome<never, unknown>, 'fetch'>;
+/** Fetches a model. Returns how many bytes there were, every time that it was told. */
+async function fetchTo(place: Home): Promise<number[]> {
   const received: number[] = [];
   await place.fetch((bytes) => received.push(bytes), signal);
   return received;
 }
-const problem = (place: VoiceFolder) =>
+const problem = (place: Home) =>
   fetchTo(place).then(
     () => null,
     (error: unknown) => error as { it?: string; en?: string },
@@ -60,10 +62,10 @@ describe('the voice in a folder', () => {
 
     const voice = place.open();
     await voice.ready;
-    expect(secondsOf(await voice.say(text('Ciao.')))).toBeCloseTo(humSeconds('Ciao.'), 1);
-    expect(secondsOf(await voice.say(text('Ciao.', 0.5)))).toBeCloseTo(humSeconds('Ciao.', 0.5), 1);
+    expect(secondsOf(await voice.ask(text('Ciao.')))).toBeCloseTo(humSeconds('Ciao.'), 1);
+    expect(secondsOf(await voice.ask(text('Ciao.', 0.5)))).toBeCloseTo(humSeconds('Ciao.', 0.5), 1);
     voice.close();
-    await expect(voice.say(text('Ciao.'))).rejects.toThrow('closed');
+    await expect(voice.ask(text('Ciao.'))).rejects.toThrow('closed');
     // Also for who starts after this one.
     expect(await home().isReady()).toBe(true);
     await place.remove();
@@ -145,11 +147,35 @@ describe('the voice in a folder', () => {
     expect((await stat(join(folder, 'files/tts.json'))).size).toBeGreaterThan(0);
   });
 
+  it('does not even begin where there is no room for it', async () => {
+    const small = voiceIn(folder, { source: publisher.source, room: 1e18 });
+    expect((await problem(small))?.it).toContain('abbastanza spazio');
+    expect(publisher.asked).toEqual([]);
+  });
+
   it('tells who is waiting that the voice could not start', async () => {
     await fetchTo(home());
     await writeFile(join(folder, 'files/vocoder.int8.onnx'), 'This is not a model');
     const voice = home().open();
-    await expect(voice.say(text('Ciao.'))).rejects.toThrow();
+    await expect(voice.ask(text('Ciao.'))).rejects.toThrow();
     voice.close();
   });
+});
+
+it('keeps the ears too, which understand who speaks', async () => {
+  const other = await new Publisher(earArchive()).start();
+  const place = earsIn(folder, { source: other.source, retryBaseMs: 1 });
+  expect(await place.isReady()).toBe(false);
+  await fetchTo(place);
+  expect(await place.isReady()).toBe(true);
+  expect(await readFile(join(folder, 'files/NOTICE'), 'utf8')).toContain('NVIDIA');
+  // A voice is not a pair of ears.
+  expect(await home().isReady()).toBe(false);
+  const ears = place.open();
+  expect(await ears.ask(recordingOf(['ciao', 'jarvis'], { rate: 48_000 }))).toBe('ciao jarvis');
+  ears.close();
+
+  const wrong = earsIn(folder, { source: { ...other.source, url: `${publisher.url}/other` } });
+  expect((await problem(wrong))?.it).toContain('ascolto privato non è quello giusto');
+  await other.stop();
 });

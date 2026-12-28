@@ -1,12 +1,12 @@
-import { NATURAL_VOICE_LICENCE } from '@jarvis/shared';
-import { API } from '@jarvis/types';
+import { NATURAL_VOICE_LICENCE, PRIVATE_LISTENING_LICENCE } from '@jarvis/shared';
+import { API, type OwnModelName } from '@jarvis/types';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from '@/i18n';
-import { useStandalone } from '@/services/capabilities';
+import { useCapabilities } from '@/services/capabilities';
 import { openLink } from '@/services/links';
 import { useApi } from '@/services/query';
-import { fetchNaturalVoice, removeNaturalVoice } from '@/services/voice/natural';
+import { fetchOwnModel, removeOwnModel } from '@/services/voice/own-models';
 import { confirm } from '@/stores/feedback';
 import { space } from '@/theme';
 import { Button } from './button';
@@ -16,30 +16,43 @@ import { Text } from './text';
 
 const megabytes = (bytes: number) => Math.round(bytes / 1e6);
 
-/** The voices that JARVIS can have in himself: how to get them, and how to send them away. */
-export function NaturalVoice() {
+const LICENCES: Record<OwnModelName, string> = {
+  voice: NATURAL_VOICE_LICENCE,
+  ears: PRIVATE_LISTENING_LICENCE,
+};
+
+/** What JARVIS can have in himself, to speak or to hear: how to get it, and how to send it away. */
+export function OwnModel({ model }: { model: OwnModelName }) {
   const { t } = useTranslation();
-  const standalone = useStandalone();
+  const { standalone, voiceRealtime } = useCapabilities() ?? {};
   const [busy, setBusy] = useState(false);
-  const { data } = useApi(API.getNaturalVoice, undefined, {
-    refetchInterval: (voice) => (voice?.state === 'arriving' ? 1_000 : false),
-  });
+  const { data } = useApi(
+    API.getOwnModel,
+    { params: { model } },
+    { refetchInterval: (now) => (now?.state === 'arriving' ? 1_000 : false) },
+  );
   if (!data) return null;
+  const texts = model === 'voice' ? 'voiceSettings.natural' : 'voiceSettings.private';
   const { state, received, problem } = data;
   const size = megabytes(data.size);
-  const doing = async (work: () => Promise<void>) => {
+  // The calls are another thing: who gives them a voice hears it too.
+  const text =
+    model === 'ears' && voiceRealtime
+      ? `${t(`${texts}.text`)} ${t('voiceSettings.private.calls')}`
+      : t(`${texts}.text`);
+  const doing = async (work: (model: OwnModelName) => Promise<void>) => {
     setBusy(true);
-    await work();
+    await work(model);
     setBusy(false);
   };
   const remove = async () => {
     const agreed = await confirm({
-      title: t('voiceSettings.natural.remove'),
-      message: t('voiceSettings.natural.removeText', { size }),
+      title: t(`${texts}.remove`),
+      message: t(`${texts}.removeText`, { size }),
       action: t('common.delete'),
       destructive: true,
     });
-    if (agreed) await removeNaturalVoice();
+    if (agreed) await removeOwnModel(model);
   };
   const trouble = problem && (
     <Text variant="callout" tone="warning">
@@ -49,19 +62,19 @@ export function NaturalVoice() {
 
   if (state === 'ready') {
     return (
-      <Section>
+      <Section {...(model === 'ears' && { title: t(`${texts}.title`), text })}>
         {trouble && <View style={styles.trouble}>{trouble}</View>}
         <Row
           icon={FileText}
-          title={t('voiceSettings.natural.licence')}
-          subtitle={t('voiceSettings.natural.licenceText')}
-          onPress={() => void openLink(NATURAL_VOICE_LICENCE)}
+          title={t(`${texts}.licence`)}
+          subtitle={t(`${texts}.licenceText`)}
+          onPress={() => void openLink(LICENCES[model])}
         />
         <Divider />
         <Row
           icon={Trash2}
           tone="danger"
-          title={t('voiceSettings.natural.remove')}
+          title={t(`${texts}.remove`)}
           onPress={() => void remove()}
         />
       </Section>
@@ -70,10 +83,10 @@ export function NaturalVoice() {
   // When everything is here it takes some more time to get ready.
   const progress =
     received < data.size
-      ? t('voiceSettings.natural.arriving', { received: megabytes(received), size })
-      : t('voiceSettings.natural.preparing');
+      ? t(`${texts}.arriving`, { received: megabytes(received), size })
+      : t(`${texts}.preparing`);
   return (
-    <Section title={t('voiceSettings.natural.title')} plain>
+    <Section title={t(`${texts}.title`)} plain>
       <Card>
         {state === 'arriving' ? (
           <>
@@ -88,21 +101,21 @@ export function NaturalVoice() {
               kind="secondary"
               label={t('common.cancel')}
               busy={busy}
-              onPress={() => void doing(removeNaturalVoice)}
+              onPress={() => void doing(removeOwnModel)}
             />
           </>
         ) : (
           <>
-            <Text variant="callout">{t('voiceSettings.natural.text')}</Text>
+            <Text variant="callout">{text}</Text>
             {trouble}
             <Button
               icon={Download}
-              label={problem ? t('common.retry') : t('voiceSettings.natural.get', { size })}
+              label={problem ? t('common.retry') : t('voiceSettings.get', { size })}
               busy={busy}
-              onPress={() => void doing(fetchNaturalVoice)}
+              onPress={() => void doing(fetchOwnModel)}
             />
             <Text variant="caption" tone="muted">
-              {t('voiceSettings.natural.wifi')}
+              {t(`${texts}.needs`)}
             </Text>
           </>
         )}

@@ -1,4 +1,4 @@
-import { API, DEFAULT_SETTINGS, type NaturalVoice, type UserSettings } from '@jarvis/types';
+import { API, DEFAULT_SETTINGS, type OwnModel, type UserSettings } from '@jarvis/types';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type * as Speech from 'expo-speech';
@@ -16,7 +16,7 @@ import {
   useDeviceVoice,
   voiceOf,
 } from '@/services/voice/device-voice';
-import { onVoiceChanged } from '@/services/voice/natural';
+import { onOwnModelChanged } from '@/services/voice/own-models';
 import { useFeedback } from '@/stores/feedback';
 import { capabilities, signIn } from './support';
 
@@ -29,6 +29,7 @@ jest.mock('@/services/speech', () => ({
   speak: jest.fn(),
   stopSpeaking: jest.fn(),
 }));
+jest.mock('@/services/voice/platform', () => ({ allowMicrophone: jest.fn(), hasMouse: false }));
 /** Some browsers have no voice at all. */
 let mockHasVoice = true;
 jest.mock('@/services/sound', () => ({
@@ -207,13 +208,77 @@ describe('the voice and the personality', () => {
   });
 });
 
+describe('private listening', () => {
+  let ears: OwnModel;
+  const SIZE = 488_000_000;
+  const become = async (change: Partial<OwnModel>) => {
+    ears = { ...ears, ...change };
+    await act(() => onOwnModelChanged('ears'));
+  };
+  const toasts = () => useFeedback.getState().toasts.map(({ text }) => text);
+  beforeEach(() => {
+    useFeedback.setState({ toasts: [] });
+    ears = { state: 'absent', received: 0, size: SIZE, problem: null };
+    server
+      .on(API.getCapabilities, () => ({
+        ...capabilities,
+        ears: ears.state === 'ready' ? ('ready' as const) : ('absent' as const),
+      }))
+      .on(API.getOwnModel, () => ears)
+      .on(API.fetchOwnModel, () => (ears = { ...ears, state: 'arriving', problem: null }))
+      .on(API.removeOwnModel, () => (ears = { ...ears, state: 'absent', received: 0 }))
+      .on(API.listSuggestions, { items: [] });
+    jest.mocked(speak).mockClear();
+  });
+
+  it('is downloaded once, and says where the voice goes from then on', async () => {
+    await show();
+    expect(await screen.findByText(/^Ciò che dici diventa testo nel computer/)).toBeOnTheScreen();
+    expect(screen.getByText(/700 MB di disco/)).toBeOnTheScreen();
+    await press('Scarica (488 MB)');
+    expect(server.received(API.fetchOwnModel)).toMatchObject([{ params: { model: 'ears' } }]);
+    expect(await screen.findByText('Scarico l’ascolto privato: 0 di 488 MB')).toBeOnTheScreen();
+    await become({ received: SIZE });
+    expect(await screen.findByText('Preparo l’ascolto privato…')).toBeOnTheScreen();
+    await become({ state: 'ready' });
+    expect(toasts()).toEqual(['Da adesso la ascolto con le mie orecchie, signore.']);
+    expect(speak).not.toHaveBeenCalled();
+    // It is still said, together with who made it.
+    expect(await screen.findByText(/^Ciò che dici diventa testo nel computer/)).toBeOnTheScreen();
+    await press(/^Licenza dell’ascolto privato/);
+    expect(await screen.findByText(/huggingface\.co\/nvidia/)).toBeOnTheScreen();
+    await press('Annulla');
+    expect(settings).toEqual(DEFAULT_SETTINGS);
+
+    await press('Elimina l’ascolto privato');
+    await press('Elimina');
+    await waitFor(() => expect(ears.state).toBe('absent'));
+    expect(await screen.findByRole('button', { name: 'Scarica (488 MB)' })).toBeOnTheScreen();
+  });
+
+  it('does not speak for the calls, which are of somebody else', async () => {
+    ears = { ...ears, state: 'ready', received: SIZE };
+    server.on(API.getCapabilities, { ...capabilities, voiceRealtime: true, ears: 'ready' });
+    await show();
+    expect(await screen.findByText(/non va a nessun servizio.*va a OpenAI\.$/)).toBeOnTheScreen();
+  });
+
+  it('is not offered where nobody can have it', async () => {
+    server.on(API.getCapabilities, { ...capabilities, ears: null });
+    await show();
+    await screen.findByText('Leggi le risposte ad alta voce');
+    expect(screen.queryByText('Ascolto privato')).toBeNull();
+    expect(server.received(API.getOwnModel)).toEqual([]);
+  });
+});
+
 describe('the natural voices', () => {
-  let voice: NaturalVoice;
+  let voice: OwnModel;
   const SIZE = 148_000_000;
   /** What the server says, and what it tells to the devices. */
-  const become = async (change: Partial<NaturalVoice>) => {
+  const become = async (change: Partial<OwnModel>) => {
     voice = { ...voice, ...change };
-    await act(() => onVoiceChanged());
+    await act(() => onOwnModelChanged('voice'));
   };
   beforeEach(() => {
     voice = { state: 'absent', received: 0, size: SIZE, problem: null };
@@ -222,9 +287,9 @@ describe('the natural voices', () => {
         ...capabilities,
         naturalVoice: voice.state === 'ready' ? ('ready' as const) : ('absent' as const),
       }))
-      .on(API.getNaturalVoice, () => voice)
-      .on(API.fetchNaturalVoice, () => (voice = { ...voice, state: 'arriving', problem: null }))
-      .on(API.removeNaturalVoice, () => (voice = { ...voice, state: 'absent', received: 0 }))
+      .on(API.getOwnModel, () => voice)
+      .on(API.fetchOwnModel, () => (voice = { ...voice, state: 'arriving', problem: null }))
+      .on(API.removeOwnModel, () => (voice = { ...voice, state: 'absent', received: 0 }))
       .on(API.listSuggestions, { items: [] });
     jest.mocked(speak).mockClear();
   });

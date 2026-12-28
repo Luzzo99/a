@@ -2,43 +2,71 @@ const BLOCK = 512;
 
 export interface PackedFile {
   name: string;
-  data: Uint8Array;
+  size: number;
+  /** What it contains, to be read before going on to the next one. What is not read is jumped over. */
+  pieces: Iterable<Uint8Array>;
 }
 
-/** The files of a tar archive that are asked for, one at a time. The others are jumped over. */
-export function* files(
-  pieces: Iterable<Uint8Array>,
-  isWanted: (name: string) => boolean,
-): Generator<PackedFile, void> {
-  const source = pieces[Symbol.iterator]();
+/** The files of a tar archive, one at a time, without ever keeping a whole one. */
+export function* packedFiles(archive: Iterable<Uint8Array>): Generator<PackedFile, void> {
+  const source = archive[Symbol.iterator]();
   let piece = new Uint8Array(0);
-  /** Copies the next bytes into `target`, or throws them away. False when there are no more. */
-  const take = (size: number, target?: Uint8Array): boolean => {
-    for (let taken = 0; taken < size;) {
-      while (piece.length === 0) {
-        const next = source.next();
-        if (next.done) return false;
-        piece = next.value as Uint8Array<ArrayBuffer>;
-      }
-      const part = piece.subarray(0, size - taken);
-      target?.set(part, taken);
-      taken += part.length;
-      piece = piece.subarray(part.length);
+  /** Up to `size` of the bytes that come next. None when there are no more. */
+  const next = (size: number): Uint8Array => {
+    while (piece.length === 0) {
+      const more = source.next();
+      if (more.done) return piece;
+      piece = more.value as Uint8Array<ArrayBuffer>;
     }
-    return true;
+    const part = piece.subarray(0, size);
+    piece = piece.subarray(part.length);
+    return part;
   };
   const header = new Uint8Array(BLOCK);
+  const readHeader = (): boolean => {
+    for (let read = 0; read < BLOCK;) {
+      const part = next(BLOCK - read);
+      if (part.length === 0) return false;
+      header.set(part, read);
+      read += part.length;
+    }
+    return header.some((byte) => byte !== 0);
+  };
   const text = (from: number, length: number) =>
     String.fromCharCode(...header.subarray(from, from + length)).replace(/\0.*$/s, '');
-  while (take(BLOCK, header) && header.some((byte) => byte !== 0)) {
-    const name = text(0, 100);
+
+  while (readHeader()) {
     const size = parseInt(text(124, 12), 8);
-    const isFile = ['0', ''].includes(text(156, 1));
     if (Number.isNaN(size)) throw new Error('This tar archive is damaged');
-    const data = isFile && isWanted(name) ? new Uint8Array(size) : undefined;
-    if (!take(size, data) || !take((BLOCK - (size % BLOCK)) % BLOCK)) {
-      throw new Error('This tar archive ends too early');
-    }
-    if (data) yield { name, data };
+    let left = size;
+    const take = (most: number): Uint8Array => {
+      const part = next(most);
+      if (part.length === 0) throw new Error('This tar archive ends too early');
+      return part;
+    };
+    const pieces = {
+      *[Symbol.iterator]() {
+        while (left > 0) {
+          const part = take(left);
+          left -= part.length;
+          yield part;
+        }
+      },
+    };
+    if (['0', ''].includes(text(156, 1))) yield { name: text(0, 100), size, pieces };
+    // What was not read, and what fills the last block.
+    left += (BLOCK - (size % BLOCK)) % BLOCK;
+    while (left > 0) left -= take(left).length;
   }
+}
+
+/** All of a file together. */
+export function whole({ size, pieces }: Pick<PackedFile, 'size' | 'pieces'>): Uint8Array {
+  const data = new Uint8Array(size);
+  let at = 0;
+  for (const piece of pieces) {
+    data.set(piece, at);
+    at += piece.length;
+  }
+  return data;
 }

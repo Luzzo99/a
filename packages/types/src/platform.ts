@@ -187,16 +187,19 @@ export const SpeakRequestSchema = z.object({
   voice: VoiceNameSchema.optional(),
 });
 
-/** The voice that JARVIS has in himself, which has to be fetched once. */
-export const NaturalVoiceSchema = z.object({
+/** What JARVIS can have in itself: a voice to read aloud, and ears to understand who speaks. */
+export const OwnModelNameSchema = z.enum(['voice', 'ears']);
+export type OwnModelName = z.infer<typeof OwnModelNameSchema>;
+/** It has to be fetched once. */
+export const OwnModelSchema = z.object({
   state: z.enum(['absent', 'arriving', 'ready']),
   /** How many bytes have arrived, and how many there are. When they are all here it gets ready. */
   received: z.number().int().nonnegative(),
   size: z.number().int().positive(),
-  /** Why it is not here, when it should be, or what went wrong the last time that it spoke. */
+  /** Why it is not here, when it should be, or what went wrong the last time that it worked. */
   problem: z.string().nullable(),
 });
-export type NaturalVoice = z.infer<typeof NaturalVoiceSchema>;
+export type OwnModel = z.infer<typeof OwnModelSchema>;
 
 // --- Notifications and device bridge ----------------------------------------------------
 
@@ -432,7 +435,7 @@ export const UserEventSchema = z.discriminatedUnion('type', [
   /** A computer was linked, went away or came back. */
   z.object({ type: z.literal('computer.updated') }),
   /** The natural voice has arrived, has been removed, or could not arrive. */
-  z.object({ type: z.literal('voice.changed') }),
+  z.object({ type: z.literal('voice.changed'), model: OwnModelNameSchema }),
   z.object({ type: z.literal('computer.task'), task: ComputerTaskSchema }),
   z.object({ type: z.literal('document.updated'), document: DocumentSchema }),
 ]);
@@ -452,6 +455,8 @@ export const ServerCapabilitiesSchema = z.object({
   speech: z.boolean(),
   /** Whether the natural voice can read aloud. Null where it is not offered. */
   naturalVoice: z.enum(['absent', 'ready']).nullable().default(null),
+  /** Whether it understands recordings by itself. They have to be WAV files. Null where it is not offered. */
+  ears: z.enum(['absent', 'ready']).nullable().default(null),
   webSearch: z.boolean(),
   /** Whether who answers can look at photos. */
   images: z.boolean().default(false),

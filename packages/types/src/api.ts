@@ -95,8 +95,9 @@ import {
   IntegrationInfoSchema,
   IntegrationProviderSchema,
   LockResultSchema,
-  NaturalVoiceSchema,
   NotificationSchema,
+  OwnModelNameSchema,
+  OwnModelSchema,
   RegisterPushDeviceRequestSchema,
   SaveCustomAgentRequestSchema,
   SecurityOverviewSchema,
@@ -186,6 +187,7 @@ export type EndpointEvent<E extends Endpoint> = [Part<E, 'events'>] extends [nev
 const endpoint = <const E extends Endpoint>(definition: E): E => definition;
 
 const ById = z.object({ id: IdSchema });
+const ByModel = z.object({ model: OwnModelNameSchema });
 const itemsOf = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item) });
 /** Booleans travel as text in a query string. */
 const QueryBoolean = z.union([z.boolean(), z.stringbool()]);
@@ -939,22 +941,32 @@ export const API = {
     body: SpeakRequestSchema,
     binary: true,
   }),
-  getNaturalVoice: endpoint({
+  /** What JARVIS can have in itself: the natural voice, and the ears of private listening. */
+  getOwnModel: endpoint({
     method: 'GET',
-    path: '/v1/voice/natural',
-    response: NaturalVoiceSchema,
+    path: '/v1/voice/own/:model',
+    params: ByModel,
+    response: OwnModelSchema,
   }),
   /** Begins to fetch it, or goes on from where it was. */
-  fetchNaturalVoice: endpoint({
+  fetchOwnModel: endpoint({
     method: 'POST',
-    path: '/v1/voice/natural',
-    response: NaturalVoiceSchema,
+    path: '/v1/voice/own/:model',
+    params: ByModel,
+    response: OwnModelSchema,
   }),
   /** Also while it is arriving. */
-  removeNaturalVoice: endpoint({
+  removeOwnModel: endpoint({
     method: 'DELETE',
-    path: '/v1/voice/natural',
-    response: NaturalVoiceSchema,
+    path: '/v1/voice/own/:model',
+    params: ByModel,
+    response: OwnModelSchema,
+  }),
+  /** It will be needed in a moment, and takes a couple of seconds to wake up. */
+  wakeOwnModel: endpoint({
+    method: 'POST',
+    path: '/v1/voice/own/:model/wake',
+    params: ByModel,
   }),
 
   // Notifications and phone -----------------------------------------------------------------------------------------------------

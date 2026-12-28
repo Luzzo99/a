@@ -123,10 +123,10 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
 ## Che cosa sa fare
 
 - **Conversare** a testo e a voce, senza premere nulla mentre si parla e con la possibilità di interromperlo: in tempo
-  reale con OpenAI, con il riconoscimento vocale del browser senza. Legge da solo le risposte, anche nelle chat scritte,
-  con una voce sua, naturale e gratuita, che lavora sul posto (o con una delle altre dieci), e ti chiama «signore»
-  finché non scegli altro. Dall'iPhone si apre anche con «Ehi Siri, parla con JARVIS» o con il tasto Azione. Cronologia,
-  ricerca, dettatura.
+  reale con OpenAI, altrimenti con il riconoscimento vocale del browser o, se JARVIS è sul tuo computer, con il suo, che
+  non manda la voce a nessuno. Legge da solo le risposte, anche nelle chat scritte, con una voce sua, naturale e gratuita,
+  che lavora sul posto (o con una delle altre dieci), e ti chiama «signore» finché non scegli altro. Dall'iPhone si apre
+  anche con «Ehi Siri, parla con JARVIS» o con il tasto Azione. Cronologia, ricerca, dettatura.
 - **Guardare:** gli mandi una foto o un documento e gli chiedi che cosa c'è dentro.
 - **Cercare sul web** e dire da dove viene ogni risposta: che sito è, se ha letto la pagina, quali indirizzi e prezzi
   sono da verificare. Confronta i prezzi e conserva le ricerche.
@@ -150,7 +150,7 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
 
 ## Stato
 
-Versione 0.1.0. L'intero sistema è provato in automatico: oltre 2.000 prove su server, app, browser,
+Versione 0.1.0. L'intero sistema è provato in automatico: oltre 3.000 prove su server, app, browser,
 sicurezza, carico e installazione. **Non è ancora stato provato con una chiave OpenAI vera né su un telefono
 vero:** per farlo servono una chiave e un telefono, che ha solo chi possiede il progetto. Lo stato di ogni
 funzione è in [docs/TASKS.md](docs/TASKS.md).
@@ -196,3 +196,7 @@ Le voci naturali non sono nel repository: chi le vuole le scarica. Sono i modell
 [licenza](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), la BigScience Open RAIL-M, vieta alcuni usi:
 per esempio imitare qualcuno senza il suo consenso. Chi distribuisce JARVIS con le voci deve consegnarla insieme a loro
 e pretendere gli stessi divieti: prima va letta per intero.
+
+Neanche il modello dell'ascolto privato è nel repository. È [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
+di NVIDIA, con licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it), nella versione preparata da
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Chi lo distribuisce deve dire di chi è.

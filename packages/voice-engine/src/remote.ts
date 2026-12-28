@@ -1,10 +1,8 @@
-import type { Say, VoiceEngine } from './engine.ts';
-
-/** What is asked to a voice that works in a thread of its own, so that nobody else has to wait. */
-export type VoiceRequest = { id: number; say: Say } | { id: number; stop: true };
-/** Without a number they are about the voice itself: it is ready, or it will never be. */
-export type VoiceReply =
-  { ready: true } | { id: number; audio: Uint8Array } | { id?: number; problem: string };
+/** What is asked to a model that works in a thread of its own, so that nobody else has to wait. */
+export type Request<Asked> = { id: number; ask: Asked } | { id: number; stop: true };
+/** Without a number they are about the model itself: it is ready, or it will never be. */
+export type Reply<Answer> =
+  { ready: true } | { id: number; answer: Answer } | { id?: number; problem: string };
 
 /** How messages reach the other side: the threads of Node and of the browser do it differently. */
 export interface Port<Heard, Said> {
@@ -14,10 +12,10 @@ export interface Port<Heard, Said> {
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** The side of the voice: says one text at a time, in the order in which they come. */
-export function serveVoice(
-  port: Port<VoiceRequest, VoiceReply>,
-  open: () => Promise<Pick<VoiceEngine, 'say'>>,
+/** The side of the model: does one thing at a time, in the order in which they come. */
+export function serve<Asked, Answer>(
+  port: Port<Request<Asked>, Reply<Answer>>,
+  open: () => Promise<(asked: Asked, signal: AbortSignal) => Promise<Answer>>,
 ): void {
   const waiting = new Map<number, AbortController>();
   const opened = open();
@@ -36,8 +34,11 @@ export function serveVoice(
     last = last.then(async () => {
       try {
         connection.signal.throwIfAborted();
-        const audio = await (await opened).say(message.say, connection.signal);
-        port.send({ id, audio }, [audio.buffer as ArrayBuffer]);
+        const answer = await (await opened)(message.ask, connection.signal);
+        port.send(
+          { id, answer },
+          answer instanceof Uint8Array ? [answer.buffer as ArrayBuffer] : [],
+        );
       } catch (error) {
         port.send({ id, problem: reasonOf(error) });
       } finally {
@@ -47,31 +48,31 @@ export function serveVoice(
   });
 }
 
-interface Waiting {
-  resolve: (audio: Uint8Array) => void;
+interface Waiting<Answer> {
+  resolve: (answer: Answer) => void;
   reject: (reason: unknown) => void;
 }
 
 /** The side of who asks. */
-export class RemoteVoice {
-  /** Fails when the voice cannot start. */
+export class Remote<Asked, Answer> {
+  /** Fails when the model cannot start. */
   readonly ready: Promise<void>;
-  private readonly port: Port<VoiceReply, VoiceRequest>;
+  private readonly port: Port<Reply<Answer>, Request<Asked>>;
   private readonly end: () => void;
-  private readonly waiting = new Map<number, Waiting>();
+  private readonly waiting = new Map<number, Waiting<Answer>>();
   private next = 0;
   /** Why it does not work any more. */
   private broken: Error | null = null;
   private break: (error: Error) => void = () => undefined;
 
-  constructor(port: Port<VoiceReply, VoiceRequest>, end: () => void) {
+  constructor(port: Port<Reply<Answer>, Request<Asked>>, end: () => void) {
     this.port = port;
     this.end = end;
     this.ready = new Promise((resolve, reject) => {
       this.break = reject;
       port.listen((message) => {
         if ('ready' in message) resolve();
-        else if ('audio' in message) this.take(message.id)?.resolve(message.audio);
+        else if ('answer' in message) this.take(message.id)?.resolve(message.answer);
         else if (message.id !== undefined) {
           this.take(message.id)?.reject(new Error(message.problem));
         } else this.fail(new Error(message.problem));
@@ -87,12 +88,12 @@ export class RemoteVoice {
     return found;
   }
 
-  async say(input: Say, signal?: AbortSignal): Promise<Uint8Array> {
+  async ask(asked: Asked, signal?: AbortSignal): Promise<Answer> {
     signal?.throwIfAborted();
     if (this.broken) throw this.broken;
     const id = this.next;
     this.next += 1;
-    const answer = new Promise<Uint8Array>((resolve, reject) => {
+    const answer = new Promise<Answer>((resolve, reject) => {
       this.waiting.set(id, { resolve, reject });
     });
     const stop = () => {
@@ -100,7 +101,7 @@ export class RemoteVoice {
       this.take(id)?.reject(signal?.reason);
     };
     signal?.addEventListener('abort', stop);
-    this.port.send({ id, say: input });
+    this.port.send({ id, ask: asked });
     try {
       return await answer;
     } finally {
@@ -118,6 +119,6 @@ export class RemoteVoice {
 
   close(): void {
     this.end();
-    this.fail(new Error('The voice has been closed'));
+    this.fail(new Error('It has been closed'));
   }
 }

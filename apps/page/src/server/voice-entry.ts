@@ -1,6 +1,6 @@
 import { VoiceEngine, type Say } from '@jarvis/voice-engine/engine';
 import { onnxRuntime } from '@jarvis/voice-engine/onnx';
-import { serveVoice, type VoiceRequest } from '@jarvis/voice-engine/remote';
+import { serve, type Request } from '@jarvis/voice-engine/remote';
 import * as ort from 'onnxruntime-web/wasm';
 import { RUNTIME, type VoiceFiles } from './voice-list';
 import { VoiceStore } from './voice-store';
@@ -8,7 +8,7 @@ import { VoiceStore } from './voice-store';
 /** Somebody has something to say, and is waiting. */
 let isAwaited = false;
 
-async function open({ id, files }: VoiceFiles): Promise<Pick<VoiceEngine, 'say'>> {
+async function open({ id, files }: VoiceFiles) {
   const store = new VoiceStore(id);
   const read = async (name: string) => {
     const parts = files.find((file) => file.name === name)?.parts ?? [];
@@ -38,18 +38,18 @@ async function open({ id, files }: VoiceFiles): Promise<Pick<VoiceEngine, 'say'>
   };
   // They also take more time than those that follow: better to say them while nobody is listening.
   if (!isAwaited) await say({ text: 'Sì.', voice: 'jarvis', language: 'it', speed: 1 });
-  return { say };
+  return say;
 }
 
 // The first message says which files there are. What there is to say comes after.
 self.addEventListener(
   'message',
   ({ data: files }: MessageEvent<VoiceFiles>) =>
-    serveVoice(
+    serve(
       {
         send: (message, transfer = []) => self.postMessage(message, { transfer }),
         listen: (listener) =>
-          self.addEventListener('message', ({ data }: MessageEvent<VoiceRequest>) => {
+          self.addEventListener('message', ({ data }: MessageEvent<Request<Say>>) => {
             isAwaited = true;
             listener(data);
           }),

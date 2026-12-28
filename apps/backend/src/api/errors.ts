@@ -1,4 +1,4 @@
-import { AppError, isAppError } from '@jarvis/shared';
+import { AppError, isAppError, toAppError } from '@jarvis/shared';
 import type { ApiErrorBody, ErrorCode } from '@jarvis/types';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -36,7 +36,7 @@ function classify(error: unknown): AppError {
   if (statusCode >= 400 && statusCode < 500) {
     return new AppError('validation_error', 'Richiesta non valida', { cause: error });
   }
-  return new AppError('internal_error', 'Si è verificato un errore interno', { cause: error });
+  return toAppError(error);
 }
 
 /** Turns any error into the body described by the contract. Unknown errors reveal nothing. */

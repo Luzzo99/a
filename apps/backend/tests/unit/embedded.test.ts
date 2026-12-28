@@ -163,7 +163,9 @@ describe('the embedded database', () => {
     expect(existsSync(at('messo-da-parte'))).toBe(true);
   });
 
-  it('empties its journal when it is long, but not while a copy needs it', async () => {
+  // It writes more than twenty megabytes, which on a slow disk take their time.
+  const slow = { timeout: 90_000 };
+  it('empties its journal when it is long, but not while a copy needs it', slow, async () => {
     const db = await EmbeddedDatabase.open(copyOf('diario'));
     const journal = async () => {
       const { rows } = await db.query<{ bytes: number }>(

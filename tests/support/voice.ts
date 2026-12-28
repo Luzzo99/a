@@ -10,6 +10,10 @@ declare global {
     listens: () => boolean;
     /** Somebody says something. Tells whether the page has heard it. */
     hear: (words: string, settled?: boolean) => boolean;
+    /** Whether the page is using the microphone. */
+    isRecorded: () => boolean;
+    /** Makes a sound near the microphone, which is over when this is. */
+    says: (sound: number[], rate: number) => Promise<void>;
   }
 }
 
@@ -182,6 +186,44 @@ export async function giveEars(
       });
     }
   }, kind);
+}
+
+/**
+ * Puts in the place of the microphone one that hears what the test says with `window.says`, and the hiss of
+ * a room. What the page does with its sound is all for real.
+ */
+export async function giveMicrophone(browser: BrowserContext | Page): Promise<void> {
+  await browser.addInitScript(() => {
+    let context: AudioContext | null = null;
+    let destination: MediaStreamAudioDestinationNode | null = null;
+    const play = (sound: Float32Array<ArrayBuffer>, rate: number, loop = false) => {
+      if (!context || !destination) throw new Error('Nobody is listening');
+      const source = new AudioBufferSourceNode(context, { loop });
+      source.buffer = context.createBuffer(1, sound.length, rate);
+      source.buffer.copyToChannel(sound, 0);
+      source.connect(destination);
+      source.start();
+      return source;
+    };
+    const getUserMedia = async () => {
+      context ??= new AudioContext();
+      await context.resume();
+      destination = context.createMediaStreamDestination();
+      play(
+        Float32Array.from({ length: 16_000 }, () => 0.0085 * (2 * Math.random() - 1)),
+        16_000,
+        true,
+      );
+      return destination.stream;
+    };
+    window.isRecorded = () =>
+      destination?.stream.getTracks().some(({ readyState }) => readyState === 'live') ?? false;
+    window.says = (sound, rate) =>
+      new Promise((resolve) => {
+        play(Float32Array.from(sound), rate).onended = () => resolve();
+      });
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia } });
+  });
 }
 
 /** Writes down which recordings of a natural voice are played. */

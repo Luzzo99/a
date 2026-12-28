@@ -128,7 +128,17 @@ jobs:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
       - run: pnpm build:page
-      - run: pnpm --filter @jarvis/tests exec playwright install --with-deps ${{ matrix.engine }}
+      # Who gives the packages of Ubuntu stops halfway, now and then: the second time goes on from there.
+      - id: engine
+        run: pnpm --filter @jarvis/tests exec playwright install --with-deps ${{ matrix.engine }}
+        timeout-minutes: 5
+        continue-on-error: true
+      - if: steps.engine.outcome != 'success'
+        run: |
+          sudo pkill apt-get || true
+          sudo dpkg --configure -a
+          pnpm --filter @jarvis/tests exec playwright install --with-deps ${{ matrix.engine }}
+        timeout-minutes: 8
       - run: pnpm --filter @jarvis/tests exec vitest run ${{ matrix.tests }}
         env:
           BROWSER: ${{ matrix.engine }}

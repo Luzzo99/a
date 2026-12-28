@@ -17,7 +17,7 @@ import type { AuthService } from '../security/auth-service';
 import { jarvisIsLocked } from '../security/lock';
 import type { IntegrationService } from '../tools/integrations/integration-service';
 import type { ToolServices } from '../tools/services';
-import type { NaturalVoice } from '../voice/natural-voice';
+import type { NaturalVoice, OwnEars } from '../voice/own-model';
 
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
@@ -97,6 +97,8 @@ export class SuggestionService {
       registry: ToolRegistry<ToolServices>;
       integrations: IntegrationService;
       naturalVoice: NaturalVoice | null;
+      /** Null also when somebody else already turns the recordings into words. */
+      ears: OwnEars | null;
       standalone: boolean;
       clock: Clock;
     },
@@ -133,6 +135,7 @@ export class SuggestionService {
       { kind: 'habit', most: 1, find: (at) => this.repeatedReminders(at) },
       { kind: 'habit', most: 2, find: (at) => this.sameAnswers(at) },
       { kind: 'discover', most: 1, find: (at) => this.naturalVoice(at) },
+      { kind: 'discover', most: 1, find: (at) => this.ears(at) },
       { kind: 'discover', most: 1, find: (at) => this.computer(at) },
       { kind: 'discover', most: 1, when: alwaysOn, find: (at) => this.dailySummary(at) },
       { kind: 'discover', most: 1, when: alwaysOn, find: (at) => this.google(at) },
@@ -638,6 +641,28 @@ export class SuggestionService {
           `There are five of a man and five of a woman, for free. They are downloaded only once: ${megabytes} MB in all.`,
         ),
         action: { type: 'open', label: tell('Scegli', 'Choose'), data: { screen: 'voice' } },
+      },
+    ];
+  }
+
+  private async ears({ user, tell, tellYou }: Look): Promise<Noticed[]> {
+    const { state, size } = this.options.ears?.status(user.locale) ?? {};
+    if (state !== 'absent' || !size) return [];
+    const megabytes = Math.round(size / 1e6);
+    return [
+      {
+        key: 'private-listening',
+        title: tellYou(
+          'Posso ascoltarti senza mandare la tua voce a nessuno',
+          'Posso ascoltarla senza mandare la sua voce a nessuno',
+          'I can listen to you without sending your voice to anybody',
+        ),
+        text: tellYou(
+          `Funziona anche dall'icona nella schermata Home, dove il telefono non riconosce la voce. Si scarica una volta sola: ${megabytes} MB. Poi puoi parlarmi a mani libere.`,
+          `Funziona anche dall'icona nella schermata Home, dove il telefono non riconosce la voce. Si scarica una volta sola: ${megabytes} MB. Poi può parlarmi a mani libere.`,
+          `It works also from the icon on the Home screen, where the phone does not recognise speech. It is downloaded only once: ${megabytes} MB. Then you can talk to me hands-free.`,
+        ),
+        action: { type: 'open', label: tell('Attiva', 'Turn on'), data: { screen: 'voice' } },
       },
     ];
   }

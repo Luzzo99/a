@@ -87,7 +87,7 @@ import { GOOGLE_URLS, GoogleOAuth, type GoogleUrls } from './tools/integrations/
 import { IntegrationService } from './tools/integrations/integration-service';
 import { Provenance } from './tools/provenance';
 import type { ToolServices } from './tools/services';
-import { NaturalVoice, type VoiceHome } from './voice/natural-voice';
+import { OwnModel, type EarsHome, type VoiceHome } from './voice/own-model';
 import { VoiceService } from './voice/voice-service';
 
 const EMBEDDING_DIMENSIONS = 1536;
@@ -123,8 +123,9 @@ export interface ContainerOverrides extends Partial<Ai> {
   passwordCost?: ScryptCost;
   isolated?: IsolatedRunner;
   fetcher?: SafeFetcher;
-  /** Where the natural voice is. It is offered only when there is one person. */
+  /** Where the natural voice and private listening are. They are offered only when there is one person. */
   voiceHome?: VoiceHome;
+  earsHome?: EarsHome;
   googleUrls?: GoogleUrls;
   exchangeRatesUrl?: string;
   jobs?: Pick<
@@ -457,9 +458,9 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     goals: () => goals,
     clock,
   });
-  const naturalVoice = overrides.voiceHome
-    ? await NaturalVoice.at(overrides.voiceHome, { logger })
-    : null;
+  const { voiceHome, earsHome } = overrides;
+  const naturalVoice = voiceHome ? await OwnModel.voice(voiceHome, { logger }) : null;
+  const ears = earsHome ? await OwnModel.ears(earsHome, { logger }) : null;
   const voice: VoiceService = new VoiceService({
     db,
     kv,
@@ -475,6 +476,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     realtime,
     speech,
     naturalVoice,
+    ears,
     clock,
     secret: config.jwtSecret,
   });
@@ -509,6 +511,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     registry,
     integrations,
     naturalVoice,
+    ears: speech ? null : ears,
     standalone,
     clock,
   });
@@ -651,6 +654,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     realtime,
     speech,
     naturalVoice,
+    ears,
     webSearch,
     mailer,
     limiter,
@@ -702,6 +706,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
       await jobs.stop(graceMs);
       ai.close?.();
       await naturalVoice?.close();
+      await ears?.close();
       await push.close();
       await bus.close();
       await kv.close();

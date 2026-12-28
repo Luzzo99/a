@@ -1,6 +1,6 @@
 // Compiles the server into dist/. The packages of this repository are included in the bundle, the
 // others stay in node_modules: some of them load files next to their own code. Of ONNX Runtime, which
-// weighs more than all the rest, only what the voice needs is taken.
+// weighs more than all the rest, only what the voice and the ears need is taken.
 import { cp, mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,7 @@ await build({
     migrate: 'src/migrate.ts',
     'isolated-worker': 'src/core/isolated-worker.ts',
     'check-worker': 'src/database/check-worker.ts',
-    'voice-worker': 'src/voice/voice-worker.ts',
+    'model-worker': 'src/voice/model-worker.ts',
   },
   outdir: 'dist',
   bundle: true,

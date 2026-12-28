@@ -1,9 +1,10 @@
 import { NATURAL_VOICES } from '@jarvis/types';
 import { expect, it } from 'vitest';
-import { FILES, parts, VoiceEngine, type Runtime, type Say, type Values } from '../src/engine.ts';
+import { FILES, parts, VoiceEngine, type Say } from '../src/engine.ts';
 import { recipeOf } from '../src/recipes.ts';
+import type { Runtime, Values } from '../src/runtime.ts';
 import { levelled, wordsOf } from '../src/sound.ts';
-import { HUM_PACE, humFiles } from '../src/testing.ts';
+import { HUM_PACE, humFiles } from '../src/testing/index.ts';
 
 const RATE = 44_100;
 const CHUNK = 512 * 6;
@@ -23,15 +24,15 @@ function fakeRuntime(answers: { seconds?: number; sound?: (length: number) => Fl
           asked.push({ model, inputs });
           const time = inputs.latent?.dims[2] ?? 0;
           const sound = answers.sound ?? ((length) => new Float32Array(length).fill(0.2));
-          return Promise.resolve<Record<string, Float32Array>>(
+          const [name, data] =
             model === 'duration'
-              ? { duration: Float32Array.of(answers.seconds ?? 1) }
+              ? ['duration', Float32Array.of(answers.seconds ?? 1)]
               : model === 'encoder'
-                ? { text_emb: new Float32Array(4 * (inputs.text_ids?.data.length ?? 0)) }
+                ? ['text_emb', new Float32Array(4 * (inputs.text_ids?.data.length ?? 0))]
                 : model === 'estimator'
-                  ? { denoised_latent: (inputs.noisy_latent?.data as Float32Array).slice() }
-                  : { wav_tts: sound(time * CHUNK) },
-          );
+                  ? ['denoised_latent', (inputs.noisy_latent?.data as Float32Array).slice()]
+                  : ['wav_tts', sound(time * CHUNK)];
+          return Promise.resolve({ [name]: { data, dims: [data.length] } });
         },
         close() {
           closed += 1;

@@ -14,6 +14,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AudioLines,
+  Ear,
   Ellipsis,
   Hand,
   Keyboard,
@@ -24,7 +25,7 @@ import {
 } from '@/components/icons';
 import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
-import { useStandalone } from '@/services/capabilities';
+import { useCapabilities, useStandalone } from '@/services/capabilities';
 import { askCorrection } from '@/services/corrections';
 import { useGreeting, useManners } from '@/services/manners';
 import { usePages } from '@/services/query';
@@ -32,10 +33,11 @@ import { useSettings } from '@/services/settings';
 import { expectAnswer, speakAnyway, useCanSpeak, useSpeech } from '@/services/speech';
 import { captionAt } from '@/services/voice/caption';
 import { deafnessKey } from '@/services/voice/deafness';
-import { canHear, type Deafness } from '@/services/voice/ears';
+import { useCanHear, type Deafness } from '@/services/voice/ears';
 import {
-  endTurn,
+  finishTalking,
   followTurns,
+  mute,
   startListening,
   stopListening,
   useListening,
@@ -71,7 +73,7 @@ import { Stage } from './stage';
 
 /**
  * The conversation with JARVIS where no service gives it a voice of its own: he reads his answers, and
- * hears with the recognition of the browser or, where there is none, with the microphone of the keyboard.
+ * hears with his own ears, with those of the browser or, without them, with the microphone of the keyboard.
  */
 export function Talk() {
   const { t } = useTranslation();
@@ -87,7 +89,9 @@ export function Talk() {
   const greets = useSpeech(({ messageId }) => messageId === GREETING);
   const refused = useSpeech((state) => state.refused);
   const underway = useUnderway(id, live?.phase === 'awaiting_approval');
-  const { on: hears, open, words: heard, problem } = useListening();
+  const canHear = useCanHear();
+  const { ears } = useCapabilities() ?? {};
+  const { on: hears, open, speaking: talks, words: heard, finishing, problem } = useListening();
   const field = useRef<TalkFieldHandle>(null);
   const page = useRef<ScrollViewInstance>(null);
   const [text, setText] = useState('');
@@ -102,17 +106,21 @@ export function Talk() {
   // Browsers may refuse, and then they complain that there is nothing to release.
   useKeepAwake(undefined, { suppressDeactivateWarnings: true });
   useFocusEffect(useCallback(() => openTalk(from), [from]));
-  useFocusEffect(useCallback(() => followTurns((words) => field.current?.put(words)), []));
+  useFocusEffect(
+    useCallback(() => {
+      if (canHear) return followTurns((words) => field.current?.put(words));
+    }, [canHear]),
+  );
   useShownHere(({ data }) => data.conversationId === id && !data.goalId);
 
-  const answering = busy || live?.phase === 'sending' || live?.phase === 'running';
+  const answering = busy || finishing || live?.phase === 'sending' || live?.phase === 'running';
   // Who touches him while he says hello wants to talk, not only silence.
   const running = answering || (speaking && !greets);
   const mood: NucleusMood = speaking
     ? 'speaking'
     : asks
       ? 'asking'
-      : text || heard
+      : text || (heard && !finishing)
         ? 'listening'
         : answering
           ? 'thinking'
@@ -130,16 +138,18 @@ export function Talk() {
         : t(`talk.state.${quiet ? (canHear && !hears ? 'touch' : 'idle') : mood}`, manners);
 
   /** What a touch on the nucleus does. */
-  const touch: { label: string; onPress: () => void } = heard
-    ? { label: t('talk.finish'), onPress: endTurn }
-    : running
-      ? { label: t('voice.interrupt'), onPress: () => void interrupt() }
-      : hears && !greets
-        ? { label: t('voice.mute'), onPress: stopListening }
-        : {
-            label: t('nucleus.talk'),
-            onPress: canHear ? startListening : () => field.current?.focus(),
-          };
+  const touch: { label: string; onPress: () => void } = finishing
+    ? { label: t('voice.mute'), onPress: mute }
+    : heard || (talks && !speaking && !answering)
+      ? { label: t('talk.finish'), onPress: finishTalking }
+      : running
+        ? { label: t('voice.interrupt'), onPress: () => void interrupt() }
+        : hears && !greets
+          ? { label: t('voice.mute'), onPress: mute }
+          : {
+              label: t('nucleus.talk'),
+              onPress: canHear ? startListening : () => field.current?.focus(),
+            };
 
   const more = async () => {
     const chosen = await choose({
@@ -161,6 +171,7 @@ export function Talk() {
       router.setParams({ conversationId: undefined });
     }
   };
+  const isDeaf = !canHear || problem !== null;
   const underField = Math.max(insets.bottom, space.md);
   return (
     <KeyboardAvoidingView
@@ -212,9 +223,17 @@ export function Talk() {
               <Text variant="title" align="center">
                 {greeting}
               </Text>
-              <HowTo aloud={aloud} hears={hears} deaf={!canHear || problem !== null} />
+              <HowTo aloud={aloud} hears={hears} deaf={isDeaf} />
             </>
           )
+        )}
+        {isDeaf && ears === 'absent' && (
+          <Button
+            icon={Ear}
+            label={t('talk.ears')}
+            onPress={() => router.push('/settings/voice')}
+            style={styles.button}
+          />
         )}
         {refused && (
           <Button
@@ -222,7 +241,7 @@ export function Talk() {
             icon={Volume2}
             label={t('talk.listen')}
             onPress={speakAnyway}
-            style={styles.listen}
+            style={styles.button}
           />
         )}
         {(underway.approvals.length > 0 || underway.busy) && <Going {...underway} said />}
@@ -233,7 +252,7 @@ export function Talk() {
           autoFocus={hasMouse}
           running={running}
           hears={hears}
-          onHear={canHear ? (hears ? stopListening : startListening) : undefined}
+          onHear={canHear ? (hears ? mute : startListening) : undefined}
           onSay={say}
           onStop={() => void interrupt()}
           onChange={(words) => {
@@ -391,7 +410,7 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   caption: { fontSize: 20, lineHeight: 29, fontWeight: '500', minHeight: 87 },
-  listen: { alignSelf: 'center' },
+  button: { alignSelf: 'center' },
   how: { gap: space.md, alignSelf: 'center', maxWidth: 440 },
   howStep: { flexDirection: 'row', gap: space.md },
   howWords: { flex: 1 },

@@ -9,12 +9,12 @@ OpenAI o Google.
 | Comando                                       | Che cosa prova                                       | Prove |
 | --------------------------------------------- | ---------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti |       |
-| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   530 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.375 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    | 1.064 |
+| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   561 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.386 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    | 1.118 |
 | `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato  |    72 |
 | `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri    |   153 |
-| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   140 |
+| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   142 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni   |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati  |     3 |
 | `pnpm test:personal`                          | Il server compilato sul computer di una persona sola |    17 |
@@ -34,7 +34,7 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.382 in tutto).
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.393 in tutto).
 - **`test:e2e`** usa la versione web dell'app e quella in una pagina: `pnpm build:page` le costruisce tutt'e due, e
   va ripetuto dopo ogni modifica. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 12
   prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non
@@ -143,11 +143,17 @@ posto con un tocco, e chi lo ha perso non può cambiare i dati, neanche quando u
 scrittura. Poi imita claude.ai quando all'indirizzo si aggiunge `#parla`: si apre la conversazione a voce, e ciò che si
 stava scrivendo resta dov'era.
 
-**Voce naturale.** Le prove usano una voce di pochi kilobyte che canticchia soltanto (`voice-engine/src/testing.ts`):
+**Voce naturale.** Le prove usano una voce di pochi kilobyte che canticchia soltanto (`voice-engine/src/testing`):
 passa dagli stessi modelli, dallo stesso motore e dagli stessi thread di quella vera, e la durata di ciò che si sente
 dice quale testo è stato detto. `timbre.test.ts` controlla l'eco di JARVIS: quando arriva, quanto è forte e che finisca
 prima della frase dopo. `page.test.ts` la scarica nella pagina, la sente rispondere e la ritrova dopo averla
 chiusa. Le parole hanno prove a parte (`italian.test.ts`, `english.test.ts`): ore, date, prezzi, misure, sigle.
+
+**Ascolto privato.** Anche qui il modello delle prove è minuscolo, e conosce quattro parole fatte di note; l'archivio, il
+motore e i thread sono fatti come quelli veri. `attention.test.ts` (`voice-engine`) dà al rilevatore stanze rumorose,
+microfoni appena aperti e ventilatori che si accendono. `ears.test.ts` (`tests/e2e`) lo scarica dalle impostazioni, poi
+conversa e detta in un browser vero: di finto c'è soltanto il suono che entra nel microfono. Funziona anche con il motore
+di Safari per Linux. `test:personal` lo prova nel server compilato.
 
 **Installazione** (`tests/deployment`). Avvia i servizi di produzione con `https`, sostituisce il server
 mentre arrivano richieste, crea una copia di sicurezza, cancella i dati e li ripristina, controlla avvisi e
@@ -179,6 +185,23 @@ tempi di JARVIS, non del modello.
 Con 40 persone il processo usava 290 MB di memoria. I limiti sono larghi perché la prova deve valere anche
 su computer lenti; superarli fa fallire i controlli.
 
+### L'ascolto privato
+
+Misurato il 28 dicembre 2026 con il modello vero, senza scheda video, su un computer con 4 processori a 2,3 GHz. Le
+registrazioni entravano dal microfono di Chrome e attraversavano tutta l'app; ogni messaggio partiva da solo.
+
+| Che cosa                                                              | Risultato                                    |
+| --------------------------------------------------------------------- | -------------------------------------------- |
+| Parole sbagliate, 10 registrazioni lunghe di persone vere (FLEURS)    | 2,1 %, tra 0 e 2,1 secondi dopo la fine      |
+| 24 frasi brevi, dette da voci sintetiche                              | 23 partite in 0,3–0,6 secondi; la prima in 2 |
+| Parole sbagliate con il rumore dei piatti, 40 registrazioni di FLEURS | 3,6 %, contro 2,3 % senza rumore             |
+| Rumori senza una voce, undici                                         | Nessuna parola inventata                     |
+| Preparazione, dopo aver scaricato l'archivio                          | 48 secondi, con meno di 90 MB di memoria     |
+| Memoria mentre ascolta                                                | Fino a 1,4 GB, 1,6 mentre si sveglia         |
+
+I tempi vanno dalla fine della voce alla partenza del messaggio. Una parola sola a volte non viene capita: JARVIS
+continua ad ascoltare.
+
 ## Che cosa non è ancora provato
 
 Queste parti sono complete e provate con servizi simulati, ma non dal vero. Lo stato di ciascuna è in
@@ -200,6 +223,9 @@ Queste parti sono complete e provate con servizi simulati, ma non dal vero. Lo s
 - **«Ehi Siri» su un iPhone.** Le prove aprono l'indirizzo del comando e arrivano alla conversazione. I nomi dei pulsanti
   vengono da guide in italiano, e che `x-safari-` apra Safari lo dice chi lo usa: nessuno ha ancora preparato il comando
   seguendo quella pagina.
+- **L'ascolto privato da un iPhone.** Il microfono di una pagina messa nella schermata Home, quello dell'app installata e
+  una stanza vera con un telefono vero non sono stati provati. È probabile che dalla schermata Home l'iPhone chieda il
+  permesso ogni volta che si apre JARVIS.
 - **La voce naturale su un telefono.** Con la voce vera, su un computer con 4 processori a 2,3 GHz, la pagina comincia
   a rispondere dopo 2 o 3 secondi, o 5 se la voce dormiva, e poi non fa pause. Su un iPhone non è stata misurata.
 - **Un iPhone vero.** Provati il motore di Safari e l'app come iPhone in laboratorio. Mancano la mano, la
@@ -237,6 +263,8 @@ Il riconoscimento e la voce di sistema esistono solo su un telefono vero.
 8. Scrivi una domanda: la risposta si deve sentire da sola, anche se non è finita. Tocca il quadrato: deve tacere.
 9. Nell'app di Claude, dove il microfono non è concesso, ripeti con quello della tastiera: «Che giorno è oggi, Jarvis»
    deve partire da sola.
+10. Con JARVIS sul PC, scarica l'ascolto privato nella stessa pagina e ripeti i passi da 2 a 5 dall'icona nella schermata
+    Home. Poi accendi un ventilatore, o fai scorrere l'acqua: deve capirti lo stesso, e non rispondere al rumore.
 
 ## Come si scrive una prova
 

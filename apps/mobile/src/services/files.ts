@@ -8,6 +8,14 @@ export async function formWithFile(uri: string, _name: string): Promise<FormData
   return form;
 }
 
+/** A form with a file that is only in the memory of the app. */
+export function formWithData(data: Uint8Array<ArrayBuffer>, name: string, type: string): FormData {
+  const form = new FormData();
+  // Phones cannot make a `Blob` out of numbers, but this is all that is read of it.
+  form.append('file', { name, type, bytes: () => Promise.resolve(data) } as unknown as Blob);
+  return form;
+}
+
 /** Throws away the copy of a file made to send it. */
 export function forgetFile(uri: string): void {
   try {

@@ -5,11 +5,12 @@ export const MODEL = { version: 1, graph: 7, operators: 8 } as const;
 export const GRAPH = { node: 1, name: 2, initializer: 5, input: 11, output: 12 } as const;
 const NODE = { input: 1, output: 2, name: 3, type: 4, attribute: 5, domain: 7 } as const;
 const ATTRIBUTE = { name: 1, integer: 3, tensor: 5, integers: 8, type: 20 } as const;
-const TENSOR = { dims: 1, type: 2, name: 8, data: 9 } as const;
+const TENSOR = { dims: 1, type: 2, name: 8, data: 9, elsewhere: 13, place: 14 } as const;
 const ATTRIBUTE_INTEGER = 2;
 const ATTRIBUTE_INTEGERS = 7;
 export const FLOAT = 1;
 export const INT8 = 3;
+export const INT32 = 6;
 export const INT64 = 7;
 
 export interface Tensor {
@@ -17,6 +18,8 @@ export interface Tensor {
   type: number;
   dims: number[];
   data: Uint8Array;
+  /** The file where the numbers are, when they are not here: they are all that it contains. */
+  file?: string;
 }
 
 /** An operation: what goes in, what comes out, and how it is done. */
@@ -73,12 +76,17 @@ export function readNode(message: Uint8Array): Node {
   return node;
 }
 
-export const writeTensor = ({ name, type, dims, data }: Tensor): Uint8Array =>
+export const writeTensor = ({ name, type, dims, data, file }: Tensor): Uint8Array =>
   join([
     ...dims.map((size) => field(TENSOR.dims, size)),
     field(TENSOR.type, type),
     field(TENSOR.name, name),
-    field(TENSOR.data, data),
+    ...(file
+      ? [
+          field(TENSOR.elsewhere, join([field(1, 'location'), field(2, file)])),
+          field(TENSOR.place, 1),
+        ]
+      : [field(TENSOR.data, data)]),
   ]);
 
 export const writeNode = ({ type, name, input, output, domain, attributes }: Node): Uint8Array =>
@@ -107,8 +115,9 @@ export const writeNode = ({ type, name, input, output, domain, attributes }: Nod
 export const operators = (domain: string, version: number): Uint8Array =>
   join([field(1, domain), field(2, version)]);
 
-export const bytesOf = (values: Float32Array | Int8Array | BigInt64Array): Uint8Array =>
-  new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
+export const bytesOf = (
+  values: Float32Array | Int8Array | Int32Array | BigInt64Array,
+): Uint8Array => new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
 
 /** They may begin anywhere in the file: a table of numbers wants a place of its own. */
 export const floatsOf = ({ data }: Tensor): Float32Array => new Float32Array(data.slice().buffer);

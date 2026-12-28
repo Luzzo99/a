@@ -1,24 +1,10 @@
 import type { Locale, NaturalVoiceName } from '@jarvis/types';
 import { PEOPLE, recipeOf, type Blend } from './recipes.ts';
+import { pause, type Runtime, type Session, type Values } from './runtime.ts';
 import { levelled, wordsOf } from './sound.ts';
 import { electronic } from './timbre.ts';
 import { wav } from './wav.ts';
 import { inWords } from './words/index.ts';
-
-/** Numbers that a model takes, with their shape. */
-export interface Values {
-  data: Float32Array | BigInt64Array;
-  dims: readonly number[];
-}
-/** One of the models, ready to work. */
-export interface Session {
-  run(inputs: Record<string, Values>): Promise<Record<string, Float32Array>>;
-  close(): Promise<void>;
-}
-/** What runs the models: ONNX Runtime, that every computer starts in its own way. */
-export interface Runtime {
-  open(model: Uint8Array): Promise<Session>;
-}
 
 /** What the voice is made of: four models, one after the other, and what they were taught with. */
 export const FILES = {
@@ -88,9 +74,6 @@ function readVoices(file: Uint8Array): { sound: Table; pace: Table } {
     pace: { values: values.subarray(a * b * c), dims: [d, e, f] },
   };
 }
-
-/** Lets what has arrived in the meantime be read: a model that works lets nothing else happen. */
-const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 const ones = (length: number): Values => ({
   data: new Float32Array(length).fill(1),
@@ -218,7 +201,7 @@ export class VoiceEngine {
       signal?.throwIfAborted();
       const [result] = Object.values(await this.models[model].run(inputs));
       if (!result) throw new Error(`The model ${model} gives nothing back`);
-      return result;
+      return result.data as Float32Array;
     };
 
     const [seconds = 0] = await next('duration', {

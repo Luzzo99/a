@@ -49,7 +49,7 @@ predefinito, un solo processo fa entrambe le cose e Redis non serve.
 | `packages/ai-engine`     | Interfacce dell'intelligenza artificiale, versione OpenAI, versione demo, piani, difese |
 | `packages/agent-sdk`     | Che cosa sono un agente e uno strumento, e il ciclo che li fa lavorare                  |
 | `packages/memory-engine` | Memoria a breve e lungo termine: che cosa ricordare, cercare, riassumere                |
-| `packages/voice-engine`  | La voce naturale: dal testo alle parole, e dalle parole al suono                        |
+| `packages/voice-engine`  | La voce naturale, dal testo al suono, e l'ascolto privato, dal suono al testo           |
 | `infrastructure`         | Immagine Docker, servizi di produzione, copie, monitoraggio, installazione su Windows   |
 | `tests`                  | Prove del sistema intero: browser, telefoni, sicurezza, carico, installazione           |
 | `scripts`                | Avvio con un comando, controllo dei segreti, icone                                      |
@@ -287,22 +287,24 @@ se il telefono non risponde più.
 I permessi si chiedono prima di aprire la chiamata. Android, mentre chiede un permesso o il PIN, può mettere
 l'app in secondo piano: ciò che passa da `askSystem` (`services/on-screen.ts`) non conta come un abbandono.
 
-Dettatura e lettura ad alta voce passano invece dal server come normali richieste. Se il server non sa trascrivere,
-detta il riconoscimento vocale del browser (`hooks/use-dictation.ts`), e le parole compaiono mentre le dici. Se il
-server non ha una voce, né di OpenAI né [naturale](#la-voce-naturale), l'app usa quella del telefono. Dove manca anche
-quella, nulla la promette.
+Dettatura e lettura ad alta voce passano invece dal server come normali richieste. A trascrivere è
+l'[ascolto privato](#lascolto-privato), se c'è, altrimenti OpenAI. Se il server non sa trascrivere, detta il
+riconoscimento vocale del browser. Con il primo e con l'ultimo le parole compaiono mentre le dici
+(`hooks/use-dictation.ts`). Se il server non ha una voce, né di OpenAI né [naturale](#la-voce-naturale), l'app usa quella
+del telefono. Dove manca anche quella, nulla la promette.
 
 ### Parlare senza la voce in tempo reale
 
 Senza OpenAI, e nella pagina di claude.ai, `/voice` è un'altra conversazione (`components/talk`): si tocca il nucleo
-una volta e poi si parla, le parole le scrive il riconoscimento vocale del browser, la risposta si sente mentre viene
-scritta. È una chat come le altre, con gli stessi strumenti e le stesse conferme; un'approvazione si dà soltanto
-toccando lo schermo.
+una volta e poi si parla, le parole le scrive JARVIS stesso o il riconoscimento vocale del browser, la risposta si sente
+mentre viene scritta. È una chat come le altre, con gli stessi strumenti e le stesse conferme; un'approvazione si dà
+soltanto toccando lo schermo.
 
-- **Orecchie** (`services/voice/ears.web.ts`). Un browser chiude il riconoscimento quando vuole: se ne apre subito un
-  altro, e ciò che si era già sentito resta. Ognuno ripete o ricomincia le frasi a modo suo, e qui vengono rimesse
-  insieme. Se non si può ascoltare si sa perché (permesso negato, dettatura spenta, niente microfono, niente rete), e
-  JARVIS lo dice.
+- **Orecchie** (`services/voice/ears.ts`). Sono quelle dell'[ascolto privato](#lascolto-privato), se il server le ha,
+  altrimenti quelle del browser (`browser-ears.web.ts`). Un browser chiude il riconoscimento quando vuole: se ne apre
+  subito un altro, e ciò che si era già sentito resta. Ognuno ripete o ricomincia le frasi a modo suo, e qui vengono
+  rimesse insieme. Se non si può ascoltare si sa perché (permesso negato, dettatura spenta, niente microfono, niente
+  rete), e JARVIS lo dice.
 
 - **Chi parla e chi ascolta.** Il messaggio dice di essere stato detto a voce (`spoken`) e quanti caratteri della
   risposta prima si erano sentiti (`heard`). Il server (`orchestrator/spoken.ts`) chiede al modello frasi da
@@ -364,7 +366,7 @@ server di una persona sola e nella pagina di claude.ai. Il motore (`packages/voi
 allo stesso modo su Windows e nel browser di un iPhone.
 
 - **Arriva quando la persona la chiede,** da Altro → Voce e personalità, una volta sola. Il server la scarica da
-  GitHub, ne controlla l'impronta, la alleggerisce e la tiene in `DATA_DIR/voice` (`voice/voice-folder.ts`). La pagina
+  GitHub, ne controlla l'impronta, la alleggerisce e la tiene in `DATA_DIR/voice` (`voice/model-folder.ts`). La pagina
   la prende dai propri file, a pezzi da 8 MB, e la mette in un archivio del browser separato dai dati
   (`apps/page/src/server/voice.ts`). Un download interrotto riprende da dove era.
 - **Prima le parole, poi il suono** (`src/words`). Ore, date, prezzi, misure e sigle diventano parole, in italiano e in
@@ -381,6 +383,32 @@ allo stesso modo su Windows e nel browser di un iPhone.
   stanza piccola. Non c'è nulla in più da scaricare, e per ogni secondo di voce servono circa 8 millesimi di secondo.
 - **Chi legge** lo decide `readingVoice` (`packages/shared/src/voices.ts`): la voce scelta se c'è, altrimenti quella
   naturale, altrimenti quella del dispositivo. Le chiamate in tempo reale usano solo le voci di OpenAI.
+
+### L'ascolto privato
+
+Sul server di una persona sola JARVIS può capire la voce da solo, senza mandarla a nessuno. Serve a tutti, e in due casi è
+l'unico modo di parlargli senza OpenAI: dall'icona nella schermata Home dell'iPhone, dove il riconoscimento di Safari non
+funziona ([difetto 225298](https://bugs.webkit.org/show_bug.cgi?id=225298)), e dall'app installata. Il modello è
+[Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) di NVIDIA: riconosce da solo la lingua, tra
+venticinque europee, e scrive anche la punteggiatura.
+
+- **Arriva quando la persona lo chiede,** come la voce, da Altro → Voce e personalità: 488 MB, in `DATA_DIR/ears`. Di un
+  archivio così grande non si tiene mai in memoria più di un pezzo (`voice-engine/src/prepare`).
+- **Lo stesso motore della voce,** ONNX Runtime in WebAssembly, in un thread suo. Occupa circa 1,4 GB, un po' di più
+  mentre si sveglia, e si chiude dopo cinque minuti di silenzio. Il server lo offre solo se la macchina ha più di 4 GB di
+  memoria.
+- **Dal dispositivo parte solo ciò che sembra una voce** (`voice-engine/src/ears/attention.ts`). Cinquanta volte al
+  secondo l'app confronta il suono con il rumore della stanza: una voce comincia quando lo supera, e finisce dopo tre
+  decimi di secondo di quiete. Ciò che non va su e giù non è una voce, per quanto sia forte: un ventilatore acceso adesso
+  diventa «la stanza».
+- **Una frase si capisce tutta insieme** (`services/voice/own-ears.ts`). A ogni pausa parte la registrazione intera, e la
+  richiesta più nuova annulla quella di prima. Se il computer è veloce si dà un'occhiata anche mentre la persona parla, e
+  le parole compaiono. Dopo dodici secondi si taglia a una pausa, dopo ventiquattro nel punto più silenzioso.
+- **Un rumore non è un turno.** Se nella registrazione non ci sono parole, JARVIS torna ad ascoltare e non dice nulla. Un
+  rumore che non finisce mai non tiene aperte le orecchie né la dettatura.
+- **Turni, «basta», eco e parlargli sopra** restano quelli descritti prima: cambia solo chi scrive le parole.
+- **Microfono.** Nel browser lo legge un AudioWorklet (`public/microphone.js`), nell'app installata Expo: 16.000 valori
+  al secondo, un canale. La prima volta serve un tocco sul nucleo; poi, aperta la conversazione, JARVIS ascolta da solo.
 
 ### Il carattere
 
@@ -419,12 +447,12 @@ volte la stessa cosa non crea un doppione: la lezione conta quante volte è serv
 **I suggerimenti** nella Home li scrive il server guardando i tuoi dati (`orchestrator/suggestion-service.ts`), senza
 chiedere nulla a un modello: non costano e non fanno uscire niente.
 
-| Che cosa nota                          | Esempi                                                                                          | Messo da parte, torna dopo |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------- |
-| Ciò che continua ad andare male        | un servizio da ricollegare o che fallisce, un'automazione che non riesce, la stessa correzione  | 7 giorni                   |
-| Ciò che è rimasto a metà               | un obiettivo fermo, un progetto che nessuno tocca da due settimane, attività scadute            | 30 giorni                  |
-| Ciò che fai sempre allo stesso modo    | la stessa domanda in giorni diversi, lo stesso promemoria, una conferma sempre data o rifiutata | 90 giorni                  |
-| Ciò che sarebbe utile e ancora non usi | le voci naturali, il riepilogo del mattino, Google Calendar, cento ricordi da mettere in ordine | 90 giorni                  |
+| Che cosa nota                          | Esempi                                                                                                     | Messo da parte, torna dopo |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------- |
+| Ciò che continua ad andare male        | un servizio da ricollegare o che fallisce, un'automazione che non riesce, la stessa correzione             | 7 giorni                   |
+| Ciò che è rimasto a metà               | un obiettivo fermo, un progetto che nessuno tocca da due settimane, attività scadute                       | 30 giorni                  |
+| Ciò che fai sempre allo stesso modo    | la stessa domanda in giorni diversi, lo stesso promemoria, una conferma sempre data o rifiutata            | 90 giorni                  |
+| Ciò che sarebbe utile e ancora non usi | voci naturali, ascolto privato, riepilogo del mattino, Google Calendar, cento ricordi da mettere in ordine | 90 giorni                  |
 
 Un suggerimento propone e basta: apre una pagina, scrive a JARVIS una richiesta che si può leggere, oppure chiede se
 cambiare la regola di uno strumento. Le soglie sono in cima al file; una nuova osservazione è un metodo in più e una

@@ -7,7 +7,7 @@ import { useTranslation } from '@/i18n';
 import { useSpeech } from '@/services/speech';
 import { endingWithName, withoutEcho } from '@/services/voice/hearing';
 import { beat } from '@/services/voice/level';
-import { stopListening } from '@/services/voice/listening';
+import { mute } from '@/services/voice/listening';
 import { hush, listen, saidLately } from '@/services/voice/talk';
 import { colors, radius, typography } from '@/theme';
 import { IconButton } from '../button';
@@ -140,7 +140,7 @@ export function TalkField({
   /** Who touches the field while JARVIS speaks or listens is about to use the keyboard. */
   const touch = () => {
     hush();
-    stopListening();
+    mute();
   };
   const ready = !!text.trim();
   return (

@@ -50,7 +50,7 @@ it('is downloaded by the server while the page is somewhere else, and is one for
   app.server.model.reply('Ha tre impegni, signore.');
   await write(computer, 'Che cosa ho oggi?');
   await hears(computer, 'Ha tre impegni, signore.');
-  expect(home.said.at(-1)).toMatchObject({ voice: 'm4', language: 'it' });
+  expect(home.asked.at(-1)).toMatchObject({ voice: 'm4', language: 'it' });
 
   await computer.goto(`${app.server.url}/settings/voice`);
   await press(computer, 'Elimina le voci naturali');

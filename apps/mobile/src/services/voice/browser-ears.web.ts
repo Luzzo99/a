@@ -1,6 +1,5 @@
 import type { Deafness, Ears, EarsListener } from './ears';
-
-export type { Deafness, Ears, EarsListener } from './ears';
+import { beat } from './level';
 
 /** What is used here of the recognition of a browser. Not all of them have one. */
 interface Recognition {
@@ -23,7 +22,8 @@ const recognitionClass = (): RecognitionClass | undefined => {
   };
   return browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
 };
-export const canHear: boolean = recognitionClass() !== undefined && globalThis.isSecureContext;
+export const browserCanHear: boolean =
+  recognitionClass() !== undefined && globalThis.isSecureContext;
 
 const WHY: Partial<Record<SpeechRecognitionErrorCode, Deafness>> = {
   'not-allowed': 'refused',
@@ -64,9 +64,12 @@ function beginsAgain(words: string, last: string): boolean {
 
 /**
  * Listens to the user with the recognition of the browser, which every now and then ends by itself: then
- * another one takes its place. To be called while the user presses something, at least the first time.
+ * another one takes its place.
  */
-export function openEars(language: string, { onOpen, onWords, onClose }: EarsListener): Ears {
+export function openBrowserEars(
+  language: string,
+  { onOpen, onWords, onClose }: EarsListener,
+): Ears {
   const Recognition = recognitionClass();
   if (!Recognition) throw new Error('This browser has no ears');
   let current: Recognition | null = null;
@@ -132,6 +135,7 @@ export function openEars(language: string, { onOpen, onWords, onClose }: EarsLis
       if (!heard.words) return;
       isUseful = true;
       if (beginsAgain(heard.words, words)) keep();
+      if (heard.words !== words) beat();
       words = heard.words;
       onWords(`${before} ${words}`.trim(), heard.settled);
     };
@@ -160,6 +164,8 @@ export function openEars(language: string, { onOpen, onWords, onClose }: EarsLis
       leave();
       listen();
     },
+    // What was said has been told while it was being said.
+    finish: () => false,
     close,
   };
 }

@@ -220,6 +220,9 @@ importers:
       '@jarvis/types':
         specifier: workspace:*
         version: link:../../packages/types
+      '@jarvis/voice-engine':
+        specifier: workspace:*
+        version: link:../../packages/voice-engine
       '@react-native-async-storage/async-storage':
         specifier: 2.2.0
         version: 2.2.0(react-native@0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.88.2(@babel/core@7.29.21))(@types/react@19.3.4)(react@19.3.0))

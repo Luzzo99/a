@@ -1,13 +1,14 @@
 import { AppError } from '@jarvis/shared';
-import { API } from '@jarvis/types';
+import { API, type OwnModelName } from '@jarvis/types';
 import type { Container } from '../../container';
 import type { Router } from '../router';
 
 const MAX_RECORDING_BYTES = 10 * 1024 * 1024;
+const ACTIONS: Record<OwnModelName, string> = { voice: 'voice.', ears: 'voice.ears_' };
 
 export function voiceRoutes(
   router: Router,
-  { voice, naturalVoice, audit, events }: Container,
+  { voice, naturalVoice, ears, audit, events }: Container,
 ): void {
   router.on(API.createVoiceSession, ({ user, body }) => voice.createSession(user, body), {
     limit: { limit: 20, windowSeconds: 600 },
@@ -33,7 +34,8 @@ export function voiceRoutes(
     async ({ user, file, signal }) => ({
       text: await voice.transcribe(user, await file(MAX_RECORDING_BYTES), signal),
     }),
-    { limit: { limit: 30, windowSeconds: 60 } },
+    // Who talks without holding a button sends something at every pause, and even while they speak.
+    { limit: { limit: 240, windowSeconds: 60 } },
   );
   router.on(
     API.speak,
@@ -46,27 +48,35 @@ export function voiceRoutes(
     { limit: { limit: 60, windowSeconds: 60 } },
   );
 
-  const own = () => {
-    if (naturalVoice) return naturalVoice;
-    throw new AppError('not_found', 'Questo server non offre la voce naturale');
+  const models = { voice: naturalVoice, ears };
+  const own = (name: OwnModelName) => {
+    const model = models[name];
+    if (model) return model;
+    throw new AppError('not_found', 'Questo server non lo offre');
   };
-  router.on(API.getNaturalVoice, async ({ user }) => own().status(user.locale));
+  const tell = (userId: string, model: OwnModelName) =>
+    events.publish(userId, { type: 'voice.changed', model });
+  router.on(API.getOwnModel, async ({ user, params: { model } }) => own(model).status(user.locale));
   router.on(
-    API.fetchNaturalVoice,
-    async ({ user }) => {
-      const tell = () => events.publish(user.id, { type: 'voice.changed' });
-      if (own().fetch(tell)) {
-        tell();
-        await audit.record({ userId: user.id, actor: 'user', action: 'voice.fetched' });
+    API.fetchOwnModel,
+    async ({ user, params: { model } }) => {
+      if (own(model).fetch(() => tell(user.id, model))) {
+        tell(user.id, model);
+        const action = `${ACTIONS[model]}fetched`;
+        await audit.record({ userId: user.id, actor: 'user', action });
       }
-      return own().status(user.locale);
+      return own(model).status(user.locale);
     },
     { limit: { limit: 20, windowSeconds: 600 } },
   );
-  router.on(API.removeNaturalVoice, async ({ user }) => {
-    await own().remove();
-    events.publish(user.id, { type: 'voice.changed' });
-    await audit.record({ userId: user.id, actor: 'user', action: 'voice.removed' });
-    return own().status(user.locale);
+  router.on(API.removeOwnModel, async ({ user, params: { model } }) => {
+    await own(model).remove();
+    tell(user.id, model);
+    const action = `${ACTIONS[model]}removed`;
+    await audit.record({ userId: user.id, actor: 'user', action });
+    return own(model).status(user.locale);
+  });
+  router.on(API.wakeOwnModel, async ({ params: { model } }) => {
+    own(model).wake();
   });
 }

@@ -208,6 +208,11 @@ servizi collegati vanno ricollegati.
 qualsiasi telefono. Il server le prende da GitHub (129 MB) e le tiene in `DATA_DIR/voice`: mentre parla occupa circa
 250 MB di memoria in più. Sono offerte solo con `MAX_ACCOUNTS=1` e un processo unico (`ROLE=all`).
 
+**Orecchie.** Nella stessa pagina si scarica l'ascolto privato (488 MB, poi 656 sul disco, in `DATA_DIR/ears`): JARVIS
+trascrive la voce da solo, e dall'icona nella schermata Home dell'iPhone è l'unico modo di parlargli senza OpenAI. Mentre
+ascolta occupa circa 1,4 GB, che libera dopo cinque minuti di silenzio. Valgono le condizioni della voce, e il computer
+deve avere più di 4 GB di memoria. Non serve una scheda video.
+
 ## Render
 
 `render.yaml` crea server e database nel piano gratuito di [Render](https://render.com). I passi sono nel
@@ -287,8 +292,9 @@ MAX_ACCOUNTS=1
 
 JARVIS non vede mai le credenziali: restano a Claude Code, nella sua cartella (`CLAUDE_CONFIG_DIR` per sceglierne
 un'altra). Le risposte contano nei limiti del piano; quando finiscono, JARVIS dice a che ora riprendono. Il modello si
-cambia con `CLAUDE_MODEL`. Senza OpenAI JARVIS legge con le voci naturali, o con quella del telefono, e ascolta con il
-riconoscimento vocale del browser; nell'app installata si detta con la tastiera.
+cambia con `CLAUDE_MODEL`. Senza OpenAI JARVIS legge con le voci naturali, o con quella del telefono, e ascolta da solo
+con l'[ascolto privato](#a-mano-su-qualsiasi-sistema). Senza nemmeno quello ascolta con il riconoscimento vocale del
+browser, e nell'app installata si detta con la tastiera.
 
 ### Email
 
