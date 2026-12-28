@@ -1,4 +1,12 @@
-import { existsSync, fstatSync, fsyncSync, readdirSync, type Dirent } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  fstatSync,
+  fsyncSync,
+  openSync,
+  readdirSync,
+  type Dirent,
+} from 'node:fs';
 import { mkdir, open, readdir, rename, rm, rmdir, type FileHandle } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
@@ -19,6 +27,36 @@ type Module = Parameters<NonNullable<InitOptions['preRun']>[number]>[0];
 /** What PostgreSQL calls "I/O error", in its own numbers. */
 const EIO = 29;
 
+interface FileStream {
+  nfd: number;
+  node: unknown;
+}
+interface NodeFiles {
+  stream_ops: object;
+  realPath: (node: unknown) => string;
+}
+
+/**
+ * Waits until a file is on the disk. Windows does it only for who can write in the file, and after a
+ * crash PostgreSQL asks it for each of its files with one opened only to read.
+ */
+function save(file: number, pathOf: () => string): void {
+  try {
+    fsyncSync(file);
+    return;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EPERM') throw error;
+    // The folders are saved by Windows itself.
+    if (fstatSync(file).isDirectory()) return;
+  }
+  const writable = openSync(pathOf(), 'r+');
+  try {
+    fsyncSync(writable);
+  } finally {
+    closeSync(writable);
+  }
+}
+
 /**
  * The library never waits for the disk: when the power goes away the last minutes would be lost, or
  * the whole database. With these files, what PostgreSQL asks to save is on the disk when it goes on.
@@ -33,19 +71,19 @@ class DurableFiles extends NodeFS {
 
   override async init(pg: PGlite, options: InitOptions): ReturnType<NodeFS['init']> {
     const { emscriptenOpts } = await super.init(pg, options);
-    const fsync = ({ nfd }: { nfd: number }): number => {
-      try {
-        fsyncSync(nfd);
-        return 0;
-      } catch (error) {
-        // Windows saves the folders by itself, and refuses to do it when asked.
-        if (fstatSync(nfd).isDirectory()) return 0;
-        this.onBroken(error);
-        return EIO;
-      }
+    const connect = (module: Module) => {
+      const files = module.NODEFS as unknown as NodeFiles;
+      const fsync = ({ nfd, node }: FileStream): number => {
+        try {
+          save(nfd, () => files.realPath(node));
+          return 0;
+        } catch (error) {
+          this.onBroken(error);
+          return EIO;
+        }
+      };
+      Object.assign(files.stream_ops, { fsync });
     };
-    const connect = ({ NODEFS }: Module) =>
-      void Object.assign((NODEFS as unknown as { stream_ops: object }).stream_ops, { fsync });
     return {
       emscriptenOpts: { ...emscriptenOpts, preRun: [...(emscriptenOpts.preRun ?? []), connect] },
     };

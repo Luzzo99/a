@@ -54,6 +54,14 @@ export class PersonalServer {
     return [`--env-file=${this.settings}`, '--enable-source-maps', PROGRAM];
   }
 
+  /** Starts it, or tells why it does not. */
+  async run(): Promise<void> {
+    const code = await this.start();
+    if (code !== null) {
+      throw new Error(`The server has ended with ${code}:\n${this.output}\n${this.log}`);
+    }
+  }
+
   /** The exit code when it ends by itself instead of answering. */
   async start(): Promise<number | null> {
     const { PATH, SystemRoot, TEMP } = process.env;

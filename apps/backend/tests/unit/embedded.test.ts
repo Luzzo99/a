@@ -1,5 +1,13 @@
 import { spawn } from 'node:child_process';
-import fs, { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import fs, {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EmbeddedDatabase } from '../../src/database/embedded';
 
 /** Watches what is saved on the disk, or takes the place of who does it. */
-function watchDisk(replacement?: () => void) {
+function watchDisk(replacement?: (file: number) => void) {
   const spy = vi.spyOn(fs, 'fsyncSync');
   if (replacement) spy.mockImplementation(replacement);
   // Whoever has imported the function by its name sees the change too.
@@ -92,10 +100,40 @@ describe('the embedded database', () => {
       });
     });
     const saved = told.split('\n').slice(0, -1);
-    const db = await EmbeddedDatabase.open(dir);
+    const broken = vi.fn();
+    const db = await EmbeddedDatabase.open(dir, broken);
     expect(await words(db)).toEqual(expect.arrayContaining(['uno', 'due', ...saved]));
+    expect(broken).not.toHaveBeenCalled();
     await db.close();
   });
+
+  it.runIf(process.platform === 'linux')(
+    'starts again after a crash where only who writes in a file can save it, as on Windows',
+    async () => {
+      const working = await EmbeddedDatabase.open(copyOf('al-lavoro'));
+      await working.query("insert into words (word) values ('tre')");
+      // The files as they are now, while it works, are those that a crash would leave.
+      const dir = at('interrotto');
+      cpSync(at('al-lavoro'), dir, { recursive: true });
+      await working.close();
+
+      const save = fs.fsyncSync;
+      const broken = vi.fn();
+      const disk = watchDisk((file) => {
+        const flags = /flags:\s+(\d+)/.exec(readFileSync(`/proc/self/fdinfo/${file}`, 'utf8'))?.[1];
+        if ((parseInt(flags ?? '0', 8) & 3) === fs.constants.O_RDONLY) {
+          throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+        }
+        save(file);
+      });
+      const db = await EmbeddedDatabase.open(dir, broken);
+      expect(disk.calls()).toBeGreaterThan(100);
+      disk.stop();
+      expect(broken).not.toHaveBeenCalled();
+      expect(await words(db)).toEqual(['uno', 'due', 'tre']);
+      await db.close();
+    },
+  );
 
   it('never makes a new database where there are other files', async () => {
     const dir = copyOf('senza-versione');

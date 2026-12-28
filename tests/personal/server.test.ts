@@ -34,7 +34,7 @@ describe('the server of one person', () => {
 
   beforeAll(async () => {
     server = await PersonalServer.prepare();
-    expect(await server.start()).toBeNull();
+    await server.run();
     await server.signUp();
   });
   afterAll(() => server.close());
@@ -118,7 +118,7 @@ describe('the server of one person', () => {
     await server.kill();
     working = false;
     await work;
-    expect(await server.start()).toBeNull();
+    await server.run();
     const all = await notes();
     expect(all).toEqual(expect.arrayContaining(saved));
   });
@@ -133,7 +133,7 @@ describe('the server of one person', () => {
     expect(await server.ended()).toBe(0);
     expect(told).toContain('Quelli di prima sono in');
 
-    expect(await server.start()).toBeNull();
+    await server.run();
     await server.signIn();
     expect(await notes()).toContain('Prima della copia');
     expect(await notes()).not.toContain('Dopo la copia');
@@ -148,7 +148,7 @@ describe('the server of one person', () => {
     await server.ended();
     const { text } = await server.command('restore', join(server.home, 'non-esiste'));
     expect(text).toContain("Questo file non c'è");
-    expect(await server.start()).toBeNull();
+    await server.run();
     expect(await notes()).toContain('Prima della copia');
   });
 
@@ -164,7 +164,7 @@ describe('the server of one person', () => {
     expect(await server.ended()).toBe(0);
     writeFileSync(join(server.data, 'pglite/global/pg_control'), Buffer.alloc(8_192));
 
-    expect(await server.start()).toBeNull();
+    await server.run();
     await server.signIn();
     expect(await notes()).toContain('Prima della copia');
     expect(server.log).toContain(good);
@@ -178,7 +178,7 @@ describe('the server of one person', () => {
     await server.command('stop');
     await server.ended();
     renameSync(join(server.data, 'pglite'), join(server.home, 'nascosto'));
-    expect(await server.start()).toBeNull();
+    await server.run();
     await server.signIn();
     expect(await notes()).toContain('Prima della copia');
   });
