@@ -5,8 +5,8 @@ import { parseEnv } from 'node:util';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
   askPowershell,
+  FUNCTIONS,
   hasPowerShell,
-  INSTALLER,
   quoted,
   startPowershell,
   WINDOWS,
@@ -15,14 +15,6 @@ import {
 // The first PowerShell of a computer that has just been switched on is slow.
 vi.setConfig({ testTimeout: 120_000 });
 
-/** The functions of the installer, without what it does to the computer. */
-const FUNCTIONS = `
-Set-StrictMode -Version 3
-$tree = [Management.Automation.Language.Parser]::ParseInput([IO.File]::ReadAllText(${quoted(INSTALLER)}), [ref] $null, [ref] $null)
-foreach ($function in $tree.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
-  . ([scriptblock]::Create($function.Extent.Text))
-}
-`;
 const ask = <T>(script: string) => askPowershell<T>(`${FUNCTIONS}\n${script}`);
 
 describe.runIf(hasPowerShell)('the pieces of the installer for Windows', () => {

@@ -111,6 +111,7 @@ $given = $PSBoundParameters
   }
   $serverTask = 'JARVIS Server'
   $computerTask = 'JARVIS Computer'
+  $cleanupTask = 'JARVIS Cleanup'
   $accountName = 'jarvis'
   # At most 48 letters. It is also how the account is recognised as the one made here.
   $accountNote = 'Lavora per JARVIS, solo dove gli è permesso'
@@ -636,6 +637,34 @@ $given = $PSBoundParameters
   function Get-Account { return Get-LocalUser -Name $accountName -ErrorAction SilentlyContinue }
   function Stop-Account {
     if (Get-Account) { $null = Get-Output "$env:SystemRoot\System32\taskkill.exe" @('/F', '/FI', "USERNAME eq $accountName") }
+  }
+
+  # Takes away the personal folder of an account. Windows can keep it open until the next start, also when no
+  # program of that account is left.
+  function Remove-Profile([string] $Sid) {
+    $isGone = Wait-Until 10 {
+      $personal = Get-CimInstance Win32_UserProfile -Filter "SID='$Sid'"
+      if (-not $personal) { return $true }
+      $personal | Remove-CimInstance -ErrorAction SilentlyContinue
+    } 2000
+    if (-not $isGone) { Register-Cleanup $Sid }
+  }
+  # Has Windows do it as soon as it starts. The task goes away only once it has succeeded.
+  function Register-Cleanup([string] $Sid) {
+    $name = "$cleanupTask $($Sid.Split('-')[-1])"
+    # Not encoded: who finds it must be able to read what it does.
+    $code = "`$ErrorActionPreference = 'Stop'; " +
+    "Get-CimInstance Win32_UserProfile | Where-Object SID -eq '$Sid' | Remove-CimInstance; schtasks.exe /Delete /TN '$name' /F"
+    $task = @{
+      TaskName    = $name
+      Description = 'Elimina la cartella personale di un account che non serve più, poi si toglie da sola.'
+      Trigger     = New-ScheduledTaskTrigger -AtStartup
+      Principal   = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+      Settings    = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+      Action      = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" `
+        -Argument "-NoProfile -Command `"$code`""
+    }
+    Register-ScheduledTask @task -Force | Out-Null
   }
 
   # Windows has no command for the rights of an account.
@@ -1317,15 +1346,7 @@ public static class JarvisRights {
       $sid = $account.SID.Value
       & $try { Open-Disk $sid }
       & $try { Set-AccountRight $sid $accountRights $false }
-      & $try {
-        # Windows may need a moment to let go of it.
-        $isGone = Wait-Until 20 {
-          $personal = Get-CimInstance Win32_UserProfile -Filter "SID='$sid'"
-          if (-not $personal) { return $true }
-          $personal | Remove-CimInstance -ErrorAction SilentlyContinue
-        } 2000
-        if (-not $isGone) { throw "La cartella personale dell'account «$accountName» è ancora in uso: si può eliminare dopo un riavvio." }
-      }
+      & $try { Remove-Profile $sid }
       & $try { $account | Remove-LocalUser }
     }
     if (Get-Note 'TailscalePort') { & $try { Invoke-Program $tailscale @('serve', "--https=$(Get-Note 'TailscalePort')", 'off') } }
@@ -1354,6 +1375,9 @@ public static class JarvisRights {
     Say 'Fatto.' 'Green'
     if (-not $alsoData -and (Test-Path "$data\server\data")) { Say "I dati sono ancora in $data." }
     if (Get-Note 'Tailscale') { Say 'Tailscale resta: se non lo usi per altro, si toglie da Impostazioni > App.' }
+    if (Get-Task "$cleanupTask *") {
+      Say "Windows tiene ancora aperta la cartella personale dell'account «$accountName»: la elimina da solo al prossimo riavvio."
+    }
   }
 
   # What has changed in the settings counts from the next start.

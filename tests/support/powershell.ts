@@ -77,6 +77,15 @@ export async function askPowershell<T>(script: string): Promise<T> {
 /** A text as PowerShell writes it. */
 export const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
+/** The functions of the installer, without what it does to the computer. */
+export const FUNCTIONS = `
+Set-StrictMode -Version 3
+$tree = [Management.Automation.Language.Parser]::ParseInput([IO.File]::ReadAllText(${quoted(INSTALLER)}), [ref] $null, [ref] $null)
+foreach ($function in $tree.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+  . ([scriptblock]::Create($function.Extent.Text))
+}
+`;
+
 /**
  * The installer as it comes from its address, with a person who answers its questions in this order.
  * Each answer goes with a part of its question.

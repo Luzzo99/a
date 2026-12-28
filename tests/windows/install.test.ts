@@ -10,7 +10,14 @@ import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest'
 import { calling, FakeClaudeCode } from '../../packages/ai-engine/tests/support/claude-code';
 import { Person } from '../support/person';
 import { PersonalServer } from '../support/personal';
-import { askPowershell, install, INSTALLER, quoted, WINDOWS } from '../support/powershell';
+import {
+  askPowershell,
+  FUNCTIONS,
+  install,
+  INSTALLER,
+  quoted,
+  WINDOWS,
+} from '../support/powershell';
 
 /**
  * The whole installation, on a computer that nobody uses: it creates an account, changes the
@@ -54,6 +61,18 @@ type State = Record<string, string[]>;
 const stateOf = async (): Promise<State> => {
   const state = Object.entries(await askPowershell<State>(STATE));
   return Object.fromEntries(state.map(([name, values]) => [name, values.sort()]));
+};
+/** Windows can keep the folder of an account until it starts again: a task takes away each of them then. */
+const afterRestart = (state: State): State => {
+  const { profiles = [], tasks = [] } = state;
+  const isLeft = (path: string) => /\\jarvis(\.[^\\]*)?$/i.test(path);
+  const isCleanup = (name: string) => name.startsWith('JARVIS Cleanup ');
+  expect(tasks.filter(isCleanup)).toHaveLength(profiles.filter(isLeft).length);
+  return {
+    ...state,
+    profiles: profiles.filter((path) => !isLeft(path)),
+    tasks: tasks.filter((name) => !isCleanup(name)),
+  };
 };
 /** Installed by us and left there, because the person could use it for something else. */
 const withoutTailscale = (state: State): State =>
@@ -445,11 +464,39 @@ await import(isChat ? './server.mjs' : './computer.mjs');
     const { text } = await install('-Uninstall -Yes');
     expect(text).toContain(`I dati sono ancora in ${DATA}`);
     withData = { ...before, data: [...(before.data ?? []), 'JARVIS'].sort() };
-    expect(await stateOf()).toEqual(withData);
+    expect(afterRestart(await stateOf())).toEqual(withData);
     expect(existsSync(join(PROJECTS, 'calcolatrice', 'somma.js'))).toBe(true);
     expect(existsSync(join(DATA, 'server', 'data'))).toBe(true);
     expect(existsSync(join(DATA, 'server', 'claude'))).toBe(false);
     expect(existsSync(join(DATA, 'computer'))).toBe(false);
+  }, 300_000);
+
+  it('takes away at the next start of Windows the folder that cannot go before', async () => {
+    const folder = await askPowershell<string>(`${FUNCTIONS}
+      $cleanupTask = 'JARVIS Cleanup'
+      Add-Type -Namespace Prova -Name Profiles -MemberDefinition @'
+[DllImport("userenv.dll", CharSet = CharSet.Unicode)]
+public static extern int CreateProfile(string sid, string name, System.Text.StringBuilder path, uint length);
+'@
+      # An account that has a folder, and that nobody has ever used.
+      $account = New-LocalUser 'jarvisprova' -NoPassword
+      $path = New-Object Text.StringBuilder 260
+      $code = [Prova.Profiles]::CreateProfile($account.SID.Value, $account.Name, $path, 260)
+      if ($code -or -not (Test-Path "$path")) { throw "No folder: $code" }
+      Register-Cleanup $account.SID.Value
+      $account | Remove-LocalUser
+      # What the next start does. Those of the folders that are still open have to stay.
+      Get-Task 'JARVIS Cleanup *' | Start-ScheduledTask
+      $isOver = Wait-Until 120 {
+        $tasks = Get-Task 'JARVIS Cleanup *' | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue
+        # Running, or not begun yet.
+        -not ($tasks | Where-Object { 267009, 267011 -contains $_.LastTaskResult })
+      }
+      if (-not $isOver) { throw 'It never ends' }
+      ConvertTo-Json "$path"`);
+    expect(folder).toMatch(/\\jarvisprova$/);
+    expect(existsSync(folder)).toBe(false);
+    expect(afterRestart(await stateOf())).toEqual(withData);
   }, 300_000);
 
   it('links the computer to a JARVIS that lives elsewhere', async () => {
@@ -477,7 +524,7 @@ await import(isChat ? './server.mjs' : './computer.mjs');
       expect(again.text).toContain('JARVIS è aggiornato.');
       await install('-Uninstall -Yes', [], { script });
       expect(await linked()).toEqual([]);
-      expect(await stateOf()).toEqual(withData);
+      expect(afterRestart(await stateOf())).toEqual(withData);
     } finally {
       await server.close();
     }
@@ -533,6 +580,6 @@ await import(isChat ? './server.mjs' : './computer.mjs');
     // It goes on in a window of its own.
     await until('everything has gone', 200, async () => !existsSync(ROOT) && !existsSync(DATA));
     await sleep(5_000);
-    expect(withoutTailscale(await stateOf())).toEqual(withoutTailscale(before));
+    expect(withoutTailscale(afterRestart(await stateOf()))).toEqual(withoutTailscale(before));
   }, 300_000);
 });
