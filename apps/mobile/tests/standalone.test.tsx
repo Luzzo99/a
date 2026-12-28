@@ -1,5 +1,5 @@
 import { AppError } from '@jarvis/shared';
-import { API, STANDALONE_ACCOUNT } from '@jarvis/types';
+import { API, DEFAULT_SETTINGS, STANDALONE_ACCOUNT } from '@jarvis/types';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type * as React from 'react';
@@ -84,7 +84,7 @@ describe('the first time', () => {
     expect(screen.queryByLabelText('Email')).toBeNull();
     const name = await screen.findByLabelText('Il tuo nome');
     screen.getByText(/si salva solo in questo browser/);
-    screen.getByText(/Mancano la conversazione a voce/);
+    screen.getByText(/Mancano le notifiche a pagina chiusa/);
     await press('Inizia');
     screen.getByText('Scrivi un nome');
     expect(server.received(API.register)).toEqual([]);
@@ -186,8 +186,12 @@ describe('inside', () => {
     expect(screen.queryByText('Svolgere un compito')).toBeNull();
   });
 
-  it('says why it cannot listen', async () => {
+  it('can be talked to with the microphone of the keyboard', async () => {
+    server.on(API.getSettings, DEFAULT_SETTINGS);
+    server.on(API.listApprovals, { items: [], nextCursor: null });
+    server.on(API.listGoals, { items: [], nextCursor: null });
     await show(<Voice />);
-    await screen.findByText(/Una pagina non può usare il microfono/);
+    await screen.findByText(/Tocca il campo qui sotto e poi il microfono della tastiera/);
+    screen.getByLabelText('Parla o scrivi a JARVIS');
   });
 });

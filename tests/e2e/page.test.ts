@@ -5,7 +5,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { docx, pdf, png, xlsx } from '../../apps/backend/tests/support/files';
 import { FakeClaude, PageHost } from '../support/claude-page';
 import { photoOfPhone } from '../support/photo';
-import { confirm, launchBrowser, PHONE, press, SAFARI, see, type, write } from './support';
+import { giveVoice } from '../support/voice';
+import { confirm, launchBrowser, PHONE, pick, press, SAFARI, see, type, write } from './support';
 
 /** The page that somebody tries on claude.ai: app, server and database are all inside it. */
 
@@ -134,6 +135,43 @@ describe('the page', () => {
     await write(page, 'Quanto fa?');
     await see(page, 'Il risultato è 42.').waitFor();
     expect(claude.asked.map(({ turns }) => turns.at(-1)?.content).join()).toMatch(/"result":\s*42/);
+  });
+
+  it('is talked to with the microphone of the keyboard, and answers aloud', async () => {
+    await giveVoice(context, 20);
+    const page = await begin();
+    await press(page, 'Parla con JARVIS');
+    await see(page, /poi il microfono della tastiera/).waitFor();
+    const field = page.getByRole('textbox', { name: 'Parla o scrivi a JARVIS' });
+    claude.reply('A Tokyo sono le **sette**.', 'Di niente.');
+    await field.fill('Che ore sono a Tokyo Jarvis');
+    const said = () => page.evaluate(() => window.spoken.map(({ text }) => text));
+    await expect.poll(said).toEqual(['A Tokyo sono le sette.']);
+    await see(page, 'A Tokyo sono le sette.').waitFor();
+    const [instructions, question] = claude.asked[0]?.turns ?? [];
+    expect(instructions?.content.includes("L'utente ti ha parlato a voce")).toBe(true);
+    expect(question?.content).toContain('Che ore sono a Tokyo');
+    expect(question?.content).not.toMatch(/Jarvis$/);
+    await press(page, 'Chiudi');
+    await see(page, 'Una prova').waitFor();
+
+    await tab(page, 'Altro');
+    await press(page, /^Voce e personalità/);
+    await pick(page, /^Amichevole/);
+    await press(page, 'Ascolta Automatica');
+    await expect
+      .poll(async () => (await said()).at(-1))
+      .toBe('Ciao, sono JARVIS. Questa è la mia voce.');
+    await press(page, 'Indietro');
+    await tab(page, 'Home');
+    await press(page, 'Parla con JARVIS');
+    await field.fill('Grazie');
+    await press(page, 'Invia');
+    await expect.poll(async () => (await said()).at(-1)).toBe('Di niente.');
+    const last = claude.asked.find(({ turns }) => turns.at(-1)?.content.includes('Grazie'));
+    expect(last?.turns[0]?.content.includes('Carattere: caldo')).toBe(true);
+    // The same conversation goes on.
+    expect(JSON.stringify(last?.turns)).toContain('Che ore sono a Tokyo');
   });
 
   it('looks at the photos of a conversation, also after it has been closed', async () => {

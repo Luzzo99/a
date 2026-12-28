@@ -1,13 +1,32 @@
 import { AppError } from '@jarvis/shared';
-import { API } from '@jarvis/types';
+import { API, DEFAULT_SETTINGS } from '@jarvis/types';
 import * as SystemSpeech from 'expo-speech';
 import { i18n } from '@/i18n';
-import { speak, stopSpeaking, useSpeech } from '@/services/speech';
+import { keyOf, queryClient } from '@/services/query';
+import { createReader, speak, speakAnyway, stopSpeaking, useSpeech } from '@/services/speech';
+import { useDeviceVoice } from '@/services/voice/device-voice';
+import { readAlong } from '@/services/voice/read-along';
+import { useChat, type LiveRun } from '@/stores/chat';
 import { useFeedback } from '@/stores/feedback';
 import { players } from './fakes/audio';
-import { signIn } from './support';
+import { settle, signIn } from './support';
 
-jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn() }));
+/** What the system was asked to say, with what it tells while it does it. */
+interface Asked {
+  text: string;
+  options: SystemSpeech.SpeechOptions & { onBoundary: (event: { charIndex: number }) => void };
+}
+const mockAsked: Asked[] = [];
+jest.mock('expo-speech', () => ({
+  speak: jest.fn((text: string, options: Asked['options']) => mockAsked.push({ text, options })),
+  stop: jest.fn(),
+}));
+let mockSilent = false;
+jest.mock('@/services/sound', () => ({
+  ...jest.requireActual<object>('@/services/sound'),
+  isKeptSilent: () => mockSilent,
+  isRefusal: (error: unknown) => String(error).includes('NotAllowedError'),
+}));
 const mockFiles = new Set<string>();
 jest.mock('expo-file-system', () => ({
   Paths: { cache: 'file:///cache' },
@@ -24,32 +43,70 @@ jest.mock('expo-file-system', () => ({
 
 const withServer = { serverVoice: true, speed: 1 };
 const reading = () => useSpeech.getState().messageId;
+const asked = () => mockAsked.map(({ text }) => text);
+/** The system says a line, or a part of it. */
+const begin = (index: number) => mockAsked[index]?.options.onStart?.();
+const reach = (index: number, character: number) =>
+  mockAsked[index]?.options.onBoundary({ charIndex: character });
+const finish = (index: number) => mockAsked[index]?.options.onDone?.();
+
 beforeAll(async () => {
   await i18n.changeLanguage('it');
   await signIn();
 });
 beforeEach(() => {
   stopSpeaking();
+  mockAsked.length = 0;
+  mockSilent = false;
   players.length = 0;
   server.reset();
   server.on(API.speak);
   useFeedback.setState({ toasts: [] });
+  jest.mocked(SystemSpeech.stop).mockClear();
+});
+afterAll(() => {
+  stopSpeaking();
+  queryClient.clear();
 });
 
-describe('reading an answer aloud', () => {
-  it('uses the voice of the server and leaves no file behind', async () => {
-    await speak('one', '**Buongiorno**', { ...withServer, voice: 'verse' });
+describe('reading an answer with the voice of the server', () => {
+  it('leaves no file behind', async () => {
+    speak('one', '**Buongiorno**', { ...withServer, voice: 'verse' });
+    expect(reading()).toBe('one');
+    await settle();
     expect(server.received(API.speak)[0]?.body).toEqual({ text: 'Buongiorno', voice: 'verse' });
     expect(players).toMatchObject([{ playing: true }]);
-    expect(reading()).toBe('one');
     expect(mockFiles.size).toBe(1);
     players[0]?.finish();
     expect(reading()).toBeNull();
     expect(mockFiles.size).toBe(0);
   });
 
+  it('asks for what follows while it is still speaking, in bigger pieces', async () => {
+    const paragraphs = Array.from(
+      { length: 6 },
+      (_, index) => `Paragrafo ${index}. ${'a '.repeat(90)}`,
+    );
+    speak('one', paragraphs.join('\n\n'), withServer);
+    await settle();
+    const texts = () => server.received(API.speak).map(({ body }) => body.text);
+    expect(texts()).toHaveLength(2);
+    expect(texts()[0]).toMatch(/^Paragrafo 0\. [a ]+$/);
+    expect(texts()[1]).toMatch(/^Paragrafo 1.*\nParagrafo 2.*\nParagrafo 3[^\n]+$/s);
+    // The second one waits for its turn.
+    expect(players).toHaveLength(1);
+    players[0]?.finish();
+    await settle();
+    expect(players).toHaveLength(2);
+    expect(texts()).toHaveLength(3);
+    stopSpeaking();
+    expect(mockFiles.size).toBe(0);
+    expect(players[1]).toMatchObject({ removed: true });
+  });
+
   it('says it when the phone cannot play the voice', async () => {
-    await speak('one', 'Buongiorno', withServer);
+    speak('one', 'Buongiorno', withServer);
+    await settle();
     players[0]?.finish('Formato non riconosciuto');
     expect(reading()).toBeNull();
     expect(mockFiles.size).toBe(0);
@@ -59,8 +116,10 @@ describe('reading an answer aloud', () => {
   });
 
   it('reads one message at a time', async () => {
-    await speak('one', 'Uno', withServer);
-    await speak('two', 'Due', withServer);
+    speak('one', 'Uno', withServer);
+    await settle();
+    speak('two', 'Due', withServer);
+    await settle();
     expect(players).toMatchObject([
       { removed: true, playing: false },
       { removed: false, playing: true },
@@ -69,29 +128,239 @@ describe('reading an answer aloud', () => {
   });
 
   it('stays silent when it is stopped before the voice arrives', async () => {
-    const starting = speak('one', 'Uno', withServer);
+    speak('one', 'Uno', withServer);
     stopSpeaking();
-    await starting;
+    await settle();
     expect(players).toEqual([]);
-  });
-
-  it('uses the voice of the phone when the server has none', async () => {
-    await speak('one', 'Buongiorno', { serverVoice: false, speed: 1.2 });
-    expect(server.requests).toEqual([]);
-    expect(SystemSpeech.speak).toHaveBeenCalledWith(
-      'Buongiorno',
-      expect.objectContaining({ rate: 1.2 }),
-    );
+    expect(useFeedback.getState().toasts).toEqual([]);
   });
 
   it('does nothing for an answer without words, and explains a failure', async () => {
-    await speak('one', '```js\nlet a;\n```', withServer);
+    speak('one', '```js\nlet a;\n```', withServer);
     expect(server.requests).toEqual([]);
+    expect(reading()).toBeNull();
     server.on(API.speak, () => {
       throw new AppError('quota_exceeded', 'Hai finito i minuti di oggi');
     });
-    await speak('two', 'Due', withServer);
+    speak('two', 'Due', withServer);
+    await settle();
     expect(reading()).toBeNull();
     expect(useFeedback.getState().toasts[0]?.text).toBe('Hai finito i minuti di oggi');
+  });
+});
+
+describe('reading an answer with the voice of the phone', () => {
+  it('uses the speed of the settings and the voice chosen on this device', () => {
+    queryClient.setQueryData(keyOf(API.getSettings), {
+      ...DEFAULT_SETTINGS,
+      voice: { ...DEFAULT_SETTINGS.voice, speed: 1.25 },
+    });
+    speak('one', 'Buongiorno');
+    expect(server.requests).toEqual([]);
+    expect(mockAsked[0]?.options).toMatchObject({ language: 'it-IT', rate: 1.25 });
+    // The system knows which voice the user prefers.
+    expect(mockAsked[0]?.options).not.toHaveProperty('voice');
+    useDeviceVoice.setState({ chosen: { 'it-IT': 'federica' } });
+    speak('two', 'Buongiorno');
+    expect(mockAsked[1]?.options).toMatchObject({ voice: 'federica' });
+    useDeviceVoice.setState({ chosen: {} });
+  });
+
+  it('gives it one sentence in advance, so that there are no silences', () => {
+    const reader = createReader('one');
+    reader.write('Prima frase', false);
+    expect(asked()).toEqual([]);
+    expect(reading()).toBeNull();
+    reader.write('Prima frase. Seconda', false);
+    expect(asked()).toEqual(['Prima frase.']);
+    reader.write('Prima frase. Seconda frase. Terza frase. Quarta', false);
+    expect(asked()).toEqual(['Prima frase.', 'Seconda frase. Terza frase.']);
+    begin(0);
+    expect(useSpeech.getState()).toMatchObject({
+      messageId: 'one',
+      words: 'Prima frase.',
+      said: 0,
+    });
+    finish(0);
+    begin(1);
+    finish(1);
+    // Everything has been said, and the rest is still being written.
+    expect(useSpeech.getState()).toMatchObject({ messageId: 'one', words: '' });
+    reader.write('Prima frase. Seconda frase. Terza frase. Quarta e ultima', true, 'message');
+    expect(asked().at(-1)).toBe('Quarta e ultima');
+    expect(reading()).toBe('message');
+    begin(2);
+    finish(2);
+    expect(reading()).toBeNull();
+    // It had stopped for a confirmation, and now it goes on.
+    reader.write('Prima frase. Seconda frase. Terza frase. Quarta e ultima\n\nFatto.', true);
+    expect(asked().at(-1)).toBe('Fatto.');
+    expect(reading()).toBe('message');
+  });
+
+  it('knows how far it had come when it is interrupted', () => {
+    const answer = 'Ciao **Anna**, tutto bene. Domani piove! Poi basta';
+    const reader = createReader('one');
+    reader.write(answer, false);
+    expect(asked()).toEqual(['Ciao Anna, tutto bene. Domani piove!']);
+    expect(stopSpeaking()).toBe(0);
+    expect(SystemSpeech.stop).toHaveBeenCalled();
+    expect(stopSpeaking()).toBeNull();
+    // Whoever has asked for silence keeps it.
+    reader.write(`${answer}. E altro. E`, false);
+    expect(reading()).toBeNull();
+
+    const second = createReader('two');
+    second.write(answer, true);
+    begin(1);
+    reach(1, 'Ciao Anna, '.length);
+    expect(useSpeech.getState().said).toBe(11);
+    expect(stopSpeaking()).toBe(answer.indexOf('tutto'));
+
+    const third = createReader('three');
+    third.write(answer, false);
+    begin(2);
+    finish(2);
+    expect(stopSpeaking()).toBe(answer.indexOf('Poi'));
+  });
+
+  it('guesses the word where the voice does not tell it', () => {
+    jest.useFakeTimers();
+    try {
+      speak('one', 'Una frase abbastanza lunga da seguire con gli occhi', { speed: 1 });
+      begin(0);
+      jest.advanceTimersByTime(1_000);
+      const { said, words } = useSpeech.getState();
+      expect(said).toBeGreaterThan(5);
+      expect(words.charAt(said - 1)).toBe(' ');
+      jest.advanceTimersByTime(60_000);
+      expect(useSpeech.getState().said).toBe(words.lastIndexOf(' ') + 1);
+      stopSpeaking();
+      speak('two', 'Una frase abbastanza lunga da seguire con gli occhi', { speed: 1 });
+      begin(1);
+      reach(1, 4);
+      jest.advanceTimersByTime(5_000);
+      expect(useSpeech.getState().said).toBe(4);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('goes on with the sentence that has begun, even if nobody said that the one before is over', () => {
+    const reader = createReader('one');
+    reader.write('Prima frase. Sec', false);
+    reader.write('Prima frase. Seconda.\nTerza.\nQuarta.', true);
+    begin(0);
+    begin(1);
+    expect(useSpeech.getState().words).toBe('Seconda.');
+    finish(1);
+    expect(asked()).toEqual(['Prima frase.', 'Seconda.', 'Terza.', 'Quarta.']);
+  });
+
+  it('ends when the system takes the voice away', () => {
+    speak('one', 'Prima.\nSeconda.');
+    begin(0);
+    mockAsked[0]?.options.onStopped?.();
+    expect(reading()).toBeNull();
+    finish(0);
+    expect(asked()).toEqual(['Prima.', 'Seconda.']);
+  });
+
+  it('waits for a touch where a voice cannot start without one', () => {
+    jest.useFakeTimers();
+    try {
+      mockSilent = true;
+      const reader = createReader('one');
+      reader.write('Prima frase. Seconda', false);
+      jest.advanceTimersByTime(1_000);
+      expect(useSpeech.getState()).toMatchObject({ messageId: 'one', refused: true });
+      reader.write('Prima frase. Seconda frase.', true);
+      expect(asked()).toEqual(['Prima frase.']);
+      mockSilent = false;
+      speakAnyway();
+      expect(asked()).toEqual(['Prima frase.', 'Prima frase.', 'Seconda frase.']);
+      expect(useSpeech.getState().refused).toBe(false);
+      begin(1);
+      jest.advanceTimersByTime(1_000);
+      expect(useSpeech.getState()).toMatchObject({ refused: false, words: 'Prima frase.' });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('reading while JARVIS writes', () => {
+  const conversationId = 'a3c1f5de-1111-4222-8333-444455556666';
+  const live = (change: Partial<LiveRun> | null) =>
+    useChat.setState({
+      live: change
+        ? {
+            [conversationId]: {
+              phase: 'running',
+              runId: 'run-1',
+              text: '',
+              activities: [],
+              pending: null,
+              error: null,
+              ...change,
+            },
+          }
+        : {},
+    });
+  const answer = (id: string, content: string, at = Date.now()) =>
+    useChat.setState({
+      answered: { message: { id, content, conversationId } as never, at },
+    });
+  let leave: () => void;
+  beforeEach(() => {
+    useChat.setState({ live: {}, answered: null });
+    leave = readAlong(conversationId);
+  });
+  afterEach(() => leave());
+
+  it('begins before the end, and says every word once', () => {
+    live({ phase: 'sending', runId: null });
+    live({ text: 'Vado a vedere.\n\nEcco' });
+    expect(asked()).toEqual(['Vado a vedere.']);
+    live({ text: 'Vado a vedere.\n\nEcco: domani c’è il sole. Port' });
+    begin(0);
+    finish(0);
+    answer('message', 'Vado a vedere.\n\nEcco: domani c’è il sole. Porta gli occhiali.');
+    live(null);
+    expect(reading()).toBe('message');
+    begin(1);
+    finish(1);
+    expect(asked()).toEqual(['Vado a vedere.', 'Ecco: domani c’è il sole.', 'Porta gli occhiali.']);
+    expect(useChat.getState().answered).toBeNull();
+  });
+
+  it('says what comes before a confirmation, and what comes after it', () => {
+    live({ text: 'Creo l’impegno', phase: 'awaiting_approval' });
+    expect(asked()).toEqual(['Creo l’impegno']);
+    finish(0);
+    live({ text: 'Creo l’impegno\n\nFatto', phase: 'running' });
+    answer('message', 'Creo l’impegno\n\nFatto.');
+    expect(asked()).toEqual(['Creo l’impegno', 'Fatto.']);
+  });
+
+  it('does not begin again what was silenced, but reads the next answer', () => {
+    live({ text: 'Prima risposta. Con altro' });
+    stopSpeaking();
+    live({ text: 'Prima risposta. Con altro ancora. E' });
+    answer('message', 'Prima risposta. Con altro ancora. E basta.');
+    live(null);
+    expect(asked()).toEqual(['Prima risposta.']);
+    live({ runId: 'run-2', text: 'Seconda. E' });
+    expect(asked().at(-1)).toBe('Seconda.');
+  });
+
+  it('reads an answer that arrives all at once, unless it is old', () => {
+    answer('old', 'Di prima.', Date.now() - 60_000);
+    expect(asked()).toEqual([]);
+    answer('new', 'Di adesso.');
+    expect(asked()).toEqual(['Di adesso.']);
+    leave();
+    answer('later', 'Dopo.');
+    expect(asked()).toEqual(['Di adesso.']);
   });
 });

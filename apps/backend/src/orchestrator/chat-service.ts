@@ -93,6 +93,8 @@ export class ChatService {
       attachments?: readonly Pick<Attachment, 'kind' | 'id'>[];
       /** Which answer the message corrects. */
       correction?: Correction | null;
+      spoken?: boolean;
+      heard?: number | null;
       clientMessageId?: string;
     },
   ): Promise<{ run: RunRow; userMessage: Message }> {
@@ -130,6 +132,8 @@ export class ChatService {
           userId: user.id,
           role: 'user',
           content: input.content,
+          source: input.spoken ? 'voice' : 'text',
+          heard: input.heard,
           attachments,
           ...corrected,
           preview: input.content

@@ -31,6 +31,10 @@ export interface Outgoing {
   attachments: Attachment[];
   /** Which answer it corrects, and why. */
   correction?: Correction;
+  /** Said aloud: the answer will be listened to. */
+  spoken?: boolean;
+  /** How much of the last answer had been read aloud when the user talked over it. */
+  heard?: number | null;
 }
 
 export interface LiveRun {
@@ -292,13 +296,14 @@ export async function resume(conversationId: string): Promise<void> {
 
 export async function send(conversationId: string, message: Outgoing, id = newId()): Promise<void> {
   const givesUp = liveOf(conversationId)?.phase === 'awaiting_approval';
-  const { content, attachments, correction = null } = message;
+  const { content, attachments, correction = null, spoken = false, heard = null } = message;
   update(conversationId, { ...IDLE, phase: 'sending', pending: { ...message, id } });
   const params = { id: conversationId };
   const body = {
     content,
     attachments: attachments.map(({ kind, id }) => ({ kind, id })),
     correction,
+    ...(spoken ? { spoken, heard } : {}),
     clientMessageId: id,
   };
   await follow(conversationId, (onEvent, { live, signal }) =>

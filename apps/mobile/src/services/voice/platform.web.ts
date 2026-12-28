@@ -34,6 +34,9 @@ export function stopAudio(): void {
   output = null;
 }
 
+/** Without a mouse there is a keyboard on the screen, with its microphone. */
+export const hasMouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
 /** The browser follows the choice of the operating system. */
 export const canChooseSpeaker = false;
 export const setSpeaker = (_on: boolean): void => undefined;

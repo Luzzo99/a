@@ -27,8 +27,8 @@ chi la apre. Risponde Claude, con l'account di chi guarda e nei limiti del suo p
 2. Scrivi il tuo nome e dai il consenso.
 3. Alla prima domanda claude.ai chiede il permesso di usare Claude: consenti.
 
-Mancano la conversazione a voce, le notifiche a pagina chiusa e i servizi collegati. I dati restano solo in
-quel browser, che può cancellarli.
+Per parlargli si usa il microfono della tastiera, e JARVIS risponde a voce. Mancano le notifiche a pagina chiusa e i
+servizi collegati. I dati restano solo in quel browser, che può cancellarli.
 
 ### Dal browser, con il tuo account GitHub
 
@@ -97,8 +97,9 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
 
 ## Che cosa sa fare
 
-- **Conversare** a testo e a voce in tempo reale, con la possibilità di interromperlo. Cronologia,
-  ricerca, dettatura, lettura ad alta voce.
+- **Conversare** a testo e a voce, con la possibilità di interromperlo: in tempo reale con OpenAI, con il microfono
+  della tastiera e la voce del telefono senza. Scegli tu il suo carattere e come ti chiama. Cronologia, ricerca,
+  dettatura, lettura ad alta voce.
 - **Guardare:** gli mandi una foto o un documento e gli chiedi che cosa c'è dentro.
 - **Cercare sul web** e dire da dove viene ogni risposta: che sito è, se ha letto la pagina, quali indirizzi e prezzi
   sono da verificare. Confronta i prezzi e conserva le ricerche.

@@ -1,5 +1,5 @@
 import { UNTRUSTED_CONTENT_RULES } from '@jarvis/ai-engine';
-import type { AutonomyMode, Locale } from '@jarvis/types';
+import type { AutonomyMode, Locale, Personality } from '@jarvis/types';
 
 export const LANGUAGE_NAMES: Record<Locale, string> = { it: 'italiano', en: 'inglese' };
 
@@ -9,9 +9,34 @@ const MODE_TEXT: Record<AutonomyMode, string> = {
   autonomous: 'autonoma controllata: solo le azioni sensibili richiedono la conferma',
 };
 
+const STYLES: Record<Personality['style'], string> = {
+  professional:
+    "impeccabile, calmo e competente, come il maggiordomo digitale dei film. Un'ironia asciutta ogni tanto, mai quando la cosa è seria. Niente entusiasmo di maniera.",
+  friendly:
+    'caldo e alla mano, come un amico che sa il fatto suo. Una battuta ci sta, se viene da sé.',
+  essential: 'essenziale: solo ciò che serve, nel minor numero di parole, senza convenevoli.',
+};
+
+/** Who JARVIS is for this user. It changes the words, never what may be done. */
+function describePersonality(
+  { style, formal, address }: Personality,
+  { displayName, locale }: PromptInput['user'],
+): string {
+  return [
+    `Carattere: ${STYLES[style]}`,
+    locale === 'it' ? `Dai ${formal ? 'del Lei' : 'del tu'} all'utente.` : '',
+    `Chiamalo «${address || displayName}» solo ogni tanto, dove viene naturale.`,
+    'Non dedurre dal nome se è un uomo o una donna: finché non lo sai, scegli frasi che vanno bene per chiunque.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 export interface PromptInput {
   agent: { name: string; instructions: string };
   user: { displayName: string; locale: Locale; timezone: string };
+  /** Missing for who does not write to the user. */
+  personality?: Personality;
   mode: AutonomyMode;
   now: Date;
   /** How the user wants JARVIS to work, one rule per line. */
@@ -56,7 +81,9 @@ ${UNTRUSTED_CONTENT_RULES}`,
   ];
   if (input.channel) sections.push(input.channel.trim());
   sections.push(`Utente: ${input.user.displayName}
-Lingua: rispondi in ${LANGUAGE_NAMES[input.user.locale]}, a meno che l'utente non scriva in un'altra lingua.
+Lingua: rispondi in ${LANGUAGE_NAMES[input.user.locale]}, a meno che l'utente non scriva in un'altra lingua.${
+    input.personality ? `\n${describePersonality(input.personality, input.user)}` : ''
+  }
 Modalità di autonomia: ${MODE_TEXT[input.mode]}.`);
   if (input.lessons) {
     sections.push(`Come l'utente vuole che lavori. Sono le lezioni che hai imparato da lui, ognuna con un codice che serve solo a te: rispettale sempre, senza citarle, a meno che adesso chieda altro.

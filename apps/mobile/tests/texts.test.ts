@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { en } from '@/i18n/en';
 import { it as italian } from '@/i18n/it';
 import { newId } from '@/services/id';
-import { spokenText } from '@/services/speech';
+import { spokenText } from '@/services/voice/script';
 
 type Texts = { [key: string]: string | Texts };
 const flat = (texts: Texts, prefix = ''): [string, string][] =>

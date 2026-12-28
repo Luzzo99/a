@@ -11,7 +11,8 @@ import { Button, tap } from '@/components/button';
 import { ConsentNotice } from '@/components/consent-notice';
 import { Reading, StateLine } from '@/components/instruments';
 import { Nucleus, type NucleusMood } from '@/components/nucleus';
-import { Header, useBack } from '@/components/screen';
+import { Header } from '@/components/screen';
+import { Talk } from '@/components/talk';
 import { Text, useLargeText } from '@/components/text';
 import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
@@ -61,40 +62,23 @@ function useDuration(running: boolean): string {
 }
 
 export default function Voice() {
-  const { t } = useTranslation();
   const capabilities = useCapabilities();
   const needsConsent = useNeedsConsent();
-  const goBack = useBack();
   if (!capabilities) return <View style={styles.page} />;
   if (needsConsent) {
     return (
       <View style={styles.page}>
         <Backdrop height={BACKDROP} />
         <Header back="close" />
-        <View style={styles.unavailable}>
+        <View style={styles.consent}>
           <Nucleus size={220} mood="off" />
           <ConsentNotice />
         </View>
       </View>
     );
   }
-  if (capabilities.voiceRealtime) return <Call />;
-  return (
-    <View style={styles.page}>
-      <Backdrop height={BACKDROP} />
-      <Header back="close" />
-      <View style={styles.unavailable}>
-        <Nucleus size={220} mood="off" />
-        <Text variant="title" align="center">
-          {t('voice.unavailable')}
-        </Text>
-        <Text tone="muted" align="center">
-          {t(capabilities.standalone ? 'standalone.voice' : 'voice.unavailableText')}
-        </Text>
-        <Button label={t('common.close')} onPress={goBack} />
-      </View>
-    </View>
-  );
+  // OpenAI hears and speaks by itself. Otherwise JARVIS reads the answers of any artificial intelligence.
+  return capabilities.voiceRealtime ? <Call /> : <Talk />;
 }
 
 function Call() {
@@ -286,7 +270,7 @@ function Control({
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
-  unavailable: {
+  consent: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',

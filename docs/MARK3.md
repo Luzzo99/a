@@ -128,6 +128,7 @@ se accetterà la conferma dal telefono; l'alternativa è l'automazione di Window
 | Avvio con la voce o con un tasto      | Sì, nell'app installata: «Ehi Siri, parla con JARVIS», tasto Azione, Comandi Rapidi. Siri apre l'app, poi parla JARVIS |
 | Sveglia vera, che suona in silenzioso | Solo con AlarmKit, da iOS 26 e nell'app installata. Altrimenti è una notifica, e l'app lo dice                         |
 | Nella versione web sulla Home         | Microfono e notifiche sì, con `https`. Il riconoscimento vocale di Safari lì è inaffidabile: la voce passa dal server  |
+| Nella pagina di claude.ai             | Il microfono resta a claude.ai. Si parla con quello della tastiera, un tocco per turno, e JARVIS risponde a voce       |
 
 ## Tappe
 
@@ -139,7 +140,7 @@ In ordine di valore. Ognuna finisce con prove, documenti e un invio.
 | 2   | Collegamento con il PC e programmatore    | «Correggi questo errore», «crea un'applicazione»: con Claude Code, PowerShell, Git, prove, e un tasto per fermare tutto  | In corso    |
 | 3   | Server sul PC, Tailscale, cervello Claude | JARVIS intero dall'iPhone, ovunque, senza chiavi a pagamento                                                             | Da iniziare |
 | 4   | Agenti e intenzioni                       | Computer, Memory e Data Analysis; agenti che si consultano; JARVIS dice come intende una richiesta; grafici              | Completata  |
-| 5   | Voce                                      | Conversazione a mani libere con qualsiasi cervello, personalità, Siri e tasto Azione                                     | Da iniziare |
+| 5   | Voce                                      | Si parla con qualsiasi cervello, JARVIS ha un carattere; mancano le mani libere senza OpenAI, Siri e tasto Azione        | In corso    |
 | 6   | Assistente quotidiano                     | Agenda e impegni, «organizzami la giornata», riepilogo del mattino, note scritte e dettate; mancano le sveglie           | In corso    |
 | 7   | Ricerca e allegati                        | Foto e file nei messaggi, prezzi a confronto, fonti valutate, archivio delle ricerche, risposte salvate                  | Completata  |
 | 8   | Miglioramento                             | Correggere una risposta, lezioni che restano, suggerimenti su errori e lavori a metà, obiettivi e progetti da riprendere | Completata  |

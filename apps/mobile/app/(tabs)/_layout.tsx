@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
-import { useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused } from 'expo-router';
 import type { ReactNode } from 'react';
 import { House, LayoutGrid, ListChecks, MessagesSquare, type LucideIcon } from '@/components/icons';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -11,6 +11,7 @@ import { Nucleus } from '@/components/nucleus';
 import { FIXED_ROOM, Text } from '@/components/text';
 import { useJarvisState } from '@/hooks/use-jarvis-state';
 import { useTranslation } from '@/i18n';
+import { openVoice } from '@/services/voice/open';
 import { colors, fonts, radius, space, titleLine } from '@/theme';
 
 const TABS = {
@@ -49,7 +50,6 @@ function BrowserPage({ children }: { children: ReactNode }) {
 
 function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { t } = useTranslation();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { mood } = useJarvisState();
   const pages = state.routes.map((route, index) => {
@@ -97,7 +97,7 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
           accessibilityLabel={t('nucleus.talk')}
           onPress={() => {
             tap();
-            router.push('/voice');
+            openVoice();
           }}
           style={({ pressed }) => [styles.nucleus, pressed && { opacity: 0.75 }]}
         >

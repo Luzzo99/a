@@ -58,7 +58,7 @@ const SECTIONS: ExportSection[] = [
   {
     name: 'messages',
     columns:
-      'conversation_id, role, content, attachments, correction, agent_id, source, activities, citations, created_at',
+      'conversation_id, role, content, attachments, correction, heard, agent_id, source, activities, citations, created_at',
     order: 'seq',
   },
   {

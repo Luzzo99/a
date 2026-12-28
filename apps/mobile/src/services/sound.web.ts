@@ -11,6 +11,9 @@ const silence = () =>
     { type: 'audio/wav' },
   );
 
+/** Some browsers inside other apps have no voice. */
+export const hasVoice = () => 'speechSynthesis' in globalThis;
+
 let speaker: HTMLAudioElement | undefined;
 
 /**
@@ -18,17 +21,31 @@ let speaker: HTMLAudioElement | undefined;
  * already done it once, even in silence, can do it again at any moment: the voice of an answer
  * arrives later. The same is true for the voice of the system.
  */
-export function prepareSound(): void {
-  if (speaker) return;
-  speaker = new Audio(URL.createObjectURL(silence()));
+export function prepareSound(again = false): void {
+  if (speaker && !again) return;
+  speaker ??= new Audio();
+  speaker.src = URL.createObjectURL(silence());
   void speaker.play().catch(() => undefined);
   globalThis.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
 }
 
+/**
+ * Whether the voice of the system is not going to speak: Safari ignores, without saying it, what it is
+ * asked before the user has pressed anything.
+ */
+export function isKeptSilent(): boolean {
+  const { speaking = false, pending = false } = globalThis.speechSynthesis ?? {};
+  return !speaking && !pending;
+}
+
+/** The browser wants the user to press something first. */
+export const isRefusal = (error: unknown): boolean => String(error).includes('NotAllowedError');
+
 /** For the sounds that will start by themselves. */
 export function prepareSoundAtFirstPress(): () => void {
-  document.addEventListener('click', prepareSound, { capture: true, once: true });
-  return () => document.removeEventListener('click', prepareSound, { capture: true });
+  const onPress = () => prepareSound();
+  document.addEventListener('click', onPress, { capture: true, once: true });
+  return () => document.removeEventListener('click', onPress, { capture: true });
 }
 
 /** Plays a recording. The function it returns stops it and frees the space it takes. */

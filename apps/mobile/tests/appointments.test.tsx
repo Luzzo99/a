@@ -7,6 +7,7 @@ import { DialogHost } from '@/components/feedback';
 import { i18n } from '@/i18n';
 import { hoursOf, instantsOf, isBackwards, moveStart, newHours } from '@/services/appointments';
 import { queryClient } from '@/services/query';
+import { endSession } from '@/services/session';
 import { useFeedback } from '@/stores/feedback';
 import { system } from './fakes/notifications';
 import { signIn } from './support';
@@ -77,7 +78,11 @@ beforeEach(() => {
     .on(API.deleteAppointment)
     .on(API.listUpcomingReminders, { items: [] });
 });
-afterAll(() => queryClient.clear());
+// The phone would prepare its reminders a moment later, when the test is no longer there.
+afterAll(async () => {
+  await endSession();
+  queryClient.clear();
+});
 
 describe('the hours of an appointment', () => {
   const now = Date.parse('2026-06-12T14:20:00Z');

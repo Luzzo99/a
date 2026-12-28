@@ -2,9 +2,16 @@ import { createAudioPlayer } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
 import { newId } from './id';
 
+/** Phones can always speak. */
+export const hasVoice = () => true;
+
 /** Only browsers want to know, while the user is pressing something, that a sound will follow. */
-export const prepareSound = (): void => undefined;
+export const prepareSound = (_again?: boolean): void => undefined;
 export const prepareSoundAtFirstPress = (): (() => void) => () => undefined;
+
+/** Nor do phones keep a voice silent until the user presses something. */
+export const isKeptSilent = () => false;
+export const isRefusal = (_error: unknown) => false;
 
 /** Plays a recording. The function it returns stops it and frees the space it takes. */
 export function playSound(

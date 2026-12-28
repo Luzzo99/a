@@ -16,6 +16,7 @@ import {
   type Computer,
   type IntegrationProvider,
   type Locale,
+  type Personality,
 } from '@jarvis/types';
 import type { AgentService } from '../agents/agent-service';
 import type { UserRow } from '../database/users';
@@ -25,6 +26,7 @@ import type { IntegrationService } from '../tools/integrations/integration-servi
 import type { Provenance } from '../tools/provenance';
 import type { ToolServices } from '../tools/services';
 import type { WorkRepository } from '../database/work';
+import { SPOKEN_RULES } from './spoken';
 
 const BACKGROUND_RULES = `Stai lavorando in background a un passo di un obiettivo più grande: l'utente non può rispondere alle tue domande.
 - Completa solo il tuo compito e restituisci il risultato completo: verrà controllato e usato dagli altri passi.
@@ -40,7 +42,7 @@ const VOICE_RULES = `Stai parlando a voce con l'utente, in tempo reale.
 - Rispondi con frasi brevi e naturali, adatte all'ascolto: niente elenchi lunghi, Markdown, link o codici letti per intero.
 - Prima di usare uno strumento che richiede tempo di' in poche parole che cosa stai facendo.
 - Se uno strumento risponde che serve una conferma, di' all'utente di approvare sullo schermo e continua la conversazione. Non dire che l'azione è fatta finché non ne ricevi il risultato.
-- Se l'utente ti interrompe, fermati e ascolta.
+- Se l'utente ti interrompe, fermati e ascolta. Se lascia una frase a metà o ci ripensa, segui il senso e tieni l'ultima versione.
 - Ripeti e fatti confermare numeri, date e nomi importanti prima di usarli.`;
 
 const CHART_RULES = `Grafici: quando un confronto o un andamento si capisce meglio guardandolo, metti nella risposta un blocco come questo, che l'app disegna:
@@ -142,6 +144,9 @@ export class RunContextBuilder {
     mode: AutonomyMode;
     channel: RunChannel;
     memoryEnabled: boolean;
+    personality?: Personality;
+    /** The user has said the last message aloud, and will listen to the answer. */
+    spoken?: boolean;
     /** Text used to look for relevant memories. */
     query: string;
     summary?: string | null;
@@ -186,12 +191,14 @@ export class RunContextBuilder {
     const system = buildSystemPrompt({
       agent,
       user: { displayName: user.display_name, locale: user.locale, timezone: user.timezone },
+      personality: input.personality,
       mode: input.mode,
       now: clock(),
       channel: [
         input.channel === 'background' ? BACKGROUND_RULES : '',
         input.channel === 'consultation' ? CONSULTATION_RULES : '',
         input.channel === 'voice' ? VOICE_RULES : '',
+        input.spoken ? SPOKEN_RULES : '',
         input.channel !== 'voice' && tools.some((tool) => DRAWS_WITH.has(tool.name))
           ? CHART_RULES
           : '',

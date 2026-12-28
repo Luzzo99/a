@@ -1,46 +1,38 @@
 import { plainText } from '@jarvis/shared';
-import { API, type Approval, type Goal, type Message } from '@jarvis/types';
+import { API, type Message } from '@jarvis/types';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowDown, AudioLines, ChevronDown, CircleAlert, Ellipsis } from '@/components/icons';
+import { ArrowDown, AudioLines, ChevronDown, Ellipsis } from '@/components/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AgentIcon } from '@/components/agent-icon';
-import { ApprovalCard } from '@/components/approval-card';
 import { Button, IconButton } from '@/components/button';
 import { Composer } from '@/components/composer';
+import { Failure } from '@/components/failure';
 import { Loaded } from '@/components/feedback';
-import { GoalCard } from '@/components/goal-card';
 import { Markdown } from '@/components/markdown';
 import { MessageItem, UserMessage } from '@/components/message';
 import { Steps } from '@/components/steps';
 import { Header, useBack } from '@/components/screen';
 import { Sign } from '@/components/surface';
 import { Text } from '@/components/text';
+import { Going, useUnderway, type Underway } from '@/components/underway';
 import { useDraft } from '@/hooks/use-draft';
 import { useEnd } from '@/hooks/use-end';
 import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
 import { announce } from '@/services/announce';
-import { useCapabilities } from '@/services/capabilities';
 import { useNeedsConsent } from '@/services/consent';
 import { manageConversation } from '@/services/conversations';
 import { askCorrection } from '@/services/corrections';
 import { call, refresh, useApi, usePages } from '@/services/query';
 import { useSettings } from '@/services/settings';
-import { speak, stopSpeaking } from '@/services/speech';
-import {
-  discard,
-  retry,
-  send,
-  stop,
-  useChat,
-  watchConversation,
-  type LiveRun,
-  type Outgoing,
-} from '@/stores/chat';
+import { stopSpeaking, useCanSpeak } from '@/services/speech';
+import { openVoice } from '@/services/voice/open';
+import { onAnswer, readAlong } from '@/services/voice/read-along';
+import { send, stop, useChat, watchConversation, type LiveRun, type Outgoing } from '@/stores/chat';
 import { choose, showError, showToast } from '@/stores/feedback';
 import { MAX_WIDTH, PAGE_MARGIN, colors, radius, space } from '@/theme';
 
@@ -153,31 +145,13 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
   );
 }
 
-/** What a conversation has started and is not over. */
-interface Underway {
-  goals: Goal[];
-  approvals: Approval[];
-  /** The answer being written has stopped for one of the approvals. */
-  stopped: boolean;
-}
 /** What is still going on is part of the list: under the list it would not be kept in view. */
 type Entry = Message | LiveRun | Underway;
 const kindOf = (entry: Entry) =>
   'phase' in entry ? 'live' : 'approvals' in entry ? 'underway' : 'message';
 
-function useUnderway(id: string, stopped: boolean): Underway {
-  const pending = useApi(API.listApprovals, { query: { status: 'pending' } }).data?.items ?? [];
-  const active = useApi(API.listGoals, { query: { active: true } }).data?.items ?? [];
-  return {
-    goals: active.filter((goal) => goal.conversationId === id),
-    approvals: pending.filter((approval) => approval.conversationId === id),
-    stopped,
-  };
-}
-
 function Conversation({ id }: { id: string }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const goBack = useBack();
   const agents = useAgents();
   const list = useRef<FlashListRef<Entry>>(null);
@@ -187,12 +161,7 @@ function Conversation({ id }: { id: string }) {
   const messages = usePages(API.listMessages, { params: { id }, query: {} });
   const live = useChat((state) => state.live[id]);
   const underway = useUnderway(id, live?.phase === 'awaiting_approval');
-  const { goals, approvals, stopped } = underway;
-  const asks =
-    stopped ||
-    approvals.length > 0 ||
-    goals.some(({ status }) => status === 'awaiting_plan_approval');
-  const voiceRealtime = useCapabilities()?.voiceRealtime ?? false;
+  const { goals, stopped, asks } = underway;
   const { memoryEnabled } = useSettings();
 
   // An answer may have started elsewhere, or while the app was closed.
@@ -232,15 +201,11 @@ function Conversation({ id }: { id: string }) {
           subtitle={agent?.name}
           actions={
             <>
-              {voiceRealtime && (
-                <IconButton
-                  icon={AudioLines}
-                  label={t('chat.voiceCall')}
-                  onPress={() =>
-                    router.push({ pathname: '/voice', params: { conversationId: id } })
-                  }
-                />
-              )}
+              <IconButton
+                icon={AudioLines}
+                label={t('chat.voiceCall')}
+                onPress={() => openVoice(id)}
+              />
               <IconButton
                 icon={Ellipsis}
                 label={t('common.more')}
@@ -314,50 +279,19 @@ function Conversation({ id }: { id: string }) {
   );
 }
 
-/** After this long an answer that nobody was looking at is not news any more. */
-const NEWS_MS = 5_000;
-
 /** Reads the new answers aloud, if the user has asked for it, or leaves it to the screen reader. */
 function useReadAloud(id: string, asks: boolean) {
   const { t } = useTranslation();
-  const { voice } = useSettings();
-  const serverVoice = useCapabilities()?.speech ?? false;
+  const { speakReplies } = useSettings().voice;
+  const aloud = useCanSpeak() && speakReplies;
   const focused = useIsFocused();
-  const answered = useChat((state) => state.answered);
   useEffect(() => {
-    if (!focused || answered?.message.conversationId !== id) return;
-    useChat.setState({ answered: null });
-    if (Date.now() - answered.at > NEWS_MS) return;
-    const { message } = answered;
-    if (voice.speakReplies) {
-      void speak(message.id, message.content, { serverVoice, speed: voice.speed });
-    } else {
-      announce(plainText(message.content));
-    }
-  }, [answered, focused, id, voice, serverVoice]);
+    if (!focused) return;
+    return aloud ? readAlong(id) : onAnswer(id, ({ content }) => announce(plainText(content)));
+  }, [focused, id, aloud]);
   useEffect(() => {
     if (focused && asks) announce(t('chat.waiting'));
   }, [focused, asks, t]);
-}
-
-/** The goals that go on by themselves, and what waits for the user. */
-function Going({ goals, approvals, stopped }: Underway) {
-  const { t } = useTranslation();
-  return (
-    <View style={styles.live}>
-      {goals.map((goal) => (
-        <GoalCard key={goal.id} goal={goal} />
-      ))}
-      {(stopped || approvals.length > 0) && (
-        <Text variant="caption" tone="warning">
-          {t('chat.waiting')}
-        </Text>
-      )}
-      {approvals.map((approval) => (
-        <ApprovalCard key={approval.id} approval={approval} />
-      ))}
-    </View>
-  );
 }
 
 /** The message being sent, the answer being written and what went wrong. */
@@ -385,32 +319,7 @@ function Live({
           </Text>
         </View>
       )}
-      {failed && (
-        <View style={styles.failure} role="alert">
-          <CircleAlert size={20} color={colors.danger} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="label">{t(live.pending ? 'chat.notSent' : 'chat.failed')}</Text>
-            <Text variant="caption" tone="muted">
-              {live.error?.message}
-            </Text>
-            <View style={styles.failureActions}>
-              <Button small label={t('common.retry')} onPress={() => void retry(id)} />
-              {live.pending && (
-                <Button
-                  small
-                  kind="ghost"
-                  // The words of a correction say little without the answer they are about.
-                  label={t(live.pending.correction ? 'common.cancel' : 'common.edit')}
-                  onPress={() => {
-                    const message = discard(id);
-                    if (!live.pending?.correction) onEdit(message);
-                  }}
-                />
-              )}
-            </View>
-          </View>
-        </View>
-      )}
+      {failed && <Failure conversationId={id} live={live} onEdit={onEdit} />}
     </View>
   );
 }
@@ -459,14 +368,6 @@ const styles = StyleSheet.create({
   },
   live: { gap: space.md },
   thinking: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  failure: {
-    flexDirection: 'row',
-    gap: space.md,
-    padding: space.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.dangerSoft,
-  },
-  failureActions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
   welcome: {
     flexGrow: 1,
     width: '100%',

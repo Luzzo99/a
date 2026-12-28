@@ -14,5 +14,13 @@ export function deviceInfo(): DeviceInfo {
   };
 }
 
+/** An iPhone or an iPad, also when it is only its browser. */
+export function isApplePhone(): boolean {
+  if (Platform.OS !== 'web') return Platform.OS === 'ios';
+  const { userAgent, maxTouchPoints } = navigator;
+  // An iPad says it is a Mac, but no Mac has a touch screen.
+  return /iPhone|iPad/.test(userAgent) || (/Mac/.test(userAgent) && maxTouchPoints > 1);
+}
+
 export const deviceTimezone = (): string =>
   new Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Rome';

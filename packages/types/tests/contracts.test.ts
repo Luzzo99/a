@@ -185,6 +185,8 @@ describe('API contracts', () => {
       content: 'Ciao',
       attachments: [],
       correction: null,
+      spoken: false,
+      heard: null,
     });
     expect(accepts({ content: '', attachments: [photo] }).success).toBe(true);
     expect(accepts({ content: '  ' }).error?.issues).toMatchObject([

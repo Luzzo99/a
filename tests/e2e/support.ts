@@ -14,6 +14,7 @@ import {
   type HarnessOptions,
   type TestUser,
 } from '../../apps/backend/tests/support/harness';
+import { giveVoice } from '../support/voice';
 
 export { callTool, textIn } from '../../apps/backend/tests/support/model';
 export { answerOf, PASSWORD, type TestUser } from '../../apps/backend/tests/support/harness';
@@ -88,9 +89,14 @@ export class App {
 
   /**
    * Opens a page of the app, already signed in when there is a user. `baseURL` is the address of the
-   * server for this page, when it is not the usual one.
+   * server for this page, when it is not the usual one, and `voice` how fast the browser speaks, in
+   * milliseconds for a word.
    */
-  async open(path = '/', user?: TestUser, options: BrowserContextOptions = {}): Promise<Page> {
+  async open(
+    path = '/',
+    user?: TestUser,
+    { voice, ...options }: BrowserContextOptions & { voice?: number } = {},
+  ): Promise<Page> {
     const { baseURL: origin = this.server.url } = options;
     const session = user && { name: 'jarvis-session', value: JSON.stringify(user.tokens) };
     const context = await this.browser.newContext({
@@ -104,9 +110,10 @@ export class App {
         origins: session ? [{ origin, localStorage: [session] }] : [],
       },
     });
+    if (voice !== undefined) await giveVoice(context, voice);
     const page = await context.newPage();
     this.pages.push(page);
-    page.setDefaultTimeout(8_000);
+    page.setDefaultTimeout(15_000);
     // How fast the server is, the tests of the load say: here other browsers may keep the computer busy.
     page.setDefaultNavigationTimeout(30_000);
     const report = (problem: string) => {
@@ -155,7 +162,7 @@ export const see = (page: Page, text: string | RegExp) =>
 export const press = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: true }).filter({ visible: true }).last().click();
 /** Chooses one of several alternatives. */
-export const pick = (page: Page, name: string) =>
+export const pick = (page: Page, name: string | RegExp) =>
   page.getByRole('radio', { name, exact: true }).filter({ visible: true }).last().click();
 /** Presses a button of the window that asks for a confirmation. */
 export const confirm = (page: Page, name: string) =>

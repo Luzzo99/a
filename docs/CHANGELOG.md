@@ -52,15 +52,27 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - **Progetti da riprendere:** nella conversazione di un progetto JARVIS sa già a che punto è e che cosa viene dopo.
 - **Fogli Excel** fra i documenti, e conti su un documento intero.
 - **Voce a tutto schermo** con il microfono, la durata e lo stato.
+- **Parlare con JARVIS anche senza OpenAI,** e nella pagina di claude.ai: detti con il microfono della tastiera, chiudi
+  la frase con «Jarvis» e lui risponde a voce mentre scrive, con le parole che si accendono sotto il nucleo. Se gli
+  parli sopra tace, sa fin dove l'avevi ascoltato e non scambia la propria voce per la tua.
+- **Il carattere di JARVIS:** professionale, amichevole o essenziale, con il tu o con il Lei, e con il nome che preferisci.
+- **La voce del dispositivo** si sceglie e si ascolta in Altro → Voce e personalità.
 - **Nella pagina risponde il modello di Claude che hai scelto,** e un avviso distingue chi fa troppe domande insieme da
   chi ha finito quelle del suo piano.
 - **Computer collegato:** il server e il programma per Windows con cui JARVIS lavora sui tuoi progetti con Claude
   Code, PowerShell e Git, in un account separato e solo nelle cartelle scelte. Mancano ancora l'installazione
   guidata e la pagina nell'app.
 
+### Cambiato
+
+- La lettura ad alta voce comincia dalla prima frase, mentre il resto si sta ancora scrivendo, e salta ciò che ha
+  senso solo da guardare.
+
 ### Corretto
 
 - Le icone dell'app erano fuori centro.
+- Un'impostazione cambiata appena aperta la pagina poteva riportare le altre ai valori iniziali.
+- Dove il browser non ha una voce, «Ascolta» c'era ma non faceva nulla.
 - Nella pagina, se claude.ai non diceva che cosa sa fare, nessuna risposta partiva.
 - Nel browser la pagina di un agente e quella di un documento non si scorrevano con la tastiera.
 - La barra di un progetto o di un obiettivo quasi finito diventava ambra, come un limite che si esaurisce.

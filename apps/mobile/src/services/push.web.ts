@@ -1,5 +1,6 @@
 import { API } from '@jarvis/types';
 import { readCapabilities } from './capabilities';
+import { isApplePhone } from './device';
 import type { PushState } from './push';
 import { api, onSessionEnd } from './session';
 
@@ -13,12 +14,8 @@ if (opener.screen) window.history.replaceState(null, '', window.location.pathnam
 else opener = null;
 
 /** Safari on a phone gives the notifications only to the pages opened from the home screen. */
-function needsHomeScreen(): boolean {
-  const { userAgent, maxTouchPoints } = navigator;
-  // An iPad says it is a Mac, but no Mac has a touch screen.
-  const isApple = /iPhone|iPad/.test(userAgent) || (/Mac/.test(userAgent) && maxTouchPoints > 1);
-  return isApple && !window.matchMedia('(display-mode: standalone)').matches;
-}
+const needsHomeScreen = (): boolean =>
+  isApplePhone() && !window.matchMedia('(display-mode: standalone)').matches;
 
 /** Of this session. */
 let registration: Promise<void> | undefined;

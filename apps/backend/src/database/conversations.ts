@@ -48,6 +48,8 @@ export interface MessageRow {
   source: Message['source'];
   attachments: Attachment[];
   correction: StoredCorrection | null;
+  /** How much of the answer before it had been read aloud, when the user talked over it. */
+  heard: number | null;
   activities: ToolActivity[];
   citations: Citations | null;
   untrusted_sources: string[];
@@ -55,7 +57,7 @@ export interface MessageRow {
 }
 
 const MESSAGE_COLUMNS = `id, seq, conversation_id, role, content, agent_id, run_id, source, attachments,
-  correction, activities, citations, untrusted_sources, created_at`;
+  correction, heard, activities, citations, untrusted_sources, created_at`;
 
 export function toConversation(row: ConversationRow): Conversation {
   return {
@@ -104,6 +106,7 @@ export interface NewMessage {
   content: string;
   attachments?: Attachment[];
   correction?: StoredCorrection | null;
+  heard?: number | null;
   /** How the list of conversations sums it up, when it is not by its first words. */
   preview?: string;
   agentId?: string | null;
@@ -212,8 +215,8 @@ export class ConversationRepository {
   async addMessage(message: NewMessage, db: Queryable = this.db): Promise<MessageRow | null> {
     const { rows } = await db.query<MessageRow>(
       `insert into messages (conversation_id, user_id, role, content, agent_id, run_id, source,
-         activities, untrusted_sources, external_id, attachments, citations, correction)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         activities, untrusted_sources, external_id, attachments, citations, correction, heard)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        on conflict (conversation_id, external_id) do nothing returning ${MESSAGE_COLUMNS}`,
       [
         message.conversationId,
@@ -229,6 +232,7 @@ export class ConversationRepository {
         toJson(message.attachments ?? []),
         citationsToJson(message.citations),
         message.correction ? toJson(message.correction) : null,
+        message.heard ?? null,
       ],
     );
     const row = rows[0];
@@ -336,6 +340,16 @@ export class ConversationRepository {
   }
 
   /** Whether documents have been sent in a conversation. */
+  /** Whether the last thing the user said was said aloud, and so the answer will be listened to. */
+  async isSpoken(conversationId: string): Promise<boolean> {
+    const { rows } = await this.db.query<Pick<MessageRow, 'source'>>(
+      `select source from messages where conversation_id = $1 and role = 'user'
+       order by seq desc limit 1`,
+      [conversationId],
+    );
+    return rows[0]?.source === 'voice';
+  }
+
   async hasDocuments(conversationId: string): Promise<boolean> {
     const { rows } = await this.db.query<{ found: boolean }>(
       `select exists (

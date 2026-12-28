@@ -15,12 +15,10 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 import { useTranslation } from '@/i18n';
 import { dayOf, formatLongDay, formatTime } from '@/i18n/format';
 import { isOver, type DayItem } from '@/services/agenda';
-import { useCapabilities } from '@/services/capabilities';
 import { startConversation } from '@/services/conversations';
 import { openLink } from '@/services/links';
 import { useApi } from '@/services/query';
-import { useSettings } from '@/services/settings';
-import { speak, stopSpeaking, useSpeech } from '@/services/speech';
+import { speak, stopSpeaking, useCanSpeak, useSpeech } from '@/services/speech';
 import { showError } from '@/stores/feedback';
 import { colors, radius, space } from '@/theme';
 import { Button } from './button';
@@ -224,11 +222,10 @@ const DAY = 'day';
 /** Reads the day aloud. Its words come from the server, which writes them without any model. */
 export function ListenToDay({ style }: { style?: StyleProp<ViewStyle> }) {
   const { t } = useTranslation();
-  const serverVoice = useCapabilities()?.speech ?? false;
-  const { voice } = useSettings();
   // Ready before the press: Safari speaks only if nothing comes in between.
   const text = useApi(API.getBriefing).data?.text;
-  const speaking = useSpeech((state) => state.messageId === DAY);
+  const speaking = useSpeech((state) => state.messageId === DAY && !state.refused);
+  if (!useCanSpeak()) return null;
   return (
     <Button
       small
@@ -237,7 +234,7 @@ export function ListenToDay({ style }: { style?: StyleProp<ViewStyle> }) {
       disabled={!text}
       onPress={() => {
         if (speaking) stopSpeaking();
-        else if (text) void speak(DAY, text, { serverVoice, speed: voice.speed });
+        else if (text) speak(DAY, text);
       }}
       style={style}
     />

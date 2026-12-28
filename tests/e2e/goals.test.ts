@@ -154,7 +154,8 @@ describe('a goal', () => {
     await research.started;
     const { openStreams } = app.server.container.metrics;
     const connected = async () => (await openStreams.get()).values[0]?.value ?? 0;
-    const before = await connected();
+    // Those of the test before may still be leaving.
+    await expect.poll(connected).toBe(0);
     const open = async (path: string, content: string) => {
       const page = await app.open(path, user);
       await see(page, content).waitFor();
@@ -166,7 +167,7 @@ describe('a goal', () => {
       open(`/goals/${id}`, body.objective),
       open('/approvals', 'Nessuna richiesta in attesa'),
     ]);
-    await expect.poll(connected).toBe(before + 1 + showing.length);
+    await expect.poll(connected).toBe(1 + showing.length);
     research.release();
 
     const notice = elsewhere.page.getByRole('alert');

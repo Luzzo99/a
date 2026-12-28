@@ -7,6 +7,7 @@ import { formatNumber } from '@/i18n/format';
 import { useCapabilities } from '@/services/capabilities';
 import { useApi } from '@/services/query';
 import { useSettings } from '@/services/settings';
+import { openVoice } from '@/services/voice/open';
 import { colors, space } from '@/theme';
 import { tap } from './button';
 import type { Place } from './corners';
@@ -66,7 +67,7 @@ export function Deck({ size, busy }: { size: number; busy: boolean }) {
           accessibilityLabel={t('nucleus.talk')}
           onPress={() => {
             tap();
-            router.push('/voice');
+            openVoice();
           }}
         >
           <Nucleus size={size} mood={mood} opens />
@@ -80,11 +81,9 @@ export function Deck({ size, busy }: { size: number; busy: boolean }) {
           </Text>
         )}
       </StateLine>
-      {capabilities?.voiceRealtime && (
-        <Text variant="caption" tone="faint" align="center">
-          {t('home.talk')}
-        </Text>
-      )}
+      <Text variant="caption" tone="faint" align="center">
+        {t('home.talk')}
+      </Text>
       {large && <Tiles>{instruments}</Tiles>}
     </View>
   );

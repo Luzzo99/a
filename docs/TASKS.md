@@ -24,8 +24,10 @@ sostengono in [TESTING.md](TESTING.md).
 | Fermare, riprendere e ripetere una risposta           | Completata    |                                                                                     |
 | Foto e file in un messaggio, con foto a tutto schermo | Da verificare | Provati nel browser; fotocamera e galleria mancano di una prova su un telefono vero |
 | Conversazione vocale in tempo reale, con interruzione | Da verificare | Provata con WebRTC vero e un fornitore simulato, nel browser e su Android           |
+| Conversazione a voce senza OpenAI                     | Da verificare | Manca una prova con la dettatura e la voce di un iPhone vero                        |
 | Dettatura                                             | Da verificare | Come sopra                                                                          |
-| Lettura ad alta voce                                  | Da verificare | Con la voce del telefono quando il server non ne ha una                             |
+| Lettura ad alta voce, mentre la risposta si scrive    | Da verificare | Con la voce del telefono quando il server non ne ha una                             |
+| Carattere, tu o Lei, nome con cui ti chiama           | Completata    | Quanto si senta dipende dal modello                                                 |
 | Consenso, avvisi e segnalazione delle risposte        | Completata    |                                                                                     |
 
 ## Interfaccia

@@ -1,0 +1,325 @@
+import { API, type Message } from '@jarvis/types';
+import { useKeepAwake } from 'expo-keep-awake';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { marked } from 'marked';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import {
+  Keyboard as Keys,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  AudioLines,
+  Ellipsis,
+  Keyboard,
+  Mic,
+  Volume2,
+  VolumeX,
+  type LucideIcon,
+} from '@/components/icons';
+import { useShownHere } from '@/hooks/use-shown-here';
+import { useTranslation } from '@/i18n';
+import { askCorrection } from '@/services/corrections';
+import { usePages } from '@/services/query';
+import { useSettings } from '@/services/settings';
+import { speakAnyway, useCanSpeak, useSpeech } from '@/services/speech';
+import { captionAt } from '@/services/voice/caption';
+import { hasMouse } from '@/services/voice/platform';
+import { interrupt, openTalk, say, setAloud, startOver, useTalk } from '@/services/voice/talk';
+import { send, useChat, type LiveRun } from '@/stores/chat';
+import { choose } from '@/stores/feedback';
+import { MAX_WIDTH, PAGE_MARGIN, colors, space } from '@/theme';
+import { Backdrop } from '../backdrop';
+import { Button, IconButton } from '../button';
+import { Failure } from '../failure';
+import { StateLine } from '../instruments';
+import { Markdown } from '../markdown';
+import { MessageItem } from '../message';
+import type { NucleusMood } from '../nucleus';
+import { Header } from '../screen';
+import { Steps } from '../steps';
+import { Text } from '../text';
+import { Going, useUnderway } from '../underway';
+import { TalkField, type TalkFieldHandle } from './field';
+import { Stage } from './stage';
+
+/** The conversation with JARVIS where the phone does not leave the microphone to the app. */
+export function Talk() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { conversationId: from = null } = useLocalSearchParams<{ conversationId?: string }>();
+  const { conversationId: id, asked, busy, aloud: wantsVoice } = useTalk();
+  const canSpeak = useCanSpeak();
+  const aloud = canSpeak && wantsVoice;
+  const live = useChat((state) => (id ? state.live[id] : undefined));
+  const speaking = useSpeech(({ words }) => !!words);
+  const refused = useSpeech((state) => state.refused);
+  const underway = useUnderway(id, live?.phase === 'awaiting_approval');
+  const field = useRef<TalkFieldHandle>(null);
+  const page = useRef<ScrollViewInstance>(null);
+  const [text, setText] = useState('');
+  const { asks } = underway;
+  // It is answered with a touch, after having read it: the room of the keyboard is needed.
+  const makeRoom = useEffectEvent(() => {
+    if (!text) Keys.dismiss();
+  });
+  useEffect(() => {
+    if (asks) makeRoom();
+  }, [asks]);
+  // Browsers may refuse, and then they complain that there is nothing to release.
+  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
+  useFocusEffect(useCallback(() => openTalk(from), [from]));
+  useShownHere(({ data }) => data.conversationId === id && !data.goalId);
+
+  const answering = busy || live?.phase === 'sending' || live?.phase === 'running';
+  const running = answering || speaking;
+  const mood: NucleusMood = speaking
+    ? 'speaking'
+    : asks
+      ? 'asking'
+      : text
+        ? 'listening'
+        : answering
+          ? 'thinking'
+          : 'idle';
+  const step = live?.activities.findLast(({ status }) => status === 'running');
+  const state =
+    mood === 'asking'
+      ? t('chat.waiting')
+      : mood === 'thinking' && step
+        ? step.summary || step.title
+        : t(`talk.state.${mood}`);
+
+  const more = async () => {
+    const chosen = await choose({
+      title: t('talk.title'),
+      choices: [
+        ...(id
+          ? [
+              { value: 'new' as const, label: t('talk.new') },
+              { value: 'chat' as const, label: t('voice.openChat') },
+            ]
+          : []),
+        { value: 'settings' as const, label: t('more.voice') },
+      ],
+    });
+    if (chosen === 'settings') router.push('/settings/voice');
+    if (chosen === 'chat' && id) router.replace({ pathname: '/chat/[id]', params: { id } });
+    if (chosen === 'new') {
+      startOver();
+      router.setParams({ conversationId: undefined });
+    }
+  };
+  const underField = Math.max(insets.bottom, space.md);
+  return (
+    <KeyboardAvoidingView
+      behavior="padding"
+      // Above the keyboard there is no edge of the screen to stay away from.
+      keyboardVerticalOffset={space.md - underField}
+      style={styles.page}
+    >
+      <Backdrop height={insets.top + 560} />
+      <Header
+        back="close"
+        title={t('talk.title')}
+        actions={
+          <>
+            {canSpeak && (
+              <IconButton
+                icon={aloud ? Volume2 : VolumeX}
+                label={t(aloud ? 'talk.quiet' : 'talk.aloud')}
+                color={aloud ? colors.text : colors.faint}
+                onPress={() => setAloud(!aloud)}
+              />
+            )}
+            <IconButton icon={Ellipsis} label={t('common.more')} onPress={() => void more()} />
+          </>
+        }
+      />
+      <Stage
+        mood={mood}
+        label={t(running ? 'voice.interrupt' : 'nucleus.talk')}
+        onPress={() => (running ? void interrupt() : field.current?.focus())}
+      />
+      <View style={styles.state}>
+        <StateLine mood={mood} text={state} />
+      </View>
+      <ScrollView
+        ref={page}
+        style={styles.words}
+        contentContainerStyle={styles.wordsContent}
+        keyboardShouldPersistTaps="handled"
+        // What JARVIS asks comes last, and there may be no room for the rest.
+        onContentSizeChange={() => asks && page.current?.scrollToEnd()}
+      >
+        {id ? (
+          <Exchange
+            id={id}
+            asked={asked}
+            live={live}
+            hidden={aloud && !refused && live?.phase === 'running'}
+            onEdit={(words) => field.current?.put(words)}
+          />
+        ) : (
+          !asked && <HowTo aloud={aloud} />
+        )}
+        {refused && (
+          <Button
+            kind="primary"
+            icon={Volume2}
+            label={t('talk.listen')}
+            onPress={speakAnyway}
+            style={styles.listen}
+          />
+        )}
+        {(underway.approvals.length > 0 || underway.goals.length > 0) && (
+          <Going {...underway} said />
+        )}
+      </ScrollView>
+      <View style={[styles.field, { paddingBottom: underField }]}>
+        <TalkField
+          ref={field}
+          autoFocus={hasMouse}
+          running={running}
+          onSay={say}
+          onStop={() => void interrupt()}
+          onChange={setText}
+        />
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+/** What was asked, and what JARVIS answers: a line at a time while he says it, then in full. */
+function Exchange({
+  id,
+  asked,
+  live,
+  hidden,
+  onEdit,
+}: {
+  id: string;
+  asked: string;
+  live: LiveRun | undefined;
+  /** What is being written is about to be heard. */
+  hidden: boolean;
+  onEdit: (words: string) => void;
+}) {
+  const messages = usePages(API.listMessages, { params: { id }, query: {} });
+  const { memoryEnabled } = useSettings();
+  const speaking = useSpeech(({ words }) => !!words);
+  const [last] = messages.items;
+  const answer = !live && last?.role === 'assistant' ? last : undefined;
+  const question = asked || messages.items.find(({ role }) => role === 'user')?.content;
+  const correct = async (message: Message) => {
+    const correction = await askCorrection(message, { learns: memoryEnabled });
+    if (correction) void send(id, correction);
+  };
+  return (
+    <>
+      {question ? (
+        <Text variant="callout" tone="muted" align="center" numberOfLines={3}>
+          {question}
+        </Text>
+      ) : null}
+      {live && !speaking && live.activities.length > 0 && <Steps items={live.activities} live />}
+      {live?.phase === 'failed' && (
+        <Failure conversationId={id} live={live} onEdit={({ content }) => onEdit(content)} />
+      )}
+      {speaking ? (
+        <>
+          <Caption />
+          <Drawn text={live?.text ?? answer?.content ?? ''} live={!!live} />
+        </>
+      ) : live?.text && !hidden ? (
+        <Markdown text={live.text} live />
+      ) : answer ? (
+        <MessageItem message={answer} onCorrect={(message) => void correct(message)} />
+      ) : null}
+    </>
+  );
+}
+
+/** What the voice is saying, lit up as it goes. The whole answer comes when it has finished. */
+function Caption() {
+  const { words, said } = useSpeech();
+  const caption = captionAt(words, said);
+  return (
+    <Text style={styles.caption} align="center" aria-hidden>
+      {caption.said}
+      <Text style={styles.caption} tone="faint">
+        {caption.next}
+      </Text>
+    </Text>
+  );
+}
+
+/** The parts of an answer that are for the eyes: a voice leaves them out. */
+function Drawn({ text, live }: { text: string; live: boolean }) {
+  const parts = useMemo(
+    () =>
+      marked
+        .lexer(text)
+        .filter(({ type }) => type === 'code' || type === 'table')
+        .map(({ raw }) => raw)
+        .join('\n\n'),
+    [text],
+  );
+  return parts ? <Markdown text={parts} live={live} /> : null;
+}
+
+/** How to talk where the microphone is the one of the keyboard. */
+function HowTo({ aloud }: { aloud: boolean }) {
+  const { t } = useTranslation();
+  const steps: [LucideIcon, string][] = [
+    hasMouse ? [Keyboard, t('talk.how.write')] : [Mic, t('talk.how.speak')],
+    [AudioLines, t(hasMouse ? 'talk.how.writeEnd' : 'talk.how.speakEnd')],
+  ];
+  if (aloud) steps.push([Volume2, t(hasMouse ? 'talk.how.aloud' : 'talk.how.hear')]);
+  return (
+    <View style={styles.how}>
+      {steps.map(([Icon, words]) => (
+        <View key={words} style={styles.howStep}>
+          <Icon size={18} color={colors.cyan} />
+          <Text variant="callout" tone="muted" style={styles.howWords}>
+            {words}
+          </Text>
+        </View>
+      ))}
+      <Text variant="caption" tone="faint" align="center">
+        {t('voice.notHuman')}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.background },
+  state: { paddingHorizontal: PAGE_MARGIN, paddingVertical: space.sm },
+  words: { flexGrow: 0, flexShrink: 1 },
+  wordsContent: {
+    width: '100%',
+    maxWidth: MAX_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: PAGE_MARGIN,
+    paddingVertical: space.sm,
+    gap: space.md,
+  },
+  caption: { fontSize: 20, lineHeight: 29, fontWeight: '500', minHeight: 87 },
+  listen: { alignSelf: 'center' },
+  how: { gap: space.md, alignSelf: 'center', maxWidth: 440 },
+  howStep: { flexDirection: 'row', gap: space.md },
+  howWords: { flex: 1 },
+  field: {
+    width: '100%',
+    maxWidth: MAX_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: space.md,
+    paddingTop: space.sm,
+  },
+});

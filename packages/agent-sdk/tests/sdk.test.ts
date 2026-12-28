@@ -140,6 +140,28 @@ describe('system prompt', () => {
     }
   });
 
+  it('says how JARVIS talks to this person, and nothing where nobody listens', () => {
+    const formal = buildSystemPrompt({
+      ...input,
+      personality: { style: 'essential', formal: true, address: 'Capo' },
+    });
+    expect(formal).toContain('Carattere: essenziale');
+    expect(formal).toContain("Dai del Lei all'utente.");
+    expect(formal).toContain('Chiamalo «Capo» solo ogni tanto');
+    const friendly = { style: 'friendly' as const, formal: false, address: '' };
+    const familiar = buildSystemPrompt({ ...input, personality: friendly });
+    expect(familiar).toContain("Dai del tu all'utente.");
+    expect(familiar).toContain('Chiamalo «Anna» solo ogni tanto');
+    const english = buildSystemPrompt({
+      ...input,
+      user: { ...input.user, locale: 'en' },
+      personality: { ...friendly, formal: true },
+    });
+    expect(english).toContain('Carattere: caldo');
+    expect(english).not.toContain('Dai del');
+    expect(buildSystemPrompt(input)).not.toContain('Carattere');
+  });
+
   it('keeps the same prefix when only the time and the memories change', () => {
     const a = buildSystemPrompt({ ...input, memories: '- A' });
     const b = buildSystemPrompt({

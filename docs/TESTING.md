@@ -105,6 +105,9 @@ nascosti.
 negozio. `learning.test.ts` corregge una risposta e controlla che la conversazione dopo ne tenga conto, poi segue i
 suggerimenti della Home.
 
+`talk.test.ts` conversa con JARVIS con una voce finta che si comporta come quella di Safari: parla solo dopo un tocco,
+dice a che parola è, tace senza avvisare quando non le è permesso. Controlla turni, interruzioni ed eco.
+
 **Installazione** (`tests/deployment`). Avvia i servizi di produzione con `https`, sostituisce il server
 mentre arrivano richieste, crea una copia di sicurezza, cancella i dati e li ripristina, controlla avvisi e
 grafici.
@@ -161,6 +164,17 @@ Queste parti sono complete e provate con servizi simulati, ma non dal vero. Lo s
 7. In Altro → Profilo, lingua e consumo controlla che i token siano contati.
 
 Se un modello non è disponibile per il tuo account, cambia le variabili `OPENAI_MODEL_*`.
+
+### Prima prova della voce su un iPhone
+
+Dettatura e voce di sistema esistono solo su un telefono vero.
+
+1. Nella Home tocca il nucleo o «Parla con JARVIS», poi il campo e il microfono della tastiera.
+2. Di' «Che giorno è oggi, Jarvis»: deve partire da sola e avere risposta a voce.
+3. Mentre JARVIS parla, tocca il microfono e di' un'altra cosa: deve tacere, e la nuova domanda non deve contenere le
+   sue parole.
+4. Metti il telefono in silenzioso e ripeti: se non si sente, l'avviso sotto il nucleo dice che cosa fare.
+5. In Altro → Voce e personalità scegli un'altra voce e ascoltala.
 
 ## Come si scrive una prova
 

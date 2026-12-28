@@ -331,9 +331,6 @@ export const en: Dictionary = {
     noMicrophone: 'I cannot hear you without the microphone. Allow it in the settings.',
     missingMicrophone: 'I cannot find a microphone on this device',
     openSettings: 'Open settings',
-    unavailable: 'Voice unavailable',
-    unavailableText:
-      'To talk in real time the server needs an OpenAI key. You can write in the meantime.',
     ended: 'Conversation ended',
     needsHttps:
       'Browsers allow the microphone only on https addresses, or on the computer where JARVIS runs.',
@@ -735,17 +732,59 @@ export const en: Dictionary = {
     when: 'Date',
     delete: 'Delete transaction',
   },
+  talk: {
+    title: 'Talk to JARVIS',
+    field: 'Talk or write to JARVIS',
+    state: {
+      idle: 'Go ahead',
+      listening: 'Listening',
+      thinking: 'One moment…',
+      speaking: 'Touch me to interrupt',
+    },
+    quiet: 'Answer only in writing',
+    aloud: 'Answer aloud',
+    listen: 'Listen to the answer',
+    new: 'New conversation',
+    how: {
+      speak:
+        'Touch the field below, then the microphone of the keyboard. Speak as you would to a person.',
+      speakEnd: 'When you have finished say “Jarvis”, or touch the arrow.',
+      aloud: 'I answer aloud.',
+      hear: 'I answer aloud. If you cannot hear me, turn the volume up and silent mode off.',
+      write: 'Write below, or dictate: on Windows press the Windows key together with H.',
+      writeEnd: 'Press Enter, or end the dictated sentence with “Jarvis”.',
+    },
+  },
   voiceSettings: {
-    title: 'Voice',
+    title: 'Voice and personality',
+    style: 'Character',
+    styles: { professional: 'Professional', friendly: 'Friendly', essential: 'Essential' },
+    stylesText: {
+      professional: 'Calm, precise and discreet, with a touch of polite irony.',
+      friendly: 'Warm and easy-going, like a friend who knows things.',
+      essential: 'Only what is needed, in as few words as possible.',
+    },
+    formal: 'Use the formal address',
+    formalText: 'In Italian JARVIS will say “Lei” instead of “tu”.',
+    address: 'What it calls you',
+    addressEmpty: 'By name: {{name}}',
+    addressText: 'For example “sir”, “boss” or a nickname. Leave it empty for your name.',
+    addressField: 'Name or title',
     speakReplies: 'Read answers aloud',
-    speakRepliesText: 'JARVIS reads every answer as soon as it is ready.',
+    speakRepliesText: 'In chats JARVIS reads every answer while writing it.',
     speed: 'Speed',
     voice: 'Voice of JARVIS',
     voiceText: 'Used in voice conversations and to read answers.',
-    selected: 'In use',
     listen: 'Listen to {{name}}',
     sample: 'Hi, I am JARVIS. This is my voice.',
-    deviceVoice: 'Answers are read with the voice of your device.',
+    device: 'Voice of the device',
+    automatic: 'Automatic',
+    automaticText: 'The one the device uses for English',
+    noVoices: 'This device does not list its voices: JARVIS uses the default one.',
+    noVoice:
+      'This browser has no voice: JARVIS answers in writing. To hear him open the page with Safari or Chrome.',
+    better:
+      'For a more natural voice download an “enhanced” or “premium” one in the settings of the iPhone: Accessibility, then Read & Speak or Spoken Content, then Voices.',
   },
   notificationSettings: {
     title: 'Notifications',
@@ -858,13 +897,11 @@ export const en: Dictionary = {
     start: 'Start',
     kept: 'What you do is saved only in this browser, which may delete it when you close the page.',
     limits:
-      'Voice conversation, notifications while the page is closed and connected services such as Google Calendar and email are missing here: the full app has them.',
+      'To talk, use the microphone of the keyboard. There are no notifications when the page is closed, and no connected services such as Google Calendar and email: they are in the full app.',
     providerText:
       'It is the artificial intelligence of Anthropic, the same as in the Claude app. It receives the messages you write with the photos and files you attach, the parts of memories and documents needed to answer you, your name, language and time zone. Answers count towards your own Claude plan, which asks for your permission the first time.',
     keptText:
       'Conversations, photos, memories and documents are saved only in this browser, which may delete them when you close the page: do not trust it with things you want to keep.',
-    voice:
-      'A page cannot use the microphone: to talk to JARVIS you need the full app. Here you can write, and JARVIS can read its answers aloud.',
     automations: 'Reminders and a summary of your day, at the time you choose.',
     reminders:
       'It rings while the page is open. If the page is closed at that time, you find it when you open it again.',
@@ -1104,7 +1141,7 @@ export const en: Dictionary = {
     autonomy: 'Autonomy',
     integrations: 'Connected services',
     tools: 'Tools and permissions',
-    voice: 'Voice',
+    voice: 'Voice and personality',
     notifications: 'Notifications',
     dashboard: 'Home screen',
     profile: 'Profile, language and usage',

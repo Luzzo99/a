@@ -15,7 +15,7 @@ export default function NotificationPage() {
   const { notifications } = useSettings();
   const { quietHours } = notifications;
   const save = (change: Partial<NotificationSettings>) =>
-    void saveSettings({ notifications: { ...notifications, ...change } });
+    void saveSettings({ notifications: change });
   const saveHours = (change: Partial<NotificationSettings['quietHours']>) =>
     save({ quietHours: { ...quietHours, ...change } });
   return (

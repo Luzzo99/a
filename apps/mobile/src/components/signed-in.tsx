@@ -14,6 +14,7 @@ import { syncReminders } from '@/services/reminders';
 import { saidAlready } from '@/services/said';
 import { useSession } from '@/services/session';
 import { prepareSoundAtFirstPress } from '@/services/sound';
+import { loadDeviceVoice } from '@/services/voice/device-voice';
 import { showToast } from '@/stores/feedback';
 
 /** What runs, without showing anything, for as long as somebody is signed in. */
@@ -62,6 +63,7 @@ export function SignedIn() {
     return () => subscription.remove();
   }, []);
   useEffect(() => (speakReplies ? prepareSoundAtFirstPress() : undefined), [speakReplies]);
+  useEffect(() => void loadDeviceVoice(), []);
   useEffect(() => {
     if (unread !== undefined) setBadge(unread);
   }, [unread]);

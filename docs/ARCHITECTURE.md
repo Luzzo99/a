@@ -274,7 +274,35 @@ I permessi si chiedono prima di aprire la chiamata. Android, mentre chiede un pe
 l'app in secondo piano: ciò che passa da `askSystem` (`services/on-screen.ts`) non conta come un abbandono.
 
 Dettatura e lettura ad alta voce passano invece dal server come normali richieste. Se il server non ha
-una voce, l'app usa quella del telefono.
+una voce, l'app usa quella del telefono. Dove manca anche quella, nulla la promette.
+
+### Parlare senza la voce in tempo reale
+
+Senza OpenAI, e nella pagina di claude.ai che tiene per sé il microfono, `/voice` è un'altra conversazione
+(`components/talk`): le parole entrano dal microfono della tastiera, la risposta si sente mentre viene scritta. È
+una chat come le altre, con gli stessi strumenti e le stesse conferme; un'approvazione si dà soltanto toccando lo
+schermo.
+
+- **Chi parla e chi ascolta.** Il messaggio dice di essere stato detto a voce (`spoken`) e quanti caratteri della
+  risposta prima si erano sentiti (`heard`). Il server (`orchestrator/spoken.ts`) chiede al modello frasi da
+  ascoltare, gli spiega che le parole vengono da un riconoscimento vocale e gli dice dove è stato interrotto.
+- **Dalla risposta alla voce** (`services/voice/script.ts`, `services/speech.ts`). La risposta si taglia in frasi
+  appena sono complete, senza tabelle, codice, indirizzi e segni. Alla voce se ne dà una in anticipo, così tra
+  l'una e l'altra non c'è pausa. Tabelle e grafici restano sullo schermo.
+- **Turni** (`services/voice/hearing.ts`). Il messaggio parte con la freccia, con Invio, andando a capo, o quando la
+  frase finisce con «Jarvis» e nient'altro arriva per poco più di un secondo. «Parlami di Jarvis» non parte da sola.
+- **Eco.** L'altoparlante è accanto al microfono: le parole arrivate nel campo si confrontano con quelle appena dette
+  da JARVIS, e solo se sono di qualcun altro la voce tace. Ciò che era eco non viene spedito.
+- **Due campi sovrapposti,** usati a turno (`components/talk/field.tsx`): passare a un altro campo è l'unico modo che
+  una pagina ha di dire alla tastiera che la dettatura è finita.
+- **Safari tace** se nessuno ha ancora toccato la pagina, e non lo dice: chi apre la conversazione prepara la voce con
+  quel tocco, e se la voce non parte compare «Ascolta la risposta».
+
+### Il carattere
+
+Stile, tu o Lei e il nome con cui chiama chi gli parla sono impostazioni della persona (`personality`).
+`describePersonality` (`agent-sdk`) le aggiunge alle istruzioni di chi le risponde, in chat e nelle chiamate, mai a
+quelle degli agenti che lavorano per un altro. Cambiano il tono, non le regole.
 
 ## Memoria
 

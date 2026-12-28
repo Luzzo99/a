@@ -38,6 +38,7 @@ jest.mock('@/services/speech', () => ({
   speak: jest.fn(async () => undefined),
   stopSpeaking: jest.fn(),
   useSpeech: () => false,
+  useCanSpeak: () => true,
 }));
 
 const { SafeAreaProvider } = jest.requireActual<typeof SafeArea>('react-native-safe-area-context');
@@ -263,10 +264,7 @@ describe('the agenda', () => {
     const listen = await screen.findByRole('button', { name: 'Ascolta' });
     await waitFor(() => expect(listen).toBeEnabled());
     await userEvent.press(listen);
-    expect(speak).toHaveBeenCalledWith('day', 'Oggi hai due impegni.', {
-      serverVoice: false,
-      speed: 1,
-    });
+    expect(speak).toHaveBeenCalledWith('day', 'Oggi hai due impegni.');
     await fireEvent.press(screen.getByRole('button', { name: 'Organizza' }));
     expect(mockStart).toHaveBeenCalledWith('Organizzami la giornata.');
   });

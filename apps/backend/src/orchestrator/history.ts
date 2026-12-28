@@ -17,6 +17,7 @@ import type { DocumentService } from '../memory/document-service';
 import type { ToolServices } from '../tools/services';
 import { NOTHING_WRITTEN, photoReference, safeName, sourceOf, sourcesIn } from './attachments';
 import { describeCorrection } from './corrections';
+import { describeInterruption } from './spoken';
 import { toolTitle } from './run-context';
 
 const HISTORY_MESSAGES = 120;
@@ -60,8 +61,15 @@ export class ConversationHistory {
     const room = { photos: this.options.photos, chars: DOCUMENT_CHARS };
     // From the last one: what has just been sent is what is being talked about.
     for (const [index, message] of [...history.entries()].reverse()) {
-      const { role, attachments, correction } = message;
-      const content = [correction && describeCorrection(correction), message.content]
+      const { role, attachments, correction, heard } = message;
+      const before = history[index - 1];
+      const content = [
+        heard !== null &&
+          before?.role === 'assistant' &&
+          describeInterruption(before.content, heard),
+        correction && describeCorrection(correction),
+        message.content,
+      ]
         .filter(Boolean)
         .join('\n');
       if (role === 'assistant' || attachments.length === 0) {

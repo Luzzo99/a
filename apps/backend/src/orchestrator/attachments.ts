@@ -58,12 +58,16 @@ export function describeAttachments(attachments: readonly Attachment[], locale: 
 
 /** The words of a message come after what is attached to it. Without any, this is in their place. */
 export const NOTHING_WRITTEN = '(Nessun testo: solo gli allegati.)';
+/** What the model is told about a message, on a line before it: a correction, an interruption. */
+const NOTES = /^\[L'utente [^\]\n]*\]\n?/gm;
 
 /** What the user wrote in a message prepared for the model. */
 export function wordsIn(content: string | ContentPart[] | undefined): string {
-  if (content === undefined || typeof content === 'string') return content ?? '';
+  if (content === undefined || typeof content === 'string') {
+    return (content ?? '').replace(NOTES, '');
+  }
   const last = content.at(-1);
-  return last?.type === 'text' && last.text !== NOTHING_WRITTEN ? last.text : '';
+  return last?.type === 'text' && last.text !== NOTHING_WRITTEN ? last.text.replace(NOTES, '') : '';
 }
 
 const SCHEME = 'image:';

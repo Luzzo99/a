@@ -14,6 +14,8 @@ const capabilities = () =>
 
 export const useCapabilities = () => useQuery(capabilities()).data;
 export const readCapabilities = () => queryClient.fetchQuery(capabilities());
+/** What is known now, without asking. */
+export const currentCapabilities = () => queryClient.getQueryData(capabilities().queryKey);
 
 /** Whether the server lives inside this very page, for one person and with nothing around it. */
 export const useStandalone = () => useCapabilities()?.standalone ?? false;

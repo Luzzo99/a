@@ -45,6 +45,9 @@ export const playRemote = (_stream: MediaStream): void => undefined;
 export const startAudio = (): void => InCallManager.start({ media: 'video' });
 export const stopAudio = (): void => InCallManager.stop();
 
+/** Without a mouse there is a keyboard on the screen, with its microphone. */
+export const hasMouse: boolean = false;
+
 export const canChooseSpeaker: boolean = true;
 /** Off means at the ear. On is never forced: the voice must not leave the earphones. */
 export const setSpeaker = (on: boolean): void =>

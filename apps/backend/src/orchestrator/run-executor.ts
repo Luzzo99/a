@@ -143,6 +143,11 @@ export class RunExecutor {
         mode: run.mode,
         channel: CHANNELS[run.kind],
         memoryEnabled: settings.memoryEnabled,
+        personality: run.kind === 'chat' ? settings.personality : undefined,
+        spoken:
+          run.kind === 'chat' &&
+          conversation !== null &&
+          (await this.options.conversations.isSpoken(conversation.id)),
         query: wordsIn(state.messages.findLast(({ role }) => role === 'user')?.content),
         summary: run.kind === 'chat' ? conversation?.summary : null,
         projectId: conversation?.project_id,

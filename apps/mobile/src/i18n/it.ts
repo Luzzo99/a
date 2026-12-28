@@ -333,9 +333,6 @@ export const it = {
     noMicrophone: 'Senza microfono non posso ascoltarti. Consentine l’uso nelle impostazioni.',
     missingMicrophone: 'Non trovo un microfono su questo dispositivo',
     openSettings: 'Apri le impostazioni',
-    unavailable: 'Voce non disponibile',
-    unavailableText:
-      'Per parlare in tempo reale il server ha bisogno di una chiave OpenAI. Intanto puoi scrivere.',
     ended: 'Conversazione terminata',
     needsHttps:
       'Il browser concede il microfono solo agli indirizzi https, oppure sul computer dove gira JARVIS.',
@@ -738,17 +735,59 @@ export const it = {
     when: 'Data',
     delete: 'Elimina movimento',
   },
+  talk: {
+    title: 'Parla con JARVIS',
+    field: 'Parla o scrivi a JARVIS',
+    state: {
+      idle: 'Dimmi pure',
+      listening: 'Ti ascolto',
+      thinking: 'Un momento…',
+      speaking: 'Toccami per interrompermi',
+    },
+    quiet: 'Rispondi solo per iscritto',
+    aloud: 'Rispondi a voce',
+    listen: 'Ascolta la risposta',
+    new: 'Nuova conversazione',
+    how: {
+      speak:
+        'Tocca il campo qui sotto e poi il microfono della tastiera. Parla come faresti con una persona.',
+      speakEnd: 'Quando hai finito di’ «Jarvis», oppure tocca la freccia.',
+      aloud: 'Ti rispondo a voce.',
+      hear: 'Ti rispondo a voce. Se non mi senti, alza il volume e togli la modalità silenziosa.',
+      write: 'Scrivi qui sotto, oppure detta: con Windows premi il tasto Windows insieme a H.',
+      writeEnd: 'Premi Invio, oppure chiudi la frase dettata con «Jarvis».',
+    },
+  },
   voiceSettings: {
-    title: 'Voce',
+    title: 'Voce e personalità',
+    style: 'Carattere',
+    styles: { professional: 'Professionale', friendly: 'Amichevole', essential: 'Essenziale' },
+    stylesText: {
+      professional: 'Calmo, preciso e discreto, con una punta di ironia garbata.',
+      friendly: 'Caloroso e alla mano, come un amico che sa le cose.',
+      essential: 'Solo il necessario, nel minor numero di parole.',
+    },
+    formal: 'Dammi del Lei',
+    formalText: 'Altrimenti JARVIS ti dà del tu.',
+    address: 'Come ti chiama',
+    addressEmpty: 'Per nome: {{name}}',
+    addressText: 'Per esempio «signore», «capo» o un soprannome. Lascialo vuoto per il tuo nome.',
+    addressField: 'Nome o titolo',
     speakReplies: 'Leggi le risposte ad alta voce',
-    speakRepliesText: 'JARVIS legge ogni risposta appena è pronta.',
+    speakRepliesText: 'Nelle chat JARVIS legge ogni risposta mentre la scrive.',
     speed: 'Velocità',
     voice: 'Voce di JARVIS',
     voiceText: 'Usata nelle conversazioni a voce e nella lettura delle risposte.',
-    selected: 'In uso',
     listen: 'Ascolta {{name}}',
     sample: 'Ciao, sono JARVIS. Questa è la mia voce.',
-    deviceVoice: 'Le risposte vengono lette con la voce del tuo dispositivo.',
+    device: 'Voce del dispositivo',
+    automatic: 'Automatica',
+    automaticText: 'Quella che il dispositivo usa per l’italiano',
+    noVoices: 'Questo dispositivo non elenca le sue voci: JARVIS usa quella predefinita.',
+    noVoice:
+      'Questo browser non ha una voce: JARVIS risponde per iscritto. Per sentirlo apri la pagina con Safari o Chrome.',
+    better:
+      'Per una voce più naturale scaricane una «migliorata» o «premium» nelle impostazioni dell’iPhone: Accessibilità, poi Lettura e voce o Contenuto letto ad alta voce, poi Voci.',
   },
   notificationSettings: {
     title: 'Notifiche',
@@ -864,13 +903,11 @@ export const it = {
     start: 'Inizia',
     kept: 'Quello che fai si salva solo in questo browser, che può cancellarlo quando chiudi la pagina.',
     limits:
-      'Mancano la conversazione a voce, le notifiche a pagina chiusa e i servizi collegati, come Google Calendar e la posta: ci sono nell’app completa.',
+      'Per parlare si usa il microfono della tastiera. Mancano le notifiche a pagina chiusa e i servizi collegati, come Google Calendar e la posta: ci sono nell’app completa.',
     providerText:
       'È l’intelligenza artificiale di Anthropic, la stessa dell’app Claude. Riceve i messaggi che scrivi con le foto e i file che alleghi, le parti di ricordi e documenti che servono per risponderti, il tuo nome, la lingua e il fuso orario. Le risposte contano nel tuo piano Claude, che la prima volta ti chiede il permesso.',
     keptText:
       'Conversazioni, foto, ricordi e documenti si salvano solo in questo browser, che può cancellarli quando chiudi la pagina: non affidargli cose che vuoi conservare.',
-    voice:
-      'Una pagina non può usare il microfono: per parlare con JARVIS serve l’app completa. Qui puoi scrivere, e JARVIS può leggerti le risposte ad alta voce.',
     automations: 'Promemoria e riepilogo della giornata, all’ora che decidi tu.',
     reminders:
       'Suona mentre la pagina è aperta. Se a quell’ora è chiusa, lo trovi quando la riapri.',
@@ -1109,7 +1146,7 @@ export const it = {
     autonomy: 'Autonomia',
     integrations: 'Servizi collegati',
     tools: 'Strumenti e permessi',
-    voice: 'Voce',
+    voice: 'Voce e personalità',
     notifications: 'Notifiche',
     dashboard: 'Schermata principale',
     profile: 'Profilo, lingua e consumo',

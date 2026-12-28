@@ -1,4 +1,4 @@
-import { ChevronRight, type LucideIcon } from '@/components/icons';
+import { ChevronRight, Circle, CircleCheck, type LucideIcon } from '@/components/icons';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, radius, space } from '@/theme';
@@ -90,6 +90,7 @@ export function Row({
   onLongPress,
   tone = 'text',
   lines = 2,
+  checked,
 }: {
   title: string;
   subtitle?: string | null;
@@ -102,9 +103,12 @@ export function Row({
   onLongPress?: () => void;
   tone?: 'text' | 'danger';
   lines?: number;
+  /** For one of several choices: whether it is the one in use. */
+  checked?: boolean;
 }) {
   const large = useLargeText();
   const most = large ? lines * 2 : lines;
+  const Mark = checked ? CircleCheck : Circle;
   const content = (
     <>
       {Icon && (
@@ -112,6 +116,7 @@ export function Row({
           <Icon size={20} color={tone === 'danger' ? colors.danger : colors.cyan} />
         </View>
       )}
+      {checked !== undefined && <Mark size={21} color={checked ? colors.cyan : colors.faint} />}
       {leading}
       <View style={styles.grow}>
         <Text variant="callout" tone={tone} numberOfLines={most} style={styles.rowTitle}>
@@ -125,7 +130,7 @@ export function Row({
         {large && trailing}
       </View>
       {!large && trailing}
-      {onPress && trailing === undefined && !control && (
+      {onPress && trailing === undefined && !control && checked === undefined && (
         <ChevronRight size={18} color={colors.faint} />
       )}
     </>
@@ -133,6 +138,19 @@ export function Row({
   const row =
     !onPress && !onLongPress ? (
       <View style={[styles.row, control ? styles.grow : null]}>{content}</View>
+    ) : checked !== undefined && onPress ? (
+      <Choice
+        accessibilityRole="radio"
+        aria-checked={checked}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.row,
+          control ? styles.grow : null,
+          pressed && styles.pressed,
+        ]}
+      >
+        {content}
+      </Choice>
     ) : (
       <Pressable
         accessibilityRole="button"

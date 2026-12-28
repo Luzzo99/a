@@ -104,6 +104,7 @@ function completeSettings(stored: Partial<UserSettings> | undefined): UserSettin
     ...DEFAULT_SETTINGS,
     ...stored,
     voice: { ...DEFAULT_SETTINGS.voice, ...stored?.voice },
+    personality: { ...DEFAULT_SETTINGS.personality, ...stored?.personality },
     notifications: { ...DEFAULT_SETTINGS.notifications, ...stored?.notifications },
   };
   const known = merged.dashboard.filter(

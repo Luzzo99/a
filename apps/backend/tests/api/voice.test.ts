@@ -133,6 +133,7 @@ describe('a live conversation', () => {
     const [asked] = provider.sessions;
     expect(asked).toMatchObject({ voice: 'cedar', speed: 1.2, language: 'it' });
     expect(asked?.instructions).toContain('Stai parlando a voce');
+    expect(asked?.instructions).toContain('Carattere: impeccabile');
     expect(asked?.instructions).toContain('Utente: [Foto: biglietto.png] Domani parto per Torino');
     const names = asked?.tools.map((item) => item.name) ?? [];
     expect(names).toContain('todo_create');

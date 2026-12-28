@@ -120,6 +120,7 @@ export class VoiceService {
       mode: settings.autonomyMode,
       channel: 'voice',
       memoryEnabled: settings.memoryEnabled,
+      personality: settings.personality,
       query: recent.findLast((message) => message.role === 'user')?.content ?? user.display_name,
       summary: conversation.summary,
       projectId: conversation.project_id,

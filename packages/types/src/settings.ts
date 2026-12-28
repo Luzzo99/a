@@ -23,6 +23,16 @@ export const VoiceNameSchema = z.enum([
 ]);
 export type VoiceName = z.infer<typeof VoiceNameSchema>;
 
+/** How JARVIS talks to the user, in writing and aloud. */
+export const PersonalitySchema = z.object({
+  style: z.enum(['professional', 'friendly', 'essential']),
+  /** Italian has a polite form of address: "Lei" instead of "tu". */
+  formal: z.boolean(),
+  /** What JARVIS calls the user, such as "capo". Empty for their name. */
+  address: z.string().trim().max(40),
+});
+export type Personality = z.infer<typeof PersonalitySchema>;
+
 export const DashboardWidgetIdSchema = z.enum([
   'approvals',
   'agenda',
@@ -74,6 +84,7 @@ export const UserSettingsSchema = z.object({
   memoryEnabled: z.boolean(),
   biometricApprovals: z.boolean(),
   voice: VoiceSettingsSchema,
+  personality: PersonalitySchema,
   notifications: NotificationSettingsSchema,
   dashboard: DashboardLayoutSchema,
 });
@@ -84,6 +95,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   memoryEnabled: true,
   biometricApprovals: false,
   voice: { voice: 'marin', speakReplies: false, speed: 1 },
+  personality: { style: 'professional', formal: false, address: '' },
   notifications: {
     approvals: true,
     goals: true,

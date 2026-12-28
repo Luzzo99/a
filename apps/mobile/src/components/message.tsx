@@ -4,10 +4,9 @@ import { memo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useTranslation } from '@/i18n';
 import { copyAnswer } from '@/services/answers';
-import { useCapabilities, useStandalone } from '@/services/capabilities';
+import { useStandalone } from '@/services/capabilities';
 import { reportAnswer } from '@/services/reports';
-import { useSettings } from '@/services/settings';
-import { speak, stopSpeaking, useSpeech } from '@/services/speech';
+import { speak, stopSpeaking, useCanSpeak, useSpeech } from '@/services/speech';
 import { colors, radius, space } from '@/theme';
 import { Attachments } from './attachments';
 import { IconButton } from './button';
@@ -63,11 +62,10 @@ export const MessageItem = memo(function MessageItem({
   onCorrect?: (message: Message) => void;
 }) {
   const { t } = useTranslation();
-  const speaking = useSpeech((state) => state.messageId === message.id);
-  const serverVoice = useCapabilities()?.speech ?? false;
+  const speaking = useSpeech((state) => state.messageId === message.id && !state.refused);
+  const canSpeak = useCanSpeak();
   // A report has to reach somebody.
   const canReport = !useStandalone();
-  const { voice } = useSettings();
   if (message.role === 'user') return <UserMessage {...message} />;
   return (
     <View style={styles.assistant} role="article" aria-label="JARVIS">
@@ -83,18 +81,16 @@ export const MessageItem = memo(function MessageItem({
           onPress={() => void copyAnswer(message.content)}
           style={styles.tool}
         />
-        <IconButton
-          icon={speaking ? VolumeX : Volume2}
-          size={18}
-          color={speaking ? colors.cyan : colors.faint}
-          label={t(speaking ? 'chat.stopListening' : 'chat.listen')}
-          onPress={() =>
-            speaking
-              ? stopSpeaking()
-              : void speak(message.id, message.content, { serverVoice, speed: voice.speed })
-          }
-          style={styles.tool}
-        />
+        {canSpeak && (
+          <IconButton
+            icon={speaking ? VolumeX : Volume2}
+            size={18}
+            color={speaking ? colors.cyan : colors.faint}
+            label={t(speaking ? 'chat.stopListening' : 'chat.listen')}
+            onPress={() => (speaking ? void stopSpeaking() : speak(message.id, message.content))}
+            style={styles.tool}
+          />
+        )}
         <SaveAnswer kind="message" id={message.id} style={styles.tool} />
         {onCorrect && (
           <IconButton
