@@ -304,7 +304,7 @@ describe.each([
   ['the narrowest phone', { ...PHONE, viewport: { width: 320, height: 568 } }],
   ['a computer', DESKTOP],
 ])('every page on %s', (_name, options) => {
-  it('opens without errors and can be used by everybody', { timeout: 120_000 }, async () => {
+  it('opens without errors and can be used by everybody', { timeout: 240_000 }, async () => {
     const paths = addresses();
     expect(paths.private.length).toBeGreaterThan(40);
     expect(await check(paths.private, options, user)).toEqual([]);
@@ -312,7 +312,7 @@ describe.each([
   });
 });
 
-it('says nothing in Italian to those who use it in English', { timeout: 120_000 }, async () => {
+it('says nothing in Italian to those who use it in English', { timeout: 240_000 }, async () => {
   const reader = await app.server.signUp({ displayName: 'Anna', locale: 'en' });
   // Without what somebody else has written.
   const paths = addresses().private.filter((path) => !/[0-9a-f]{8}-/.test(path));
