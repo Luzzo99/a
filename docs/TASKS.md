@@ -27,7 +27,8 @@ sostengono in [TESTING.md](TESTING.md).
 | Conversazione vocale in tempo reale, con interruzione | Da verificare | Provata con WebRTC vero e un fornitore simulato, nel browser e su Android           |
 | Conversazione a voce senza OpenAI                     | Da verificare | Manca una prova con la dettatura e la voce di un iPhone vero                        |
 | Dettatura                                             | Da verificare | Come sopra                                                                          |
-| Risposte a voce da sole, mentre si scrivono           | Da verificare | Con la voce del telefono quando il server non ne ha una; manca un iPhone vero       |
+| Risposte a voce da sole, mentre si scrivono           | Da verificare | Manca un iPhone vero                                                                |
+| Dieci voci naturali, senza servizi esterni            | Da verificare | Provate dal vero su Linux; quanto siano veloci su un iPhone è da misurare           |
 | Carattere, tu o Lei, «signore» o un altro nome        | Completata    | Quanto si senta dipende dal modello                                                 |
 | Consenso, avvisi e segnalazione delle risposte        | Completata    |                                                                                     |
 
@@ -132,9 +133,9 @@ sostengono in [TESTING.md](TESTING.md).
 
 | Dove                        | Stato         | Note                                                                                           |
 | --------------------------- | ------------- | ---------------------------------------------------------------------------------------------- |
-| Browser con motore Chrome   | Completata    | 117 prove su 117                                                                               |
+| Browser con motore Chrome   | Completata    | 119 prove su 119                                                                               |
 | Browser con motore Safari   | Completata    | 99 prove; 12 chiedono cose che quella versione non ha, come microfono e notifiche              |
-| Android                     | Da verificare | 7 prove su 8 con Android 14 emulato; manca un telefono vero                                    |
+| Android                     | Da verificare | 8 prove su 8 con Android 14 emulato; manca un telefono vero                                    |
 | iPhone                      | In corso      | Si costruisce e si apre su un iPhone simulato; il file per un iPhone vero è pronto, da firmare |
 | Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero                                       |
 | GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio                                          |

@@ -123,6 +123,15 @@ describe('the sentences of an answer being written', () => {
     for (const line of lines) expect(line.length).toBeLessThanOrEqual(220);
     for (const line of lines.slice(0, -1)) expect(line).toMatch(/,$/);
     expect(lines.join(' ')).toBe(long);
+    // Without a comma, before one of the words that join what is said.
+    const winding =
+      'Ho guardato tutti i voli di domani mattina per Londra e ho trovato quello che costa meno';
+    expect(nextLine(winding, 0, true, 80)?.text).toBe(
+      'Ho guardato tutti i voli di domani mattina per Londra e ho trovato quello',
+    );
+    expect(nextLine(winding, 0, true, 60)?.text).toBe(
+      'Ho guardato tutti i voli di domani mattina per Londra',
+    );
     const unbroken = 'a'.repeat(500);
     expect(words(unbroken).join('')).toBe(unbroken);
   });

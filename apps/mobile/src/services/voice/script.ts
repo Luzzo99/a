@@ -13,7 +13,7 @@ export interface Line {
  * Longer than this a sentence is said in two times: some browsers stop in the middle of what takes
  * them more than a quarter of a minute.
  */
-const LONGEST = 220;
+export const LONGEST = 220;
 
 /** A full stop after these does not end a sentence. */
 const SHORTENED = new Set(
@@ -52,6 +52,10 @@ const ENTITIES: Record<string, string> = {
   '#39': "'",
   nbsp: ' ',
 };
+
+/** Words before which who speaks can take breath. */
+const JOINING =
+  /\s(?=(?:e|ed|o|oppure|ma|però|perché|quindi|mentre|quando|se|che|come|dove|con|per|dopo|prima|and|or|but|because|so|while|when|if|that|as|where|with|for|after|before)\s)/gi;
 
 const hasWords = (text: string) => /[\p{L}\p{N}]/u.test(text);
 const isLetter = (character: string | undefined) =>
@@ -181,7 +185,9 @@ function endOfSentences(text: string, complete: boolean, longest: number): numbe
   const breath = Math.max(
     ...[', ', '; ', ': ', ' – ', ' — ', ') '].map((s) => part.lastIndexOf(s)),
   );
-  return breath > longest / 3 ? breath + 1 : Math.max(part.lastIndexOf(' '), 1);
+  if (breath > longest / 3) return breath + 1;
+  const joining = [...part.matchAll(JOINING)].at(-1)?.index ?? 0;
+  return joining > longest / 3 ? joining : Math.max(part.lastIndexOf(' '), 1);
 }
 
 /**

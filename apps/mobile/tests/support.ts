@@ -18,6 +18,7 @@ export const capabilities: ServerCapabilities = {
   ai: 'demo',
   standalone: false,
   voiceRealtime: false,
+  naturalVoice: null,
   speech: false,
   webSearch: false,
   images: false,

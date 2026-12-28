@@ -4,6 +4,8 @@ declare global {
   interface Window {
     /** What the voice of the browser was asked to say, and how much of it was heard. */
     spoken: { text: string; heard: string; rate: number; voice: string | null }[];
+    /** How many seconds the recordings last that have been played. */
+    played: number[];
   }
 }
 
@@ -109,4 +111,28 @@ export async function giveVoice(browser: BrowserContext | Page, pace: number): P
     }
     Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: Utterance });
   }, pace);
+}
+
+/** Writes down which recordings of a natural voice are played. */
+export async function followRecordings(browser: BrowserContext | Page): Promise<void> {
+  await browser.addInitScript(() => {
+    const lengths = new Map<string, number>();
+    window.played = [];
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (object: Blob) => {
+      const url = create(object);
+      // The first 44 bytes say what the others are: 44,100 numbers of two bytes for every second.
+      lengths.set(url, (object.size - 44) / 88_200);
+      return url;
+    };
+    const player: { play: (this: HTMLMediaElement) => Promise<void> } = HTMLMediaElement.prototype;
+    const { play } = player;
+    player.play = function () {
+      const seconds = lengths.get(this.src) ?? 0;
+      return play.call(this).then(() => {
+        // The silence that asks the browser for permission is much shorter than a word.
+        if (seconds > 0.2) window.played.push(seconds);
+      });
+    };
+  });
 }

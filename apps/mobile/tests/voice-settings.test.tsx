@@ -1,4 +1,4 @@
-import { API, DEFAULT_SETTINGS, type UserSettings } from '@jarvis/types';
+import { API, DEFAULT_SETTINGS, type NaturalVoice, type UserSettings } from '@jarvis/types';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type * as Speech from 'expo-speech';
@@ -8,6 +8,7 @@ import VoiceSettings from '../app/settings/voice';
 import { DialogHost } from '@/components/feedback';
 import { i18n } from '@/i18n';
 import { queryClient } from '@/services/query';
+import { knowsSettings } from '@/services/settings';
 import { speak, stopSpeaking, useSpeech } from '@/services/speech';
 import {
   chooseDeviceVoice,
@@ -15,6 +16,8 @@ import {
   useDeviceVoice,
   voiceOf,
 } from '@/services/voice/device-voice';
+import { onVoiceChanged } from '@/services/voice/natural';
+import { useFeedback } from '@/stores/feedback';
 import { capabilities, signIn } from './support';
 
 jest.mock('expo-router', () => ({
@@ -125,7 +128,7 @@ describe('the voice and the personality', () => {
     expect(speak).toHaveBeenCalledWith(
       'voice-device',
       'Sono JARVIS, signore. Questa è la mia voce.',
-      { serverVoice: false },
+      { voice: null },
     );
     await fireEvent.press(await screen.findByRole('button', { name: /^Voce del dispositivo/ }));
     await pick(/^Automatica/);
@@ -185,18 +188,136 @@ describe('the voice and the personality', () => {
   it('chooses among the voices of the server where there are', async () => {
     server.on(API.getCapabilities, { ...capabilities, speech: true });
     await show();
-    await waitFor(() => expect(screen.queryByText('Voce del dispositivo')).toBeNull());
-    expect(screen.getByRole('radio', { name: 'Cedar' })).toBeChecked();
+    expect(await screen.findByRole('radio', { name: 'Cedar' })).toBeChecked();
+    // The one of the device is one of them, and it has others in its turn.
+    expect(screen.queryByText('Quale voce del dispositivo')).toBeNull();
     await pick('Marin');
     await waitFor(() => expect(settings.voice.voice).toBe('marin'));
     await press('Ascolta Marin');
-    expect(speak).toHaveBeenCalledWith('voice-marin', expect.any(String), {
-      serverVoice: true,
-      voice: 'marin',
-    });
+    expect(speak).toHaveBeenCalledWith('voice-marin', expect.any(String), { voice: 'marin' });
     await act(() => useSpeech.setState({ messageId: 'voice-marin' }));
     await press('Ascolta Marin');
     expect(stopSpeaking).toHaveBeenCalled();
     await act(() => useSpeech.setState({ messageId: null }));
+    await pick('Voce del dispositivo');
+    await waitFor(() => expect(settings.voice.voice).toBe('device'));
+    await press(/^Quale voce del dispositivo.*Automatica/);
+    await pick(/^Alice/);
+    await waitFor(() => expect(voiceOf('it-IT')).toBe('alice'));
+  });
+});
+
+describe('the natural voices', () => {
+  let voice: NaturalVoice;
+  const SIZE = 148_000_000;
+  /** What the server says, and what it tells to the devices. */
+  const become = async (change: Partial<NaturalVoice>) => {
+    voice = { ...voice, ...change };
+    await act(() => onVoiceChanged());
+  };
+  beforeEach(() => {
+    voice = { state: 'absent', received: 0, size: SIZE, problem: null };
+    server
+      .on(API.getCapabilities, () => ({
+        ...capabilities,
+        naturalVoice: voice.state === 'ready' ? ('ready' as const) : ('absent' as const),
+      }))
+      .on(API.getNaturalVoice, () => voice)
+      .on(API.fetchNaturalVoice, () => (voice = { ...voice, state: 'arriving', problem: null }))
+      .on(API.removeNaturalVoice, () => (voice = { ...voice, state: 'absent', received: 0 }))
+      .on(API.listSuggestions, { items: [] });
+    jest.mocked(speak).mockClear();
+  });
+
+  it('are downloaded once, and then JARVIS speaks with them', async () => {
+    jest.useFakeTimers({ advanceTimers: true });
+    try {
+      settings = { ...settings, voice: { ...settings.voice, voice: 'device' } };
+      await show();
+      expect(
+        await screen.findByRole('button', { name: /^Voce del dispositivo/ }),
+      ).toBeOnTheScreen();
+      expect(screen.queryByRole('radio', { name: /^Voce 1/ })).toBeNull();
+      await press('Scarica (148 MB)');
+      expect(await screen.findByText('Scarico le voci: 0 di 148 MB')).toBeOnTheScreen();
+      // Who asks for them does not want the voice of the device any more.
+      await waitFor(() => expect(settings.voice.voice).toBe('m3'));
+      voice = { ...voice, received: 74_000_000 };
+      await act(() => jest.advanceTimersByTimeAsync(1_100));
+      expect(await screen.findByText('Scarico le voci: 74 di 148 MB')).toBeOnTheScreen();
+      expect(screen.getByRole('progressbar').props['aria-valuenow']).toBe(50);
+      voice = { ...voice, received: SIZE };
+      await act(() => jest.advanceTimersByTimeAsync(1_100));
+      expect(await screen.findByText('Preparo le voci…')).toBeOnTheScreen();
+
+      await become({ state: 'ready' });
+      expect(speak).toHaveBeenCalledWith('voice-new', 'Ecco la mia nuova voce, signore.');
+      expect(await screen.findByRole('radio', { name: /^Voce 3.*autorevole/ })).toBeChecked();
+      expect(screen.getAllByRole('radio', { name: /^Voce \d/ })).toHaveLength(10);
+      expect(screen.queryByText('Voci naturali')).toBeNull();
+      await pick(/^Voce 2/);
+      await waitFor(() => expect(settings.voice.voice).toBe('m2'));
+      await press('Ascolta Voce 5');
+      expect(speak).toHaveBeenLastCalledWith('voice-m5', expect.any(String), { voice: 'm5' });
+      expect(screen.getByRole('radio', { name: 'Voce del dispositivo' })).not.toBeChecked();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('can be given up while they arrive, and deleted when they are here', async () => {
+    await show();
+    await press('Scarica (148 MB)');
+    await press('Annulla');
+    expect(await screen.findByRole('button', { name: 'Scarica (148 MB)' })).toBeOnTheScreen();
+    await become({ state: 'ready', received: SIZE });
+    // Another device had asked for them.
+    expect(speak).not.toHaveBeenCalled();
+    await press(/^Licenza delle voci naturali/);
+    expect(await screen.findByText(/huggingface\.co.*LICENSE/)).toBeOnTheScreen();
+    await press('Annulla');
+    await press('Elimina le voci naturali');
+    expect(await screen.findByText(/^Liberi 148 MB/)).toBeOnTheScreen();
+    await press('Elimina');
+    await waitFor(() => expect(voice.state).toBe('absent'));
+    await become({});
+    expect(await screen.findByRole('button', { name: 'Scarica (148 MB)' })).toBeOnTheScreen();
+    expect(screen.queryByRole('radio', { name: /^Voce 1/ })).toBeNull();
+  });
+
+  it('say why they did not come, and can be asked for again', async () => {
+    const view = await show();
+    await press('Scarica (148 MB)');
+    await screen.findByText(/^Scarico le voci/);
+    await become({ state: 'absent', problem: 'Manca lo spazio.' });
+    expect(await screen.findByText('Manca lo spazio.')).toBeOnTheScreen();
+    // Who sees it here is not told twice.
+    expect(useFeedback.getState().toasts).toEqual([]);
+    await press('Riprova');
+    await screen.findByText(/^Scarico le voci/);
+    await view.unmount();
+    await become({ state: 'absent', problem: 'Non c’è rete.' });
+    expect(useFeedback.getState().toasts).toMatchObject([{ text: 'Non c’è rete.' }]);
+    useFeedback.setState({ toasts: [] });
+  });
+
+  it('stay silent for who reads the answers by themselves', async () => {
+    settings = { ...settings, voice: { ...settings.voice, speakReplies: false } };
+    await show();
+    await waitFor(() => expect(knowsSettings()).toBe(true));
+    await press('Scarica (148 MB)');
+    await screen.findByText(/^Scarico le voci/);
+    await become({ state: 'ready', received: SIZE });
+    expect(await screen.findByRole('radio', { name: /^Voce 3/ })).toBeChecked();
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('are told from those of OpenAI', async () => {
+    server.on(API.getCapabilities, { ...capabilities, speech: true, naturalVoice: 'ready' });
+    voice = { ...voice, state: 'ready', received: SIZE, problem: 'Si è fermata.' };
+    await show();
+    expect(await screen.findByRole('radio', { name: /^Cedar.*OpenAI/ })).toBeChecked();
+    expect(screen.getAllByRole('radio', { name: /^Voce \d/ })).toHaveLength(10);
+    expect(await screen.findByText('Si è fermata.')).toBeOnTheScreen();
   });
 });

@@ -1,6 +1,15 @@
 import { createRunState } from '@jarvis/agent-sdk';
 import type { RealtimeProvider, SpeechProvider } from '@jarvis/ai-engine';
-import { AppError, citationsOf, extractUrls, truncate, type Clock } from '@jarvis/shared';
+import {
+  AppError,
+  callVoice,
+  citationsOf,
+  extractUrls,
+  isNaturalVoice,
+  readingVoice,
+  truncate,
+  type Clock,
+} from '@jarvis/shared';
 import {
   NO_CITATIONS,
   type Message,
@@ -26,6 +35,7 @@ import type { RunRepository } from '../orchestrator/run-repository';
 import type { AuditLog } from '../security/audit';
 import { hashToken, randomToken, userReference, type SecretBox } from '../security/crypto';
 import type { UsageService } from '../security/usage-service';
+import type { NaturalVoice } from './natural-voice';
 
 /** The provider closes a call after one hour. */
 const MAX_SESSION_SECONDS = 3_600;
@@ -76,6 +86,7 @@ export interface VoiceServiceOptions {
   box: SecretBox;
   realtime: RealtimeProvider | null;
   speech: SpeechProvider | null;
+  naturalVoice: NaturalVoice | null;
   clock: Clock;
   secret: Uint8Array;
 }
@@ -128,7 +139,7 @@ export class VoiceService {
 
     const session = await realtime.createSession({
       instructions: [prepared.system, describeHistory(recent)].filter(Boolean).join('\n\n'),
-      voice: input.voice ?? settings.voice.voice,
+      voice: callVoice(input.voice ?? settings.voice.voice),
       speed: settings.voice.speed,
       language: user.locale,
       tools: prepared.tools.map((tool) => tool.spec),
@@ -470,15 +481,31 @@ export class VoiceService {
     input: { text: string; voice?: VoiceName },
     signal: AbortSignal,
   ): Promise<{ audio: Uint8Array; mimeType: string }> {
+    const { db, naturalVoice } = this.options;
+    const settings = (await getSettings(db, user.id)).voice;
+    const { speed } = settings;
+    const { text } = input;
+    const voice = this.whoReads(input.voice ?? settings.voice);
+    // What stays here costs nothing, and nobody else hears it.
+    if (isNaturalVoice(voice) && naturalVoice) {
+      return naturalVoice.say({ text, voice, language: user.locale, speed }, signal);
+    }
     const speech = this.requireSpeech();
-    const { voice } = await getSettings(this.options.db, user.id);
-    await this.charge(user, input.text.length / SPOKEN_CHARS_PER_SECOND);
-    return speech.synthesize({
-      text: input.text,
-      voice: input.voice ?? voice.voice,
-      speed: voice.speed,
-      signal,
-    });
+    await this.charge(user, text.length / SPOKEN_CHARS_PER_SECOND);
+    return speech.synthesize({ text, voice, speed, signal });
+  }
+
+  private whoReads(chosen: VoiceName): VoiceName {
+    const { speech, naturalVoice } = this.options;
+    const here = { speech: speech !== null, naturalVoice: naturalVoice?.state ?? null };
+    return readingVoice(chosen, here) ?? callVoice(chosen);
+  }
+
+  /** An answer that will be read aloud is on its way: the natural voice takes some time to wake up. */
+  getReady(chosen: VoiceName): void {
+    if (chosen !== 'device' && isNaturalVoice(this.whoReads(chosen))) {
+      this.options.naturalVoice?.wake();
+    }
   }
 }
 

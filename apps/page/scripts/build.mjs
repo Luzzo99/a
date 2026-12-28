@@ -8,6 +8,8 @@ import { basename, dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { readMigrations } from '../../backend/src/database/migrator.ts';
+import { RUNTIME } from '../src/server/voice-list.ts';
+import { voiceFiles } from './voice-files.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const app = join(root, '../mobile/dist');
@@ -112,7 +114,11 @@ const options = {
 await build({ ...options, entryPoints: { start: 'src/page/start.ts' }, outdir: 'dist' });
 await build({
   ...options,
-  entryPoints: { server: 'src/server/main.ts', isolated: 'src/server/isolated-entry.ts' },
+  entryPoints: {
+    server: 'src/server/main.ts',
+    isolated: 'src/server/isolated-entry.ts',
+    voice: 'src/server/voice-entry.ts',
+  },
   outdir: 'dist/server',
   format: 'esm',
   splitting: true,
@@ -210,6 +216,22 @@ await writeJson('database.json', {
   folders,
   files: databaseFiles.map(({ name, data }) => ({ name, parts: withoutZeros(data) })),
 });
+
+// The voice ---------------------------------------------------------------------------------------
+
+/** Prepared once by voice.mjs. Without it the page does not offer it. */
+const voice = join(root, 'voice');
+const list = await readFile(join(voice, 'voice.json'), 'utf8').then(JSON.parse, () => null);
+const inVoice = await Promise.all(
+  (list?.files ?? []).map(async ({ name }) => [name, await readFile(join(voice, name))]),
+);
+const onnx = dirname(require.resolve('onnxruntime-web/wasm'));
+if (list) inVoice.push([RUNTIME, await readFile(join(onnx, 'ort-wasm-simd-threaded.wasm'))]);
+const { version } = JSON.parse(await readFile(join(onnx, '../package.json'), 'utf8'));
+await mkdir(join(dist, 'voice'));
+for (const [name, data] of voiceFiles(`${list?.id ?? 'none'}-${version}`, inVoice)) {
+  await writeFile(join(dist, 'voice', name), data);
+}
 
 // The app -----------------------------------------------------------------------------------------
 

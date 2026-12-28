@@ -6,23 +6,23 @@ OpenAI o Google.
 
 ## Comandi
 
-| Comando                                       | Che cosa prova                                             | Prove |
-| --------------------------------------------- | ---------------------------------------------------------- | ----: |
-| `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti       |       |
-| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   416 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         | 1.276 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   896 |
-| `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato        |    60 |
-| `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri          |   148 |
-| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina        |   117 |
-| `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
-| `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
-| `pnpm test:personal`                          | Il server compilato sul computer di una persona sola       |    13 |
-| `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker             |    10 |
-| `pnpm --filter @jarvis/tests test:native`     | L'app installata su un telefono Android o iPhone           |     8 |
-| `pnpm --filter @jarvis/tests test:safari`     | La versione web nel Safari di un iPhone                    |     5 |
-| `pnpm security:deps`                          | Difetti noti delle librerie                                |       |
-| `pnpm security:secrets`                       | Chiavi e password finite per errore nei file               |       |
+| Comando                                       | Che cosa prova                                       | Prove |
+| --------------------------------------------- | ---------------------------------------------------- | ----: |
+| `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti |       |
+| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   521 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.300 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    |   918 |
+| `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato  |    68 |
+| `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri    |   148 |
+| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   119 |
+| `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni   |    25 |
+| `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati  |     3 |
+| `pnpm test:personal`                          | Il server compilato sul computer di una persona sola |    14 |
+| `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker       |    10 |
+| `pnpm --filter @jarvis/tests test:native`     | L'app installata su un telefono Android o iPhone     |     8 |
+| `pnpm --filter @jarvis/tests test:safari`     | La versione web nel Safari di un iPhone              |     5 |
+| `pnpm security:deps`                          | Difetti noti delle librerie                          |       |
+| `pnpm security:secrets`                       | Chiavi e password finite per errore nei file         |       |
 
 Una sola prova: `pnpm test:backend tests/api/chat.test.ts -t "parte del nome"`.
 
@@ -33,7 +33,7 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.283 in tutto).
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.307 in tutto).
 - **`test:e2e`** usa la versione web dell'app e quella in una pagina: `pnpm build:page` le costruisce tutt'e due, e
   va ripetuto dopo ogni modifica. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 12
   prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non
@@ -117,6 +117,11 @@ suggerimenti della Home.
 dice a che parola è, tace senza avvisare quando non le è permesso. Controlla turni, interruzioni ed eco. Con la stessa
 voce `aloud.test.ts` controlla le chat scritte: che la risposta si senta mentre arriva, e che cosa la fa tacere.
 
+**Voce naturale.** Le prove usano una voce di pochi kilobyte che canticchia soltanto (`voice-engine/src/testing.ts`):
+passa dagli stessi modelli, dallo stesso motore e dagli stessi thread di quella vera, e la durata di ciò che si sente
+dice quale testo è stato detto. `page.test.ts` la scarica nella pagina, la sente rispondere e la ritrova dopo averla
+chiusa. Le parole hanno prove a parte (`italian.test.ts`, `english.test.ts`): ore, date, prezzi, misure, sigle.
+
 **Installazione** (`tests/deployment`). Avvia i servizi di produzione con `https`, sostituisce il server
 mentre arrivano richieste, crea una copia di sicurezza, cancella i dati e li ripristina, controlla avvisi e
 grafici.
@@ -156,6 +161,8 @@ Queste parti sono complete e provate con servizi simulati, ma non dal vero. Lo s
   documentazione, ma qualità delle risposte, voci e tempi non sono stati misurati.
 - **Google, notifiche (APNs, FCM, servizi dei browser), tassi di cambio, posta elettronica.** Provati con
   server che ne imitano le risposte.
+- **La voce naturale su un telefono.** Con la voce vera, su un computer con 4 processori a 2,3 GHz, la pagina comincia
+  a rispondere dopo 2 secondi, o 4 se la voce dormiva, e poi non fa pause. Su un iPhone non è stata misurata.
 - **Un iPhone vero.** Provati il motore di Safari e l'app come iPhone in laboratorio. Mancano la mano, la
   rete mobile, gli auricolari, i promemoria a telefono bloccato, le notifiche dalla schermata Home.
 - **Codespaces, Render e un dominio pubblico con Let's Encrypt.** Provati gli stessi comandi in ambienti
@@ -183,7 +190,8 @@ Dettatura e voce di sistema esistono solo su un telefono vero.
 3. Mentre JARVIS parla, tocca il microfono e di' un'altra cosa: deve tacere, e la nuova domanda non deve contenere le
    sue parole.
 4. Metti il telefono in silenzioso e ripeti: se non si sente, l'avviso sotto il nucleo dice che cosa fare.
-5. In Altro → Voce e personalità scegli un'altra voce e ascoltala.
+5. In Altro → Voce e personalità scarica le voci naturali con il Wi-Fi: JARVIS deve presentarsi da solo. Ascoltane due o
+   tre e scegline una.
 6. Torna alla Home e scrivi una domanda: la risposta si deve sentire da sola, anche se non è finita. Tocca il quadrato:
    deve tacere.
 

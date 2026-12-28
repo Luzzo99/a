@@ -200,7 +200,7 @@ L'indirizzo email con cui accedi a JARVIS, le password e le credenziali dei serv
 inviati.
 
 Con Claude restano fuori anche l'audio, che il server non tratta, e i testi per trovare ricordi e documenti, che si
-cercano sul posto. Valgono le condizioni del tuo piano Claude, compresa la scelta sull'uso delle conversazioni per
+cercano sul posto. Anche ciò che leggono la voce naturale e quella del telefono resta dov'è. Valgono le condizioni del tuo piano Claude, compresa la scelta sull'uso delle conversazioni per
 migliorare i modelli.
 
 In modalità demo non parte nulla.

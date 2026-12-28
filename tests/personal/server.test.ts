@@ -1,9 +1,20 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { API, type Note, type Page } from '@jarvis/types';
+import { MODEL_ID } from '@jarvis/voice-engine';
+import { humFiles } from '@jarvis/voice-engine/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ServerStatus } from '../../apps/backend/src/commands';
+import { humSeconds, secondsOf } from '../../apps/backend/tests/support/voice';
 import { PersonalServer } from '../support/personal';
 
 const windows = process.platform === 'win32';
@@ -196,6 +207,27 @@ describe('the server of one person', () => {
     ).rejects.toMatchObject({ code: 'unauthenticated' });
     // Whoever has the address can enter: it is written nowhere.
     expect(server.log).not.toContain(token);
+  });
+
+  it('speaks with the natural voice, once it is there', async () => {
+    expect((await server.api.call(API.getCapabilities)).naturalVoice).toBe('absent');
+    await server.command('stop');
+    expect(await server.ended()).toBe(0);
+    // A small voice that hums, in the place of the true one.
+    const folder = join(server.data, 'voice', 'files');
+    mkdirSync(folder, { recursive: true });
+    const files = [...humFiles()];
+    for (const [name, data] of files) writeFileSync(join(folder, name), data);
+    const list = {
+      id: MODEL_ID,
+      files: files.map(([name, data]) => ({ name, size: data.length })),
+    };
+    writeFileSync(join(folder, 'voice.json'), JSON.stringify(list));
+    await server.run();
+    expect((await server.api.call(API.getCapabilities)).naturalVoice).toBe('ready');
+    const { data, mimeType } = await server.api.download(API.speak, { body: { text: 'Ciao.' } });
+    expect(mimeType).toBe('audio/wav');
+    expect(secondsOf(data)).toBeCloseTo(humSeconds('Ciao.'), 1);
   });
 
   it('writes what happens in its file, and nothing about the person', () => {

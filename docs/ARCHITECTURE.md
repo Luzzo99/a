@@ -48,14 +48,15 @@ predefinito, un solo processo fa entrambe le cose e Redis non serve.
 | `packages/ai-engine`     | Interfacce dell'intelligenza artificiale, versione OpenAI, versione demo, piani, difese |
 | `packages/agent-sdk`     | Che cosa sono un agente e uno strumento, e il ciclo che li fa lavorare                  |
 | `packages/memory-engine` | Memoria a breve e lungo termine: che cosa ricordare, cercare, riassumere                |
+| `packages/voice-engine`  | La voce naturale: dal testo alle parole, e dalle parole al suono                        |
 | `infrastructure`         | Immagine Docker, servizi di produzione, copie di sicurezza, monitoraggio                |
 | `tests`                  | Prove del sistema intero: browser, telefoni, sicurezza, carico, installazione           |
 | `scripts`                | Avvio con un comando, controllo dei segreti, icone                                      |
 
 I pacchetti contengono solo sorgenti TypeScript: non vanno compilati, li legge chi li usa. Dipendono
 uno dall'altro in una sola direzione, dal basso verso l'alto: `types` → `shared` → `permissions`,
-`ai-engine` → `agent-sdk`, `memory-engine` → `backend`. Nessun pacchetto conosce il database o Fastify:
-per questo si provano in pochi secondi e si possono riusare.
+`ai-engine` → `agent-sdk`, `memory-engine` → `backend`. `voice-engine` conosce solo `types`. Nessun pacchetto
+conosce il database o Fastify: per questo si provano in pochi secondi e si possono riusare.
 
 ## Il contratto dell'API
 
@@ -274,7 +275,8 @@ I permessi si chiedono prima di aprire la chiamata. Android, mentre chiede un pe
 l'app in secondo piano: ciò che passa da `askSystem` (`services/on-screen.ts`) non conta come un abbandono.
 
 Dettatura e lettura ad alta voce passano invece dal server come normali richieste. Se il server non ha
-una voce, l'app usa quella del telefono. Dove manca anche quella, nulla la promette.
+una voce, né di OpenAI né [naturale](#la-voce-naturale), l'app usa quella del telefono. Dove manca anche quella,
+nulla la promette.
 
 ### Parlare senza la voce in tempo reale
 
@@ -312,6 +314,28 @@ Con `voice.speakReplies`, acceso in partenza, anche una chat scritta si ascolta.
 Senza una voce scelta si prende quella maschile del dispositivo, se c'è (`services/voice/device-voice.ts`). Su un
 telefono Apple una pagina può essere zittita dal tasto del silenzioso e non può saperlo: la prima volta JARVIS lo
 scrive. Chi non ascolta le risposte le riceve dal lettore di schermo.
+
+### La voce naturale
+
+Dieci voci, cinque da uomo e cinque da donna, che girano sul posto e non chiedono nessun servizio: sul server di una
+persona sola e nella pagina di claude.ai. Il motore (`packages/voice-engine`) è uno per tutti: i quattro modelli di
+[Supertonic 3](https://github.com/supertone-inc/supertonic), 133 MB, con ONNX Runtime in WebAssembly, che si comporta
+allo stesso modo su Windows e nel browser di un iPhone.
+
+- **Arriva quando la persona la chiede,** da Altro → Voce e personalità, una volta sola. Il server la scarica da
+  GitHub, ne controlla l'impronta, la alleggerisce e la tiene in `DATA_DIR/voice` (`voice/voice-folder.ts`). La pagina
+  la prende dai propri file, a pezzi da 8 MB, e la mette in un archivio del browser separato dai dati
+  (`apps/page/src/server/voice.ts`). Un download interrotto riprende da dove era.
+- **Prima le parole, poi il suono** (`src/words`). Ore, date, prezzi, misure e sigle diventano parole, in italiano e in
+  inglese: lasciate ai modelli verrebbero dette male.
+- **Lavora in un thread a parte,** che occupa circa 250 MB e si chiude dopo cinque minuti di silenzio. Si sveglia mentre
+  il modello sta ancora pensando, così la prima frase non aspetta.
+- **Le prime parole arrivano presto** perché il primo pezzo è corto. I seguenti sono lunghi quanto lo permette il
+  dispositivo, che l'app misura mentre legge (`atItsPace` in `services/speech.ts`): più sono lunghi, meglio suonano.
+- **Se si ferma, continua la voce del telefono,** dalla frase che mancava. Dove la memoria non basta un browser chiude
+  la pagina senza dire perché: dopo due avvii mai finiti la pagina non la avvia più, e lo dice.
+- **Chi legge** lo decide `readingVoice` (`packages/shared/src/voices.ts`): la voce scelta se c'è, altrimenti quella
+  naturale, altrimenti quella del dispositivo. Le chiamate in tempo reale usano solo le voci di OpenAI.
 
 ### Il carattere
 
@@ -355,7 +379,7 @@ chiedere nulla a un modello: non costano e non fanno uscire niente.
 | Ciò che continua ad andare male        | un servizio da ricollegare o che fallisce, un'automazione che non riesce, la stessa correzione  | 7 giorni                   |
 | Ciò che è rimasto a metà               | un obiettivo fermo, un progetto che nessuno tocca da due settimane, attività scadute            | 30 giorni                  |
 | Ciò che fai sempre allo stesso modo    | la stessa domanda in giorni diversi, lo stesso promemoria, una conferma sempre data o rifiutata | 90 giorni                  |
-| Ciò che sarebbe utile e ancora non usi | il riepilogo del mattino, Google Calendar, cento ricordi da mettere in ordine                   | 90 giorni                  |
+| Ciò che sarebbe utile e ancora non usi | le voci naturali, il riepilogo del mattino, Google Calendar, cento ricordi da mettere in ordine | 90 giorni                  |
 
 Un suggerimento propone e basta: apre una pagina, scrive a JARVIS una richiesta che si può leggere, oppure chiede se
 cambiare la regola di uno strumento. Le soglie sono in cima al file; una nuova osservazione è un metodo in più e una
@@ -407,11 +431,11 @@ produzione è ammesso soltanto con `MAX_ACCOUNTS=1`. Ciò che un vero PostgreSQL
 
 Chi ragiona si sceglie con `AI_PROVIDER`; il resto del server non lo sa.
 
-| Valore   | Chi risponde                                    | Che cosa serve                                           | Che cosa manca                                                       |
-| -------- | ----------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
-| `openai` | OpenAI, o un servizio compatibile anche in casa | Una chiave, che si paga a consumo                        | Nulla                                                                |
-| `claude` | Claude, con il piano di chi usa il server       | Claude Code sullo stesso computer, e **un solo account** | Voce del server; la memoria si cerca per parole, non per significato |
-| `demo`   | Nessuno                                         | Nulla                                                    | Risposte finte, dichiarate tali                                      |
+| Valore   | Chi risponde                                    | Che cosa serve                                           | Che cosa manca                                                      |
+| -------- | ----------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------- |
+| `openai` | OpenAI, o un servizio compatibile anche in casa | Una chiave, che si paga a consumo                        | Nulla                                                               |
+| `claude` | Claude, con il piano di chi usa il server       | Claude Code sullo stesso computer, e **un solo account** | Chiamate in tempo reale e dettatura; la memoria si cerca per parole |
+| `demo`   | Nessuno                                         | Nulla                                                    | Risposte finte, dichiarate tali                                     |
 
 ### Claude Code dietro il server
 
@@ -444,6 +468,7 @@ stessi sorgenti e sostituisce solo ciò che un browser non ha.
 | Fastify e la rete                     | L'app chiama `fetch` come sempre; un thread del browser risponde, con le stesse rotte          |
 | PostgreSQL                            | PGlite in memoria, che parte da un database già pronto. I file cambiati vanno in IndexedDB     |
 | OpenAI                                | Claude, con l'account di chi guarda e il modello che usa lì. Per i titoli basta il più piccolo |
+| La cartella della voce naturale       | Un secondo archivio in IndexedDB, che si riempie solo se la persona lo chiede                  |
 | Crittografia, thread e zip di Node.js | Librerie equivalenti, in `src/shims`                                                           |
 
 - **Se l'app ha una risposta, i dati sono salvi.** Una pagina si chiude senza preavviso, quindi il server

@@ -1,11 +1,16 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { humFiles } from '@jarvis/voice-engine/testing';
 import type { Browser, BrowserContext, Page } from 'playwright';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { docx, pdf, png, xlsx } from '../../apps/backend/tests/support/files';
+import { humSeconds } from '../../apps/backend/tests/support/voice';
+import { voiceFiles } from '../../apps/page/scripts/voice-files';
+import { RUNTIME } from '../../apps/page/src/server/voice-list';
 import { FakeClaude, PageHost } from '../support/claude-page';
 import { photoOfPhone } from '../support/photo';
-import { giveVoice } from '../support/voice';
+import { followRecordings, giveVoice } from '../support/voice';
 import { confirm, launchBrowser, PHONE, pick, press, SAFARI, see, type, write } from './support';
 
 /** The page that somebody tries on claude.ai: app, server and database are all inside it. */
@@ -46,6 +51,7 @@ afterEach(async ({ task }) => {
   }
   await context.close();
   host.missing.clear();
+  host.voice = voiceFiles('none', []);
   expect(problems).toEqual([]);
 });
 afterAll(async () => {
@@ -171,6 +177,51 @@ describe('the page', () => {
     expect(claude.asked[1]?.turns[0]?.content).not.toContain(
       "L'app legge la risposta ad alta voce",
     );
+  });
+
+  it('gets a natural voice once, and speaks with it from then on', async () => {
+    const { resolve } = createRequire(import.meta.url);
+    const runtime = readFileSync(resolve('onnxruntime-web/ort-wasm-simd-threaded.wasm'));
+    host.voice = voiceFiles('hum', [...humFiles(), [RUNTIME, runtime]]);
+    await followRecordings(context);
+    const hears = (page: Page, text: string) =>
+      expect
+        .poll(() => page.evaluate(() => window.played.at(-1) ?? 0), { timeout: 30_000 })
+        .toBeCloseTo(humSeconds(text), 1);
+
+    const page = await begin();
+    await see(page, 'Posso avere una voce più naturale').waitFor();
+    await press(page, 'Scegli');
+    await press(page, /^Scarica \(\d+ MB\)$/);
+    await hears(page, 'Ecco la mia nuova voce, signore.');
+    await pick(page, /^Voce 2/);
+    await press(page, 'Ascolta Voce 7');
+    await hears(page, 'Sono JARVIS, signore. Questa è la mia voce.');
+    await press(page, 'Indietro');
+    claude.reply('Sono le nove e un quarto, signore.');
+    await write(page, 'Che ore sono?');
+    await hears(page, 'Sono le nove e un quarto, signore.');
+    await page.close();
+
+    // It is still here when the page is opened again.
+    host.asked.length = 0;
+    const again = await open();
+    await see(again, GREETING).waitFor();
+    expect(await see(again, 'Posso avere una voce più naturale').count()).toBe(0);
+    await press(again, 'Parla con JARVIS');
+    claude.reply('Di niente, signore.');
+    await again.getByRole('textbox', { name: 'Parla o scrivi a JARVIS' }).fill('Grazie');
+    await press(again, 'Invia');
+    await hears(again, 'Di niente, signore.');
+    expect(host.asked.filter((name) => name.endsWith('.bin'))).toEqual([]);
+
+    await press(again, 'Chiudi');
+    await tab(again, 'Altro');
+    await press(again, /^Voce e personalità/);
+    await see(again, /^Voce 2/).waitFor();
+    await press(again, 'Elimina le voci naturali');
+    await confirm(again, 'Elimina');
+    await again.getByRole('button', { name: /^Scarica/ }).waitFor();
   });
 
   it('is talked to with the microphone of the keyboard, and answers aloud', async () => {

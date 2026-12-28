@@ -134,6 +134,10 @@ Lo stesso programma, con le stesse impostazioni e un comando in fondo, parla con
 `BACKUP_DIR`. Non sono cifrate: chi le legge, legge tutto. Conserva anche `jarvis.env`: senza `ENCRYPTION_KEYS` i
 servizi collegati vanno ricollegati.
 
+**Voce.** In Altro → Voce e personalità si scaricano le voci naturali: JARVIS allora parla senza servizi esterni, da
+qualsiasi telefono. Il server le prende da GitHub (129 MB) e le tiene in `DATA_DIR/voice`: mentre parla occupa circa
+250 MB di memoria in più. Sono offerte solo con `MAX_ACCOUNTS=1` e un processo unico (`ROLE=all`).
+
 ## Render
 
 `render.yaml` crea server e database nel piano gratuito di [Render](https://render.com). I passi sono nel
@@ -149,8 +153,11 @@ Per far provare JARVIS senza un server c'è una versione che sta in una sola pag
 [claude.ai](https://claude.ai) come artifact: è lì che una pagina può chiedere le risposte a Claude.
 
 ```bash
-pnpm build:page     # app, server e database, in apps/page/dist
+pnpm --filter @jarvis/page voice   # una volta sola: scarica le voci naturali in apps/page/voice
+pnpm build:page                    # app, server, database e voci, in apps/page/dist
 ```
+
+Senza il primo comando la pagina funziona lo stesso e non offre le voci naturali.
 
 Poi si chiede a Claude Code di creare un artifact con i file di quella cartella e queste capacità:
 
@@ -162,7 +169,8 @@ Poi si chiede a Claude Code di creare un artifact con i file di quella cartella 
 - **Chi paga le risposte.** Chi la apre: contano nei limiti del suo piano di Claude. La prima volta claude.ai
   gli chiede il permesso.
 - **Come si aggiorna.** Si caricano i file cambiati e si tolgono quelli che non ci sono più. Chi la usa ritrova
-  i suoi dati, e le migrazioni partono da sole come sul server.
+  i suoi dati, e le migrazioni partono da sole come sul server. Le voci (`dist/voice`, 148 MB) cambiano di rado, e vanno
+  caricate in più volte: ogni invio ne porta al massimo 64.
 
 Com'è fatta e che cosa le manca è spiegato in [ARCHITECTURE.md](ARCHITECTURE.md#jarvis-in-una-pagina).
 
@@ -195,7 +203,8 @@ MAX_ACCOUNTS=1
 
 JARVIS non vede mai le credenziali: restano a Claude Code, nella sua cartella (`CLAUDE_CONFIG_DIR` per sceglierne
 un'altra). Le risposte contano nei limiti del piano; quando finiscono, JARVIS dice a che ora riprendono. Il modello si
-cambia con `CLAUDE_MODEL`. Senza OpenAI la voce è quella del telefono e si detta con la sua tastiera.
+cambia con `CLAUDE_MODEL`. Senza OpenAI JARVIS legge con le voci naturali, o con quella del telefono, e si detta con la
+tastiera.
 
 ### Email
 

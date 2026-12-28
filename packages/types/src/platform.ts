@@ -187,6 +187,17 @@ export const SpeakRequestSchema = z.object({
   voice: VoiceNameSchema.optional(),
 });
 
+/** The voice that JARVIS has in himself, which has to be fetched once. */
+export const NaturalVoiceSchema = z.object({
+  state: z.enum(['absent', 'arriving', 'ready']),
+  /** How many bytes have arrived, and how many there are. When they are all here it gets ready. */
+  received: z.number().int().nonnegative(),
+  size: z.number().int().positive(),
+  /** Why it is not here, when it should be, or what went wrong the last time that it spoke. */
+  problem: z.string().nullable(),
+});
+export type NaturalVoice = z.infer<typeof NaturalVoiceSchema>;
+
 // --- Notifications and device bridge ----------------------------------------------------
 
 export const RegisterPushDeviceRequestSchema = z.object({
@@ -382,6 +393,8 @@ export const UserEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('device.command'), command: DeviceCommandSchema }),
   /** A computer was linked, went away or came back. */
   z.object({ type: z.literal('computer.updated') }),
+  /** The natural voice has arrived, has been removed, or could not arrive. */
+  z.object({ type: z.literal('voice.changed') }),
   z.object({ type: z.literal('computer.task'), task: ComputerTaskSchema }),
   z.object({ type: z.literal('document.updated'), document: DocumentSchema }),
 ]);
@@ -397,7 +410,10 @@ export const ServerCapabilitiesSchema = z.object({
    */
   standalone: z.boolean().default(false),
   voiceRealtime: z.boolean(),
+  /** Whether it understands recordings and reads aloud with the voices of OpenAI. */
   speech: z.boolean(),
+  /** Whether the natural voice can read aloud. Null where it is not offered. */
+  naturalVoice: z.enum(['absent', 'ready']).nullable().default(null),
   webSearch: z.boolean(),
   /** Whether who answers can look at photos. */
   images: z.boolean().default(false),

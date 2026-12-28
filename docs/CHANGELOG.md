@@ -58,6 +58,10 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - **JARVIS parla da solo,** anche nelle chat scritte: comincia mentre la risposta si sta scrivendo e chiede a voce una
   conferma. Tace se premi il quadrato o tocchi il campo; con l'altoparlante in alto risponde solo per iscritto, finché
   non lo riaccendi. Quando apri la conversazione è lui a salutarti.
+- **Voci naturali e gratuite:** dieci, cinque da uomo e cinque da donna, che non sembrano di una macchina. Si scaricano
+  una volta sola, si ascoltano e si scelgono in Altro → Voce e personalità, e poi parlano sul posto: nella pagina di
+  claude.ai e con il server sul tuo computer. Ore, date, prezzi e sigle sono detti come li direbbe una persona. È JARVIS
+  a proporle nella Home.
 - **Ti chiama «signore» e ti dà del Lei,** oppure «signora», per nome o come preferisci: lo chiede quando crei
   l'account. Parlano così risposte, saluto, notifiche, riepilogo della giornata e scritte della conversazione.
 - **Il carattere di JARVIS:** professionale, amichevole o essenziale, con il tu o con il Lei, e con il nome che preferisci.
@@ -88,6 +92,7 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - Un'impostazione cambiata appena aperta la pagina poteva riportare le altre ai valori iniziali.
 - Dove il browser non ha una voce, «Ascolta» c'era ma non faceva nulla.
 - In Safari, fermata la lettura, JARVIS poteva ricominciare dalla frase dopo.
+- Una voce che il browser lasciava bloccata restava muta fino alla chiusura della pagina.
 - Con una voce che non c'era più sul dispositivo JARVIS poteva leggere in un'altra lingua.
 - Nella pagina, se claude.ai non diceva che cosa sa fare, nessuna risposta partiva.
 - Nel browser la pagina di un agente e quella di un documento non si scorrevano con la tastiera.

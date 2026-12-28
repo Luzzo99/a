@@ -52,6 +52,8 @@ pnpm build:page && pnpm test:e2e  # l'app nel browser, anche nella versione in u
 - Ogni tabella con dati personali va in `SECTIONS` o in `NOT_EXPORTED` (`account-service.ts`): una prova lo
   controlla.
 - Una variabile d'ambiente nuova va in `config.ts` e in `.env.example`: una prova confronta i due elenchi.
+- `*-worker.ts`, `packages/voice-engine` e i file che uno script di `apps/page` importa li legge Node direttamente: gli
+  import relativi hanno l'estensione `.ts`, e la sintassi è solo quella che si può togliere (niente `enum`).
 - Senza `DATABASE_URL` si usa PGlite, che accetta un processo alla volta: lo apre solo `database/keeper.ts`. Con
   `pnpm dev:backend` acceso, `pnpm db:migrate` si rifiuta di partire.
 
@@ -66,6 +68,7 @@ pnpm build:page && pnpm test:e2e  # l'app nel browser, anche nella versione in u
 
 **Pagina**
 
+- `pnpm --filter @jarvis/page voice` prepara le voci naturali, una volta sola: senza, la pagina costruita non le offre.
 - `apps/page` compila il server per il browser: un modulo di Node.js mai usato prima chiede un sostituto in
   `src/shims`, altrimenti `build:page` si ferma. Dopo una modifica al server prova anche lei.
 - Le risposte le paga chi guarda: nessuna richiesta al modello da un timer, da un ciclo o da un nuovo tentativo

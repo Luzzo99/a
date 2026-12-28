@@ -1,8 +1,10 @@
 import { API, type UserEvent } from '@jarvis/types';
 import { AppState } from 'react-native';
+import { showError } from '@/stores/feedback';
 import { systemIsAsking } from './on-screen';
 import { AGENDA, queryClient, refresh } from './query';
 import { api } from './session';
+import { onVoiceChanged } from './voice/natural';
 
 const FIRST_RETRY_MS = 1_000;
 const LAST_RETRY_MS = 30_000;
@@ -162,6 +164,9 @@ onUserEvent((event) => {
     case 'computer.task':
       refresh(API.listComputerTasks, API.getDashboard);
       if (event.task.finishedAt) refresh(API.listActivities);
+      break;
+    case 'voice.changed':
+      void onVoiceChanged().catch(showError);
       break;
     case 'device.command':
       break;

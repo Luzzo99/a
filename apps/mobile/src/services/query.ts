@@ -97,12 +97,23 @@ const idOf = (input: unknown) => (input as { params?: { id?: string } } | undefi
 export function useApi<E extends Endpoint>(
   endpoint: E,
   input?: EndpointRequest<E>,
-  options: { enabled?: boolean; refetchInterval?: number } = {},
+  {
+    enabled,
+    refetchInterval,
+  }: {
+    enabled?: boolean;
+    /** How often to ask again. It can depend on the last answer. */
+    refetchInterval?: number | ((data: EndpointResponse<E> | undefined) => number | false);
+  } = {},
 ) {
   return useQuery<EndpointResponse<E>>({
     queryKey: keyOf(endpoint, input),
     queryFn: ({ signal }) => call(endpoint, input, { signal }),
-    ...options,
+    enabled,
+    refetchInterval:
+      typeof refetchInterval === 'function'
+        ? ({ state }) => refetchInterval(state.data)
+        : refetchInterval,
   });
 }
 

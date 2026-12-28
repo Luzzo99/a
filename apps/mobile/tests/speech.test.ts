@@ -1,15 +1,24 @@
 import { AppError } from '@jarvis/shared';
-import { API, DEFAULT_SETTINGS } from '@jarvis/types';
+import { API, DEFAULT_SETTINGS, type VoiceName } from '@jarvis/types';
 import * as SystemSpeech from 'expo-speech';
 import { i18n } from '@/i18n';
+import { readCapabilitiesAgain } from '@/services/capabilities';
 import { keyOf, queryClient } from '@/services/query';
-import { createReader, speak, speakAnyway, stopSpeaking, useSpeech } from '@/services/speech';
+import { api } from '@/services/session';
+import {
+  canSpeak,
+  createReader,
+  speak,
+  speakAnyway,
+  stopSpeaking,
+  useSpeech,
+} from '@/services/speech';
 import { useDeviceVoice } from '@/services/voice/device-voice';
 import { readAlong } from '@/services/voice/read-along';
 import { useChat, type LiveRun } from '@/stores/chat';
 import { useFeedback } from '@/stores/feedback';
 import { players } from './fakes/audio';
-import { settle, signIn } from './support';
+import { capabilities, settle, signIn } from './support';
 
 /** What the system was asked to say, with what it tells while it does it. */
 interface Asked {
@@ -41,7 +50,7 @@ jest.mock('expo-file-system', () => ({
   },
 }));
 
-const withServer = { serverVoice: true, speed: 1 };
+const withServer = { voice: 'cedar', speed: 1 } as const;
 const reading = () => useSpeech.getState().messageId;
 const asked = () => mockAsked.map(({ text }) => text);
 /** The system says a line, or a part of it. */
@@ -75,7 +84,7 @@ describe('reading an answer with the voice of the server', () => {
     expect(reading()).toBe('one');
     await settle();
     expect(server.received(API.speak)[0]?.body).toEqual({ text: 'Buongiorno', voice: 'verse' });
-    expect(players).toMatchObject([{ playing: true }]);
+    expect(players).toMatchObject([{ playing: true, uri: expect.stringMatching(/\.mp3$/) }]);
     expect(mockFiles.size).toBe(1);
     players[0]?.finish();
     expect(reading()).toBeNull();
@@ -146,6 +155,107 @@ describe('reading an answer with the voice of the server', () => {
     await settle();
     expect(reading()).toBeNull();
     expect(useFeedback.getState().toasts[0]?.text).toBe('Hai finito i minuti di oggi');
+  });
+});
+
+describe('reading an answer with a natural voice', () => {
+  /** A second of voice. */
+  const recording = { data: new ArrayBuffer(44 + 88_200), mimeType: 'audio/wav' };
+  const choose = (voice: VoiceName) =>
+    queryClient.setQueryData(keyOf(API.getSettings), {
+      ...DEFAULT_SETTINGS,
+      voice: { ...DEFAULT_SETTINGS.voice, voice },
+    });
+  const texts = () => server.received(API.speak).map(({ body }) => body.text);
+  beforeEach(async () => {
+    server.on(API.getCapabilities, { ...capabilities, naturalVoice: 'ready' });
+    await readCapabilitiesAgain();
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    queryClient.clear();
+  });
+
+  it('uses the one that was chosen, when it is one of these', async () => {
+    const heard = async (voice: VoiceName) => {
+      choose(voice);
+      speak('one', 'Buongiorno');
+      await settle();
+      return server.received(API.speak).at(-1)?.body.voice;
+    };
+    expect(await heard('m2')).toBe('m2');
+    // Who had never chosen has one of those of OpenAI, which are not here.
+    expect(await heard('cedar')).toBe('m3');
+    expect(asked()).toEqual([]);
+    await heard('device');
+    expect(asked()).toEqual(['Buongiorno']);
+    expect(server.received(API.speak)).toHaveLength(2);
+    expect(canSpeak()).toBe(true);
+  });
+
+  it('begins with a few words, and then takes more of them at a time', async () => {
+    const sentence =
+      'Domani la aspettano tre impegni importanti, tutti nella stessa zona della città';
+    speak('one', `${Array.from({ length: 6 }, () => sentence).join(', ')}.`);
+    for (let index = 0; index < 5; index += 1) {
+      await settle();
+      players[index]?.finish();
+    }
+    await settle();
+    const lengths = texts().map(({ length }) => length);
+    expect(lengths[0]).toBeLessThanOrEqual(80);
+    expect(Math.max(...lengths)).toBeGreaterThan(80);
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(220);
+    // Where one would take breath anyway.
+    for (const text of texts()) expect(text).toMatch(/[,.]$/);
+  });
+
+  it('follows the words for as long as the recording really lasts', async () => {
+    jest.spyOn(api, 'download').mockResolvedValue(recording);
+    jest.useFakeTimers();
+    try {
+      speak('one', 'Una frase detta in un secondo solo, di quelle svelte');
+      await jest.advanceTimersByTimeAsync(0);
+      await settle();
+      expect(players).toMatchObject([{ playing: true, uri: expect.stringMatching(/\.wav$/) }]);
+      await jest.advanceTimersByTimeAsync(1_100);
+      const { said, words } = useSpeech.getState();
+      expect(said).toBe(words.lastIndexOf(' ') + 1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('gives way to the voice of the phone when it cannot go on', async () => {
+    speak('one', 'Prima.\nSeconda.\nTerza.');
+    await settle();
+    server.on(API.speak, () => {
+      throw new AppError('internal_error', 'La voce naturale si è fermata');
+    });
+    players[0]?.finish();
+    await settle();
+    players[1]?.finish('Formato non riconosciuto');
+    await settle();
+    expect(asked()).toEqual(['Seconda.\nTerza.']);
+    expect(reading()).toBe('one');
+    expect(useFeedback.getState().toasts).toEqual([]);
+    begin(0);
+    finish(0);
+    expect(reading()).toBeNull();
+  });
+
+  it('is not waited for too long', async () => {
+    jest.spyOn(api, 'download').mockReturnValue(new Promise(() => undefined));
+    jest.useFakeTimers();
+    try {
+      speak('one', 'Buongiorno');
+      await jest.advanceTimersByTimeAsync(29_000);
+      expect(asked()).toEqual([]);
+      await jest.advanceTimersByTimeAsync(2_000);
+      expect(asked()).toEqual(['Buongiorno']);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

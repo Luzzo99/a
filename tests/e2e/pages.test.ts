@@ -7,6 +7,7 @@ import type { AxeResults } from 'axe-core';
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { png } from '../../apps/backend/tests/support/files';
+import { FakeVoiceHome } from '../../apps/backend/tests/support/voice';
 import {
   answerOf,
   App,
@@ -40,7 +41,7 @@ beforeAll(async () => {
   };
   app = await App.start({
     ...EXTERNAL_AI,
-    overrides: { ...EXTERNAL_AI.overrides, webSearch },
+    overrides: { ...EXTERNAL_AI.overrides, webSearch, voiceHome: new FakeVoiceHome(true) },
   });
   user = await app.server.signUp({ displayName: 'Anna' });
   await app.server.container.permissions.grant(user.user.id, ['web:read']);

@@ -1,6 +1,10 @@
+import { readingVoice } from '@jarvis/shared';
 import {
+  NATURAL_VOICES,
+  OPENAI_VOICES,
   PersonalitySchema,
-  VoiceNameSchema,
+  type NaturalVoiceName,
+  type OpenAiVoiceName,
   type Personality,
   type UserSettings,
   type VoiceName,
@@ -11,6 +15,7 @@ import { StyleSheet, View } from 'react-native';
 import { IconButton } from '@/components/button';
 import { Labelled, Segmented, Toggle } from '@/components/form';
 import { ChevronRight, Play, Square } from '@/components/icons';
+import { NaturalVoice } from '@/components/natural-voice';
 import { Header, Screen } from '@/components/screen';
 import { Divider, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
@@ -20,6 +25,7 @@ import { useCapabilities } from '@/services/capabilities';
 import { isApplePhone } from '@/services/device';
 import { useManners } from '@/services/manners';
 import { saveSettings, useSettings } from '@/services/settings';
+import { hasVoice } from '@/services/sound';
 import { speak, stopSpeaking, useCanSpeak, useSpeech } from '@/services/speech';
 import { chooseDeviceVoice, useDeviceVoice, voicesFor } from '@/services/voice/device-voice';
 import { choose, prompt } from '@/stores/feedback';
@@ -31,13 +37,25 @@ const LONGEST_ADDRESS = 40;
 export default function VoiceSettings() {
   const { t } = useTranslation();
   const { voice } = useSettings();
-  const { speech = false, voiceRealtime = false } = useCapabilities() ?? {};
+  const { voiceRealtime = false, naturalVoice = null } = useCapabilities() ?? {};
   const canSpeak = useCanSpeak();
   const save = (change: Partial<UserSettings['voice']>) => void saveSettings({ voice: change });
   const speed = SPEEDS.find((value) => Number(value) === voice.speed) ?? '1';
   return (
     <Screen header={<Header title={t('voiceSettings.title')} />}>
-      <Character />
+      {/* The others come to its place: who has waited for them is looking there. */}
+      {naturalVoice === 'absent' && <NaturalVoice />}
+      <Voices onChoose={(name) => save({ voice: name })} />
+      {(canSpeak || voiceRealtime) && (
+        <Labelled label={t('voiceSettings.speed')}>
+          <Segmented
+            label={t('voiceSettings.speed')}
+            value={speed}
+            onChange={(value) => save({ speed: Number(value) })}
+            options={SPEEDS.map((value) => ({ value, label: `${formatNumber(Number(value))}×` }))}
+          />
+        </Labelled>
+      )}
       {canSpeak ? (
         <Section>
           <Toggle
@@ -52,35 +70,74 @@ export default function VoiceSettings() {
           {t('voiceSettings.noVoice')}
         </Text>
       )}
-      {(speech || voiceRealtime) && (
-        <Section title={t('voiceSettings.voice')} text={t('voiceSettings.voiceText')}>
-          <View accessibilityRole="radiogroup" accessibilityLabel={t('voiceSettings.voice')}>
-            {VoiceNameSchema.options.map((name, index) => (
-              <View key={name}>
-                {index > 0 && <Divider />}
-                <Row
-                  title={capitalized(name)}
-                  checked={name === voice.voice}
-                  control={speech ? <Listen name={capitalized(name)} voice={name} /> : null}
-                  onPress={() => save({ voice: name })}
-                />
-              </View>
-            ))}
-          </View>
-        </Section>
-      )}
-      {!speech && canSpeak && <OfDevice />}
-      {(canSpeak || voiceRealtime) && (
-        <Labelled label={t('voiceSettings.speed')}>
-          <Segmented
-            label={t('voiceSettings.speed')}
-            value={speed}
-            onChange={(value) => save({ speed: Number(value) })}
-            options={SPEEDS.map((value) => ({ value, label: `${formatNumber(Number(value))}×` }))}
-          />
-        </Labelled>
-      )}
+      <Character />
+      {naturalVoice === 'ready' && <NaturalVoice />}
     </Screen>
+  );
+}
+
+/** Those that JARVIS can speak with, here. */
+function Voices({ onChoose }: { onChoose: (name: VoiceName) => void }) {
+  const { t } = useTranslation();
+  const chosen = useSettings().voice.voice;
+  const capabilities = useCapabilities();
+  if (!capabilities) return null;
+  const { speech, voiceRealtime, naturalVoice } = capabilities;
+  const natural = naturalVoice === 'ready' ? NATURAL_VOICES : [];
+  const ofOpenAi = speech || voiceRealtime ? OPENAI_VOICES : [];
+  if (natural.length + ofOpenAi.length === 0) {
+    return hasVoice() ? (
+      <Section title={t('voiceSettings.voice')} text={t('voiceSettings.voiceText')}>
+        <OfDevice title={t('voiceSettings.device')} />
+      </Section>
+    ) : null;
+  }
+
+  const isOne = (names: readonly VoiceName[]) => names.includes(chosen);
+  // What was chosen may not be here: then it is told who speaks in its place.
+  const current: VoiceName = isOne(ofOpenAi)
+    ? chosen
+    : (readingVoice(chosen, capabilities) ?? 'device');
+  const items: { name: VoiceName; title: string; subtitle?: string; heard: boolean }[] = [
+    ...natural.map((name: NaturalVoiceName, index) => ({
+      name,
+      title: t('voiceSettings.natural.number', { number: index + 1 }),
+      subtitle: t(`voiceSettings.natural.names.${name}`),
+      heard: true,
+    })),
+    ...ofOpenAi.map((name: OpenAiVoiceName) => ({
+      name,
+      title: capitalized(name),
+      ...(natural.length > 0 && { subtitle: 'OpenAI' }),
+      heard: speech,
+    })),
+    ...(hasVoice()
+      ? [{ name: 'device' as const, title: t('voiceSettings.device'), heard: true }]
+      : []),
+  ];
+  return (
+    <Section title={t('voiceSettings.voice')} text={t('voiceSettings.voiceText')}>
+      <View accessibilityRole="radiogroup" accessibilityLabel={t('voiceSettings.voice')}>
+        {items.map(({ name, title, subtitle, heard }, index) => (
+          <View key={name}>
+            {index > 0 && <Divider />}
+            <Row
+              title={title}
+              subtitle={subtitle}
+              checked={name === current}
+              control={heard ? <Listen name={title} voice={name} /> : null}
+              onPress={() => onChoose(name)}
+            />
+          </View>
+        ))}
+      </View>
+      {current === 'device' && (
+        <>
+          <Divider />
+          <OfDevice title={t('voiceSettings.which')} />
+        </>
+      )}
+    </Section>
   );
 }
 
@@ -138,8 +195,8 @@ function Character() {
   );
 }
 
-/** The voice of the phone or of the browser, where the server has none. */
-function OfDevice() {
+/** The voice of the phone or of the browser: they have more than one. */
+function OfDevice({ title }: { title: string }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language === 'en' ? 'en-US' : 'it-IT';
   const chosen = useDeviceVoice((state) => state.chosen[language]);
@@ -162,11 +219,11 @@ function OfDevice() {
     if (id !== null) void chooseDeviceVoice(language, id || null);
   };
   return (
-    <Section title={t('voiceSettings.voice')} text={t('voiceSettings.voiceText')}>
+    <>
       <Row
-        title={t('voiceSettings.device')}
+        title={title}
         subtitle={voices.length > 0 ? name : t('voiceSettings.noVoices')}
-        control={<Listen name={name} />}
+        control={<Listen name={name} voice="device" />}
         {...(voices.length > 0 && {
           trailing: <ChevronRight size={18} color={colors.faint} />,
           onPress: () => void change(),
@@ -180,24 +237,21 @@ function OfDevice() {
           </Text>
         </>
       )}
-    </Section>
+    </>
   );
 }
 
-/** Lets a voice be heard: one of the server, or the one of the device. */
-function Listen({ name, voice }: { name: string; voice?: VoiceName }) {
+/** Lets a voice be heard. */
+function Listen({ name, voice }: { name: string; voice: VoiceName }) {
   const { t } = useTranslation();
   const manners = useManners();
-  const id = `voice-${voice ?? 'device'}`;
+  const id = `voice-${voice}`;
   const playing = useSpeech((state) => state.messageId === id && !state.refused);
   const listen = () => {
     if (playing) stopSpeaking();
-    else
-      speak(
-        id,
-        t('voiceSettings.sample', manners),
-        voice ? { serverVoice: true, voice } : { serverVoice: false },
-      );
+    else {
+      speak(id, t('voiceSettings.sample', manners), { voice: voice === 'device' ? null : voice });
+    }
   };
   return (
     <IconButton

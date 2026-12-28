@@ -1,4 +1,5 @@
-import { API, type VoiceName } from '@jarvis/types';
+import { DEFAULT_NATURAL_VOICE, isNaturalVoice, readingVoice, withTimeout } from '@jarvis/shared';
+import { API, type ServerCapabilities, type VoiceName } from '@jarvis/types';
 import { setAudioModeAsync } from 'expo-audio';
 import * as SystemSpeech from 'expo-speech';
 import { create } from 'zustand';
@@ -11,7 +12,7 @@ import { currentSettings } from './settings';
 import { hasVoice, isRefusal, playSound, prepareSound, whySilent } from './sound';
 import { voiceOf } from './voice/device-voice';
 import { beat, calm } from './voice/level';
-import { nextLine, type Line } from './voice/script';
+import { LONGEST, nextLine, type Line } from './voice/script';
 
 export interface Speech {
   /** What is being read: the id of a message, or another name chosen by who asked for it. */
@@ -25,39 +26,53 @@ export interface Speech {
 const SILENCE: Speech = { messageId: null, words: '', said: 0, refused: false };
 export const useSpeech = create<Speech>(() => SILENCE);
 
-/** Whether there is a voice to answer with: the one of the server, or the one of the device. */
-export const canSpeak = (): boolean => currentCapabilities()?.speech || hasVoice();
-export const useCanSpeak = (): boolean => useCapabilities()?.speech || hasVoice();
+/** Whether there is a voice to answer with: one of the server, or the one of the device. */
+const hasSome = (server: ServerCapabilities | undefined): boolean =>
+  server?.speech || server?.naturalVoice === 'ready' || hasVoice();
+export const canSpeak = (): boolean => hasSome(currentCapabilities());
+export const useCanSpeak = (): boolean => hasSome(useCapabilities());
+
+/** The voice of the server that reads aloud, or null when it is up to the one of the device. */
+function whoReads(): VoiceName | null {
+  const server = currentCapabilities();
+  const { voice } = currentSettings().voice;
+  // It may have been chosen elsewhere: a browser without a voice cannot be the one that speaks.
+  const chosen = voice === 'device' && !hasVoice() ? DEFAULT_NATURAL_VOICE : voice;
+  return server ? readingVoice(chosen, server) : null;
+}
 
 /** To be called while the user presses something that JARVIS will answer aloud: browsers want it. */
-export const prepareVoice = (again = false): void =>
-  prepareSound({ recordings: currentCapabilities()?.speech ?? false, again });
+export const prepareVoice = (again = false, voice = whoReads()): void =>
+  prepareSound({ recordings: voice !== null, again });
 
 interface VoiceOptions {
-  serverVoice: boolean;
+  /** One of those of the server, or null for the one of the device. */
+  voice: VoiceName | null;
   speed: number;
-  /** One of those of the server. Without it, the one in the settings. */
-  voice?: VoiceName;
 }
 
 /** What a voice tells about something it was given to say. */
 interface Progress {
-  /** It has begun, or it has come to this character. */
-  onReach: (character: number) => void;
+  /** It has begun, or it has come to this character. A recording knows how long it lasts. */
+  onReach: (character: number, durationMs?: number) => void;
   onEnd: (error?: unknown) => void;
 }
 interface Voice {
   /** What it is given while it speaks is said after the rest. */
   say: (text: string, progress: Progress) => void;
   stop: () => void;
-  /** How much it can be given at once, after the first line. */
-  longest: number;
+  /** How many lines it is given: the one it is saying, and those that must be ready to follow it. */
+  ahead: number;
+  /** How many characters it can be given now, all together. */
+  most: () => number;
 }
 
 /** A voice that never says a word, nor why, is not going to. */
 const START_MS = 700;
 /** Some say that they are speaking and are stuck: only being stopped makes them talk again. */
 const STUCK_MS = 8_000;
+/** After so long without an answer, a voice that works near the user is not going to give one. */
+const PATIENCE_MS = 30_000;
 const LOUD = { playsInSilentMode: true, allowsRecording: false };
 
 function systemVoice(speed: number): Voice {
@@ -68,7 +83,9 @@ function systemVoice(speed: number): Voice {
   let waiting: ReturnType<typeof setTimeout> | undefined;
   let hasBegun = false;
   return {
-    longest: 0,
+    ahead: 2,
+    // One line at a time: it can stop in the middle of what is longer.
+    most: () => 0,
     say(text, { onReach, onEnd }) {
       clearTimeout(waiting);
       if (!hasBegun) {
@@ -107,43 +124,92 @@ function systemVoice(speed: number): Voice {
   };
 }
 
-/** The voice of the server. Every piece is asked for at once, and heard after the one before. */
-function serverVoice(voice: VoiceName | undefined): Voice {
+/** How long a voice takes to say a character, more or less, for when it is not told. */
+const CHARACTER_MS = 67;
+/** How long a natural voice takes to prepare one here. At the beginning a slow device is imagined. */
+let preparingMs = 35;
+
+/** How long a recording lasts, when it can be told: those of the natural voice are never compressed. */
+const lengthOf = ({ byteLength }: ArrayBuffer, mimeType: string) =>
+  mimeType === 'audio/wav' ? (byteLength - 44) / 88.2 : undefined;
+
+interface Piece {
+  length: number;
+  isHere: boolean;
+  play: () => Promise<void>;
+}
+
+/**
+ * How much a natural voice can be given while it says these pieces. What follows has to be ready
+ * before they end, but the longer it is, the better it sounds.
+ */
+function atItsPace(pieces: readonly Piece[]): number {
+  const freeMs = pieces.reduce(
+    (sum, { length, isHere }) => sum + length * (CHARACTER_MS - (isHere ? 0 : preparingMs)),
+    0,
+  );
+  return Math.min(LONGEST, Math.max(80, (0.8 * freeMs) / preparingMs));
+}
+
+/** A voice of the server. Every piece is asked for at once, and heard after the one before. */
+function serverVoice(voice: VoiceName): Voice {
+  const natural = isNaturalVoice(voice);
   const connection = new AbortController();
   const { signal } = connection;
-  const queue: (() => Promise<void>)[] = [];
+  const queue: Piece[] = [];
   let stopSound: (() => void) | null = null;
+  let arrivedAt = 0;
   const advance = () => {
     stopSound?.();
     stopSound = null;
     queue.shift();
-    void queue[0]?.();
+    void queue[0]?.play();
   };
   return {
-    longest: 600,
+    // The one that works near the user prepares as much as it can while it is not in a hurry.
+    ahead: natural ? 3 : 2,
+    // The first words must come soon. The others sound better the more of them there are.
+    most: () => (natural ? atItsPace(queue) : queue.length > 0 ? 600 : LONGEST),
     say(text, { onReach, onEnd }) {
-      const body = { text, ...(voice ? { voice } : {}) };
-      const sound = api.download(API.speak, { body }, { signal });
-      // It may fail before its turn, when nobody is waiting for it yet.
-      sound.catch(() => undefined);
-      queue.push(async () => {
-        try {
-          const { data, mimeType } = await sound;
-          await setAudioModeAsync(LOUD);
-          if (signal.aborted) return;
-          stopSound = playSound(data, mimeType, (error) => {
+      const { length } = text;
+      const askedAt = Date.now();
+      const ask = (until: AbortSignal) =>
+        api.download(API.speak, { body: { text, voice } }, { signal: until });
+      const sound = natural ? withTimeout(PATIENCE_MS, ask, signal) : ask(signal);
+      const piece: Piece = {
+        length,
+        isHere: false,
+        play: async () => {
+          try {
+            const { data, mimeType } = await sound;
+            await setAudioModeAsync(LOUD);
+            if (signal.aborted) return;
+            stopSound = playSound(data, mimeType, (error) => {
+              if (signal.aborted) return;
+              advance();
+              onEnd(error && (isRefusal(error) ? error : new UserError(t('chat.notRead'))));
+            });
+            onReach(0, lengthOf(data, mimeType));
+          } catch (error) {
             if (signal.aborted) return;
             advance();
-            onEnd(error && (isRefusal(error) ? error : new UserError(t('chat.notRead'))));
-          });
-          onReach(0);
-        } catch (error) {
-          if (signal.aborted) return;
-          advance();
-          onEnd(error);
-        }
-      });
-      if (queue.length === 1) void queue[0]?.();
+            onEnd(error);
+          }
+        },
+      };
+      sound.then(
+        () => {
+          piece.isHere = true;
+          // They are prepared one at a time. The first one also waits for the voice to wake up.
+          const took = (Date.now() - Math.max(askedAt, arrivedAt)) / length;
+          preparingMs = Math.max(1, took < preparingMs ? took : preparingMs * 0.7 + took * 0.3);
+          arrivedAt = Date.now();
+        },
+        // It may fail before its turn, when nobody is waiting for it yet.
+        () => undefined,
+      );
+      queue.push(piece);
+      if (queue.length === 1) void piece.play();
     },
     stop() {
       connection.abort();
@@ -153,10 +219,6 @@ function serverVoice(voice: VoiceName | undefined): Voice {
   };
 }
 
-/** One line being said and one ready to follow it, so that between them there is no wait. */
-const AHEAD = 2;
-/** How fast a voice goes, for those that do not tell where they are. */
-const CHARACTERS_PER_MS = 0.015;
 const GUESS_MS = 120;
 
 let current: Reader | null = null;
@@ -173,14 +235,18 @@ export class Reader {
   private next = 0;
   private heard = 0;
   private startedAt = 0;
+  /** Characters in a millisecond, of what is being said. */
+  private pace = 0;
   private tellsWhere = false;
   private stopped = false;
   private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(
     private id: string,
-    private readonly voice: Voice,
+    private voice: Voice,
     private readonly speed: number,
+    /** Goes on in the place of a voice that cannot. */
+    private spare: (() => Voice) | null = null,
   ) {}
 
   /**
@@ -247,7 +313,7 @@ export class Reader {
 
   private fill(): void {
     if (useSpeech.getState().refused) return;
-    while (this.lines.length < AHEAD) {
+    while (this.lines.length < this.voice.ahead) {
       const line = this.take() ?? this.takeAside();
       if (!line) break;
       this.next = line.next;
@@ -261,11 +327,11 @@ export class Reader {
 
   /** What to say after the rest. */
   private take(): Line | null {
-    let line = nextLine(this.answer, this.next, this.whole);
-    // The first words must come soon. The others sound better the more of them there are.
+    const most = this.voice.most();
+    let line = nextLine(this.answer, this.next, this.whole, Math.min(most || LONGEST, LONGEST));
     while (line && this.lines.length > 0) {
       const more = nextLine(this.answer, line.next, this.whole);
-      if (!more || line.text.length + more.text.length > this.voice.longest) break;
+      if (!more || line.text.length + more.text.length > most) break;
       line = {
         text: `${line.text}\n${more.text}`,
         at: [...line.at, line.next, ...more.at],
@@ -286,8 +352,8 @@ export class Reader {
     // Browsers say that a voice has been stopped while it is being done: nothing must follow.
     const isMine = () => current === this && !this.stopped && this.lines.includes(line);
     this.voice.say(line.text, {
-      onReach: (character) => {
-        if (isMine()) this.reach(line, character);
+      onReach: (character, durationMs) => {
+        if (isMine()) this.reach(line, character, durationMs);
       },
       onEnd: (error) => {
         if (isMine()) this.end(line, error);
@@ -295,7 +361,7 @@ export class Reader {
     });
   }
 
-  private reach(line: Line, character: number): void {
+  private reach(line: Line, character: number, durationMs?: number): void {
     if (character > 0) {
       this.tellsWhere = true;
       this.show(character);
@@ -304,13 +370,14 @@ export class Reader {
     // Not every voice says when it has finished the one before.
     while (this.lines[0] !== line) this.heard = this.lines.shift()?.next ?? this.heard;
     this.startedAt = Date.now();
+    this.pace = durationMs ? line.text.length / durationMs : this.speed / CHARACTER_MS;
     useSpeech.setState({ words: line.text, said: 0 });
   }
 
   private guess(): void {
     const { words, said } = useSpeech.getState();
     if (!words || this.tellsWhere) return;
-    const reached = Math.floor((Date.now() - this.startedAt) * this.speed * CHARACTERS_PER_MS);
+    const reached = Math.floor((Date.now() - this.startedAt) * this.pace);
     // From one word to the next, as the voices that tell where they are.
     const start = words.lastIndexOf(' ', Math.min(reached, words.length)) + 1;
     if (start > said) this.show(start);
@@ -326,6 +393,13 @@ export class Reader {
       useSpeech.setState({ words: '', said: 0, refused: true });
       return;
     }
+    if (error && this.spare) {
+      this.voice.stop();
+      this.voice = this.spare();
+      this.spare = null;
+      this.lines.forEach((one) => this.say(one));
+      return;
+    }
     if (error) {
       stopSpeaking();
       showError(error);
@@ -338,17 +412,15 @@ export class Reader {
 }
 
 /** A voice for an answer, with the settings of the user. */
-export function createReader(id: string, options: Partial<VoiceOptions> = {}): Reader {
-  const {
-    serverVoice: fromServer,
-    speed,
-    voice,
-  } = {
-    serverVoice: currentCapabilities()?.speech ?? false,
-    speed: currentSettings().voice.speed,
-    ...options,
-  };
-  return new Reader(id, fromServer ? serverVoice(voice) : systemVoice(speed), speed);
+export function createReader(
+  id: string,
+  { voice = whoReads(), speed = currentSettings().voice.speed }: Partial<VoiceOptions> = {},
+): Reader {
+  const ofDevice = () => systemVoice(speed);
+  if (voice === null) return new Reader(id, ofDevice(), speed);
+  // A natural voice needs memory and time, which can be missing. An answer is better read by another.
+  const spare = isNaturalVoice(voice) && hasVoice() ? ofDevice : null;
+  return new Reader(id, serverVoice(voice), speed, spare);
 }
 
 /** Reads a whole text, instead of whatever is being read. To be called while the user presses. */
@@ -358,7 +430,7 @@ export function speak(
   options: Partial<VoiceOptions> = {},
 ): void {
   stopSpeaking();
-  prepareVoice();
+  prepareVoice(false, options.voice);
   createReader(messageId, options).write(markdown, true);
 }
 

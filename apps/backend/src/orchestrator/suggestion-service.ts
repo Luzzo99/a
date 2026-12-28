@@ -15,6 +15,7 @@ import type { Database } from '../database/client';
 import { getSettings, type UserRow } from '../database/users';
 import type { IntegrationService } from '../tools/integrations/integration-service';
 import type { ToolServices } from '../tools/services';
+import type { NaturalVoice } from '../voice/natural-voice';
 
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
@@ -90,6 +91,7 @@ export class SuggestionService {
       db: Database;
       registry: ToolRegistry<ToolServices>;
       integrations: IntegrationService;
+      naturalVoice: NaturalVoice | null;
       standalone: boolean;
       clock: Clock;
     },
@@ -122,6 +124,7 @@ export class SuggestionService {
       { kind: 'habit', most: 1, when: alwaysOn, find: (at) => this.repeatedQuestions(at) },
       { kind: 'habit', most: 1, find: (at) => this.repeatedReminders(at) },
       { kind: 'habit', most: 2, find: (at) => this.sameAnswers(at) },
+      { kind: 'discover', most: 1, find: (at) => this.naturalVoice(at) },
       { kind: 'discover', most: 1, when: alwaysOn, find: (at) => this.dailySummary(at) },
       { kind: 'discover', most: 1, when: alwaysOn, find: (at) => this.google(at) },
       { kind: 'discover', most: 1, when: remembers, find: (at) => this.manyMemories(at) },
@@ -583,6 +586,23 @@ export class SuggestionService {
   }
 
   // What would help ----------------------------------------------------------------------------------
+
+  private async naturalVoice({ user, tell }: Look): Promise<Noticed[]> {
+    const { state, size } = this.options.naturalVoice?.status(user.locale) ?? {};
+    if (state !== 'absent' || !size) return [];
+    const megabytes = Math.round(size / 1e6);
+    return [
+      {
+        key: 'natural-voice',
+        title: tell('Posso avere una voce più naturale', 'I can have a more natural voice'),
+        text: tell(
+          `Ce ne sono cinque da uomo e cinque da donna, gratuite. Si scaricano una volta sola: ${megabytes} MB in tutto.`,
+          `There are five of a man and five of a woman, for free. They are downloaded only once: ${megabytes} MB in all.`,
+        ),
+        action: { type: 'open', label: tell('Scegli', 'Choose'), data: { screen: 'voice' } },
+      },
+    ];
+  }
 
   private async dailySummary({ user, tell, tellYou }: Look): Promise<Noticed[]> {
     const { rows } = await this.options.db.query<{ dated: number; summarized: boolean }>(

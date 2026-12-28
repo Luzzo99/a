@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { BrowserContext } from 'playwright';
+import { voiceFiles } from '../../apps/page/scripts/voice-files';
 import type { PageCall } from '../../apps/page/src/messages';
 
 const DIST = fileURLToPath(new URL('../../apps/page/dist', import.meta.url));
@@ -13,6 +14,7 @@ const DIST = fileURLToPath(new URL('../../apps/page/dist', import.meta.url));
 const FOLDER = '/_f/v1/';
 
 const TYPES: Record<string, string> = {
+  '.bin': 'application/octet-stream',
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -41,6 +43,10 @@ const POLICY = [
 export class PageHost {
   /** Files that do not arrive, to see what happens. */
   readonly missing = new Set<string>();
+  /** What has been asked for, since somebody last emptied it. */
+  readonly asked: string[] = [];
+  /** The natural voice that the page offers. Nobody has prepared one here, unless a test says so. */
+  voice = voiceFiles('none', []);
 
   private constructor(private readonly server: Server) {}
 
@@ -58,7 +64,9 @@ export class PageHost {
         response.writeHead(404).end();
         return;
       }
-      readFile(join(DIST, normalize(name))).then(
+      host.asked.push(name);
+      const ofVoice = name.startsWith('voice/') ? host.voice.get(name.slice(6)) : undefined;
+      (ofVoice ? Promise.resolve(ofVoice) : readFile(join(DIST, normalize(name)))).then(
         (data) => {
           response.writeHead(200, { 'content-type': type, 'content-security-policy': POLICY });
           response.end(data);

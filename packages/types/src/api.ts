@@ -72,6 +72,7 @@ import {
   ToolInfoSchema,
 } from './permissions';
 import {
+  ActivitySchema,
   AgentInfoSchema,
   AuditEntrySchema,
   CompleteOAuthRequestSchema,
@@ -81,7 +82,6 @@ import {
   ConnectVoiceRequestSchema,
   ConnectVoiceResponseSchema,
   CreateVoiceSessionRequestSchema,
-  ActivitySchema,
   DashboardSchema,
   DeviceCommandResultRequestSchema,
   DeviceCommandSchema,
@@ -89,6 +89,7 @@ import {
   DocumentSearchResultSchema,
   IntegrationInfoSchema,
   IntegrationProviderSchema,
+  NaturalVoiceSchema,
   NotificationSchema,
   RegisterPushDeviceRequestSchema,
   SaveCustomAgentRequestSchema,
@@ -891,6 +892,23 @@ export const API = {
     path: '/v1/voice/speech',
     body: SpeakRequestSchema,
     binary: true,
+  }),
+  getNaturalVoice: endpoint({
+    method: 'GET',
+    path: '/v1/voice/natural',
+    response: NaturalVoiceSchema,
+  }),
+  /** Begins to fetch it, or goes on from where it was. */
+  fetchNaturalVoice: endpoint({
+    method: 'POST',
+    path: '/v1/voice/natural',
+    response: NaturalVoiceSchema,
+  }),
+  /** Also while it is arriving. */
+  removeNaturalVoice: endpoint({
+    method: 'DELETE',
+    path: '/v1/voice/natural',
+    response: NaturalVoiceSchema,
   }),
 
   // Notifications and phone -----------------------------------------------------------------------------------------------------

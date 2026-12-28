@@ -19,7 +19,13 @@ import {
   type Clock,
   type Logger,
 } from '@jarvis/shared';
-import type { Approval, Citations, ToolActivity, VoiceToolCallResponse } from '@jarvis/types';
+import type {
+  Approval,
+  Citations,
+  ToolActivity,
+  VoiceName,
+  VoiceToolCallResponse,
+} from '@jarvis/types';
 import type { UserEvents } from '../core/events';
 import type { JobContext, JobQueue } from '../core/jobs';
 import { say } from '../core/language';
@@ -83,6 +89,8 @@ export interface RunExecutorOptions {
   clock: Clock;
   logger: Logger;
   secret: Uint8Array;
+  /** The answer will be read aloud with this voice. */
+  onReadAloud: (voice: VoiceName) => void;
   /** Groups the maintenance of a conversation after several messages in a row. */
   maintenanceDelayMs: number;
 }
@@ -137,6 +145,8 @@ export class RunExecutor {
         onActivity: (activity) => publisher.activity(activity),
         onInjection: (event) => this.options.records.injection(who, event),
       });
+      const readAloud = run.kind === 'chat' && settings.voice.speakReplies;
+      if (readAloud) this.options.onReadAloud(settings.voice.voice);
       const prepared = await this.options.context.build({
         user,
         agentId: run.agent_id,
@@ -148,7 +158,7 @@ export class RunExecutor {
           run.kind === 'chat' &&
           conversation !== null &&
           (await this.options.conversations.isSpoken(conversation.id)),
-        readAloud: run.kind === 'chat' && settings.voice.speakReplies,
+        readAloud,
         query: wordsIn(state.messages.findLast(({ role }) => role === 'user')?.content),
         summary: run.kind === 'chat' ? conversation?.summary : null,
         projectId: conversation?.project_id,

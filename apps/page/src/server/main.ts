@@ -11,6 +11,8 @@ import { BrowserStore } from './disk';
 import { RequestLine } from './http';
 import { startWorker } from './isolated';
 import { createServer } from './server';
+import { PageVoice } from './voice';
+import { VoiceFilesSchema } from './voice-list';
 
 const post = (message: FromServer, transfer: Transferable[] = []) =>
   self.postMessage(message, { transfer });
@@ -56,9 +58,10 @@ async function start({ files, keep }: Extract<ToServer, { type: 'start' }>): Pro
   let done = 0;
   const onStep = () => post({ type: 'progress', done: (done += 1) / STEPS });
 
-  const [{ db, saved }, migrations, { webSearch, photos }] = await Promise.all([
+  const [{ db, saved }, migrations, voice, { webSearch, photos }] = await Promise.all([
     openDatabase(source, { keep, onStep, onTrouble }),
     source.json('migrations.json', MigrationsSchema),
+    source.json('../voice/voice.json', VoiceFilesSchema),
     abilitiesKnown,
   ]);
   onStep();
@@ -70,6 +73,9 @@ async function start({ files, keep }: Extract<ToServer, { type: 'start' }>): Pro
     webSearch: webSearch ? new ClaudeWebSearch(claude.ask) : null,
     photos,
     isolated: new IsolatedRunner(startWorker),
+    // Where nothing is kept it would have to be downloaded every time.
+    ...(keep &&
+      voice.files.length > 0 && { voiceHome: new PageVoice(voice, new URL('voice/', files)) }),
     logger,
   });
   line = new RequestLine(server, post);

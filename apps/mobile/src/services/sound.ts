@@ -17,10 +17,11 @@ export const isRefusal = (_error: unknown) => false;
 /** Plays a recording. The function it returns stops it and frees the space it takes. */
 export function playSound(
   data: ArrayBuffer,
-  _mimeType: string,
+  mimeType: string,
   onEnd: (error: string | null) => void,
 ): () => void {
-  const file = new File(Paths.cache, `voce-${newId()}.mp3`);
+  // Players tell what a file is from its name.
+  const file = new File(Paths.cache, `voce-${newId()}.${/wav/.test(mimeType) ? 'wav' : 'mp3'}`);
   file.create();
   file.write(new Uint8Array(data));
   const player = createAudioPlayer({ uri: file.uri });

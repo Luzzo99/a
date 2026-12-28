@@ -32,6 +32,8 @@ export function hrefOf(data: Record<string, string>): Href | null {
         : '/memory';
     case 'sessions':
       return '/settings/security';
+    case 'voice':
+      return '/settings/voice';
     default:
       return null;
   }

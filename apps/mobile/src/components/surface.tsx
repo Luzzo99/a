@@ -250,6 +250,7 @@ export function ProgressBar({
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
     <View
+      accessible
       accessibilityRole="progressbar"
       accessibilityLabel={label}
       aria-valuemin={0}

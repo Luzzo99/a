@@ -85,6 +85,7 @@ import { GOOGLE_URLS, GoogleOAuth, type GoogleUrls } from './tools/integrations/
 import { IntegrationService } from './tools/integrations/integration-service';
 import { Provenance } from './tools/provenance';
 import type { ToolServices } from './tools/services';
+import { NaturalVoice, type VoiceHome } from './voice/natural-voice';
 import { VoiceService } from './voice/voice-service';
 
 const EMBEDDING_DIMENSIONS = 1536;
@@ -120,6 +121,8 @@ export interface ContainerOverrides extends Partial<Ai> {
   passwordCost?: ScryptCost;
   isolated?: IsolatedRunner;
   fetcher?: SafeFetcher;
+  /** Where the natural voice is. It is offered only when there is one person. */
+  voiceHome?: VoiceHome;
   googleUrls?: GoogleUrls;
   exchangeRatesUrl?: string;
   jobs?: Pick<
@@ -379,6 +382,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     clock,
     logger,
     secret: config.jwtSecret,
+    onReadAloud: (name) => voice.getReady(name),
     maintenanceDelayMs: overrides.maintenanceDelayMs ?? MAINTENANCE_DELAY_MS,
   });
   const goals: GoalService = new GoalService({
@@ -441,7 +445,10 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     goals: () => goals,
     clock,
   });
-  const voice = new VoiceService({
+  const naturalVoice = overrides.voiceHome
+    ? await NaturalVoice.at(overrides.voiceHome, { logger })
+    : null;
+  const voice: VoiceService = new VoiceService({
     db,
     kv,
     conversations,
@@ -455,6 +462,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     box,
     realtime,
     speech,
+    naturalVoice,
     clock,
     secret: config.jwtSecret,
   });
@@ -482,7 +490,14 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     computerTasks,
     audit,
   });
-  const suggestions = new SuggestionService({ db, registry, integrations, standalone, clock });
+  const suggestions = new SuggestionService({
+    db,
+    registry,
+    integrations,
+    naturalVoice,
+    standalone,
+    clock,
+  });
   const maintenance = new ConversationMaintenance({
     db,
     conversations,
@@ -618,6 +633,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     scheduler,
     realtime,
     speech,
+    naturalVoice,
     webSearch,
     mailer,
     limiter,
@@ -666,6 +682,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
       await scheduler.stop();
       await jobs.stop(graceMs);
       ai.close?.();
+      await naturalVoice?.close();
       await push.close();
       await bus.close();
       await kv.close();

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "voice": "node scripts/voice.mjs",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
@@ -16,11 +17,13 @@
     "@jarvis/ai-engine": "workspace:*",
     "@jarvis/shared": "workspace:*",
     "@jarvis/types": "workspace:*",
+    "@jarvis/voice-engine": "workspace:*",
     "@noble/ciphers": "^2.5.0",
     "@noble/hashes": "^2.5.1",
     "buffer": "^6.0.3",
     "fflate": "^0.8.4",
     "mammoth": "^1.13.1",
+    "onnxruntime-web": "1.31.1",
     "punycode": "^2.3.1",
     "quickjs-emscripten": "^0.32.0",
     "zod": "catalog:"

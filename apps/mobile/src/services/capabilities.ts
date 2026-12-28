@@ -14,6 +14,11 @@ const capabilities = () =>
 
 export const useCapabilities = () => useQuery(capabilities()).data;
 export const readCapabilities = () => queryClient.fetchQuery(capabilities());
+/** The same, when they have just changed. */
+export async function readCapabilitiesAgain() {
+  await queryClient.invalidateQueries({ queryKey: capabilities().queryKey });
+  return readCapabilities();
+}
 /** What is known now, without asking. */
 export const currentCapabilities = () => queryClient.getQueryData(capabilities().queryKey);
 

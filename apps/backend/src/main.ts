@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { isAppError } from '@jarvis/shared';
 import { createApp } from './api/app';
 import { attend, runCommand } from './commands';
@@ -8,6 +8,7 @@ import { LogFile } from './core/log-file';
 import { createLogger, type AppLogger } from './core/logger';
 import { keeperOf } from './database/keeper';
 import { migrate } from './database/migrator';
+import { VoiceFolder } from './voice/voice-folder';
 
 /** After this time the process ends anyway: the platform would kill it. */
 const SHUTDOWN_LIMIT_MS = 28_000;
@@ -19,7 +20,13 @@ async function start(): Promise<void> {
 
   const keeper = keeperOf(config, logger);
   const data = await keeper?.open();
-  const container = await createContainer(config, { logger, ...(data && { db: data }) });
+  const container = await createContainer(config, {
+    logger,
+    ...(data && { db: data }),
+    // It says one thing at a time: a server for many people would keep them waiting.
+    ...(config.maxAccounts === 1 &&
+      config.role === 'all' && { voiceHome: new VoiceFolder(join(config.dataDir, 'voice')) }),
+  });
   await migrate(container.db, logger);
 
   if (config.ai.provider === 'demo') {

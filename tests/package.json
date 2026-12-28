@@ -19,6 +19,7 @@
     "@jarvis/ai-engine": "workspace:*",
     "@jarvis/shared": "workspace:*",
     "@jarvis/types": "workspace:*",
+    "@jarvis/voice-engine": "workspace:*",
     "axe-core": "^4.14.1",
     "playwright": "1.63.0"
   }

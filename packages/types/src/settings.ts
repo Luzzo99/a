@@ -9,7 +9,8 @@ import { z } from 'zod';
 export const AutonomyModeSchema = z.enum(['manual', 'assisted', 'autonomous']);
 export type AutonomyMode = z.infer<typeof AutonomyModeSchema>;
 
-export const VoiceNameSchema = z.enum([
+/** The voices of OpenAI, for the calls and to read aloud. */
+export const OPENAI_VOICES = [
   'marin',
   'cedar',
   'alloy',
@@ -20,7 +21,14 @@ export const VoiceNameSchema = z.enum([
   'sage',
   'shimmer',
   'verse',
-]);
+] as const;
+/** Those that JARVIS has in himself, five of a man and five of a woman: they only read aloud. */
+export const NATURAL_VOICES = ['m1', 'm2', 'm3', 'm4', 'm5', 'f1', 'f2', 'f3', 'f4', 'f5'] as const;
+export type OpenAiVoiceName = (typeof OPENAI_VOICES)[number];
+export type NaturalVoiceName = (typeof NATURAL_VOICES)[number];
+
+/** `device` is the voice of the phone, or of the browser. */
+export const VoiceNameSchema = z.enum([...OPENAI_VOICES, ...NATURAL_VOICES, 'device']);
 export type VoiceName = z.infer<typeof VoiceNameSchema>;
 
 /** How JARVIS talks to the user, in writing and aloud. */

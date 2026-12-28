@@ -28,6 +28,9 @@ apps/mobile/ios/
 apps/mobile/android/
 web-build/
 
+# the natural voice of the page: `pnpm --filter @jarvis/page voice`
+apps/page/voice/
+
 # local data
 .data/
 *.log

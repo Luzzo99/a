@@ -1,6 +1,8 @@
 // Compiles the server into dist/. The packages of this repository are included in the bundle, the
-// others stay in node_modules: some of them load files next to their own code.
-import { cp, rm } from 'node:fs/promises';
+// others stay in node_modules: some of them load files next to their own code. Of ONNX Runtime, which
+// weighs more than all the rest, only what the voice needs is taken.
+import { cp, mkdir, rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
@@ -15,6 +17,7 @@ await build({
     migrate: 'src/migrate.ts',
     'isolated-worker': 'src/core/isolated-worker.ts',
     'check-worker': 'src/database/check-worker.ts',
+    'voice-worker': 'src/voice/voice-worker.ts',
   },
   outdir: 'dist',
   bundle: true,
@@ -28,7 +31,7 @@ await build({
       name: 'keep-packages-external',
       setup({ onResolve }) {
         onResolve({ filter: /^[^./]/ }, ({ path: name, kind }) =>
-          kind === 'entry-point' || name.startsWith('@jarvis/')
+          kind === 'entry-point' || name.startsWith('@jarvis/') || name.startsWith('onnxruntime-')
             ? undefined
             : { path: name, external: true },
         );
@@ -37,3 +40,8 @@ await build({
   ],
 });
 await cp(path('src/database/migrations'), path('dist/migrations'), { recursive: true });
+const onnx = dirname(fileURLToPath(import.meta.resolve('onnxruntime-web')));
+await mkdir(path('dist/onnxruntime'));
+for (const name of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
+  await cp(join(onnx, name), path(`dist/onnxruntime/${name}`));
+}

@@ -28,7 +28,7 @@ chi la apre. Risponde Claude, con l'account di chi guarda e nei limiti del suo p
 3. Alla prima domanda claude.ai chiede il permesso di usare Claude: consenti.
 
 Per parlargli si usa il microfono della tastiera, e JARVIS risponde a voce: se non lo senti, alza il volume e togli la
-modalità silenziosa. Mancano le notifiche a pagina chiusa e i servizi collegati. I dati restano solo in quel browser,
+modalità silenziosa. Per una voce più naturale scaricala da Altro → Voce e personalità. Mancano le notifiche a pagina chiusa e i servizi collegati. I dati restano solo in quel browser,
 che può cancellarli.
 
 ### Dal browser, con il tuo account GitHub
@@ -99,8 +99,8 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
 ## Che cosa sa fare
 
 - **Conversare** a testo e a voce, con la possibilità di interromperlo: in tempo reale con OpenAI, con il microfono
-  della tastiera e la voce del telefono senza. Legge da solo le risposte, anche nelle chat scritte, e ti chiama
-  «signore» finché non scegli altro. Cronologia, ricerca, dettatura.
+  della tastiera senza. Legge da solo le risposte, anche nelle chat scritte, con dieci voci naturali e gratuite che
+  lavorano sul posto, e ti chiama «signore» finché non scegli altro. Cronologia, ricerca, dettatura.
 - **Guardare:** gli mandi una foto o un documento e gli chiedi che cosa c'è dentro.
 - **Cercare sul web** e dire da dove viene ogni risposta: che sito è, se ha letto la pagina, quali indirizzi e prezzi
   sono da verificare. Confronta i prezzi e conserva le ricerche.
@@ -161,3 +161,9 @@ pnpm check           # formato, lint, tipi, prove, segreti
 
 Il proprietario non ha ancora scelto una licenza: senza, il codice si può leggere ma tutti i diritti
 restano riservati.
+
+Le voci naturali non sono nel repository: chi le vuole le scarica. Sono i modelli
+[Supertonic 3](https://github.com/supertone-inc/supertonic) di Supertone Inc., che JARVIS rende più veloci. La loro
+[licenza](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), la BigScience Open RAIL-M, vieta alcuni usi:
+per esempio imitare qualcuno senza il suo consenso. Chi distribuisce JARVIS con le voci deve consegnarla insieme a loro
+e pretendere gli stessi divieti: prima va letta per intero.
