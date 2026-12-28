@@ -50,9 +50,11 @@ export const en: Dictionary = {
       integration_not_connected: 'The service is not connected.',
       integration_not_configured: 'The service is not configured on the server.',
       integration_error: 'The connected service did not answer correctly.',
-      ai_not_configured: 'Artificial intelligence is not configured on the server.',
+      ai_not_configured:
+        'Artificial intelligence is not connected: on the server it must be set up, or signed in again.',
       ai_unavailable: 'Artificial intelligence is unavailable. Try again shortly.',
-      ai_rate_limited: 'Artificial intelligence is very busy. Try again shortly.',
+      ai_rate_limited:
+        'Artificial intelligence is very busy, or the limit of the plan was reached.',
       ai_refused: 'JARVIS cannot answer this request.',
       ai_invalid_output: 'The answer is not valid. Try again.',
       blocked_url: 'This address is blocked for safety.',
@@ -875,6 +877,8 @@ export const en: Dictionary = {
     provider: 'It uses {{ai}} to answer you',
     providerText:
       'OpenAI is another company. It receives the messages you write with the photos and files you attach, your voice when you talk to JARVIS, the parts of memories, documents and connected services needed to answer you, your name, language and time zone.',
+    claudeText:
+      'It is the artificial intelligence of Anthropic. It answers with your own Claude plan, through the computer where JARVIS runs. It receives the messages you write with the photos and files you attach, the parts of memories, documents and connected services needed to answer you, your name, language and time zone.',
     kept: 'The rest does not get there',
     keptText:
       'The email address of your account, your password and the keys of connected services are not sent.',

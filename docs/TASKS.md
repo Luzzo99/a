@@ -18,7 +18,8 @@ sostengono in [TESTING.md](TESTING.md).
 
 | Funzione                                              | Stato         | Note                                                                                |
 | ----------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------- |
-| Chat con risposte che si scrivono mentre arrivano     | Da verificare | Manca una prova con il modello vero                                                 |
+| Chat con risposte che si scrivono mentre arrivano     | Completata    | Provata attraverso il server con il vero Claude; con OpenAI manca una chiave        |
+| Cervello: il proprio piano Claude, al posto di OpenAI | Completata    | Provato con il vero Claude Code su Linux; su Windows arriva con l'installazione     |
 | Cronologia, titoli, ricerca nelle conversazioni       | Completata    |                                                                                     |
 | Contesto e riassunto delle conversazioni lunghe       | Da verificare | La qualità del riassunto dipende dal modello                                        |
 | Fermare, riprendere e ripetere una risposta           | Completata    |                                                                                     |
@@ -100,20 +101,20 @@ sostengono in [TESTING.md](TESTING.md).
 
 ## Strumenti e servizi
 
-| Funzione                                | Stato         | Note                                 |
-| --------------------------------------- | ------------- | ------------------------------------ |
-| Attività, progetti, finanze             | Completata    |                                      |
-| Lettura di pagine web                   | Completata    |                                      |
-| Ricerca sul web                         | Da verificare | Usa OpenAI; nella pagina, Claude     |
-| Fonti, indirizzi e prezzi inventati     | Completata    | Il controllo non dipende dal modello |
-| Prezzi a confronto                      | Da verificare | Manca una prova con un modello vero  |
-| Archivio delle ricerche                 | Completata    |                                      |
-| JavaScript in un ambiente isolato       | Completata    |                                      |
-| Google Calendar, Gmail, Contatti, Drive | Da verificare | Serve un progetto Google Cloud       |
-| Calendario e contatti del telefono      | Da verificare | Su telefoni veri                     |
-| Home Assistant                          | Da verificare | Su un impianto vero                  |
-| API personalizzate                      | Completata    |                                      |
-| Cambio valuta (Banca centrale europea)  | Da verificare | Provato con una copia della risposta |
+| Funzione                                | Stato         | Note                                                    |
+| --------------------------------------- | ------------- | ------------------------------------------------------- |
+| Attività, progetti, finanze             | Completata    |                                                         |
+| Lettura di pagine web                   | Completata    |                                                         |
+| Ricerca sul web                         | Completata    | Provata con il vero Claude; con OpenAI manca una chiave |
+| Fonti, indirizzi e prezzi inventati     | Completata    | Il controllo non dipende dal modello                    |
+| Prezzi a confronto                      | Da verificare | Manca una prova con un modello vero                     |
+| Archivio delle ricerche                 | Completata    |                                                         |
+| JavaScript in un ambiente isolato       | Completata    |                                                         |
+| Google Calendar, Gmail, Contatti, Drive | Da verificare | Serve un progetto Google Cloud                          |
+| Calendario e contatti del telefono      | Da verificare | Su telefoni veri                                        |
+| Home Assistant                          | Da verificare | Su un impianto vero                                     |
+| API personalizzate                      | Completata    |                                                         |
+| Cambio valuta (Banca centrale europea)  | Da verificare | Provato con una copia della risposta                    |
 
 ## Sicurezza e dati
 

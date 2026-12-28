@@ -425,9 +425,6 @@ importers:
       '@electric-sql/pglite-pgvector':
         specifier: 0.2.0
         version: 0.2.0(@electric-sql/pglite@0.6.4)
-      '@jarvis/agent-sdk':
-        specifier: workspace:*
-        version: link:../../packages/agent-sdk
       '@jarvis/ai-engine':
         specifier: workspace:*
         version: link:../../packages/ai-engine

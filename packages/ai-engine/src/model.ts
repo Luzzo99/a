@@ -67,6 +67,12 @@ export function addUsage(a: Usage, b: Usage): Usage {
   };
 }
 
+/**
+ * What follows it in the instructions is true only for one request: the time, what is remembered. A
+ * provider that keeps the instructions in a cache can put that part somewhere else.
+ */
+export const CHANGING_PART = '\n\nSituazione attuale:\n\n';
+
 export interface GenerateRequest {
   tier: ModelTier;
   system: string;

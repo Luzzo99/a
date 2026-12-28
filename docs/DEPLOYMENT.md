@@ -138,6 +138,25 @@ Crea una chiave in [platform.openai.com](https://platform.openai.com/api-keys) e
 spesa mensile. I modelli si scelgono con `OPENAI_MODEL_*`. Se quello scelto non può guardare le immagini, scrivi
 `OPENAI_IMAGES=false`: l'app smette di offrire l'invio di foto.
 
+### Claude, con il tuo piano
+
+Al posto di una chiave JARVIS può usare il tuo piano Claude, attraverso [Claude Code](https://code.claude.com/docs)
+installato sullo stesso computer. Serve un server **solo tuo**: il piano è personale, e JARVIS si rifiuta di partire
+senza `MAX_ACCOUNTS=1`.
+
+```bash
+claude auth login      # con l'utente che fa girare il server
+```
+
+```ini
+AI_PROVIDER=claude
+MAX_ACCOUNTS=1
+```
+
+JARVIS non vede mai le credenziali: restano a Claude Code, nella sua cartella (`CLAUDE_CONFIG_DIR` per sceglierne
+un'altra). Le risposte contano nei limiti del piano; quando finiscono, JARVIS dice a che ora riprendono. Il modello si
+cambia con `CLAUDE_MODEL`. Senza OpenAI la voce è quella del telefono e si detta con la sua tastiera.
+
 ### Email
 
 `SMTP_URL=smtps://utente:password@smtp.example.com` e `MAIL_FROM`. Servono per il recupero della password e

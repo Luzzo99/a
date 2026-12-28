@@ -1,5 +1,7 @@
 import { AgentRegistry } from '@jarvis/agent-sdk';
 import {
+  ClaudeChatModel,
+  ClaudeWebSearch,
   createOpenAiClient,
   DemoChatModel,
   HashEmbeddingModel,
@@ -14,6 +16,7 @@ import {
   type SpeechProvider,
   type WebSearchProvider,
 } from '@jarvis/ai-engine';
+import { ClaudeCode, lastingMarker } from '@jarvis/ai-engine/claude-code';
 import { MemoryEngine } from '@jarvis/memory-engine';
 import { systemClock, type Clock } from '@jarvis/shared';
 import { Redis } from 'ioredis';
@@ -128,15 +131,28 @@ export interface ContainerOverrides extends Partial<Ai> {
   maintenanceDelayMs?: number;
 }
 
-function createAi({ ai: config, env }: Config): Ai {
+/** What an answer can be made from, when Claude Code gives it: about as much as the runner allows. */
+const CLAUDE_BYTES = 500_000;
+
+function createAi({ ai: config, env }: Config, logger: AppLogger): Ai & { close?: () => void } {
   if (config.provider === 'claude') {
-    return {
-      model: config.model,
-      photos: Math.min(PHOTOS, config.photos),
+    const others = {
       embeddings: new HashEmbeddingModel(EMBEDDING_DIMENSIONS),
       realtime: null,
       speech: null,
-      webSearch: config.webSearch,
+    };
+    if ('model' in config) {
+      const { model, webSearch, photos } = config;
+      return { model, webSearch, photos: Math.min(PHOTOS, photos), ...others };
+    }
+    const { command, folder, models } = config;
+    const claude = new ClaudeCode({ command, folder, models, logger });
+    return {
+      model: new ClaudeChatModel(claude.ask, { maxBytes: CLAUDE_BYTES, marker: lastingMarker() }),
+      webSearch: new ClaudeWebSearch(claude.ask),
+      photos: PHOTOS,
+      ...others,
+      close: () => claude.close(),
     };
   }
   if (config.provider === 'demo') {
@@ -185,10 +201,8 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const logger = overrides.logger ?? createLogger(config);
   const clock = overrides.clock ?? systemClock;
   const metrics = createMetrics();
-  const { model, photos, embeddings, realtime, speech, webSearch } = {
-    ...createAi(config),
-    ...overrides,
-  };
+  const ai = createAi(config, logger);
+  const { model, photos, embeddings, realtime, speech, webSearch } = { ...ai, ...overrides };
 
   // Infrastructure
   const db = overrides.db ?? (await openDatabase(config.database, logger));
@@ -650,6 +664,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     async close(graceMs?: number): Promise<void> {
       await scheduler.stop();
       await jobs.stop(graceMs);
+      ai.close?.();
       await push.close();
       await bus.close();
       await kv.close();

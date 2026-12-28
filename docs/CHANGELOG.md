@@ -57,6 +57,9 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
   parli sopra tace, sa fin dove l'avevi ascoltato e non scambia la propria voce per la tua.
 - **Il carattere di JARVIS:** professionale, amichevole o essenziale, con il tu o con il Lei, e con il nome che preferisci.
 - **La voce del dispositivo** si sceglie e si ascolta in Altro → Voce e personalità.
+- **Il tuo piano Claude come cervello del server,** al posto di una chiave a pagamento: JARVIS usa il Claude Code
+  installato sullo stesso computer, dove l'accesso lo fai tu. La prima parola arriva in circa un secondo, e se il piano
+  finisce dice quando riprende. Solo per un server con un unico account.
 - **Nella pagina risponde il modello di Claude che hai scelto,** e un avviso distingue chi fa troppe domande insieme da
   chi ha finito quelle del suo piano.
 - **Computer collegato:** il server e il programma per Windows con cui JARVIS lavora sui tuoi progetti con Claude

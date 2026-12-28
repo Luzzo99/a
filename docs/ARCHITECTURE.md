@@ -362,6 +362,37 @@ Le migrazioni sono file SQL numerati in `apps/backend/src/database/migrations`; 
 mancanti quando parte, un processo alla volta. Per lo sviluppo e per `npm start` senza Docker il server usa
 [PGlite](https://pglite.dev), PostgreSQL dentro il processo, con le stesse migrazioni.
 
+## Il cervello
+
+Chi ragiona si sceglie con `AI_PROVIDER`; il resto del server non lo sa.
+
+| Valore   | Chi risponde                                    | Che cosa serve                                           | Che cosa manca                                                       |
+| -------- | ----------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
+| `openai` | OpenAI, o un servizio compatibile anche in casa | Una chiave, che si paga a consumo                        | Nulla                                                                |
+| `claude` | Claude, con il piano di chi usa il server       | Claude Code sullo stesso computer, e **un solo account** | Voce del server; la memoria si cerca per parole, non per significato |
+| `demo`   | Nessuno                                         | Nulla                                                    | Risposte finte, dichiarate tali                                      |
+
+### Claude Code dietro il server
+
+Il server avvia il programma di Anthropic così com'è, dove la persona ha fatto l'accesso da sé, e ne usa solo
+la testa (`packages/ai-engine/src/claude-code`).
+
+- **Claude riceve solo una conversazione e restituisce solo un testo.** Strumenti, risultati e formati viaggiano lì
+  dentro, tra segni casuali che chi scrive un documento o una pagina non può conoscere (`src/claude/model.ts`). Vale
+  anche per la versione in una pagina.
+- **Non può fare nulla da solo.** Parte senza strumenti, senza le impostazioni personali di chi usa Claude Code, in una
+  cartella vuota e con poche variabili d'ambiente: i segreti del server non gli arrivano. Le azioni restano al server,
+  con le sue regole e le sue conferme. Per una ricerca sul web parte un altro programma, che riceve solo le parole da
+  cercare.
+- **Resta aperto tra un passo e l'altro.** Quando chiede uno strumento il programma aspetta fino a tre minuti: riceve
+  il solo risultato e continua. Se nel frattempo è stato chiuso, uno nuovo riceve tutto da capo.
+- **È già pronto per la domanda dopo.** Un altro programma parte in anticipo e aspetta dieci minuti: la prima parola
+  arriva in circa un secondo.
+- **Consuma poco.** Le istruzioni restano identiche da un messaggio all'altro, e Claude le rilegge dalla sua memoria
+  temporanea. Ora, ricordi e riassunto viaggiano accanto alla domanda (`CHANGING_PART`).
+- **Dice che cosa non va.** Accesso scaduto, limite del piano con l'ora in cui riprende, conversazione troppo lunga:
+  ogni caso ha la sua frase, e si ritenta solo quando può servire.
+
 ## JARVIS in una pagina
 
 `apps/page` mette app, server e database in una pagina di claude.ai. Non è una copia ridotta: compila gli
@@ -377,8 +408,6 @@ stessi sorgenti e sostituisce solo ciò che un browser non ha.
 - **Se l'app ha una risposta, i dati sono salvi.** Una pagina si chiude senza preavviso, quindi il server
   risponde solo dopo che il browser ha scritto ciò che è cambiato (lo aspetta al massimo un secondo). Quando il
   browser non riesce più a salvare, la pagina lo dice.
-- **Claude riceve solo una conversazione e restituisce solo un testo.** Strumenti, risultati e formati viaggiano
-  lì dentro, tra segni casuali che cambiano a ogni richiesta (`claude-model.ts`).
 - **Niente consuma da solo.** Le risposte le paga chi guarda: ogni richiesta a Claude nasce da un suo gesto, e
   una non riuscita si ripete solo se lo chiede (`repeatFailures`).
 - **Ciò che manca non si vede.** Con `standalone` server e app rinunciano a voce in tempo reale, notifiche a

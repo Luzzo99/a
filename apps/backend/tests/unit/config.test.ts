@@ -85,6 +85,24 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...PRODUCTION, [name]: value })).toThrow(message);
   });
 
+  it('can answer with the plan of its only person, through Claude Code', () => {
+    const { OPENAI_API_KEY: _key, ...others } = PRODUCTION;
+    const env = { ...others, AI_PROVIDER: 'claude', DATA_DIR: dir };
+    expect(() => loadConfig(env)).toThrow(/MAX_ACCOUNTS=1/);
+    expect(() => loadConfig({ ...env, MAX_ACCOUNTS: '2' })).toThrow(/MAX_ACCOUNTS=1/);
+    expect(loadConfig({ ...env, MAX_ACCOUNTS: '1' }).ai).toEqual({
+      provider: 'claude',
+      command: ['claude'],
+      folder: join(dir, 'claude-work'),
+      models: { chosen: null, quick: 'haiku', default: 'sonnet' },
+    });
+    const script = { CLAUDE_COMMAND: 'C:\\JARVIS\\cli.js', CLAUDE_MODEL: 'opus' };
+    expect(loadConfig({ ...env, MAX_ACCOUNTS: '1', ...script }).ai).toMatchObject({
+      command: [process.execPath, 'C:\\JARVIS\\cli.js'],
+      models: { chosen: 'opus' },
+    });
+  });
+
   it('never quotes a private key in an error', () => {
     const run = () =>
       loadConfig({ ...PRODUCTION, FCM_SERVICE_ACCOUNT: '{"private_key":"segretissima"' });

@@ -879,6 +879,8 @@ export const it = {
     provider: 'Per risponderti usa {{ai}}',
     providerText:
       'È un’altra azienda. Riceve i messaggi che scrivi con le foto e i file che alleghi, la tua voce quando parli con JARVIS, le parti di ricordi, documenti e servizi collegati che servono per risponderti, il tuo nome, la lingua e il fuso orario.',
+    claudeText:
+      'È l’intelligenza artificiale di Anthropic. Risponde con il tuo piano Claude, attraverso il computer dove gira JARVIS. Riceve i messaggi che scrivi con le foto e i file che alleghi, le parti di ricordi, documenti e servizi collegati che servono per risponderti, il tuo nome, la lingua e il fuso orario.',
     kept: 'Il resto non gli arriva',
     keptText:
       'L’indirizzo email dell’account, la password e le chiavi dei servizi collegati non vengono inviati.',

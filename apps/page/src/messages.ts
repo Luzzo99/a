@@ -1,3 +1,5 @@
+import type { ClaudeAnswer, ClaudeCall } from '@jarvis/ai-engine';
+
 /** What the page and the server inside it tell each other. */
 
 export interface PageFile {
@@ -17,21 +19,7 @@ export interface PageRequest {
 }
 
 /** One call to Claude, with the account of whoever is looking at the page. */
-export interface ClaudeCall {
-  turns: { role: 'user' | 'assistant'; content: string }[];
-  /** They go with the last turn. The conversation calls them by their place in this list. */
-  photos: { type: string; data: Uint8Array<ArrayBuffer> }[];
-  /** `chosen` is the model that the person uses in Claude, wherever the page may ask for it. */
-  tier: 'chosen' | 'default' | 'quick';
-  webSearch: boolean;
-}
-export interface ClaudeAnswer {
-  text: string;
-  /** The answer was longer than allowed and has been cut. */
-  truncated: boolean;
-  /** Pages found on the web. */
-  sources: { url: string; title: string }[];
-}
+export type PageCall = Pick<ClaudeCall, 'turns' | 'photos' | 'tier' | 'webSearch'>;
 
 export type ToServer =
   /** `files` is the address of the folder of the page. Without `keep` everything stays in memory. */
@@ -58,5 +46,5 @@ export type FromServer =
   | { type: 'answer.chunk'; id: number; data: Uint8Array }
   | { type: 'answer.end'; id: number }
   | { type: 'answer.broken'; id: number }
-  | { type: 'claude.call'; id: number; call: ClaudeCall }
+  | { type: 'claude.call'; id: number; call: PageCall }
   | { type: 'claude.abort'; id: number };

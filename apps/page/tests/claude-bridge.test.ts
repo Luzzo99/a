@@ -1,11 +1,16 @@
+import type { ClaudeCall } from '@jarvis/ai-engine';
 import { describe, expect, it } from 'vitest';
 import type { FromServer } from '../src/messages';
 import { ClaudeBridge, failureOf } from '../src/server/claude-bridge';
 
-const question = (content: string) => ({
-  turns: [{ role: 'user' as const, content }],
+const question = (content: string): ClaudeCall => ({
+  instructions: 'Sei JARVIS.',
+  context: '',
+  turns: [{ role: 'user', content }],
   photos: [],
-  tier: 'default' as const,
+  marker: 'abc123',
+  tier: 'default',
+  effort: 'low',
   webSearch: false,
 });
 const answer = (text: string) => ({ text, truncated: false, sources: [] });
@@ -26,17 +31,38 @@ describe('the questions for Claude', () => {
       link.ask(question(name), { onText: (text) => texts.push(`${name}: ${text}`) }),
     );
     await turn();
-    expect(asked().map(({ call }) => call.turns[0]?.content)).toEqual(['a', 'b']);
+    expect(asked().map(({ call }) => call.turns[1]?.content)).toEqual(['a', 'b']);
     link.receive({ type: 'claude.text', id: 2, text: 'Ec' });
     link.receive({ type: 'claude.answer', id: 2, answer: answer('Ecco') });
     await expect(answers[1]).resolves.toEqual(answer('Ecco'));
     await turn();
-    expect(asked().map(({ call }) => call.turns[0]?.content)).toEqual(['a', 'b', 'c']);
+    expect(asked().map(({ call }) => call.turns[1]?.content)).toEqual(['a', 'b', 'c']);
     for (const id of [1, 3]) link.receive({ type: 'claude.answer', id, answer: answer('Sì') });
     await Promise.all(answers);
     // Late news of a question already closed.
     link.receive({ type: 'claude.text', id: 2, text: 'Ecco' });
     expect(texts).toEqual(['b: Ec']);
+  });
+
+  it('begin with the instructions, and with what is true only now', async () => {
+    const { link, asked } = bridge();
+    const answers = [question('a'), { ...question('b'), context: 'Sono le 9.' }].map((call) =>
+      link.ask({ ...call, effort: 'high', goesOnWith: '<call' }),
+    );
+    await turn();
+    const [first, second] = asked().map(({ call }) => call);
+    expect(first).toEqual({
+      turns: [
+        { role: 'user', content: expect.stringMatching(/^Queste sono .*\n\nSei JARVIS\.$/) },
+        { role: 'user', content: 'a' },
+      ],
+      photos: [],
+      tier: 'default',
+      webSearch: false,
+    });
+    expect(second?.turns[0]?.content).toMatch(/Sei JARVIS\.\n\n[^\n]+\n\nSono le 9\.$/);
+    for (const id of [1, 2]) link.receive({ type: 'claude.answer', id, answer: answer('Sì') });
+    await Promise.all(answers);
   });
 
   it('can be withdrawn', async () => {

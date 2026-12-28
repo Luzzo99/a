@@ -1,5 +1,6 @@
 import {
   addUsage,
+  fitContext,
   scanForInjection,
   wrapUntrusted,
   type ChatModel,
@@ -33,7 +34,6 @@ import {
 import type { AgentDefinition } from './registry';
 import {
   citationsOfRun,
-  fitContext,
   hasUnverifiedUrl,
   isTainted,
   markUntrusted,

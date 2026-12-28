@@ -1,11 +1,11 @@
 import './polyfills';
+import { ClaudeChatModel, ClaudeWebSearch } from '@jarvis/ai-engine';
 import { silentLogger } from '@jarvis/shared';
 import { z } from 'zod';
 import { IsolatedRunner } from '../../../backend/src/core/isolated';
 import type { AppLogger } from '../../../backend/src/core/logger';
 import type { FromServer, ToServer } from '../messages';
 import { ClaudeBridge } from './claude-bridge';
-import { ClaudeChatModel, ClaudeWebSearch } from './claude-model';
 import { openDatabase } from './database';
 import { BrowserStore } from './disk';
 import { RequestLine } from './http';
@@ -14,6 +14,9 @@ import { createServer } from './server';
 
 const post = (message: FromServer, transfer: Transferable[] = []) =>
   self.postMessage(message, { transfer });
+
+/** What a page may ask in one go is 256 KB, all included. */
+const MAX_BYTES = 250_000;
 
 /** The files downloaded, the database opened, its tables and the services ready. */
 const STEPS = 7;
@@ -63,7 +66,7 @@ async function start({ files, keep }: Extract<ToServer, { type: 'start' }>): Pro
     db,
     saved,
     migrations,
-    model: new ClaudeChatModel(claude.ask),
+    model: new ClaudeChatModel(claude.ask, { maxBytes: MAX_BYTES }),
     webSearch: webSearch ? new ClaudeWebSearch(claude.ask) : null,
     photos,
     isolated: new IsolatedRunner(startWorker),

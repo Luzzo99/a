@@ -41,6 +41,7 @@ const SHIMS = {
       'node:https',
       'node:module',
       '@electric-sql/pglite-pgvector',
+      '@jarvis/ai-engine/claude-code',
       'ioredis',
       'nodemailer',
       'nodemailer/lib/mail-composer/index.js',

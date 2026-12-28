@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClaudeCall, ToServer } from '../src/messages';
+import type { PageCall, ToServer } from '../src/messages';
 
 /** The page around it, with a Claude that says what the test wants. */
 const sample = Object.assign(vi.fn(), { limits: vi.fn() });
 const touches: (() => void)[] = [];
 const touch = () => touches.forEach((listener) => listener());
 
-const call = (tier: ClaudeCall['tier']): ClaudeCall => ({
+const call = (tier: PageCall['tier']): PageCall => ({
   turns: [{ role: 'user', content: 'Ciao' }],
   photos: [],
   tier,

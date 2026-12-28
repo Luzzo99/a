@@ -21,5 +21,7 @@ export { unavailable as request, unavailable as connect, unavailable as lookup }
 export const constants = {};
 // ioredis, pino, openai
 export { Unavailable as Redis, unavailable as pino, unavailable as toFile };
+// @jarvis/ai-engine/claude-code
+export { Unavailable as ClaudeCode, unavailable as lastingMarker };
 // nodemailer, pg, openai: only the classes of the errors are read
 export default Unavailable;

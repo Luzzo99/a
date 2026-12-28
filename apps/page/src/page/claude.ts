@@ -1,9 +1,9 @@
-import type { ClaudeCall, ToServer } from '../messages';
+import type { PageCall, ToServer } from '../messages';
 
 /** What a page of claude.ai offers to ask Claude, with the plan of whoever is looking. */
 interface Sample {
   (
-    turns: ClaudeCall['turns'],
+    turns: PageCall['turns'],
     options: {
       onText: (progress: { text: string }) => void;
       signal: AbortSignal;
@@ -74,7 +74,7 @@ export class ClaudeLink {
     });
   }
 
-  async call(id: number, { turns, photos, tier, webSearch }: ClaudeCall): Promise<void> {
+  async call(id: number, { turns, photos, tier, webSearch }: PageCall): Promise<void> {
     const controller = new AbortController();
     this.calls.set(id, controller);
     try {
@@ -112,7 +112,7 @@ export class ClaudeLink {
     }
   }
 
-  private async tierFor(tier: ClaudeCall['tier']) {
+  private async tierFor(tier: PageCall['tier']) {
     if (tier !== 'chosen') return { modelTier: tier };
     // An older Claude refuses the word, and without any it may do the same by itself.
     const inherits = (await this.limits)?.modelTiers?.includes('inherit');

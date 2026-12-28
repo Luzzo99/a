@@ -177,9 +177,9 @@ I limiti giornalieri si cambiano con le variabili `FREE_*` e `PRO_*`.
 
 ## Dati personali
 
-### Che cosa riceve OpenAI
+### Che cosa riceve l'intelligenza artificiale
 
-Con una chiave configurata, per rispondere il server invia: nome visualizzato, lingua, fuso orario e ora; i
+Per rispondere il server invia a OpenAI, o a Claude se usa il tuo piano: nome visualizzato, lingua, fuso orario e ora; i
 messaggi e il riassunto della conversazione; le foto e i file allegati ai suoi messaggi; i ricordi pertinenti; ciò
 che gli strumenti hanno letto per quella richiesta (parti di documenti, email, eventi, contatti, pagine, ricerche già
 fatte, stato della casa; se chiedi della sicurezza, i dispositivi connessi con il loro indirizzo IP e il nome degli
@@ -193,6 +193,10 @@ JARVIS vede soltanto le foto che scegli, mai la galleria.
 
 L'indirizzo email con cui accedi a JARVIS, le password e le credenziali dei servizi collegati non vengono
 inviati.
+
+Con Claude restano fuori anche l'audio, che il server non tratta, e i testi per trovare ricordi e documenti, che si
+cercano sul posto. Valgono le condizioni del tuo piano Claude, compresa la scelta sull'uso delle conversazioni per
+migliorare i modelli.
 
 In modalità demo non parte nulla.
 
@@ -209,7 +213,7 @@ leggerne titolo e testo. Quelle per i browser sì.
 
 ### Consenso
 
-Nulla parte verso OpenAI senza un consenso esplicito, dato una volta per account in una pagina che spiega
+Nulla parte verso OpenAI o Claude senza un consenso esplicito, dato una volta per account in una pagina che spiega
 che cosa viene inviato. Chi rifiuta usa comunque agenda, note, attività, promemoria, progetti, finanze e tutto
 ciò che ha già salvato. Il consenso si ritira in Altro → Dati e privacy: chiamate, obiettivi e risposte in corso si
 fermano subito. Consenso e ritiro restano nel registro.

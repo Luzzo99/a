@@ -54,9 +54,10 @@ const REASONS: Record<ErrorCode, string> = {
   integration_not_connected: 'The service is not connected.',
   integration_not_configured: 'The service is not configured on the server.',
   integration_error: 'The connected service did not answer correctly.',
-  ai_not_configured: 'Artificial intelligence is not configured on the server.',
+  ai_not_configured:
+    'Artificial intelligence is not connected: on the server it must be set up, or signed in again.',
   ai_unavailable: 'Artificial intelligence is unavailable.',
-  ai_rate_limited: 'Artificial intelligence is very busy.',
+  ai_rate_limited: 'Artificial intelligence is very busy, or the limit of the plan was reached.',
   ai_refused: 'JARVIS cannot do this.',
   ai_invalid_output: 'The answer was not valid.',
   blocked_url: 'This address is blocked for safety.',

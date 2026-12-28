@@ -13,7 +13,6 @@
   "dependencies": {
     "@electric-sql/pglite": "0.6.4",
     "@electric-sql/pglite-pgvector": "0.2.0",
-    "@jarvis/agent-sdk": "workspace:*",
     "@jarvis/ai-engine": "workspace:*",
     "@jarvis/shared": "workspace:*",
     "@jarvis/types": "workspace:*",

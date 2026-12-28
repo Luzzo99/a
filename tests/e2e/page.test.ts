@@ -297,8 +297,10 @@ describe('the page', () => {
     await compared.getByRole('link', { name: /^Rivale\s*Il più basso\s*92,00/ }).waitFor();
     await page.getByRole('link', { name: /rivale\.example\s*Cuffie X in offerta/ }).waitFor();
     const searches = claude.asked.filter(({ webSearch }) => webSearch);
-    expect(searches.map(({ turns }) => turns.length)).toEqual([1]);
-    expect(searches[0]?.turns[0]?.content).toContain('prezzo cuffie X');
+    // Nothing of the conversation goes with them.
+    expect(searches.map(({ turns }) => turns.slice(1))).toEqual([
+      [{ role: 'user', content: expect.stringContaining('prezzo cuffie X') }],
+    ]);
     await press(page, 'Salva nei documenti');
     await page.getByRole('alert').filter({ hasText: 'Salvata nei documenti' }).click();
     await see(page, 'Spedizione').waitFor();

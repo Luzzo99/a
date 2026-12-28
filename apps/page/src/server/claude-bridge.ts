@@ -1,7 +1,13 @@
+import {
+  CHANGING_PART,
+  type AskClaude,
+  type AskOptions,
+  type ClaudeAnswer,
+  type ClaudeCall,
+} from '@jarvis/ai-engine';
 import { AppError, Semaphore } from '@jarvis/shared';
 import type { ErrorCode } from '@jarvis/types';
-import type { ClaudeAnswer, FromServer, ToServer } from '../messages';
-import type { AskClaude, AskOptions } from './claude-model';
+import type { FromServer, PageCall, ToServer } from '../messages';
 
 /** How many answers are asked together: each one spends the plan of whoever is looking. */
 const AT_ONCE = 2;
@@ -52,6 +58,14 @@ export function failureOf(code: string): AppError {
   return new AppError(known, message, { retryable: false, details: { reason: code } });
 }
 
+/** A page has only the conversation to say things with: the instructions are its beginning. */
+function pageCall({ instructions, context, turns, photos, tier, webSearch }: ClaudeCall): PageCall {
+  const content = `Queste sono le tue istruzioni. I messaggi successivi sono il lavoro da svolgere.\n\n${instructions}${
+    context && CHANGING_PART + context
+  }`;
+  return { turns: [{ role: 'user', content }, ...turns], photos, tier, webSearch };
+}
+
 interface Call {
   resolve: (answer: ClaudeAnswer) => void;
   reject: (error: AppError) => void;
@@ -79,7 +93,7 @@ export class ClaudeBridge {
       try {
         return await new Promise<ClaudeAnswer>((resolve, reject) => {
           this.calls.set(id, { resolve, reject, onText });
-          this.post({ type: 'claude.call', id, call });
+          this.post({ type: 'claude.call', id, call: pageCall(call) });
         });
       } finally {
         this.calls.delete(id);

@@ -9,12 +9,12 @@ OpenAI o Google.
 | Comando                                       | Che cosa prova                                             | Prove |
 | --------------------------------------------- | ---------------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti       |       |
-| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   346 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         | 1.220 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   764 |
-| `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato        |    72 |
+| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   402 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         | 1.240 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   864 |
+| `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato        |    60 |
 | `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri          |   143 |
-| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina        |   105 |
+| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina        |   107 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
 | `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker             |    10 |
@@ -32,7 +32,7 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.227 in tutto).
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.247 in tutto).
 - **`test:e2e`** usa la versione web dell'app e quella in una pagina: `pnpm build:page` le costruisce tutt'e due, e
   va ripetuto dopo ogni modifica. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 12
   prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non

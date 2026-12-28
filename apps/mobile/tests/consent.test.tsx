@@ -72,6 +72,14 @@ describe('who has not agreed yet', () => {
     expect(useSession.getState().user?.aiConsentAt).toBe(at);
   });
 
+  it('knows that Claude answers with their own plan, from the computer of JARVIS', async () => {
+    server.on(API.getCapabilities, { ...capabilities, ai: 'claude' });
+    await show(<Consent />);
+    await screen.findByText(/con il tuo piano Claude, attraverso il computer dove gira JARVIS/);
+    screen.getByText(/L’indirizzo email dell’account, la password/);
+    expect(screen.queryByText(/OpenAI|browser|la tua voce/)).toBeNull();
+  });
+
   it('can go on without, and nothing is sent', async () => {
     await show(<Consent />);
     await press('Non ora');

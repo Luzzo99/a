@@ -53,7 +53,13 @@ const EnvSchema = z.object({
   /** `id:base64key[,id:base64key]`. The first key encrypts, the others only decrypt. */
   ENCRYPTION_KEYS: optional,
 
-  AI_PROVIDER: optional.pipe(z.enum(['openai', 'demo']).optional()),
+  AI_PROVIDER: optional.pipe(z.enum(['openai', 'claude', 'demo']).optional()),
+  /** How Claude Code is started: a program, or the script of one. */
+  CLAUDE_COMMAND: z.string().default('claude'),
+  /** Empty is the model that Claude Code chooses for the plan of the person. */
+  CLAUDE_MODEL: optional,
+  CLAUDE_MODEL_FAST: z.string().default('haiku'),
+  CLAUDE_MODEL_SEARCH: z.string().default('sonnet'),
   OPENAI_API_KEY: optional,
   OPENAI_BASE_URL: optional,
   OPENAI_MODEL_SMART: z.string().default('gpt-6.2-sol'),
@@ -124,7 +130,15 @@ export interface Config {
   encryptionKeys: { id: string; key: Buffer }[];
   ai:
     | { provider: 'demo' }
-    /** Reached only through the page that holds the server, which brings the model with it. */
+    /** With the plan of the only person of this server, through the Claude Code of its computer. */
+    | {
+        provider: 'claude';
+        command: string[];
+        /** Where it works, with nothing else inside. */
+        folder: string;
+        models: { chosen: string | null; quick: string; default: string };
+      }
+    /** Through the page that holds the server, which brings the model with it. */
     | {
         provider: 'claude';
         model: ChatModel;
@@ -233,6 +247,38 @@ function webApp(directory: string): string {
   return path;
 }
 
+function aiConfig(env: Env, provider: Config['ai']['provider']): Config['ai'] {
+  if (provider === 'demo') return { provider };
+  if (provider === 'claude') {
+    const { CLAUDE_COMMAND: command } = env;
+    return {
+      provider,
+      command: /\.[cm]?js$/i.test(command) ? [process.execPath, command] : [command],
+      folder: resolve(env.DATA_DIR, 'claude-work'),
+      models: {
+        chosen: env.CLAUDE_MODEL ?? null,
+        quick: env.CLAUDE_MODEL_FAST,
+        default: env.CLAUDE_MODEL_SEARCH,
+      },
+    };
+  }
+  return {
+    provider,
+    apiKey: env.OPENAI_API_KEY as string,
+    baseUrl: env.OPENAI_BASE_URL,
+    reasoning: env.OPENAI_REASONING,
+    images: env.OPENAI_IMAGES,
+    models: {
+      smart: env.OPENAI_MODEL_SMART,
+      fast: env.OPENAI_MODEL_FAST,
+      embedding: env.OPENAI_MODEL_EMBEDDING,
+      realtime: env.OPENAI_MODEL_REALTIME,
+      transcription: env.OPENAI_MODEL_TRANSCRIPTION,
+      speech: env.OPENAI_MODEL_SPEECH,
+    },
+  };
+}
+
 export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config {
   const parsed = EnvSchema.safeParse(source);
   if (!parsed.success) {
@@ -260,14 +306,19 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
   }
 
   // "demo" in place of the key helps who can fill only that field of a form.
-  const demo = env.AI_PROVIDER === 'demo' || env.OPENAI_API_KEY === 'demo';
-  const provider = demo || (!env.AI_PROVIDER && !env.OPENAI_API_KEY) ? 'demo' : 'openai';
+  const wanted = env.OPENAI_API_KEY === 'demo' ? 'demo' : env.AI_PROVIDER;
+  const provider = wanted ?? (env.OPENAI_API_KEY ? 'openai' : 'demo');
   if (provider === 'openai' && !env.OPENAI_API_KEY) {
     throw new ConfigError('AI_PROVIDER=openai richiede OPENAI_API_KEY');
   }
-  if (provider === 'demo' && production && !demo) {
+  if (provider === 'claude' && env.MAX_ACCOUNTS !== 1) {
     throw new ConfigError(
-      'In produzione serve OPENAI_API_KEY. Per provare senza intelligenza artificiale scrivi AI_PROVIDER=demo',
+      'AI_PROVIDER=claude usa il piano Claude di una persona, che vale solo per lei: serve MAX_ACCOUNTS=1',
+    );
+  }
+  if (provider === 'demo' && production && !wanted) {
+    throw new ConfigError(
+      'In produzione serve OPENAI_API_KEY, oppure AI_PROVIDER=claude. Per provare senza intelligenza artificiale scrivi AI_PROVIDER=demo',
     );
   }
 
@@ -328,24 +379,7 @@ export function loadConfig(source: NodeJS.ProcessEnv, version = '0.1.0'): Config
     redisUrl: env.REDIS_URL ?? null,
     jwtSecret: new TextEncoder().encode(jwtSecret),
     encryptionKeys: parseEncryptionKeys(env.ENCRYPTION_KEYS ?? development?.encryptionKeys ?? ''),
-    ai:
-      provider === 'demo'
-        ? { provider: 'demo' }
-        : {
-            provider: 'openai',
-            apiKey: env.OPENAI_API_KEY as string,
-            baseUrl: env.OPENAI_BASE_URL,
-            reasoning: env.OPENAI_REASONING,
-            images: env.OPENAI_IMAGES,
-            models: {
-              smart: env.OPENAI_MODEL_SMART,
-              fast: env.OPENAI_MODEL_FAST,
-              embedding: env.OPENAI_MODEL_EMBEDDING,
-              realtime: env.OPENAI_MODEL_REALTIME,
-              transcription: env.OPENAI_MODEL_TRANSCRIPTION,
-              speech: env.OPENAI_MODEL_SPEECH,
-            },
-          },
+    ai: aiConfig(env, provider),
     maxAccounts: env.MAX_ACCOUNTS ?? null,
     limits: {
       free: { tokens: env.FREE_DAILY_TOKENS, voiceSeconds: env.FREE_DAILY_VOICE_SECONDS },

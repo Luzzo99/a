@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { BrowserContext } from 'playwright';
-import type { ClaudeCall } from '../../apps/page/src/messages';
+import type { PageCall } from '../../apps/page/src/messages';
 
 const DIST = fileURLToPath(new URL('../../apps/page/dist', import.meta.url));
 
@@ -90,7 +90,7 @@ interface SeenPhoto {
   exif: boolean;
 }
 interface Asked {
-  turns: ClaudeCall['turns'];
+  turns: PageCall['turns'];
   photos: SeenPhoto[];
   /** As claude.ai receives it: missing when the choice is left to it. */
   tier?: string;

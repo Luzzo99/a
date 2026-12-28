@@ -7,7 +7,7 @@ import { Header, Screen, useBack } from '@/components/screen';
 import { Card } from '@/components/surface';
 import { Text, useLargeText } from '@/components/text';
 import { useTranslation } from '@/i18n';
-import { useAiName, useCapabilities } from '@/services/capabilities';
+import { useAiName, useStandalone } from '@/services/capabilities';
 import { setAiConsent } from '@/services/consent';
 import { showError } from '@/stores/feedback';
 import { colors, space } from '@/theme';
@@ -24,11 +24,16 @@ export default function Consent() {
   const { t } = useTranslation();
   const goBack = useBack();
   const ai = useAiName();
-  // The answers of Claude reach only the page that holds the server: other things are true there.
-  const inPage = useCapabilities()?.ai === 'claude';
+  const standalone = useStandalone();
   const [busy, setBusy] = useState(false);
   const large = useLargeText();
   const action = large ? null : styles.action;
+  const textOf = (key: (typeof POINTS)[number][0]) => {
+    // Where the server is inside the page, other things are true.
+    if (standalone && (key === 'provider' || key === 'kept')) return t(`standalone.${key}Text`);
+    if (key === 'provider' && ai === 'Claude') return t('consent.claudeText');
+    return t(`consent.${key}Text`);
+  };
   const agree = async () => {
     setBusy(true);
     try {
@@ -62,9 +67,7 @@ export default function Consent() {
           <View style={styles.words}>
             <Text variant="heading">{t(`consent.${key}`, { ai })}</Text>
             <Text variant="callout" tone="muted">
-              {inPage && (key === 'provider' || key === 'kept')
-                ? t(`standalone.${key}Text`)
-                : t(`consent.${key}Text`)}
+              {textOf(key)}
             </Text>
           </View>
         </Card>

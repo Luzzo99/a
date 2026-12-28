@@ -1,4 +1,4 @@
-import { UNTRUSTED_CONTENT_RULES } from '@jarvis/ai-engine';
+import { CHANGING_PART, UNTRUSTED_CONTENT_RULES } from '@jarvis/ai-engine';
 import type { AutonomyMode, Locale, Personality } from '@jarvis/types';
 
 export const LANGUAGE_NAMES: Record<Locale, string> = { it: 'italiano', en: 'inglese' };
@@ -60,7 +60,7 @@ export function formatNow(now: Date, timezone: string, locale: Locale): string {
 
 /**
  * Builds the system prompt. Text that never changes comes first and volatile text last, so the
- * provider can reuse the cached prefix from one request to the next.
+ * provider can reuse from one request to the next what it keeps in its cache.
  */
 export function buildSystemPrompt(input: PromptInput): string {
   const sections = [
@@ -89,11 +89,11 @@ Modalità di autonomia: ${MODE_TEXT[input.mode]}.`);
     sections.push(`Come l'utente vuole che lavori. Sono le lezioni che hai imparato da lui, ognuna con un codice che serve solo a te: rispettale sempre, senza citarle, a meno che adesso chieda altro.
 ${input.lessons}`);
   }
+  const now = [`Data e ora: ${formatNow(input.now, input.user.timezone, input.user.locale)}`];
+  if (input.summary) now.unshift(`Riassunto della conversazione fin qui:\n${input.summary}`);
   if (input.memories) {
-    sections.push(`Cosa ricordi dell'utente (usalo solo se è pertinente, senza elencarlo):
+    now.unshift(`Cosa ricordi dell'utente (usalo solo se è pertinente, senza elencarlo):
 ${input.memories}`);
   }
-  if (input.summary) sections.push(`Riassunto della conversazione fin qui:\n${input.summary}`);
-  sections.push(`Data e ora: ${formatNow(input.now, input.user.timezone, input.user.locale)}`);
-  return sections.join('\n\n');
+  return [sections.join('\n\n'), now.join('\n\n')].join(CHANGING_PART);
 }
