@@ -82,7 +82,7 @@ const goTo = (field: string): Step[] =>
 /** An iPhone can offer to remember the password. */
 const NOT_NOW = 'Non ora|Non adesso|Not Now';
 const neverMind: Step[] = isIphone
-  ? [see(`Buon.*, Giulia|${NOT_NOW}`), { tapOn: { text: NOT_NOW, optional: true } }]
+  ? [see(`Buon.*, signore|${NOT_NOW}`), { tapOn: { text: NOT_NOW, optional: true } }]
   : [];
 const allowNotifications: Step[] = [
   { tapOn: 'Attiva le notifiche' },
@@ -129,10 +129,10 @@ describe('the app on the phone', () => {
       ...ready('Password'),
       go,
       ...neverMind,
-      see('Buon.*, Giulia', 90_000),
+      see('Buon.*, signore', 90_000),
       picture('3-home'),
       'launchApp',
-      see('Buon.*, Giulia', 120_000),
+      see('Buon.*, signore', 120_000),
     ]);
     if (await device.missing('1-account', LETTER)) closed.push('1-account');
     typed = register.mock.calls[0]?.[0];
@@ -157,7 +157,7 @@ describe('the app on the phone', () => {
       picture('4-rientro'),
       go,
       ...neverMind,
-      see('Buon.*, Giulia', 90_000),
+      see('Buon.*, signore', 90_000),
     ]);
     if (await device.missing('2-access', LETTER)) closed.push('2-access');
   });
@@ -170,7 +170,7 @@ describe('the app on the phone', () => {
     );
     await device.use('2-chat', [
       'launchApp',
-      see('Buon.*, Giulia', 120_000),
+      see('Buon.*, signore', 120_000),
       { tapOn: BOX },
       ...ready(BOX),
       // More than one line: the box grows, and its button must stay above the keyboard.
@@ -193,16 +193,16 @@ describe('the app on the phone', () => {
     const permissions = { all: 'allow', microphone: 'unset', bluetooth: 'unset' };
     const steps = device.use('3-voice', [
       { launchApp: { permissions } },
-      see('Buon.*, Giulia', 120_000),
+      see('Buon.*, signore', 120_000),
       { tapOn: 'Parla con JARVIS' },
       ...allowVoice,
-      see('Ti ascolto'),
+      see('La ascolto'),
       picture('6-voce'),
       see('Che ore sono\\?'),
       see('Sono le nove e mezza\\.'),
       picture('7-voce'),
       { tapOn: 'Chiudi la conversazione' },
-      see('Buon.*, Giulia'),
+      see('Buon.*, signore'),
       // The nucleus of the Home rested meanwhile: here it must be back.
       picture('8-home'),
     ]);
@@ -230,7 +230,7 @@ describe('the app on the phone', () => {
     });
     await device.use('4-reminder', [
       'launchApp',
-      see('Buon.*, Giulia', 120_000),
+      see('Buon.*, signore', 120_000),
       { scrollUntilVisible: { element: 'Medicina', timeout: 120_000 } },
       { runFlow: { when: { visible: 'Attiva le notifiche' }, commands: allowNotifications } },
       picture('9-promemoria'),
@@ -256,7 +256,7 @@ describe('the app on the phone', () => {
   it('saves a form without closing the keyboard', async () => {
     await device.use('6-form', [
       'launchApp',
-      see('Buon.*, Giulia', 120_000),
+      see('Buon.*, signore', 120_000),
       { tapOn: 'Attività' },
       ...tap('Da fare'),
       ...tap('Nuova cosa da fare'),
@@ -282,7 +282,7 @@ describe('the app on the phone', () => {
     onTestFinished(() => device.enlarge(false));
     await device.use('7-large', [
       'launchApp',
-      see('Buon.*, Giulia', 120_000),
+      see('Buon.*, signore', 120_000),
       picture('13-home-grande'),
       { tapOn: 'Attività' },
       ...tap('Da fare'),

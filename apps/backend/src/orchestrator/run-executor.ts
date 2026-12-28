@@ -148,6 +148,7 @@ export class RunExecutor {
           run.kind === 'chat' &&
           conversation !== null &&
           (await this.options.conversations.isSpoken(conversation.id)),
+        readAloud: run.kind === 'chat' && settings.voice.speakReplies,
         query: wordsIn(state.messages.findLast(({ role }) => role === 'user')?.content),
         summary: run.kind === 'chat' ? conversation?.summary : null,
         projectId: conversation?.project_id,
@@ -442,7 +443,7 @@ export class RunExecutor {
         {
           kind: 'approval',
           text: (locale) => ({
-            title: say(locale, 'JARVIS chiede la tua conferma', 'JARVIS asks for your approval'),
+            title: say(locale, 'JARVIS chiede una conferma', 'JARVIS asks for your approval'),
             body: approval.summary,
           }),
           data: {

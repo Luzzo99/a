@@ -1,5 +1,5 @@
 import { AppError } from '@jarvis/shared';
-import { API } from '@jarvis/types';
+import { API, DEFAULT_SETTINGS } from '@jarvis/types';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -46,7 +46,9 @@ beforeEach(async () => {
   queryClient.clear();
   useFeedback.setState({ toasts: [] });
   server.reset();
-  server.on(API.getCapabilities, { ...capabilities, ai: 'openai' });
+  server
+    .on(API.getCapabilities, { ...capabilities, ai: 'openai' })
+    .on(API.getSettings, DEFAULT_SETTINGS);
   await consent(null);
 });
 

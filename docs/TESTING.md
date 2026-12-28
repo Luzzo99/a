@@ -9,12 +9,12 @@ OpenAI o Google.
 | Comando                                       | Che cosa prova                                             | Prove |
 | --------------------------------------------- | ---------------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti       |       |
-| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   413 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         | 1.270 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   864 |
+| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   416 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         | 1.276 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   896 |
 | `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato        |    60 |
-| `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri          |   143 |
-| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina        |   107 |
+| `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri          |   148 |
+| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina        |   117 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
 | `pnpm test:personal`                          | Il server compilato sul computer di una persona sola       |    13 |
@@ -33,7 +33,7 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.277 in tutto).
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.283 in tutto).
 - **`test:e2e`** usa la versione web dell'app e quella in una pagina: `pnpm build:page` le costruisce tutt'e due, e
   va ripetuto dopo ogni modifica. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 12
   prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non
@@ -114,7 +114,8 @@ negozio. `learning.test.ts` corregge una risposta e controlla che la conversazio
 suggerimenti della Home.
 
 `talk.test.ts` conversa con JARVIS con una voce finta che si comporta come quella di Safari: parla solo dopo un tocco,
-dice a che parola è, tace senza avvisare quando non le è permesso. Controlla turni, interruzioni ed eco.
+dice a che parola è, tace senza avvisare quando non le è permesso. Controlla turni, interruzioni ed eco. Con la stessa
+voce `aloud.test.ts` controlla le chat scritte: che la risposta si senta mentre arriva, e che cosa la fa tacere.
 
 **Installazione** (`tests/deployment`). Avvia i servizi di produzione con `https`, sostituisce il server
 mentre arrivano richieste, crea una copia di sicurezza, cancella i dati e li ripristina, controlla avvisi e
@@ -183,6 +184,8 @@ Dettatura e voce di sistema esistono solo su un telefono vero.
    sue parole.
 4. Metti il telefono in silenzioso e ripeti: se non si sente, l'avviso sotto il nucleo dice che cosa fare.
 5. In Altro → Voce e personalità scegli un'altra voce e ascoltala.
+6. Torna alla Home e scrivi una domanda: la risposta si deve sentire da sola, anche se non è finita. Tocca il quadrato:
+   deve tacere.
 
 ## Come si scrive una prova
 

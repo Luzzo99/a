@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { IdSchema, LocaleSchema, TimestampSchema, TimezoneSchema } from './common';
+import { PersonalitySchema } from './settings';
 
 export const PASSWORD_MIN_LENGTH = 10;
 export const PASSWORD_MAX_LENGTH = 128;
@@ -23,6 +24,8 @@ export const RegisterRequestSchema = z.object({
   displayName: z.string().trim().min(1).max(80),
   locale: LocaleSchema.default('it'),
   timezone: TimezoneSchema.default('Europe/Rome'),
+  /** How JARVIS will call them: empty for their name. Who does not say it leaves the choice to him. */
+  address: PersonalitySchema.shape.address.optional(),
   device: DeviceInfoSchema,
 });
 export type RegisterRequest = z.input<typeof RegisterRequestSchema>;

@@ -16,6 +16,8 @@ import { usePastedFiles } from '@/hooks/use-pasted-files';
 import { useTranslation } from '@/i18n';
 import { useCapabilities } from '@/services/capabilities';
 import { useNeedsConsent } from '@/services/consent';
+import { useManners } from '@/services/manners';
+import { stopSpeaking } from '@/services/speech';
 import type { Outgoing } from '@/stores/chat';
 import { colors, radius, typography } from '@/theme';
 import { DraftFiles } from './attachments';
@@ -32,7 +34,7 @@ interface ComposerProps {
   placeholder: string;
   draft: Draft;
   onSend: (message: Outgoing) => void;
-  /** Present when there is an answer that can be interrupted. */
+  /** Present when there is an answer that can be interrupted, being written or only read aloud. */
   onStop?: () => void;
   running?: boolean;
   autoFocus?: boolean;
@@ -52,6 +54,7 @@ function Box({
   autoFocus = false,
 }: ComposerProps) {
   const { t } = useTranslation();
+  const manners = useManners();
   const field = useRef<TextInputInstance>(null);
   const [height, setHeight] = useState(0);
   const { speech = false, images = false } = useCapabilities() ?? {};
@@ -60,7 +63,8 @@ function Box({
   usePastedFiles(field, draft.add);
   const content = text.trim();
   const attachments = files.flatMap(({ attachment }) => attachment ?? []);
-  const ready = (content || files.length > 0) && attachments.length === files.length && !running;
+  const empty = !content && files.length === 0;
+  const ready = !empty && attachments.length === files.length && !running;
   const submit = () => {
     if (ready) onSend({ content, attachments });
   };
@@ -88,7 +92,7 @@ function Box({
           accessibilityLabel={placeholder}
           placeholder={
             dictation.phase === 'recording'
-              ? t('voice.listening')
+              ? t('voice.listening', manners)
               : dictation.phase === 'transcribing'
                 ? t('chat.transcribing')
                 : placeholder
@@ -100,6 +104,9 @@ function Box({
           value={text}
           onChangeText={setText}
           onKeyPress={onKeyPress}
+          // Who touches it wants to say something: JARVIS listens. Browsers know only the second.
+          onPressIn={stopSpeaking}
+          onPointerDown={stopSpeaking}
           multiline
           autoFocus={autoFocus}
           maxLength={MESSAGE_MAX_LENGTH}
@@ -122,7 +129,7 @@ function Box({
           />
         )}
         {dictation.phase === 'transcribing' && <ActivityIndicator color={colors.cyan} />}
-        {running && onStop ? (
+        {onStop && (running || empty) ? (
           <IconButton
             icon={Square}
             size={16}

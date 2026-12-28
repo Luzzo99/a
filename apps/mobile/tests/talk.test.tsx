@@ -7,6 +7,7 @@ import {
   type Conversation,
   type Message,
   type RunEvent,
+  type UserSettings,
 } from '@jarvis/types';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -16,7 +17,7 @@ import type * as SafeArea from 'react-native-safe-area-context';
 import { DialogHost } from '@/components/feedback';
 import { Talk } from '@/components/talk';
 import { i18n } from '@/i18n';
-import { queryClient } from '@/services/query';
+import { keyOf, queryClient } from '@/services/query';
 import { api, endSession } from '@/services/session';
 import { stopSpeaking } from '@/services/speech';
 import { captionAt } from '@/services/voice/caption';
@@ -45,11 +46,13 @@ jest.mock('expo-router', () => ({
 jest.mock('@/components/nucleus', () => ({ Nucleus: () => null }));
 jest.mock('@/services/voice/platform', () => ({ hasMouse: false }));
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: () => undefined }));
-/** Some browsers have no voice at all. */
+/** Some browsers have no voice at all, and others want a touch before they let it be heard. */
 let mockHasVoice = true;
+let mockCanStart = true;
 jest.mock('@/services/sound', () => ({
   ...jest.requireActual<object>('@/services/sound'),
   hasVoice: () => mockHasVoice,
+  canStartAlone: () => mockCanStart,
 }));
 /** What the voice of the phone was asked to say. */
 const mockAsked: { text: string; options: SystemSpeech.SpeechOptions }[] = [];
@@ -125,7 +128,13 @@ const speaks = (index: number, character?: number) =>
 const hasSpoken = (index: number) => act(() => mockAsked[index]?.options.onDone?.());
 
 const { SafeAreaProvider } = jest.requireActual<typeof SafeArea>('react-native-safe-area-context');
+/** What he said by himself when the page was opened. */
+let greeting = '';
+let settings: UserSettings;
 const show = async () => {
+  mockAsked.length = 0;
+  // They have been read already, by the page this one is opened from.
+  queryClient.setQueryData(keyOf(API.getSettings), settings);
   const page = await render(
     <SafeAreaProvider
       initialMetrics={{
@@ -140,6 +149,9 @@ const show = async () => {
     </SafeAreaProvider>,
   );
   await wait();
+  // He says hello to who comes to talk about nothing yet.
+  greeting = mockAsked.map(({ text }) => text).join(' ');
+  await act(() => mockAsked.splice(0).forEach(({ options }) => options.onDone?.()));
   return page;
 };
 const field = () => screen.getByLabelText('Parla o scrivi a JARVIS');
@@ -156,14 +168,16 @@ beforeEach(async () => {
   lines = [];
   mockAsked.length = 0;
   mockParams = {};
+  settings = DEFAULT_SETTINGS;
   mockHasVoice = true;
+  mockCanStart = true;
   jest.clearAllMocks();
   useFeedback.setState({ toasts: [], dialog: null });
   await signIn('talk', 600);
   server.reset();
   server
     .on(API.getCapabilities, { ...capabilities, ai: 'claude' })
-    .on(API.getSettings, DEFAULT_SETTINGS)
+    .on(API.getSettings, () => settings)
     .on(API.createConversation, conversation)
     .on(API.getActiveRun, { run: null })
     .on(API.listMessages, { items: [], nextCursor: null })
@@ -197,11 +211,11 @@ afterEach(async () => {
 describe('talking with JARVIS', () => {
   it('sends what was said, reads the answer while it is written and then shows it in full', async () => {
     await show();
-    expect(screen.getByText('Dimmi pure')).toBeOnTheScreen();
+    expect(screen.getByText('Mi dica')).toBeOnTheScreen();
     expect(screen.getByText(/microfono della tastiera/)).toBeOnTheScreen();
-    expect(screen.getByText(/^Ti rispondo a voce/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Le rispondo a voce/)).toBeOnTheScreen();
     await dictate('Che tempo fa a Torino');
-    expect(screen.getByText('Ti ascolto')).toBeOnTheScreen();
+    expect(screen.getByText('La ascolto')).toBeOnTheScreen();
     expect(lines).toEqual([]);
     await press('Invia');
     expect(server.received(API.createConversation)).toHaveLength(1);
@@ -216,7 +230,7 @@ describe('talking with JARVIS', () => {
     await write('A Torino piove. Porta');
     expect(mockAsked.map(({ text }) => text)).toEqual(['A Torino piove.']);
     await speaks(0, 9);
-    expect(screen.getByText('Toccami per interrompermi')).toBeOnTheScreen();
+    expect(screen.getByText('Un tocco e mi fermo')).toBeOnTheScreen();
     expect(
       screen.getByText(/^A Torino piove\./, { includeHiddenElements: true }),
     ).toBeOnTheScreen();
@@ -227,7 +241,7 @@ describe('talking with JARVIS', () => {
     await hasSpoken(0);
     await hasSpoken(1);
     expect(screen.getByLabelText('JARVIS')).toHaveTextContent(/Porta l’ombrello\./);
-    expect(screen.getByText('Dimmi pure')).toBeOnTheScreen();
+    expect(screen.getByText('Mi dica')).toBeOnTheScreen();
 
     // The conversation goes on.
     await dictate('E domani');
@@ -246,9 +260,9 @@ describe('talking with JARVIS', () => {
     await speaks(0, 9);
     // The microphone hears JARVIS too, who is next to it.
     await dictate('A Torino piove tutto');
-    expect(screen.getByText('Toccami per interrompermi')).toBeOnTheScreen();
+    expect(screen.getByText('Un tocco e mi fermo')).toBeOnTheScreen();
     await dictate('A Torino piove tutto aspetta e a Roma');
-    expect(screen.getByText('Ti ascolto')).toBeOnTheScreen();
+    expect(screen.getByText('La ascolto')).toBeOnTheScreen();
     await press('Invia');
     expect(last().body).toMatchObject({
       content: 'aspetta e a Roma',
@@ -271,7 +285,7 @@ describe('talking with JARVIS', () => {
     await write('Un carciofo');
     await press('Interrompi JARVIS');
     expect(server.received(API.cancelRun)).toHaveLength(2);
-    expect(screen.getByText('Dimmi pure')).toBeOnTheScreen();
+    expect(screen.getByText('Mi dica')).toBeOnTheScreen();
   });
 
   it('sends by itself a sentence that ends with his name, but only when it was said', async () => {
@@ -321,7 +335,7 @@ describe('talking with JARVIS', () => {
   it('can answer only in writing', async () => {
     await show();
     await press('Rispondi solo per iscritto');
-    expect(screen.queryByText(/^Ti rispondo a voce/)).toBeNull();
+    expect(screen.queryByText(/^Le rispondo a voce/)).toBeNull();
     await dictate('Che tempo fa');
     await press('Invia');
     await write('A Torino piove. Porta');
@@ -334,8 +348,9 @@ describe('talking with JARVIS', () => {
   it('answers in writing where there is no voice, without offering one', async () => {
     mockHasVoice = false;
     await show();
+    expect(greeting).toBe('');
     expect(screen.getByText(/microfono della tastiera/)).toBeOnTheScreen();
-    expect(screen.queryByText(/^Ti rispondo a voce/)).toBeNull();
+    expect(screen.queryByText(/^Le rispondo a voce/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Rispondi solo per iscritto' })).toBeNull();
     await dictate('Che tempo fa');
     await press('Invia');
@@ -355,6 +370,8 @@ describe('talking with JARVIS', () => {
     await page.unmount();
     await wait(60_000);
     const again = await show();
+    // They have already said hello to each other.
+    expect(greeting).toBe('');
     expect(useTalk.getState().conversationId).toBe(CONVERSATION);
     await press('Altre azioni');
     await press('Apri la trascrizione');
@@ -371,7 +388,34 @@ describe('talking with JARVIS', () => {
     await again.unmount();
     await wait(11 * 60_000);
     await show();
+    expect(greeting).toBe('Buongiorno, signore. Mi dica.');
     expect(useTalk.getState().conversationId).toBeNull();
+  });
+
+  it('says hello as the person likes, when he can and is allowed to', async () => {
+    let page = await show();
+    expect(greeting).toBe('Buongiorno, signore. Mi dica.');
+    expect(screen.getByRole('heading', { name: 'Buongiorno, signore' })).toBeOnTheScreen();
+    const comeBack = async (hours: number) => {
+      await page.unmount();
+      await wait(hours * 60 * 60_000);
+      page = await show();
+    };
+    settings = {
+      ...DEFAULT_SETTINGS,
+      personality: { style: 'friendly', formal: false, address: '' },
+    };
+    await comeBack(6);
+    expect(greeting).toBe('Buonasera, Anna. Dimmi pure.');
+    // Safari wants something to be pressed first: the greeting is there to be read.
+    mockCanStart = false;
+    await comeBack(1);
+    expect(greeting).toBe('');
+    expect(screen.getByText('Buonasera, Anna')).toBeOnTheScreen();
+    mockCanStart = true;
+    await press('Rispondi solo per iscritto');
+    await comeBack(1);
+    expect(greeting).toBe('');
   });
 
   it('goes on with the conversation it was opened from', async () => {
@@ -381,6 +425,7 @@ describe('talking with JARVIS', () => {
       nextCursor: null,
     });
     await show();
+    expect(greeting).toBe('');
     expect(await screen.findByText('Piove.')).toBeOnTheScreen();
     expect(screen.getByText('Che tempo fa?')).toBeOnTheScreen();
     await dictate('E domani');
@@ -417,10 +462,14 @@ describe('talking with JARVIS', () => {
       last().say({ type: 'run.approval_required', runId: last().runId, approvals: [approval] }),
     );
     await wait(100);
-    expect(mockAsked.map(({ text }) => text)).toEqual(['Scrivo ad Anna']);
+    expect(mockAsked.map(({ text }) => text)).toEqual([
+      'Scrivo ad Anna',
+      'Mi serve una sua conferma, signore.',
+    ]);
     await hasSpoken(0);
+    await hasSpoken(1);
     expect(await screen.findByText('Email ad Anna')).toBeOnTheScreen();
-    expect(screen.getByText('In attesa della tua decisione')).toBeOnTheScreen();
+    expect(screen.getByText('In attesa della sua decisione')).toBeOnTheScreen();
 
     server.on(API.listApprovals, { items: [], nextCursor: null });
     // Saying something else is a way of answering too.

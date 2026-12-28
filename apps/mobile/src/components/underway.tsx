@@ -1,6 +1,7 @@
 import { API, type Approval, type Goal } from '@jarvis/types';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from '@/i18n';
+import { useManners } from '@/services/manners';
 import { useApi } from '@/services/query';
 import { space } from '@/theme';
 import { ApprovalCard } from './approval-card';
@@ -33,6 +34,7 @@ export function useUnderway(id: string | null, stopped: boolean): Underway & { a
 /** The goals that go on by themselves, and what waits for the user. `said`: the page says so already. */
 export function Going({ goals, approvals, stopped, said }: Underway & { said?: boolean }) {
   const { t } = useTranslation();
+  const manners = useManners();
   return (
     <View style={styles.going}>
       {goals.map((goal) => (
@@ -40,7 +42,7 @@ export function Going({ goals, approvals, stopped, said }: Underway & { said?: b
       ))}
       {!said && (stopped || approvals.length > 0) && (
         <Text variant="caption" tone="warning">
-          {t('chat.waiting')}
+          {t('chat.waiting', manners)}
         </Text>
       )}
       {approvals.map((approval) => (

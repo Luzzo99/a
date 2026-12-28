@@ -266,8 +266,11 @@ describe('plans', () => {
       objective: 'o',
       steps: [{ title: 't', status: 'failed', output: null, error: 'timeout', issues: [] }],
       language: 'italiano',
+      personality: 'Appellativo scelto: «signore».',
     });
     expect(JSON.stringify(model.requests[0]?.messages)).toContain('Errore: timeout');
+    // It is JARVIS who tells how it went.
+    expect(model.requests[0]?.system).toContain('Appellativo scelto: «signore».');
   });
 });
 

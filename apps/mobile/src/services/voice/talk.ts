@@ -1,11 +1,14 @@
 import { API } from '@jarvis/types';
 import { create } from 'zustand';
+import { t } from '@/i18n';
 import { send, stop, useChat, watchConversation } from '@/stores/chat';
 import { showError } from '@/stores/feedback';
+import { currentManners, greetingKey } from '../manners';
 import { call, refresh } from '../query';
 import { onSessionEnd } from '../session';
-import { prepareSound } from '../sound';
-import { canSpeak, stopSpeaking, useSpeech } from '../speech';
+import { knowsSettings } from '../settings';
+import { canStartAlone } from '../sound';
+import { canSpeak, prepareVoice, speak, stopSpeaking, useSpeech } from '../speech';
 import { interrupts } from './hearing';
 import { readAlong } from './read-along';
 
@@ -85,7 +88,7 @@ export async function interrupt(): Promise<void> {
 export async function say(words: string): Promise<boolean> {
   const content = words.trim();
   if (!content || useTalk.getState().busy) return false;
-  prepareSound();
+  prepareVoice();
   hush();
   const before = useTalk.getState().asked;
   useTalk.setState({ asked: content, busy: true });
@@ -121,6 +124,13 @@ function follow({ conversationId, aloud }: TalkState): () => void {
   return () => leave.forEach((end) => end());
 }
 
+/** What JARVIS says to who comes to talk with him about nothing yet. */
+function greet(): void {
+  if (!useTalk.getState().aloud || !canSpeak() || !canStartAlone() || !knowsSettings()) return;
+  const manners = currentManners();
+  speak('greeting', `${t(greetingKey(), manners)}. ${t('talk.state.idle', manners)}.`);
+}
+
 /** Opens the page where one talks with JARVIS. Returns how to leave it. */
 export function openTalk(conversationId: string | null): () => void {
   const last = useTalk.getState();
@@ -130,6 +140,7 @@ export function openTalk(conversationId: string | null): () => void {
   }
   heard = null;
   said = '';
+  if (!conversationId && !isRecent) greet();
   let leave = follow(useTalk.getState());
   const unsubscribe = useTalk.subscribe((now, before) => {
     if (now.conversationId === before.conversationId && now.aloud === before.aloud) return;

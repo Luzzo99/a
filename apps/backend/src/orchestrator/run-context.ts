@@ -26,7 +26,7 @@ import type { IntegrationService } from '../tools/integrations/integration-servi
 import type { Provenance } from '../tools/provenance';
 import type { ToolServices } from '../tools/services';
 import type { WorkRepository } from '../database/work';
-import { SPOKEN_RULES } from './spoken';
+import { READ_ALOUD_RULES, SPOKEN_RULES } from './spoken';
 
 const BACKGROUND_RULES = `Stai lavorando in background a un passo di un obiettivo più grande: l'utente non può rispondere alle tue domande.
 - Completa solo il tuo compito e restituisci il risultato completo: verrà controllato e usato dagli altri passi.
@@ -147,6 +147,8 @@ export class RunContextBuilder {
     personality?: Personality;
     /** The user has said the last message aloud, and will listen to the answer. */
     spoken?: boolean;
+    /** The user has written it, but wants to hear the answers too. */
+    readAloud?: boolean;
     /** Text used to look for relevant memories. */
     query: string;
     summary?: string | null;
@@ -198,7 +200,7 @@ export class RunContextBuilder {
         input.channel === 'background' ? BACKGROUND_RULES : '',
         input.channel === 'consultation' ? CONSULTATION_RULES : '',
         input.channel === 'voice' ? VOICE_RULES : '',
-        input.spoken ? SPOKEN_RULES : '',
+        input.spoken ? SPOKEN_RULES : input.readAloud ? READ_ALOUD_RULES : '',
         input.channel !== 'voice' && tools.some((tool) => DRAWS_WITH.has(tool.name))
           ? CHART_RULES
           : '',

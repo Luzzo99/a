@@ -88,7 +88,7 @@ describe('what keeps going wrong', () => {
       key: 'integration:google',
       kind: 'problem',
       title: 'Google: il collegamento si è interrotto',
-      text: 'Finché non lo ricolleghi non posso usarlo per te.',
+      text: 'Finché non lo ricollega non posso usarlo per lei.',
       action: {
         type: 'open',
         label: 'Ricollega',
@@ -160,7 +160,7 @@ describe('what keeps going wrong', () => {
     expect(await suggested()).toEqual([]);
     await sql('update memories set corrections = 3 where user_id = $1');
     const { text, action } = await only(`lesson:${id}`);
-    expect(text).toContain('Mi hai corretto 3 volte: «Dammi del tu».');
+    expect(text).toContain('Mi ha corretto 3 volte: «Dammi del tu».');
     expect(action).toMatchObject({ data: { screen: 'memory', memoryId: id } });
     await user.api.call(API.updateSettings, { body: { memoryEnabled: false } });
     expect(await suggested()).toEqual([]);
@@ -236,7 +236,7 @@ describe('what is left half done', () => {
     const [expired] = await suggested();
     expect(expired).toMatchObject({
       kind: 'resume',
-      title: 'Hai 3 attività scadute',
+      title: 'Ha 3 attività scadute',
       action: { type: 'ask', agentId: 'planning', projectId: null },
     });
     expect(expired?.text).toMatch(/^La più vecchia, «Bolletta», è scaduta \w+.* \d+ \w+\. /);
@@ -248,7 +248,7 @@ describe('what is left half done', () => {
       const items = await server.container.suggestions.list(
         await server.container.toolServices.users.get(user.user.id),
       );
-      expect(items[0]?.title).toBe('Hai 4 attività scadute');
+      expect(items[0]?.title).toBe('Ha 4 attività scadute');
       expect(items[0]?.key).not.toBe(expired!.key);
     } finally {
       server.clock.advance(-7 * DAY);
@@ -320,7 +320,7 @@ describe('what is always done in the same way', () => {
     expect(items.map(({ kind }) => kind)).toEqual(['habit', 'discover']);
     expect(items[0]).toMatchObject({
       title: '«Prendi la medicina»: lo ripeto da solo?',
-      text: 'Mi hai chiesto lo stesso promemoria 3 volte in due mesi.',
+      text: 'Mi ha chiesto lo stesso promemoria 3 volte in due mesi.',
       action: { type: 'ask', agentId: 'personal' },
     });
     await server.container.toolServices.provenance.mark(user.user.id, automation.id);
@@ -333,7 +333,7 @@ describe('what is always done in the same way', () => {
     await decisions('computer_code', 'approved', 5);
     expect(await only('allow:computer_code')).toMatchObject({
       kind: 'habit',
-      text: "L'hai fatto 9 volte senza mai rifiutare. Se vuoi, smetto di chiedertelo.",
+      text: "L'ha fatto 9 volte senza mai rifiutare. Se vuole, smetto di chiederglielo.",
       action: {
         type: 'rule',
         label: 'Non chiedere più',
@@ -360,7 +360,7 @@ describe('what is always done in the same way', () => {
   it('is a confirmation always refused', async () => {
     await decisions('home_control', 'denied', 3, { reason: 'untrusted_context' });
     expect(await only('refuse:home_control')).toMatchObject({
-      title: expect.stringMatching(/^Rifiuti sempre «.+»$/) as string,
+      title: expect.stringMatching(/^Rifiuta sempre «.+»$/) as string,
       action: { type: 'rule', label: 'Non proporlo più', rule: 'never' },
     });
     await decisions('home_control', 'approved', 1);
@@ -387,7 +387,7 @@ describe('what would help', () => {
       {
         key: 'briefing',
         kind: 'discover',
-        text: "Hai 3 cose con una data: posso riassumerti la giornata con una notifica, all'ora che scegli.",
+        text: "Ha 3 cose con una data: posso riassumerle la giornata con una notifica, all'ora che sceglie.",
         action: { type: 'open', data: { screen: 'automation', kind: 'briefing' } },
       },
       {
@@ -415,7 +415,7 @@ describe('what would help', () => {
       vector,
     );
     expect(await only('memories:1')).toMatchObject({
-      title: 'Ho 100 ricordi su di te',
+      title: 'Ho 100 ricordi su di lei',
       action: { type: 'ask', agentId: 'memory' },
     });
   });

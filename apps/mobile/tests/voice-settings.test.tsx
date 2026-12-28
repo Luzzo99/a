@@ -9,7 +9,12 @@ import { DialogHost } from '@/components/feedback';
 import { i18n } from '@/i18n';
 import { queryClient } from '@/services/query';
 import { speak, stopSpeaking, useSpeech } from '@/services/speech';
-import { chooseDeviceVoice, chosenVoice } from '@/services/voice/device-voice';
+import {
+  chooseDeviceVoice,
+  loadDeviceVoice,
+  useDeviceVoice,
+  voiceOf,
+} from '@/services/voice/device-voice';
 import { capabilities, signIn } from './support';
 
 jest.mock('expo-router', () => ({
@@ -65,6 +70,7 @@ beforeEach(async () => {
     { identifier: 'samantha', name: 'Samantha', language: 'en-US' },
   );
   await chooseDeviceVoice('it-IT', null);
+  useDeviceVoice.setState({ suited: {} });
   server.reset();
   server
     .on(API.getCapabilities, capabilities)
@@ -79,12 +85,13 @@ describe('the voice and the personality', () => {
     expect(await screen.findByRole('radio', { name: /^Professionale/ })).toBeChecked();
     await pick(/^Amichevole/);
     await waitFor(() => expect(settings.personality.style).toBe('friendly'));
-    await fireEvent(await screen.findByLabelText('Dammi del Lei'), 'valueChange', true);
-    await waitFor(() => expect(settings.personality.formal).toBe(true));
+    await fireEvent(await screen.findByLabelText('Dammi del Lei'), 'valueChange', false);
+    await waitFor(() => expect(settings.personality.formal).toBe(false));
     expect(screen.getByRole('radio', { name: /^Amichevole/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /^Professionale/ })).not.toBeChecked();
 
-    await press(/^Come ti chiama/);
+    await press(/^Come ti chiama.*Signore/);
+    expect((await screen.findByLabelText('Nome o titolo')).props.value).toBe('signore');
     await fireEvent.changeText(await screen.findByLabelText('Nome o titolo'), '  Capitano ');
     await press('Salva');
     await waitFor(() => expect(settings.personality.address).toBe('Capitano'));
@@ -93,7 +100,7 @@ describe('the voice and the personality', () => {
     await fireEvent.changeText(await screen.findByLabelText('Nome o titolo'), '');
     await press('Salva');
     await waitFor(() => expect(settings.personality.address).toBe(''));
-    expect(settings.personality).toEqual({ style: 'friendly', formal: true, address: '' });
+    expect(settings.personality).toEqual({ style: 'friendly', formal: false, address: '' });
   });
 
   it('does not offer the Lei to who speaks a language without it', async () => {
@@ -113,16 +120,44 @@ describe('the voice and the personality', () => {
       ['Emma (migliorata)', 'Alice'].map((children) => ({ props: { children } })),
     );
     await pick(/^Emma/);
-    await waitFor(() => expect(chosenVoice('it-IT')).toBe('emma'));
+    await waitFor(() => expect(voiceOf('it-IT')).toBe('emma'));
     await press('Ascolta Emma (migliorata)');
-    expect(speak).toHaveBeenCalledWith('voice-device', expect.stringContaining('JARVIS'), {
-      serverVoice: false,
-    });
+    expect(speak).toHaveBeenCalledWith(
+      'voice-device',
+      'Sono JARVIS, signore. Questa è la mia voce.',
+      { serverVoice: false },
+    );
     await fireEvent.press(await screen.findByRole('button', { name: /^Voce del dispositivo/ }));
     await pick(/^Automatica/);
-    await waitFor(() => expect(chosenVoice('it-IT')).toBeUndefined());
+    await waitFor(() => expect(voiceOf('it-IT')).toBeUndefined());
     // Where better ones are found, only on the phones where it is true.
     expect(screen.queryAllByText(/Lettura e voce/)).toHaveLength(Platform.OS === 'ios' ? 1 : 0);
+  });
+
+  it('has the voice of a man, where the device has one that sounds well', async () => {
+    mockVoices.push(
+      { identifier: 'rocko', name: 'Rocko', language: 'it-IT' },
+      { identifier: 'luca-compact', name: 'Luca', language: 'it-IT' },
+      { identifier: 'luca', name: 'Luca (migliorata)', language: 'it-IT' },
+      { identifier: 'daniel', name: 'Daniel', language: 'en-GB' },
+    );
+    await loadDeviceVoice();
+    expect(voiceOf('it-IT')).toBe('luca');
+    expect(voiceOf('en-US')).toBe('daniel');
+    await show();
+    await press(/^Voce del dispositivo.*Automatica/);
+    expect(await screen.findByRole('radio', { name: /^Automatica.*Luca/ })).toBeChecked();
+    await pick(/^Alice/);
+    await waitFor(() => expect(voiceOf('it-IT')).toBe('alice'));
+    // One that has been removed from the device, or that would send the words elsewhere, is not used.
+    mockVoices.splice(0, mockVoices.length, {
+      identifier: 'online',
+      name: 'Diego online',
+      language: 'it-IT',
+      localService: false,
+    } as Partial<Speech.Voice>);
+    await loadDeviceVoice();
+    expect(voiceOf('it-IT')).toBeUndefined();
   });
 
   it('says so when the device has no voice for this language', async () => {
@@ -151,15 +186,16 @@ describe('the voice and the personality', () => {
     server.on(API.getCapabilities, { ...capabilities, speech: true });
     await show();
     await waitFor(() => expect(screen.queryByText('Voce del dispositivo')).toBeNull());
-    await pick('Cedar');
-    await waitFor(() => expect(settings.voice.voice).toBe('cedar'));
-    await press('Ascolta Cedar');
-    expect(speak).toHaveBeenCalledWith('voice-cedar', expect.any(String), {
+    expect(screen.getByRole('radio', { name: 'Cedar' })).toBeChecked();
+    await pick('Marin');
+    await waitFor(() => expect(settings.voice.voice).toBe('marin'));
+    await press('Ascolta Marin');
+    expect(speak).toHaveBeenCalledWith('voice-marin', expect.any(String), {
       serverVoice: true,
-      voice: 'cedar',
+      voice: 'marin',
     });
-    await act(() => useSpeech.setState({ messageId: 'voice-cedar' }));
-    await press('Ascolta Cedar');
+    await act(() => useSpeech.setState({ messageId: 'voice-marin' }));
+    await press('Ascolta Marin');
     expect(stopSpeaking).toHaveBeenCalled();
     await act(() => useSpeech.setState({ messageId: null }));
   });

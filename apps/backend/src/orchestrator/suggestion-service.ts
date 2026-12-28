@@ -9,7 +9,7 @@ import {
   type SuggestionKind,
   type ToolRule,
 } from '@jarvis/types';
-import { longDay, say } from '../core/language';
+import { longDay, say, sayTo } from '../core/language';
 import { dayOf } from '../core/time';
 import type { Database } from '../database/client';
 import { getSettings, type UserRow } from '../database/users';
@@ -65,6 +65,8 @@ export interface NoticedSuggestion {
 interface Look {
   user: UserRow;
   tell: (it: string, en: string) => string;
+  /** Like `tell`, for what is said of the user, to them. */
+  tellYou: (tu: string, lei: string, en: string) => string;
   /** The moment of some days ago. */
   ago: (days: number) => Date;
 }
@@ -100,12 +102,14 @@ export class SuggestionService {
   async notice(user: UserRow): Promise<NoticedSuggestion[]> {
     const { db, clock, standalone } = this.options;
     const now = clock().getTime();
+    const { memoryEnabled: remembers, personality } = await getSettings(db, user.id);
+    const listener = { locale: user.locale, formal: personality.formal };
     const look: Look = {
       user,
       tell: (it, en) => say(user.locale, it, en),
+      tellYou: (tu, lei, en) => sayTo(listener, tu, lei, en),
       ago: (days) => new Date(now - days * DAY_MS),
     };
-    const { memoryEnabled: remembers } = await getSettings(db, user.id);
     // In a page nothing happens while it is closed, and an automation cannot ask the model.
     const alwaysOn = !standalone;
     const rules: Rule[] = [
@@ -168,7 +172,7 @@ export class SuggestionService {
 
   // What keeps going wrong ---------------------------------------------------------------------------
 
-  private async services({ user, tell, ago }: Look): Promise<Noticed[]> {
+  private async services({ user, tell, tellYou, ago }: Look): Promise<Noticed[]> {
     const { db, registry, integrations } = this.options;
     const tools = registry
       .list()
@@ -201,8 +205,9 @@ export class SuggestionService {
             `${name}: il collegamento si è interrotto`,
             `${name}: the connection is lost`,
           ),
-          text: tell(
+          text: tellYou(
             'Finché non lo ricolleghi non posso usarlo per te.',
+            'Finché non lo ricollega non posso usarlo per lei.',
             'Until you connect it again I cannot use it for you.',
           ),
           action: action(tell('Ricollega', 'Reconnect')),
@@ -261,7 +266,7 @@ export class SuggestionService {
     }));
   }
 
-  private async repeatedCorrections({ user, tell }: Look): Promise<Noticed[]> {
+  private async repeatedCorrections({ user, tell, tellYou }: Look): Promise<Noticed[]> {
     const { rows } = await this.options.db.query<{
       id: string;
       content: string;
@@ -275,8 +280,9 @@ export class SuggestionService {
     return rows.map(({ id, content, corrections }) => ({
       key: `lesson:${id}`,
       title: tell('Continuo a sbagliare la stessa cosa', 'I keep making the same mistake'),
-      text: tell(
+      text: tellYou(
         `Mi hai corretto ${corrections} volte: «${truncate(content, 120)}». Se la riscrivi con parole tue la seguirò meglio.`,
+        `Mi ha corretto ${corrections} volte: «${truncate(content, 120)}». Se la riscrive con parole sue la seguirò meglio.`,
         `You have corrected me ${corrections} times: “${truncate(content, 120)}”. If you write it in your own words I will follow it better.`,
       ),
       action: {
@@ -384,7 +390,7 @@ export class SuggestionService {
     });
   }
 
-  private async overdueTodos({ user, tell, ago }: Look): Promise<Noticed[]> {
+  private async overdueTodos({ user, tell, tellYou, ago }: Look): Promise<Noticed[]> {
     const { rows } = await this.options.db.query<{
       id: string;
       title: string;
@@ -404,8 +410,9 @@ export class SuggestionService {
       {
         // Put aside, it is a matter for next week.
         key: `todos:${Math.floor(this.options.clock().getTime() / WEEK_MS)}`,
-        title: tell(
+        title: tellYou(
           `Hai ${oldest.total} attività scadute`,
+          `Ha ${oldest.total} attività scadute`,
           `You have ${oldest.total} overdue to-dos`,
         ),
         text: tell(
@@ -429,7 +436,7 @@ export class SuggestionService {
 
   // What is always done in the same way --------------------------------------------------------------
 
-  private async repeatedQuestions({ user, tell, ago }: Look): Promise<Noticed[]> {
+  private async repeatedQuestions({ user, tell, tellYou, ago }: Look): Promise<Noticed[]> {
     const { rows } = await this.options.db.query<{ hash: string; question: string; days: number }>(
       `select md5(${normalized('m.content')}) as hash,
          (array_agg(m.content order by m.created_at desc))[1] as question,
@@ -446,7 +453,7 @@ export class SuggestionService {
     );
     return rows.map(({ hash, question, days }) => ({
       key: `question:${hash}`,
-      title: tell('Me lo chiedi spesso', 'You often ask me this'),
+      title: tellYou('Me lo chiedi spesso', 'Me lo chiede spesso', 'You often ask me this'),
       text: tell(
         `«${question}»: in ${days} giorni diversi nell'ultimo mese. Posso prepararlo da solo.`,
         `“${question}”: on ${days} different days in the last month. I can prepare it by myself.`,
@@ -464,7 +471,7 @@ export class SuggestionService {
     }));
   }
 
-  private async repeatedReminders({ user, tell, ago }: Look): Promise<Noticed[]> {
+  private async repeatedReminders({ user, tell, tellYou, ago }: Look): Promise<Noticed[]> {
     const { rows } = await this.options.db.query<{
       hash: string;
       message: string;
@@ -486,8 +493,9 @@ export class SuggestionService {
       return {
         key: `reminder:${hash}`,
         title: tell(`«${short}»: lo ripeto da solo?`, `“${short}”: shall I repeat it?`),
-        text: tell(
+        text: tellYou(
           `Mi hai chiesto lo stesso promemoria ${times} volte in due mesi.`,
+          `Mi ha chiesto lo stesso promemoria ${times} volte in due mesi.`,
           `You have asked me for the same reminder ${times} times in two months.`,
         ),
         action: {
@@ -505,7 +513,7 @@ export class SuggestionService {
   }
 
   /** The confirmations that are always given, or always refused. */
-  private async sameAnswers({ user, tell, ago }: Look): Promise<Noticed[]> {
+  private async sameAnswers({ user, tell, tellYou, ago }: Look): Promise<Noticed[]> {
     const { db, registry } = this.options;
     const { rows } = await db.query<{
       tool: string;
@@ -537,9 +545,14 @@ export class SuggestionService {
         return [
           {
             key: `refuse:${tool}`,
-            title: tell(`Rifiuti sempre «${title}»`, `You always refuse “${title}”`),
-            text: tell(
+            title: tellYou(
+              `Rifiuti sempre «${title}»`,
+              `Rifiuta sempre «${title}»`,
+              `You always refuse “${title}”`,
+            ),
+            text: tellYou(
               `L'hai fatto ${denied} volte. Se vuoi, smetto di proporlo.`,
+              `L'ha fatto ${denied} volte. Se vuole, smetto di proporlo.`,
               `You have done it ${denied} times. If you like, I will stop proposing it.`,
             ),
             action: action('never', tell('Non proporlo più', 'Stop proposing it')),
@@ -553,9 +566,14 @@ export class SuggestionService {
       return [
         {
           key: `allow:${tool}`,
-          title: tell(`Approvi sempre «${title}»`, `You always approve “${title}”`),
-          text: tell(
+          title: tellYou(
+            `Approvi sempre «${title}»`,
+            `Approva sempre «${title}»`,
+            `You always approve “${title}”`,
+          ),
+          text: tellYou(
             `L'hai fatto ${approved} volte senza mai rifiutare. Se vuoi, smetto di chiedertelo.`,
+            `L'ha fatto ${approved} volte senza mai rifiutare. Se vuole, smetto di chiederglielo.`,
             `You have done it ${approved} times and never refused. If you like, I will stop asking.`,
           ),
           action: action('always_allow', tell('Non chiedere più', 'Stop asking')),
@@ -566,7 +584,7 @@ export class SuggestionService {
 
   // What would help ----------------------------------------------------------------------------------
 
-  private async dailySummary({ user, tell }: Look): Promise<Noticed[]> {
+  private async dailySummary({ user, tell, tellYou }: Look): Promise<Noticed[]> {
     const { rows } = await this.options.db.query<{ dated: number; summarized: boolean }>(
       `select (select count(*) from appointments
                where user_id = $1 and (ends_at > $2 or repeat is not null))
@@ -583,9 +601,14 @@ export class SuggestionService {
     return [
       {
         key: 'briefing',
-        title: tell('La tua giornata, ogni mattina', 'Your day, every morning'),
-        text: tell(
+        title: tellYou(
+          'La tua giornata, ogni mattina',
+          'La sua giornata, ogni mattina',
+          'Your day, every morning',
+        ),
+        text: tellYou(
           `Hai ${dated} cose con una data: posso riassumerti la giornata con una notifica, all'ora che scegli.`,
+          `Ha ${dated} cose con una data: posso riassumerle la giornata con una notifica, all'ora che sceglie.`,
           `You have ${dated} things with a date: I can sum up your day in a notification, at the time you choose.`,
         ),
         action: {
@@ -597,7 +620,7 @@ export class SuggestionService {
     ];
   }
 
-  private async google({ user, tell }: Look): Promise<Noticed[]> {
+  private async google({ user, tell, tellYou }: Look): Promise<Noticed[]> {
     const { db, integrations } = this.options;
     if (!integrations.available().includes('google')) return [];
     const { rows } = await db.query<{ appointments: number; connected: boolean }>(
@@ -611,9 +634,14 @@ export class SuggestionService {
     return [
       {
         key: 'connect:google',
-        title: tell('Hai anche un calendario Google?', 'Do you have a Google calendar too?'),
-        text: tell(
+        title: tellYou(
+          'Hai anche un calendario Google?',
+          'Ha anche un calendario Google?',
+          'Do you have a Google calendar too?',
+        ),
+        text: tellYou(
           'Collegandolo vedrei gli impegni, la posta e i contatti che hai lì, con i permessi che scegli tu.',
+          'Collegandolo vedrei gli impegni, la posta e i contatti che ha lì, con i permessi che sceglie lei.',
           'By connecting it I would see the events, mail and contacts you have there, with the permissions you choose.',
         ),
         action: {
@@ -625,7 +653,7 @@ export class SuggestionService {
     ];
   }
 
-  private async manyMemories({ user, tell }: Look): Promise<Noticed[]> {
+  private async manyMemories({ user, tell, tellYou }: Look): Promise<Noticed[]> {
     const { rows } = await this.options.db.query<{ total: number }>(
       'select count(*) as total from memories where user_id = $1',
       [user.id],
@@ -636,7 +664,11 @@ export class SuggestionService {
       {
         // Put in order, they are a matter for the next hundred.
         key: `memories:${Math.floor(total / MANY_MEMORIES)}`,
-        title: tell(`Ho ${total} ricordi su di te`, `I have ${total} memories about you`),
+        title: tellYou(
+          `Ho ${total} ricordi su di te`,
+          `Ho ${total} ricordi su di lei`,
+          `I have ${total} memories about you`,
+        ),
         text: tell(
           'Rileggendoli insieme toglieremmo quelli doppi o superati, e risponderei meglio.',
           'By reading them again together we would drop the doubles and the old ones, and I would answer better.',

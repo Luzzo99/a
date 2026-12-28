@@ -1,11 +1,11 @@
 import { truncate } from '@jarvis/shared';
 import type { Agenda, AgendaItem, Briefing, Locale } from '@jarvis/types';
-import { longDay, say } from '../core/language';
+import { longDay, say, sayTo, type Listener } from '../core/language';
 import { addDays, dayOf, startOf, timeOf } from '../core/time';
 
-export interface BriefingReader {
+export interface BriefingReader extends Listener {
+  /** What JARVIS calls them. */
   name: string;
-  locale: Locale;
   timezone: string;
   now: Date;
 }
@@ -78,10 +78,9 @@ export function composeBriefing(agenda: Agenda, reader: BriefingReader): Briefin
   const tomorrow = told(agenda.days[1], startOf(addDays(date, 1), timezone));
   const day = evening ? tomorrow : today;
   const dayName = longDay(evening ? addDays(date, 1) : date, locale);
-  const name = reader.name.trim().split(/\s+/)[0] ?? '';
 
   const text = [
-    `${greeting(hour, locale)}${name ? `, ${name}` : ''}.`,
+    `${greeting(hour, locale)}${reader.name ? `, ${reader.name}` : ''}.`,
     evening ? tellRest(today, reader) : say(locale, `Oggi è ${dayName}.`, `Today is ${dayName}.`),
     tellEngagements(
       day,
@@ -114,7 +113,7 @@ export function composeBriefing(agenda: Agenda, reader: BriefingReader): Briefin
     date: evening ? addDays(date, 1) : date,
     title: evening
       ? say(locale, 'La giornata di domani', 'Your day tomorrow')
-      : say(locale, 'La tua giornata', 'Your day'),
+      : sayTo(reader, 'La tua giornata', 'La sua giornata', 'Your day'),
     short: inShort(day, agenda.late.length, evening, reader),
     text: text.filter(Boolean).join(' '),
   };
@@ -157,20 +156,28 @@ function tellEngagements(
   const { length } = day.engagements;
   if (length === 0) {
     return free
-      ? say(
-          locale,
+      ? sayTo(
+          reader,
           `${when} non hai impegni né scadenze: la giornata è libera.`,
+          `${when} non ha impegni né scadenze: la giornata è libera.`,
           `${when} you have no engagements and nothing due: the day is free.`,
         )
-      : say(locale, `${when} non hai impegni.`, `${when} you have no engagements.`);
+      : sayTo(
+          reader,
+          `${when} non hai impegni.`,
+          `${when} non ha impegni.`,
+          `${when} you have no engagements.`,
+        );
   }
   const list = listed(
     day.engagements.map((item) => tellItem(item, day, reader)),
     locale,
   );
-  return say(
-    locale,
-    `${when} hai ${length === 1 ? 'un impegno' : `${length} impegni`}: ${list}.`,
+  const count = length === 1 ? 'un impegno' : `${length} impegni`;
+  return sayTo(
+    reader,
+    `${when} hai ${count}: ${list}.`,
+    `${when} ha ${count}: ${list}.`,
     `${when} you have ${length === 1 ? 'one engagement' : `${length} engagements`}: ${list}.`,
   );
 }
@@ -180,7 +187,7 @@ function tellRest(day: Told, reader: BriefingReader): string {
   const { locale } = reader;
   return [
     tellTimes(
-      say(locale, 'Per oggi ti restano', 'Still to come today'),
+      sayTo(reader, 'Per oggi ti restano', 'Per oggi le restano', 'Still to come today'),
       [...day.engagements, ...day.reminders].filter(({ allDay }) => !allDay),
       reader,
       day,
@@ -249,9 +256,10 @@ function inShort(day: Told, late: number, evening: boolean, reader: BriefingRead
   if (late > 0) parts.push(say(locale, `${late} in ritardo`, `${late} overdue`));
   const when = evening ? say(locale, 'Domani', 'Tomorrow') : say(locale, 'Oggi', 'Today');
   if (parts.length === 0) {
-    return say(
-      locale,
+    return sayTo(
+      reader,
       `${when} non hai impegni né scadenze.`,
+      `${when} non ha impegni né scadenze.`,
       `${when} you have no engagements and nothing due.`,
     );
   }

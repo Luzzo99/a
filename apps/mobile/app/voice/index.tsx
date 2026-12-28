@@ -18,6 +18,7 @@ import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
 import { useCapabilities } from '@/services/capabilities';
 import { useNeedsConsent } from '@/services/consent';
+import { useManners } from '@/services/manners';
 import {
   callLevel,
   hangUp,
@@ -83,6 +84,7 @@ export default function Voice() {
 
 function Call() {
   const { t } = useTranslation();
+  const manners = useManners();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
@@ -113,12 +115,12 @@ function Call() {
   const hint = ended
     ? (call.reason ?? t('voice.ended'))
     : asks
-      ? t('home.state.asking', { count: call.approvals.length })
+      ? t('home.state.asking', { ...manners, count: call.approvals.length })
       : call.muted
         ? t('voice.muted')
         : call.status === 'idle'
           ? t('voice.connecting')
-          : t(`voice.${call.status}`);
+          : t(`voice.${call.status}`, manners);
   const mood = asks ? 'asking' : MOODS[call.status];
   return (
     <View

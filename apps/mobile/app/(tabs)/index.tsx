@@ -24,20 +24,12 @@ import { useTranslation } from '@/i18n';
 import { dayOf } from '@/i18n/format';
 import { useCapabilities } from '@/services/capabilities';
 import { startConversation } from '@/services/conversations';
+import { useGreeting } from '@/services/manners';
 import { AGENDA, refresh, useApi } from '@/services/query';
-import { useSession } from '@/services/session';
 import { useSettings } from '@/services/settings';
 import type { Outgoing } from '@/stores/chat';
 import { showError } from '@/stores/feedback';
 import { MAX_WIDTH, PAGE_MARGIN, colors, radius, space } from '@/theme';
-
-function greetingKey(timezone: string | undefined) {
-  const hour = Number(
-    new Intl.DateTimeFormat('en-GB', { hour: '2-digit', timeZone: timezone }).format(new Date()),
-  );
-  if (hour >= 5 && hour < 13) return 'home.morning' as const;
-  return hour >= 13 && hour < 18 ? ('home.afternoon' as const) : ('home.evening' as const);
-}
 
 export default function Home() {
   const { t } = useTranslation();
@@ -45,7 +37,7 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const large = useLargeText();
-  const user = useSession((state) => state.user);
+  const greeting = useGreeting();
   const settings = useSettings();
   const capabilities = useCapabilities();
   const dashboard = useApi(API.getDashboard);
@@ -78,7 +70,6 @@ export default function Home() {
     }
   };
   const unread = dashboard.data?.unreadNotifications ?? 0;
-  const name = user?.displayName.split(' ')[0] ?? '';
   return (
     <View style={styles.page}>
       <Backdrop height={insets.top + size * 1.7} />
@@ -109,7 +100,7 @@ export default function Home() {
             numberOfLines={large ? 3 : 2}
             key={dayOf(new Date())}
           >
-            {t(greetingKey(user?.timezone), { name })}
+            {greeting}
           </Text>
           <IconButton
             icon={Bell}

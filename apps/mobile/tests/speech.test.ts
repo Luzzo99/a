@@ -21,10 +21,10 @@ jest.mock('expo-speech', () => ({
   speak: jest.fn((text: string, options: Asked['options']) => mockAsked.push({ text, options })),
   stop: jest.fn(),
 }));
-let mockSilent = false;
+let mockReason: 'refused' | 'mute' | null = null;
 jest.mock('@/services/sound', () => ({
   ...jest.requireActual<object>('@/services/sound'),
-  isKeptSilent: () => mockSilent,
+  whySilent: () => mockReason,
   isRefusal: (error: unknown) => String(error).includes('NotAllowedError'),
 }));
 const mockFiles = new Set<string>();
@@ -57,7 +57,7 @@ beforeAll(async () => {
 beforeEach(() => {
   stopSpeaking();
   mockAsked.length = 0;
-  mockSilent = false;
+  mockReason = null;
   players.length = 0;
   server.reset();
   server.on(API.speak);
@@ -160,10 +160,14 @@ describe('reading an answer with the voice of the phone', () => {
     expect(mockAsked[0]?.options).toMatchObject({ language: 'it-IT', rate: 1.25 });
     // The system knows which voice the user prefers.
     expect(mockAsked[0]?.options).not.toHaveProperty('voice');
-    useDeviceVoice.setState({ chosen: { 'it-IT': 'federica' } });
+    const luca = { identifier: 'luca' } as SystemSpeech.Voice;
+    useDeviceVoice.setState({ suited: { 'it-IT': luca } });
     speak('two', 'Buongiorno');
-    expect(mockAsked[1]?.options).toMatchObject({ voice: 'federica' });
-    useDeviceVoice.setState({ chosen: {} });
+    expect(mockAsked[1]?.options).toMatchObject({ voice: 'luca' });
+    useDeviceVoice.setState({ chosen: { 'it-IT': 'federica' } });
+    speak('three', 'Buongiorno');
+    expect(mockAsked[2]?.options).toMatchObject({ voice: 'federica' });
+    useDeviceVoice.setState({ chosen: {}, suited: {} });
   });
 
   it('gives it one sentence in advance, so that there are no silences', () => {
@@ -224,6 +228,48 @@ describe('reading an answer with the voice of the phone', () => {
     expect(stopSpeaking()).toBe(answer.indexOf('Poi'));
   });
 
+  it('says nothing more once it is silenced, whatever the voice answers', () => {
+    // Safari says at once, for every sentence, that it could not finish it.
+    jest
+      .mocked(SystemSpeech.stop)
+      .mockImplementationOnce(() =>
+        Promise.resolve(mockAsked.forEach(({ options }) => options.onError?.(new Error('stop')))),
+      );
+    speak('one', 'Prima.\nSeconda.\nTerza.\nQuarta.');
+    begin(0);
+    stopSpeaking();
+    expect(asked()).toEqual(['Prima.', 'Seconda.']);
+    expect(reading()).toBeNull();
+  });
+
+  it('adds something to an answer that goes on later', () => {
+    const answer = 'Preparo l’impegno';
+    const reader = createReader('one');
+    reader.write(answer, true);
+    reader.add('Mi serve una conferma.');
+    expect(asked()).toEqual([answer, 'Mi serve una conferma.']);
+    finish(0);
+    begin(1);
+    // It is not part of the answer.
+    expect(stopSpeaking()).toBe(answer.length);
+
+    const second = createReader('two');
+    second.add('Mi serve una conferma.');
+    expect(asked().at(-1)).toBe('Mi serve una conferma.');
+    expect(reading()).toBe('two');
+  });
+
+  it('does not add what is not true any more', () => {
+    const reader = createReader('one');
+    reader.write('Prima.\nSeconda.', true);
+    reader.add('Mi serve una conferma.');
+    reader.write('Prima.\nSeconda.\nFatto', false);
+    reader.write('Prima.\nSeconda.\nFatto.', true);
+    [0, 1, 2].forEach(finish);
+    expect(asked()).toEqual(['Prima.', 'Seconda.', 'Fatto.']);
+    expect(reading()).toBeNull();
+  });
+
   it('guesses the word where the voice does not tell it', () => {
     jest.useFakeTimers();
     try {
@@ -269,14 +315,14 @@ describe('reading an answer with the voice of the phone', () => {
   it('waits for a touch where a voice cannot start without one', () => {
     jest.useFakeTimers();
     try {
-      mockSilent = true;
+      mockReason = 'refused';
       const reader = createReader('one');
       reader.write('Prima frase. Seconda', false);
       jest.advanceTimersByTime(1_000);
       expect(useSpeech.getState()).toMatchObject({ messageId: 'one', refused: true });
       reader.write('Prima frase. Seconda frase.', true);
       expect(asked()).toEqual(['Prima frase.']);
-      mockSilent = false;
+      mockReason = null;
       speakAnyway();
       expect(asked()).toEqual(['Prima frase.', 'Prima frase.', 'Seconda frase.']);
       expect(useSpeech.getState().refused).toBe(false);
@@ -287,6 +333,19 @@ describe('reading an answer with the voice of the phone', () => {
       jest.useRealTimers();
     }
   });
+});
+
+it('gives up without a word where there is no voice at all', () => {
+  jest.useFakeTimers();
+  try {
+    mockReason = 'mute';
+    speak('one', 'Prima frase. Seconda frase.');
+    jest.advanceTimersByTime(1_000);
+    expect(useSpeech.getState()).toMatchObject({ messageId: null, refused: false });
+    expect(useFeedback.getState().toasts).toEqual([]);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 describe('reading while JARVIS writes', () => {
@@ -336,11 +395,16 @@ describe('reading while JARVIS writes', () => {
 
   it('says what comes before a confirmation, and what comes after it', () => {
     live({ text: 'Creo l’impegno', phase: 'awaiting_approval' });
-    expect(asked()).toEqual(['Creo l’impegno']);
+    const request = 'Mi serve una sua conferma, signore.';
+    expect(asked()).toEqual(['Creo l’impegno', request]);
     finish(0);
+    // Once is enough.
+    live({ text: 'Creo l’impegno', phase: 'awaiting_approval' });
+    finish(1);
+    expect(reading()).toBeNull();
     live({ text: 'Creo l’impegno\n\nFatto', phase: 'running' });
     answer('message', 'Creo l’impegno\n\nFatto.');
-    expect(asked()).toEqual(['Creo l’impegno', 'Fatto.']);
+    expect(asked()).toEqual(['Creo l’impegno', request, 'Fatto.']);
   });
 
   it('does not begin again what was silenced, but reads the next answer', () => {

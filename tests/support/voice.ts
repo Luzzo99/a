@@ -18,6 +18,17 @@ export async function giveVoice(browser: BrowserContext | Page, pace: number): P
     const queue: SpeechSynthesisUtterance[] = [];
     let timer = 0;
     let allowed = false;
+    // Whatever Playwright does in a page is a gesture for the browser: only a real press must count.
+    let pressedAt = -Infinity;
+    for (const press of ['click', 'keydown', 'pointerup']) {
+      window.addEventListener(
+        press,
+        ({ isTrusted, timeStamp }) => {
+          if (isTrusted) pressedAt = timeStamp;
+        },
+        { capture: true },
+      );
+    }
     window.spoken = [];
     const event = (name: string, utterance: SpeechSynthesisUtterance, charIndex = 0) =>
       Object.assign(new Event(name), { utterance, charIndex }) as SpeechSynthesisEvent;
@@ -63,7 +74,7 @@ export async function giveVoice(browser: BrowserContext | Page, pace: number): P
       onvoiceschanged: null,
       getVoices: () => voices,
       speak(utterance: SpeechSynthesisUtterance) {
-        allowed ||= pace >= 0 && navigator.userActivation.isActive;
+        allowed ||= pace >= 0 && performance.now() - pressedAt < 1_000;
         if (!allowed) return;
         queue.push(utterance);
         if (queue.length === 1) begin();
@@ -78,5 +89,24 @@ export async function giveVoice(browser: BrowserContext | Page, pace: number): P
       resume: () => undefined,
     };
     Object.defineProperty(window, 'speechSynthesis', { value: synthesis });
+    // That of the browser accepts only the voices of the browser.
+    class Utterance extends EventTarget {
+      lang = '';
+      rate = 1;
+      pitch = 1;
+      volume = 1;
+      voice = null;
+      onstart = null;
+      onend = null;
+      onerror = null;
+      onboundary = null;
+      onpause = null;
+      onresume = null;
+      onmark = null;
+      constructor(public text = '') {
+        super();
+      }
+    }
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: Utterance });
   }, pace);
 }

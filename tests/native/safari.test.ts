@@ -41,6 +41,9 @@ beforeAll(async () => {
     overrides: { realtime: provider, speech },
   });
   user = lasting(server, await server.signUp({ password: PASSWORD }));
+  // What is read aloud here is only what somebody asks to hear.
+  const { voice } = await user.api.call(API.getSettings);
+  await user.api.call(API.updateSettings, { body: { voice: { ...voice, speakReplies: false } } });
 }, 120_000);
 
 afterAll(async () => {
@@ -80,9 +83,9 @@ describe('JARVIS in Safari', () => {
       ...touch(PASSWORD),
       see(PASSWORD),
       { tapOn: 'vai|go' },
-      see(`Buon.*, Mario|${NOT_NOW}`),
+      see(`Buon.*, signore|${NOT_NOW}`),
       ifAsked(NOT_NOW),
-      see('Buon.*, Mario'),
+      see('Buon.*, signore'),
       picture('3-home'),
     ]);
     closed = await safari.missing('safari-1-login', LETTER);
@@ -128,9 +131,9 @@ describe('JARVIS in Safari', () => {
   it('talks', async () => {
     await safari.open(`${server.url}/voice`);
     const steps = safari.use('safari-4-voice', [
-      see('Ti ascolto|Consenti|Allow'),
+      see('La ascolto|Consenti|Allow'),
       ifAsked('Consenti|Allow'),
-      see('Ti ascolto'),
+      see('La ascolto'),
       picture('8-voce'),
       see('Sono le nove e mezza\\.'),
       picture('9-voce'),

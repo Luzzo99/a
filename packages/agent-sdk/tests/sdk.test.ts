@@ -109,16 +109,22 @@ describe('system prompt', () => {
     });
     expect(formal).toContain('Carattere: essenziale');
     expect(formal).toContain("Dai del Lei all'utente.");
-    expect(formal).toContain('Chiamalo «Capo» solo ogni tanto');
+    expect(formal).toContain('Appellativo scelto: «Capo». Usalo in ogni risposta');
+    expect(formal).toContain('Non dedurre dal nome se è un uomo o una donna');
     const friendly = { style: 'friendly' as const, formal: false, address: '' };
     const familiar = buildSystemPrompt({ ...input, personality: friendly });
     expect(familiar).toContain("Dai del tu all'utente.");
     expect(familiar).toContain('Chiamalo «Anna» solo ogni tanto');
+    const title = { ...friendly, formal: true, address: 'signora' };
+    const lady = buildSystemPrompt({ ...input, personality: title });
+    expect(lady).toContain('Appellativo scelto: «signora».');
+    expect(lady).toContain("Quando ti rivolgi all'utente o ne parli usa il femminile.");
     const english = buildSystemPrompt({
       ...input,
       user: { ...input.user, locale: 'en' },
-      personality: { ...friendly, formal: true },
+      personality: { ...friendly, formal: true, address: 'signore' },
     });
+    expect(english).toContain('Appellativo scelto: «sir».');
     expect(english).toContain('Carattere: caldo');
     expect(english).not.toContain('Dai del');
     expect(buildSystemPrompt(input)).not.toContain('Carattere');

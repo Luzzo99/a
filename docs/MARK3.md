@@ -140,7 +140,7 @@ In ordine di valore. Ognuna finisce con prove, documenti e un invio.
 | 2   | Collegamento con il PC e programmatore    | «Correggi questo errore», «crea un'applicazione»: con Claude Code, PowerShell, Git, prove, e un tasto per fermare tutto  | In corso    |
 | 3   | Server sul PC, Tailscale, cervello Claude | JARVIS intero dall'iPhone, ovunque, senza chiavi a pagamento. Server e cervello ci sono, manca l'installazione guidata   | In corso    |
 | 4   | Agenti e intenzioni                       | Computer, Memory e Data Analysis; agenti che si consultano; JARVIS dice come intende una richiesta; grafici              | Completata  |
-| 5   | Voce                                      | Si parla con qualsiasi cervello, JARVIS ha un carattere; mancano le mani libere senza OpenAI, Siri e tasto Azione        | In corso    |
+| 5   | Voce                                      | Si parla con qualsiasi cervello e JARVIS risponde sempre a voce; mancano le mani libere senza OpenAI, Siri, tasto Azione | In corso    |
 | 6   | Assistente quotidiano                     | Agenda e impegni, «organizzami la giornata», riepilogo del mattino, note scritte e dettate; mancano le sveglie           | In corso    |
 | 7   | Ricerca e allegati                        | Foto e file nei messaggi, prezzi a confronto, fonti valutate, archivio delle ricerche, risposte salvate                  | Completata  |
 | 8   | Miglioramento                             | Correggere una risposta, lezioni che restano, suggerimenti su errori e lavori a metà, obiettivi e progetti da riprendere | Completata  |

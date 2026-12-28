@@ -18,7 +18,7 @@ import { useTranslation } from '@/i18n';
 import { capitalized, formatNumber } from '@/i18n/format';
 import { useCapabilities } from '@/services/capabilities';
 import { isApplePhone } from '@/services/device';
-import { useSession } from '@/services/session';
+import { useManners } from '@/services/manners';
 import { saveSettings, useSettings } from '@/services/settings';
 import { speak, stopSpeaking, useCanSpeak, useSpeech } from '@/services/speech';
 import { chooseDeviceVoice, useDeviceVoice, voicesFor } from '@/services/voice/device-voice';
@@ -88,7 +88,7 @@ export default function VoiceSettings() {
 function Character() {
   const { t, i18n } = useTranslation();
   const { personality } = useSettings();
-  const name = useSession((state) => state.user?.displayName) ?? '';
+  const { name } = useManners();
   const save = (change: Partial<Personality>) => void saveSettings({ personality: change });
   const changeAddress = async () => {
     const address = await prompt({
@@ -96,7 +96,7 @@ function Character() {
       message: t('voiceSettings.addressText'),
       placeholder: t('voiceSettings.addressField'),
       action: t('common.save'),
-      initial: personality.address,
+      initial: personality.address && name,
       optional: true,
     });
     if (address !== null) save({ address: address.trim().slice(0, LONGEST_ADDRESS) });
@@ -129,7 +129,9 @@ function Character() {
       )}
       <Row
         title={t('voiceSettings.address')}
-        subtitle={personality.address || t('voiceSettings.addressEmpty', { name })}
+        subtitle={
+          personality.address ? capitalized(name) : t('voiceSettings.addressEmpty', { name })
+        }
         onPress={() => void changeAddress()}
       />
     </Section>
@@ -141,6 +143,7 @@ function OfDevice() {
   const { t, i18n } = useTranslation();
   const language = i18n.language === 'en' ? 'en-US' : 'it-IT';
   const chosen = useDeviceVoice((state) => state.chosen[language]);
+  const suited = useDeviceVoice((state) => state.suited[language]?.name);
   const [voices, setVoices] = useState<Voice[]>([]);
   useEffect(() => {
     void voicesFor(language).then(setVoices, () => undefined);
@@ -152,7 +155,7 @@ function OfDevice() {
       title: t('voiceSettings.device'),
       selected: chosen ?? '',
       choices: [
-        { value: '', label: automatic, description: t('voiceSettings.automaticText') },
+        { value: '', label: automatic, description: suited ?? t('voiceSettings.automaticText') },
         ...voices.map(({ identifier, name: label }) => ({ value: identifier, label })),
       ],
     });
@@ -184,6 +187,7 @@ function OfDevice() {
 /** Lets a voice be heard: one of the server, or the one of the device. */
 function Listen({ name, voice }: { name: string; voice?: VoiceName }) {
   const { t } = useTranslation();
+  const manners = useManners();
   const id = `voice-${voice ?? 'device'}`;
   const playing = useSpeech((state) => state.messageId === id && !state.refused);
   const listen = () => {
@@ -191,7 +195,7 @@ function Listen({ name, voice }: { name: string; voice?: VoiceName }) {
     else
       speak(
         id,
-        t('voiceSettings.sample'),
+        t('voiceSettings.sample', manners),
         voice ? { serverVoice: true, voice } : { serverVoice: false },
       );
   };

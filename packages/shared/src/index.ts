@@ -1,3 +1,4 @@
+export * from './address';
 export * from './errors';
 export * from './async';
 export * from './text';

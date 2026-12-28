@@ -6,7 +6,11 @@ import { Platform } from 'react-native';
 import { en } from './en';
 import { it } from './it';
 
-type Texts<T> = { [K in keyof T]: T[K] extends string ? string : Texts<T[K]> };
+/** What JARVIS says to who prefers the «Lei». Where it is missing, the other form is good for both. */
+type Formal = `${string}_formal${'' | '_one' | '_other'}`;
+type Texts<T> = {
+  [K in keyof T as K extends Formal ? never : K]: T[K] extends string ? string : Texts<T[K]>;
+};
 /** The Italian texts are the reference: a language that lacks one does not compile. */
 export type Dictionary = Texts<typeof it>;
 

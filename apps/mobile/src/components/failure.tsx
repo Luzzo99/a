@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from '@/i18n';
+import { expectAnswer } from '@/services/speech';
 import { discard, retry, type LiveRun, type Outgoing } from '@/stores/chat';
 import { colors, radius, space } from '@/theme';
 import { Button } from './button';
@@ -26,7 +27,14 @@ export function Failure({
           {live.error?.message}
         </Text>
         <View style={styles.actions}>
-          <Button small label={t('common.retry')} onPress={() => void retry(conversationId)} />
+          <Button
+            small
+            label={t('common.retry')}
+            onPress={() => {
+              expectAnswer();
+              void retry(conversationId);
+            }}
+          />
           {live.pending && (
             <Button
               small

@@ -8,8 +8,8 @@ import { currentCapabilities, useCapabilities } from './capabilities';
 import { UserError } from './errors';
 import { api, onSessionEnd } from './session';
 import { currentSettings } from './settings';
-import { hasVoice, isKeptSilent, isRefusal, playSound, prepareSound } from './sound';
-import { chosenVoice } from './voice/device-voice';
+import { hasVoice, isRefusal, playSound, prepareSound, whySilent } from './sound';
+import { voiceOf } from './voice/device-voice';
 import { beat, calm } from './voice/level';
 import { nextLine, type Line } from './voice/script';
 
@@ -28,6 +28,10 @@ export const useSpeech = create<Speech>(() => SILENCE);
 /** Whether there is a voice to answer with: the one of the server, or the one of the device. */
 export const canSpeak = (): boolean => currentCapabilities()?.speech || hasVoice();
 export const useCanSpeak = (): boolean => useCapabilities()?.speech || hasVoice();
+
+/** To be called while the user presses something that JARVIS will answer aloud: browsers want it. */
+export const prepareVoice = (again = false): void =>
+  prepareSound({ recordings: currentCapabilities()?.speech ?? false, again });
 
 interface VoiceOptions {
   serverVoice: boolean;
@@ -52,17 +56,23 @@ interface Voice {
 
 /** A voice that never says a word, nor why, is not going to. */
 const START_MS = 700;
+const LOUD = { playsInSilentMode: true, allowsRecording: false };
 
 function systemVoice(speed: number): Voice {
   const language = i18n.language === 'en' ? 'en-US' : 'it-IT';
-  const voice = chosenVoice(language);
+  const voice = voiceOf(language);
+  // The app is heard also when the iPhone is in silent mode, as a video would be.
+  void setAudioModeAsync(LOUD).catch(() => undefined);
   let waiting: ReturnType<typeof setTimeout> | undefined;
   return {
     longest: 0,
     say(text, { onReach, onEnd }) {
       clearTimeout(waiting);
       waiting = setTimeout(() => {
-        if (isKeptSilent()) onEnd(new Error('NotAllowedError'));
+        const reason = whySilent();
+        if (reason === 'refused') onEnd(new Error('NotAllowedError'));
+        // There is nothing to press, nor to explain at every answer.
+        if (reason === 'mute') stopSpeaking();
       }, START_MS);
       const over = () => {
         clearTimeout(waiting);
@@ -112,7 +122,7 @@ function serverVoice(voice: VoiceName | undefined): Voice {
       queue.push(async () => {
         try {
           const { data, mimeType } = await sound;
-          await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
+          await setAudioModeAsync(LOUD);
           if (signal.aborted) return;
           stopSound = playSound(data, mimeType, (error) => {
             if (signal.aborted) return;
@@ -150,6 +160,8 @@ export class Reader {
   private readonly lines: Line[] = [];
   private answer = '';
   private whole = false;
+  /** Something that is not part of the answer, to be said after it. */
+  private aside = '';
   /** Where in the answer the next line begins. */
   private next = 0;
   private heard = 0;
@@ -169,12 +181,26 @@ export class Reader {
    * is there is said to the end.
    */
   write(answer: string, whole: boolean, id = this.id): void {
-    if (this.stopped) return;
+    // He goes on: what he had to add is not true any more.
+    if (!whole || answer !== this.answer) this.aside = '';
     this.answer = answer;
     this.whole = whole;
     this.id = id;
+    this.go();
+  }
+
+  /** Says something more after what there is of the answer, which may go on later. */
+  add(text: string): void {
+    this.whole = true;
+    this.aside = text;
+    this.go();
+  }
+
+  private go(): void {
+    if (this.stopped) return;
+    const { id } = this;
     if (current !== this) {
-      if (!nextLine(answer, this.next, whole)) return;
+      if (!this.aside && !nextLine(this.answer, this.next, this.whole)) return;
       stopSpeaking();
       current = this;
       useSpeech.setState({ ...SILENCE, messageId: id });
@@ -189,7 +215,7 @@ export class Reader {
   retry(): void {
     if (!useSpeech.getState().refused) return;
     useSpeech.setState({ refused: false });
-    prepareSound(true);
+    prepareVoice(true);
     this.lines.forEach((line) => this.say(line));
     this.fill();
   }
@@ -215,7 +241,7 @@ export class Reader {
   private fill(): void {
     if (useSpeech.getState().refused) return;
     while (this.lines.length < AHEAD) {
-      const line = this.take();
+      const line = this.take() ?? this.takeAside();
       if (!line) break;
       this.next = line.next;
       this.lines.push(line);
@@ -242,8 +268,16 @@ export class Reader {
     return line;
   }
 
+  private takeAside(): Line | null {
+    const text = this.aside;
+    if (!text || !this.whole) return null;
+    this.aside = '';
+    return { text, at: new Array<number>(text.length).fill(this.next), next: this.next };
+  }
+
   private say(line: Line): void {
-    const isMine = () => current === this && this.lines.includes(line);
+    // Browsers say that a voice has been stopped while it is being done: nothing must follow.
+    const isMine = () => current === this && !this.stopped && this.lines.includes(line);
     this.voice.say(line.text, {
       onReach: (character) => {
         if (isMine()) this.reach(line, character);
@@ -317,13 +351,22 @@ export function speak(
   options: Partial<VoiceOptions> = {},
 ): void {
   stopSpeaking();
-  prepareSound();
+  prepareVoice();
   createReader(messageId, options).write(markdown, true);
 }
 
 /** Silence. Returns how much of the answer had been said, or null when nothing was being read. */
 export const stopSpeaking = (): number | null => current?.stop() ?? null;
 onSessionEnd(stopSpeaking);
+
+/**
+ * To be called while the user asks something. What was being read gives way to the new answer and, where
+ * the answers are read aloud, the voice gets ready for it.
+ */
+export function expectAnswer(): void {
+  stopSpeaking();
+  if (currentSettings().voice.speakReplies) prepareVoice();
+}
 
 /** For the button that a refused voice needs. */
 export const speakAnyway = (): void => current?.retry();

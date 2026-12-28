@@ -89,12 +89,29 @@ describe('the first time', () => {
     screen.getByText('Scrivi un nome');
     expect(server.received(API.register)).toEqual([]);
     await userEvent.type(name, 'Luca');
+    // It is what JARVIS calls people, unless they want something else.
+    screen.getByText('Come devo chiamarti?');
+    expect(screen.getByRole('tab', { name: 'Signore' })).toBeSelected();
     await press('Inizia');
     await waitFor(() => expect(useSession.getState().user).toEqual(user));
     expect(server.received(API.register)[0]?.body).toMatchObject({
       ...STANDALONE_ACCOUNT,
       displayName: 'Luca',
+      address: 'signore',
     });
+  });
+
+  it.each([
+    ['Signora', 'signora'],
+    ['Per nome', ''],
+  ])('lets one choose to be called: %s', async (choice, address) => {
+    server.on(API.login, never).on(API.register, session());
+    await show(<Login />);
+    await userEvent.type(await screen.findByLabelText('Il tuo nome'), 'Anna');
+    await userEvent.press(screen.getByRole('tab', { name: choice }));
+    await press('Inizia');
+    await waitFor(() => expect(server.received(API.register)).toHaveLength(1));
+    expect(server.received(API.register)[0]?.body.address).toBe(address);
   });
 
   it('says what went wrong', async () => {
@@ -191,7 +208,7 @@ describe('inside', () => {
     server.on(API.listApprovals, { items: [], nextCursor: null });
     server.on(API.listGoals, { items: [], nextCursor: null });
     await show(<Voice />);
-    await screen.findByText(/Tocca il campo qui sotto e poi il microfono della tastiera/);
+    await screen.findByText(/Tocchi il campo qui sotto e poi il microfono della tastiera/);
     screen.getByLabelText('Parla o scrivi a JARVIS');
   });
 });

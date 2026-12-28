@@ -11,13 +11,28 @@ const flat = (texts: Texts, prefix = ''): [string, string][] =>
   Object.entries(texts).flatMap(([key, value]) =>
     typeof value === 'string' ? [[prefix + key, value]] : flat(value, `${prefix}${key}.`),
   );
+/** How JARVIS says it to who is given the "Lei", with the ending of a plural after it. */
+const FORMAL = /_formal(_one|_other)?$/;
 const variables = (text: string) => [...text.matchAll(/\{\{(\w+)/g)].map(([, name]) => name).sort();
 
 describe('the texts', () => {
   const english = new Map(flat(en as Texts));
   const all = flat(italian as unknown as Texts);
 
+  it('have a polite form only in Italian, each beside the other one', () => {
+    const polite = all.filter(([key]) => FORMAL.test(key));
+    expect(polite.length).toBeGreaterThan(5);
+    expect([...english.keys()].filter((key) => FORMAL.test(key))).toEqual([]);
+    const plain = new Map(all);
+    const alone = polite.filter(([key, text]) => {
+      const other = plain.get(key.replace(FORMAL, '$1'));
+      return !text.trim() || !other || variables(text).join() !== variables(other).join();
+    });
+    expect(alone).toEqual([]);
+  });
+
   it('exist in every language, with the same variables', () => {
+    const all = flat(italian as unknown as Texts).filter(([key]) => !FORMAL.test(key));
     expect([...english.keys()].sort()).toEqual(all.map(([key]) => key).sort());
     const different = all.filter(
       ([key, text]) =>

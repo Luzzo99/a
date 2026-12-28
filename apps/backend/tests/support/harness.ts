@@ -230,6 +230,7 @@ export class Harness {
     displayName?: string;
     timezone?: string;
     locale?: 'it' | 'en';
+    address?: string;
     /** Agrees to the use of the AI, when the server has one that belongs to somebody else. */
     consent?: boolean;
   } = {}): Promise<TestUser> {

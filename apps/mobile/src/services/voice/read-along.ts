@@ -1,5 +1,7 @@
 import type { Message } from '@jarvis/types';
+import { t } from '@/i18n';
 import { useChat } from '@/stores/chat';
+import { currentManners } from '../manners';
 import { createReader, type Reader } from '../speech';
 
 /** After this long an answer that nobody was waiting for is not news any more. */
@@ -17,10 +19,14 @@ export function onAnswer(conversationId: string, listener: (message: Message) =>
   return useChat.subscribe(look);
 }
 
-/** Reads the answers of a conversation aloud while JARVIS writes them. Returns how to stop. */
+/**
+ * Reads the answers of a conversation aloud while JARVIS writes them, and says when he stops because he
+ * needs a confirmation. Returns how to stop.
+ */
 export function readAlong(conversationId: string): () => void {
   let reader: Reader | null = null;
   let runId: string | null = null;
+  let waiting = false;
   const follow = () => {
     const run = useChat.getState().live[conversationId];
     if (!run?.runId) return;
@@ -29,6 +35,9 @@ export function readAlong(conversationId: string): () => void {
       reader = createReader(runId);
     }
     if (run.text) reader?.write(run.text, run.phase !== 'running');
+    const asks = run.phase === 'awaiting_approval';
+    if (asks && !waiting) reader?.add(t('voice.confirm', currentManners()));
+    waiting = asks;
   };
   follow();
   const leave = [

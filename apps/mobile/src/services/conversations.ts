@@ -4,12 +4,14 @@ import { t } from '@/i18n';
 import { choose, confirm, prompt, showError } from '@/stores/feedback';
 import { send, type Outgoing } from '@/stores/chat';
 import { call, refresh } from './query';
+import { expectAnswer } from './speech';
 
 /** Starts a conversation with a first message and shows it. */
 export async function startConversation(
   message: string | Outgoing,
   { agentId = 'personal', projectId = null }: { agentId?: string; projectId?: string | null } = {},
 ): Promise<void> {
+  expectAnswer();
   const conversation = await call(API.createConversation, { body: { agentId, projectId } });
   void send(
     conversation.id,

@@ -6,6 +6,7 @@ import { deviceLocale, useTranslation } from '@/i18n';
 import { deviceInfo, deviceTimezone } from '@/services/device';
 import { publicApi, startSession } from '@/services/session';
 import { colors } from '@/theme';
+import { AddressChoice, type Title } from './address-choice';
 import { AuthPage } from './auth-page';
 import { Button } from './button';
 import { Field } from './form';
@@ -15,6 +16,7 @@ import { Text } from './text';
 export function Welcome() {
   const { t } = useTranslation();
   const [displayName, setDisplayName] = useState('');
+  const [address, setAddress] = useState<Title>('signore');
   const [looking, setLooking] = useState(true);
   const form = useAuthForm();
 
@@ -31,6 +33,7 @@ export function Welcome() {
       const body = {
         ...STANDALONE_ACCOUNT,
         displayName,
+        address,
         locale: deviceLocale(),
         timezone: deviceTimezone(),
         device: deviceInfo(),
@@ -53,6 +56,7 @@ export function Welcome() {
         onSubmitEditing={() => void start()}
         returnKeyType="go"
       />
+      <AddressChoice value={address} onChange={setAddress} />
       {form.error && (
         <Text variant="callout" tone="danger" role="alert">
           {form.error}

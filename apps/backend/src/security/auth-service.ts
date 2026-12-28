@@ -1,17 +1,24 @@
 import { AppError, type Clock, type Logger } from '@jarvis/shared';
-import type {
-  AuthResponse,
-  DeviceInfo,
-  RegisterRequestSchema,
-  LoginRequestSchema,
-  Session,
-  TokenPair,
+import {
+  DEFAULT_SETTINGS,
+  type AuthResponse,
+  type DeviceInfo,
+  type RegisterRequestSchema,
+  type LoginRequestSchema,
+  type Session,
+  type TokenPair,
 } from '@jarvis/types';
 import type { z } from 'zod';
 import type { EventBus } from '../core/bus';
 import { say } from '../core/language';
 import type { Database, Queryable, Transaction } from '../database/client';
-import { findUserByEmail, insertUser, toUser, type UserRow } from '../database/users';
+import {
+  findUserByEmail,
+  insertUser,
+  toUser,
+  updateSettings,
+  type UserRow,
+} from '../database/users';
 import type { Mailer } from '../notifications/mailer';
 import type { NotificationService } from '../notifications/notification-service';
 import type { AccessTokens } from './access-tokens';
@@ -104,6 +111,12 @@ export class AuthService {
         throw new AppError('forbidden', 'Questo server non accetta nuovi account');
       }
       const user = await insertUser(tx, { ...input, passwordHash });
+      const { address } = input;
+      if (address !== undefined) {
+        // Who prefers their own name to a title does not expect to be addressed as "Lei" either.
+        const personality = { ...DEFAULT_SETTINGS.personality, formal: address !== '', address };
+        await updateSettings(tx, user.id, { personality });
+      }
       const { tokens, sessionId } = await this.openSession(tx, user.id, input.device, ip);
       await audit.record(
         { userId: user.id, actor: 'user', action: 'auth.register', target: sessionId, ip },

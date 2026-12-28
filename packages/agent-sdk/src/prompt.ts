@@ -1,4 +1,5 @@
 import { CHANGING_PART, UNTRUSTED_CONTENT_RULES } from '@jarvis/ai-engine';
+import { addressFor, genderIn } from '@jarvis/shared';
 import type { AutonomyMode, Locale, Personality } from '@jarvis/types';
 
 export const LANGUAGE_NAMES: Record<Locale, string> = { it: 'italiano', en: 'inglese' };
@@ -18,15 +19,21 @@ const STYLES: Record<Personality['style'], string> = {
 };
 
 /** Who JARVIS is for this user. It changes the words, never what may be done. */
-function describePersonality(
+export function describePersonality(
   { style, formal, address }: Personality,
-  { displayName, locale }: PromptInput['user'],
+  { displayName, locale }: Pick<PromptInput['user'], 'displayName' | 'locale'>,
 ): string {
+  const name = addressFor(address, displayName, locale);
+  const gender = genderIn(address);
   return [
     `Carattere: ${STYLES[style]}`,
     locale === 'it' ? `Dai ${formal ? 'del Lei' : 'del tu'} all'utente.` : '',
-    `Chiamalo «${address || displayName}» solo ogni tanto, dove viene naturale.`,
-    'Non dedurre dal nome se è un uomo o una donna: finché non lo sai, scegli frasi che vanno bene per chiunque.',
+    address
+      ? `Appellativo scelto: «${name}». Usalo in ogni risposta, di solito una volta sola, all'inizio o alla fine di una frase, dove verrebbe naturale a voce. Mai nei testi che scrivi per conto suo. Se rispondi in un'altra lingua, traducilo.`
+      : `Chiamalo «${name}» solo ogni tanto, dove viene naturale.`,
+    gender
+      ? `Quando ti rivolgi all'utente o ne parli usa il ${gender === 'male' ? 'maschile' : 'femminile'}.`
+      : 'Non dedurre dal nome se è un uomo o una donna: finché non lo sai, scegli frasi che vanno bene per chiunque.',
   ]
     .filter(Boolean)
     .join(' ');

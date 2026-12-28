@@ -171,7 +171,7 @@ describe('a goal', () => {
     research.release();
 
     const notice = elsewhere.page.getByRole('alert');
-    await notice.getByText('JARVIS chiede la tua conferma').waitFor();
+    await notice.getByText('JARVIS chiede una conferma').waitFor();
     for (const { page, notices } of showing) {
       const approve = page.getByRole('button', { name: 'Approva', exact: true });
       await expect.poll(() => inView(approve)).toBe(true);

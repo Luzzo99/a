@@ -59,6 +59,8 @@ async function open(): Promise<Page> {
   await page.goto(host.url);
   return page;
 }
+/** What JARVIS calls people, unless they want something else. */
+const GREETING = /^(Buongiorno|Buon pomeriggio|Buonasera), signore$/;
 /** Opens the page for the first time and says yes to Claude. */
 async function begin(name = 'Luca'): Promise<Page> {
   const started = performance.now();
@@ -69,7 +71,7 @@ async function begin(name = 'Luca'): Promise<Page> {
   await press(page, 'Inizia');
   await see(page, 'Per risponderti usa Claude').waitFor();
   await press(page, 'Acconsento');
-  await see(page, /^Buon.*, Luca$/).waitFor();
+  await see(page, GREETING).waitFor();
   return page;
 }
 const tab = (page: Page, name: string) =>
@@ -91,7 +93,7 @@ describe('the page', () => {
     await page.close();
 
     const again = await open();
-    await see(again, /^Buon.*, Luca$/).waitFor();
+    await see(again, GREETING).waitFor();
     await see(again, 'Comprare il latte').waitFor();
     await see(again, 'Una prova').click();
     await see(again, 'l’ho aggiunto alle cose da fare').waitFor();
@@ -140,6 +142,37 @@ describe('the page', () => {
     expect(claude.asked.map(({ turns }) => turns.at(-1)?.content).join()).toMatch(/"result":\s*42/);
   });
 
+  it('answers aloud by himself, and calls the person as he should', async () => {
+    await giveVoice(context, 20);
+    const page = await begin();
+    const said = () => page.evaluate(() => window.spoken.map(({ text }) => text));
+    claude.reply(
+      'Tutto pronto, signore. Le ho preparato la giornata.\n\n| Ora | Che cosa |\n| - | - |\n| 9 | Dentista |',
+    );
+    await write(page, 'Organizzami la giornata');
+    await expect
+      .poll(async () => (await said()).join(' '))
+      .toBe('Tutto pronto, signore. Le ho preparato la giornata.');
+    await see(page, 'Dentista').waitFor();
+    const [instructions] = claude.asked[0]?.turns ?? [];
+    expect(instructions?.content).toContain(
+      'Appellativo scelto: «signore». Usalo in ogni risposta',
+    );
+    expect(instructions?.content).toContain("Dai del Lei all'utente.");
+    expect(instructions?.content).toContain("L'app legge la risposta ad alta voce");
+
+    // Silence is one touch away, and is remembered.
+    await press(page, 'Rispondi solo per iscritto');
+    claude.reply('Di niente, signore.');
+    await write(page, 'Grazie');
+    await see(page, 'Di niente, signore.').waitFor();
+    await page.getByRole('button', { name: 'Rispondi a voce', exact: true }).waitFor();
+    expect((await said()).join(' ')).not.toContain('Di niente');
+    expect(claude.asked[1]?.turns[0]?.content).not.toContain(
+      "L'app legge la risposta ad alta voce",
+    );
+  });
+
   it('is talked to with the microphone of the keyboard, and answers aloud', async () => {
     await giveVoice(context, 20);
     const page = await begin();
@@ -149,7 +182,9 @@ describe('the page', () => {
     claude.reply('A Tokyo sono le **sette**.', 'Di niente.');
     await field.fill('Che ore sono a Tokyo Jarvis');
     const said = () => page.evaluate(() => window.spoken.map(({ text }) => text));
-    await expect.poll(said).toEqual(['A Tokyo sono le sette.']);
+    await expect
+      .poll(said)
+      .toEqual([expect.stringMatching(/^Buon.*, signore\. Mi dica\.$/), 'A Tokyo sono le sette.']);
     await see(page, 'A Tokyo sono le sette.').waitFor();
     const [instructions, question] = claude.asked[0]?.turns ?? [];
     expect(instructions?.content.includes("L'utente ti ha parlato a voce")).toBe(true);
@@ -164,7 +199,7 @@ describe('the page', () => {
     await press(page, 'Ascolta Automatica');
     await expect
       .poll(async () => (await said()).at(-1))
-      .toBe('Ciao, sono JARVIS. Questa è la mia voce.');
+      .toBe('Sono JARVIS, signore. Questa è la mia voce.');
     await press(page, 'Indietro');
     await tab(page, 'Home');
     await press(page, 'Parla con JARVIS');
@@ -463,6 +498,7 @@ describe('the page', () => {
     await press(page, /^Ricomincia da capo/);
     await confirm(page, 'Ricomincia da capo');
     await type(page, 'Il tuo nome', 'Sara');
+    await tab(page, 'Per nome');
     await press(page, 'Inizia');
     await press(page, 'Acconsento');
     await see(page, /^Buon.*, Sara$/).waitFor();
@@ -492,7 +528,7 @@ describe('when something is in the way', () => {
     const second = await open();
     await see(second, /aperto in un’altra finestra/).waitFor();
     await page.close();
-    await see(second, /^Buon.*, Luca$/).waitFor();
+    await see(second, GREETING).waitFor();
   });
 
   it('a browser that keeps nothing says so, and works all the same', async () => {
@@ -546,6 +582,6 @@ describe('when something is in the way', () => {
     await type(page, 'Il tuo nome', 'Luca');
     await press(page, 'Inizia');
     await press(page, 'Acconsento');
-    await see(page, /^Buon.*, Luca$/).waitFor();
+    await see(page, GREETING).waitFor();
   });
 });

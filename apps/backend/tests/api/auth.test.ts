@@ -1,4 +1,4 @@
-import { API } from '@jarvis/types';
+import { API, DEFAULT_SETTINGS } from '@jarvis/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { codeOf, eventually, failure } from '../support/errors';
 import { Harness, PASSWORD, type TestUser, randomAddress } from '../support/harness';
@@ -35,6 +35,19 @@ describe('registration', () => {
       plan: 'free',
     });
     expect(await auditOf(user)).toEqual(['auth.register']);
+  });
+
+  it('lets people say what JARVIS calls them', async () => {
+    const called = async (address: string) => {
+      const user = await server.signUp({ address });
+      return (await user.api.call(API.getSettings)).personality;
+    };
+    const { api } = await server.signUp();
+    expect((await api.call(API.getSettings)).personality).toEqual(DEFAULT_SETTINGS.personality);
+    expect(await called('signora')).toMatchObject({ address: 'signora', formal: true });
+    // By name one says "tu".
+    expect(await called('')).toMatchObject({ address: '', formal: false });
+    expect(await codeOf(called('x'.repeat(41)))).toBe('validation_error');
   });
 
   it('does not store the password or the tokens as they are', async () => {

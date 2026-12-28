@@ -5,6 +5,7 @@ import { useJarvisState } from '@/hooks/use-jarvis-state';
 import { useTranslation } from '@/i18n';
 import { formatNumber } from '@/i18n/format';
 import { useCapabilities } from '@/services/capabilities';
+import { useManners } from '@/services/manners';
 import { useApi } from '@/services/query';
 import { useSettings } from '@/services/settings';
 import { openVoice } from '@/services/voice/open';
@@ -24,6 +25,7 @@ export function Deck({ size, busy }: { size: number; busy: boolean }) {
   const capabilities = useCapabilities();
   const { data } = useApi(API.getDashboard);
   const { mood, text } = useJarvisState(busy);
+  const manners = useManners();
   const number = (value: number | undefined) => (value === undefined ? '—' : formatNumber(value));
   const readings: { place: Place; label: string; value: string; href: Href }[] = [
     {
@@ -82,7 +84,7 @@ export function Deck({ size, busy }: { size: number; busy: boolean }) {
         )}
       </StateLine>
       <Text variant="caption" tone="faint" align="center">
-        {t('home.talk')}
+        {t('home.talk', manners)}
       </Text>
       {large && <Tiles>{instruments}</Tiles>}
     </View>

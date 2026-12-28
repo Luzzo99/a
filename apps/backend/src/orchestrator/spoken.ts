@@ -10,6 +10,11 @@ export const SPOKEN_RULES = `L'utente ti ha parlato a voce e ascolta la risposta
 - Nel confermare un'azione ripeti i dati che hai capito, come nomi, date e numeri, così può correggerti.
 - Prima di usare uno strumento che richiede tempo scrivi poche parole su ciò che stai facendo: le sente mentre aspetta.`;
 
+/** For an answer that is written to be read, but that the app reads aloud too. */
+export const READ_ALOUD_RULES = `L'app legge la risposta ad alta voce mentre la scrivi, e l'utente può non guardare lo schermo.
+- Comincia con una o due frasi naturali che dicono l'essenziale, come le diresti a voce. Spiegazioni, elenchi e dettagli vengono dopo.
+- Tabelle, grafici, codice e confronti di prezzi non vengono letti: di' a parole che cosa mostrano.`;
+
 /** What is remembered of the last words heard. */
 const LAST_WORDS = 10;
 const LAST_WORDS_CHARS = 120;

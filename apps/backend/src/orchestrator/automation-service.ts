@@ -208,7 +208,7 @@ export class AutomationService {
           action.type === 'reminder'
             ? action.message
             : // What the day will hold is not known yet.
-              say(locale, 'Tocca per leggere la tua giornata', 'Tap to read your day'),
+              say(locale, 'Tocca per leggere come sarà la giornata', 'Tap to read your day'),
         at: at.toISOString(),
         day: action.type === 'briefing' ? dayToTell(at, timezone) : dayOf(at, timezone),
       })),

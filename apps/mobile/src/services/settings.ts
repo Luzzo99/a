@@ -14,6 +14,10 @@ export const useSettings = (): UserSettings => useApi(API.getSettings).data ?? D
 export const currentSettings = (): UserSettings =>
   queryClient.getQueryData<UserSettings>(keyOf(API.getSettings)) ?? DEFAULT_SETTINGS;
 
+/** Until then the defaults are in their place: they are not what the person has chosen. */
+export const knowsSettings = (): boolean =>
+  queryClient.getQueryData<UserSettings>(keyOf(API.getSettings)) !== undefined;
+
 const complete = (
   { voice, personality, notifications }: UserSettings,
   change: Change,

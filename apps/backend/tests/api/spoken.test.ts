@@ -1,6 +1,7 @@
 import { AppError } from '@jarvis/shared';
 import { API, type RunEvent, type SendMessageRequest } from '@jarvis/types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readMigrations } from '../../src/database/migrator';
 import { answerOf, Harness, type TestUser } from '../support/harness';
 import { callTool, textIn } from '../support/model';
 
@@ -142,6 +143,27 @@ describe('talking over an answer', () => {
   });
 });
 
+describe('an answer to what was written', () => {
+  const READ = "L'app legge la risposta ad alta voce";
+  const systemAfter = async (body: Partial<SendMessageRequest>) => {
+    await send(await begin(), body);
+    return lastRequest()?.system ?? '';
+  };
+
+  it('begins with something to listen to, as long as the answers are read aloud', async () => {
+    expect(await systemAfter({ content: 'ciao' })).toContain(READ);
+    const { voice } = await user.api.call(API.getSettings);
+    await user.api.call(API.updateSettings, { body: { voice: { ...voice, speakReplies: false } } });
+    expect(await systemAfter({ content: 'ciao' })).not.toContain(READ);
+  });
+
+  it('is only listened to when it was said aloud', async () => {
+    const system = await systemAfter({ content: 'ciao', spoken: true });
+    expect(system).toContain("L'utente ti ha parlato a voce");
+    expect(system).not.toContain(READ);
+  });
+});
+
 describe('the personality', () => {
   const systemFor = async () => {
     await say(await begin(), 'ciao');
@@ -150,23 +172,23 @@ describe('the personality', () => {
 
   it('is that of a composed assistant, until the user chooses another one', async () => {
     expect(await systemFor()).toMatch(
-      /Carattere: impeccabile, calmo e competente.*Dai del tu all'utente\. Chiamalo «Anna»/,
+      /Carattere: impeccabile, calmo e competente.*Dai del Lei all'utente\. Appellativo scelto: «signore»/,
     );
     await user.api.call(API.updateSettings, {
-      body: { personality: { style: 'essential', formal: true, address: 'capo' } },
+      body: { personality: { style: 'essential', formal: false, address: '' } },
     });
     expect(await systemFor()).toMatch(
-      /Carattere: essenziale.*Dai del Lei all'utente\. Chiamalo «capo»/,
+      /Carattere: essenziale.*Dai del tu all'utente\. Chiamalo «Anna» solo ogni tanto/,
     );
     // The other settings are as they were.
     const settings = await user.api.call(API.getSettings);
-    expect(settings).toMatchObject({ voice: { voice: 'marin' }, autonomyMode: 'assisted' });
+    expect(settings).toMatchObject({ voice: { voice: 'cedar' }, autonomyMode: 'assisted' });
   });
 
   it('has a polite form only in Italian', async () => {
     await user.api.call(API.updateMe, { body: { locale: 'en' } });
     const system = await systemFor();
-    expect(system).toContain('Chiamalo «Anna»');
+    expect(system).toContain('Appellativo scelto: «sir»');
     expect(system).not.toMatch(/Dai del/);
   });
 
@@ -176,7 +198,32 @@ describe('the personality', () => {
       [user.user.id],
     );
     const { personality } = await user.api.call(API.getSettings);
-    expect(personality).toEqual({ style: 'professional', formal: false, address: '' });
+    expect(personality).toEqual({ style: 'professional', formal: true, address: 'signore' });
+  });
+
+  it('and the voice of who had changed something else become the new ones', async () => {
+    const change = readMigrations().find(({ name }) => name === '0013_spoken_answers.sql')!;
+    const old = async (personality: object, voice?: object) => {
+      const { user, api } = await server.signUp();
+      await server.db.query(
+        `insert into user_settings (user_id, settings) values ($1, $2)
+         on conflict (user_id) do update set settings = excluded.settings`,
+        [user.id, JSON.stringify({ personality, ...(voice && { voice }) })],
+      );
+      return api;
+    };
+    const plain = { style: 'friendly', formal: false, address: '' };
+    const asked = await old(plain, { voice: 'marin', speakReplies: false, speed: 1.25 });
+    const captain = await old({ ...plain, address: 'capitano' });
+    await server.db.transaction((tx) => tx.script(change.sql));
+    expect(await asked.call(API.getSettings)).toMatchObject({
+      personality: { style: 'friendly', formal: true, address: 'signore' },
+      voice: { voice: 'marin', speakReplies: true, speed: 1.25 },
+    });
+    expect((await captain.call(API.getSettings)).personality).toEqual({
+      ...plain,
+      address: 'capitano',
+    });
   });
 
   it('is not for the other agents, whose words JARVIS says again', async () => {

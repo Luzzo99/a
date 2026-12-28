@@ -2,6 +2,7 @@ import { API, EmailSchema, PASSWORD_MIN_LENGTH } from '@jarvis/types';
 import { Link } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View, type TextInputInstance } from 'react-native';
+import { AddressChoice, type Title } from '@/components/address-choice';
 import { AuthPage } from '@/components/auth-page';
 import { Button } from '@/components/button';
 import { Field } from '@/components/form';
@@ -15,6 +16,7 @@ import { publicApi, startSession } from '@/services/session';
 export default function Register() {
   const { t } = useTranslation();
   const [displayName, setDisplayName] = useState('');
+  const [address, setAddress] = useState<Title>('signore');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const emailField = useRef<TextInputInstance>(null);
@@ -29,6 +31,7 @@ export default function Register() {
     form.submit(valid, async () => {
       const body = {
         displayName,
+        address,
         email,
         password,
         locale: deviceLocale(),
@@ -73,6 +76,7 @@ export default function Register() {
         onSubmitEditing={() => void submit()}
         returnKeyType="go"
       />
+      <AddressChoice value={address} onChange={setAddress} />
       {form.error && (
         <Text variant="callout" tone="danger" role="alert">
           {form.error}

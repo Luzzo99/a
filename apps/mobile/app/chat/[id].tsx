@@ -2,12 +2,13 @@ import { plainText } from '@jarvis/shared';
 import { API, type Message } from '@jarvis/types';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowDown, AudioLines, ChevronDown, Ellipsis } from '@/components/icons';
+import { ArrowDown, AudioLines, ChevronDown, Ellipsis, Volume2 } from '@/components/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AgentIcon } from '@/components/agent-icon';
+import { ReplyAloudButton } from '@/components/aloud';
 import { Button, IconButton } from '@/components/button';
 import { Composer } from '@/components/composer';
 import { Failure } from '@/components/failure';
@@ -27,11 +28,13 @@ import { announce } from '@/services/announce';
 import { useNeedsConsent } from '@/services/consent';
 import { manageConversation } from '@/services/conversations';
 import { askCorrection } from '@/services/corrections';
+import { useManners } from '@/services/manners';
 import { call, refresh, useApi, usePages } from '@/services/query';
 import { useSettings } from '@/services/settings';
-import { stopSpeaking, useCanSpeak } from '@/services/speech';
+import { expectAnswer, speakAnyway, stopSpeaking, useCanSpeak, useSpeech } from '@/services/speech';
 import { openVoice } from '@/services/voice/open';
 import { onAnswer, readAlong } from '@/services/voice/read-along';
+import { explainVolume } from '@/services/voice/volume';
 import { send, stop, useChat, watchConversation, type LiveRun, type Outgoing } from '@/stores/chat';
 import { choose, showError, showToast } from '@/stores/feedback';
 import { MAX_WIDTH, PAGE_MARGIN, colors, radius, space } from '@/theme';
@@ -53,6 +56,7 @@ function useAgents() {
 
 function NewChat({ agentId, projectId }: { agentId: string; projectId: string | null }) {
   const { t } = useTranslation();
+  const manners = useManners();
   const router = useRouter();
   const agents = useAgents();
   const needsConsent = useNeedsConsent();
@@ -64,6 +68,7 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
       router.push('/consent');
       return;
     }
+    expectAnswer();
     setBusy(true);
     try {
       const conversation = await call(API.createConversation, {
@@ -91,7 +96,7 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
   };
   return (
     <Page
-      header={<Header title={t('chat.new')} />}
+      header={<Header title={t('chat.new')} actions={<ReplyAloudButton />} />}
       composer={
         <Composer
           autoFocus
@@ -118,7 +123,7 @@ function NewChat({ agentId, projectId }: { agentId: string; projectId: string | 
           <Sign icon={ChevronDown} color={colors.faint} label={t('chat.chooseAgent')} />
         </Pressable>
         <Text variant="display" style={styles.hello}>
-          {t('chat.hello')}
+          {t('chat.hello', manners)}
         </Text>
         {agentId === 'personal' && (
           <View style={styles.suggestions}>
@@ -163,6 +168,8 @@ function Conversation({ id }: { id: string }) {
   const underway = useUnderway(id, live?.phase === 'awaiting_approval');
   const { goals, stopped, asks } = underway;
   const { memoryEnabled } = useSettings();
+  const speaking = useSpeech(({ messageId, refused }) => messageId !== null && !refused);
+  const refused = useSpeech((state) => state.refused);
 
   // An answer may have started elsewhere, or while the app was closed.
   useFocusEffect(
@@ -175,11 +182,13 @@ function Conversation({ id }: { id: string }) {
     }, [id]),
   );
   useShownHere(({ data }) => data.conversationId === id);
-  useReadAloud(id, asks);
+  const waiting = t('chat.waiting', useManners());
+  useReadAloud(id, asks ? waiting : null);
 
   // Writing something else is a way of answering a request too.
   const running = live != null && live.phase !== 'failed' && !stopped;
   const say = (message: Outgoing) => {
+    expectAnswer();
     void send(id, message);
     requestAnimationFrame(toEnd);
   };
@@ -192,6 +201,11 @@ function Conversation({ id }: { id: string }) {
     const correction = await askCorrection(message, { learns: memoryEnabled });
     if (correction) say(correction);
   };
+  const writing = running && live.runId !== null;
+  const interrupt = () => {
+    stopSpeaking();
+    if (writing) void stop(id).catch(showError);
+  };
   const agent = agents.find((item) => item.id === conversation.data?.agentId);
   return (
     <Page
@@ -201,6 +215,7 @@ function Conversation({ id }: { id: string }) {
           subtitle={agent?.name}
           actions={
             <>
+              <ReplyAloudButton />
               <IconButton
                 icon={AudioLines}
                 label={t('chat.voiceCall')}
@@ -223,7 +238,7 @@ function Conversation({ id }: { id: string }) {
           placeholder={t('chat.placeholder')}
           running={running}
           onSend={submit}
-          {...(live?.runId ? { onStop: () => void stop(id).catch(showError) } : {})}
+          {...(writing || speaking ? { onStop: interrupt } : {})}
         />
       }
     >
@@ -266,32 +281,40 @@ function Conversation({ id }: { id: string }) {
           />
         )}
       </Loaded>
-      {away && (
-        <Button
-          small
-          icon={ArrowDown}
-          label={t(asks ? 'chat.waiting' : 'chat.toEnd')}
-          onPress={toEnd}
-          style={styles.toEnd}
-        />
-      )}
+      <View style={styles.floating}>
+        {refused && (
+          <Button
+            small
+            kind="primary"
+            icon={Volume2}
+            label={t('talk.listen')}
+            onPress={speakAnyway}
+          />
+        )}
+        {away && (
+          <Button small icon={ArrowDown} label={asks ? waiting : t('chat.toEnd')} onPress={toEnd} />
+        )}
+      </View>
     </Page>
   );
 }
 
-/** Reads the new answers aloud, if the user has asked for it, or leaves it to the screen reader. */
-function useReadAloud(id: string, asks: boolean) {
-  const { t } = useTranslation();
+/** Reads the new answers aloud, unless the user does not want it: then the screen reader does it. */
+function useReadAloud(id: string, waiting: string | null) {
   const { speakReplies } = useSettings().voice;
   const aloud = useCanSpeak() && speakReplies;
   const focused = useIsFocused();
+  const speaking = useSpeech(({ words }) => !!words);
   useEffect(() => {
     if (!focused) return;
     return aloud ? readAlong(id) : onAnswer(id, ({ content }) => announce(plainText(content)));
   }, [focused, id, aloud]);
   useEffect(() => {
-    if (focused && asks) announce(t('chat.waiting'));
-  }, [focused, asks, t]);
+    if (focused && aloud && speaking) void explainVolume();
+  }, [focused, aloud, speaking]);
+  useEffect(() => {
+    if (focused && waiting) announce(waiting);
+  }, [focused, waiting]);
 }
 
 /** The message being sent, the answer being written and what went wrong. */
@@ -358,7 +381,14 @@ const styles = StyleSheet.create({
     paddingTop: space.sm,
   },
   list: { paddingVertical: space.md },
-  toEnd: { position: 'absolute', bottom: space.sm, alignSelf: 'center' },
+  floating: {
+    position: 'absolute',
+    bottom: space.sm,
+    alignSelf: 'center',
+    alignItems: 'center',
+    gap: space.sm,
+    pointerEvents: 'box-none',
+  },
   item: {
     width: '100%',
     maxWidth: MAX_WIDTH,

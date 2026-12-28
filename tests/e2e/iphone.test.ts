@@ -36,7 +36,7 @@ it('keeps what is being written above the keyboard of an iPhone', async () => {
   });
   await page.goto(`${app.server.url}/chat/new`);
   const composer = 'Scrivi a JARVIS';
-  await see(page, 'Come posso aiutarti?').waitFor();
+  await see(page, 'Come posso aiutarla, signore?').waitFor();
   const closed = await edges(page, composer);
   expect(closed.bottom).toBeGreaterThan(780);
 

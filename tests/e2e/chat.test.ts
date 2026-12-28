@@ -77,7 +77,7 @@ describe('a conversation', () => {
     await see(other, 'Niente in corso').waitFor();
     app.server.model.reply(callTool('todo_create', { title: 'Chiamare Anna' }), 'Aggiunto.');
     await write(phone, 'Segna di chiamare Anna');
-    await see(phone, 'In attesa della tua decisione').waitFor();
+    await see(phone, 'In attesa della sua decisione').waitFor();
     await see(phone, 'La modalità di autonomia scelta richiede conferma').waitFor();
 
     await other.getByText('Chiamare Anna').first().waitFor();

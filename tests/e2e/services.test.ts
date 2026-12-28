@@ -114,6 +114,11 @@ describe('the other services', () => {
 });
 
 describe('the voice in the chat', () => {
+  const readsByItself = async (speakReplies: boolean) => {
+    const { voice } = await user.api.call(API.getSettings);
+    await user.api.call(API.updateSettings, { body: { voice: { ...voice, speakReplies } } });
+  };
+
   // Only Chromium can pretend to have a microphone.
   it.skipIf(SAFARI)('writes what the user dictates', async () => {
     const page = await app.open('/chat/new', user);
@@ -129,6 +134,7 @@ describe('the voice in the chat', () => {
   });
 
   it('reads an answer aloud', async () => {
+    await readsByItself(false);
     const page = await app.open('/chat/new', user);
     app.server.model.reply('Oggi a Genova c’è il **sole**.');
     await page.getByPlaceholder('Scrivi a JARVIS').fill('Che tempo fa a Genova?');
@@ -140,31 +146,34 @@ describe('the voice in the chat', () => {
     await page.getByRole('button', { name: 'Ascolta', exact: true }).waitFor();
   });
 
-  it('reads the answers aloud when asked to, or leaves them to the screen reader', async () => {
+  it('reads the answers by itself, or leaves them to the screen reader', async () => {
+    await readsByItself(true);
     const page = await app.open('/chat/new', user);
     const composer = page.getByPlaceholder('Scrivi a JARVIS');
     const region = page.getByRole('status');
-    app.server.model.reply('Per ora **leggi** tu.');
-    await composer.fill('Ciao');
-    await press(page, 'Invia');
-    await expect.poll(() => region.textContent()).toBe('Per ora leggi tu.');
-    expect(speech.spoken.map((item) => item.text)).not.toContain('Per ora leggi tu.');
-
-    const { voice } = await user.api.call(API.getSettings);
-    await user.api.call(API.updateSettings, { body: { voice: { ...voice, speakReplies: true } } });
-    await page.reload();
-    app.server.model.reply('Ora leggo **io**.');
+    app.server.model.reply('Leggo **io**.');
     await composer.fill('Leggi tu');
     await press(page, 'Invia');
-    await expect.poll(() => speech.spoken.at(-1)?.text).toBe('Ora leggo io.');
+    await expect.poll(() => speech.spoken.at(-1)).toEqual({ text: 'Leggo io.', voice: 'cedar' });
+    await see(page, 'Leggo io.').waitFor();
+    expect(await region.count()).toBe(0);
+
+    await press(page, 'Rispondi solo per iscritto');
+    await page.getByRole('button', { name: 'Rispondi a voce', exact: true }).waitFor();
+    app.server.model.reply('Ora **leggi** tu.');
+    await composer.fill('Ciao');
+    await press(page, 'Invia');
+    await expect.poll(() => region.textContent()).toBe('Ora leggi tu.');
+    expect(speech.spoken.map((item) => item.text)).not.toContain('Ora leggi tu.');
   });
 
   it('is chosen among those of the server', async () => {
+    await readsByItself(true);
     const page = await app.open('/settings/voice', user);
-    await press(page, 'Ascolta Cedar');
-    await expect.poll(() => speech.spoken.at(-1)?.voice).toBe('cedar');
+    await press(page, 'Ascolta Marin');
+    await expect.poll(() => speech.spoken.at(-1)?.voice).toBe('marin');
     await page.getByRole('switch', { name: 'Leggi le risposte ad alta voce' }).click();
     const settings = async () => (await user.api.call(API.getSettings)).voice.speakReplies;
-    await expect.poll(settings).toBe(true);
+    await expect.poll(settings).toBe(false);
   });
 });

@@ -12,27 +12,21 @@ import {
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  AudioLines,
-  Ellipsis,
-  Keyboard,
-  Mic,
-  Volume2,
-  VolumeX,
-  type LucideIcon,
-} from '@/components/icons';
+import { AudioLines, Ellipsis, Keyboard, Mic, Volume2, type LucideIcon } from '@/components/icons';
 import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
 import { askCorrection } from '@/services/corrections';
+import { useGreeting, useManners } from '@/services/manners';
 import { usePages } from '@/services/query';
 import { useSettings } from '@/services/settings';
-import { speakAnyway, useCanSpeak, useSpeech } from '@/services/speech';
+import { expectAnswer, speakAnyway, useCanSpeak, useSpeech } from '@/services/speech';
 import { captionAt } from '@/services/voice/caption';
 import { hasMouse } from '@/services/voice/platform';
 import { interrupt, openTalk, say, setAloud, startOver, useTalk } from '@/services/voice/talk';
 import { send, useChat, type LiveRun } from '@/stores/chat';
 import { choose } from '@/stores/feedback';
 import { MAX_WIDTH, PAGE_MARGIN, colors, space } from '@/theme';
+import { AloudButton } from '../aloud';
 import { Backdrop } from '../backdrop';
 import { Button, IconButton } from '../button';
 import { Failure } from '../failure';
@@ -50,12 +44,13 @@ import { Stage } from './stage';
 /** The conversation with JARVIS where the phone does not leave the microphone to the app. */
 export function Talk() {
   const { t } = useTranslation();
+  const manners = useManners();
+  const greeting = useGreeting();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { conversationId: from = null } = useLocalSearchParams<{ conversationId?: string }>();
   const { conversationId: id, asked, busy, aloud: wantsVoice } = useTalk();
-  const canSpeak = useCanSpeak();
-  const aloud = canSpeak && wantsVoice;
+  const aloud = useCanSpeak() && wantsVoice;
   const live = useChat((state) => (id ? state.live[id] : undefined));
   const speaking = useSpeech(({ words }) => !!words);
   const refused = useSpeech((state) => state.refused);
@@ -90,10 +85,10 @@ export function Talk() {
   const step = live?.activities.findLast(({ status }) => status === 'running');
   const state =
     mood === 'asking'
-      ? t('chat.waiting')
+      ? t('chat.waiting', manners)
       : mood === 'thinking' && step
         ? step.summary || step.title
-        : t(`talk.state.${mood}`);
+        : t(`talk.state.${mood}`, manners);
 
   const more = async () => {
     const chosen = await choose({
@@ -129,14 +124,7 @@ export function Talk() {
         title={t('talk.title')}
         actions={
           <>
-            {canSpeak && (
-              <IconButton
-                icon={aloud ? Volume2 : VolumeX}
-                label={t(aloud ? 'talk.quiet' : 'talk.aloud')}
-                color={aloud ? colors.text : colors.faint}
-                onPress={() => setAloud(!aloud)}
-              />
-            )}
+            <AloudButton aloud={aloud} onChange={setAloud} />
             <IconButton icon={Ellipsis} label={t('common.more')} onPress={() => void more()} />
           </>
         }
@@ -166,7 +154,14 @@ export function Talk() {
             onEdit={(words) => field.current?.put(words)}
           />
         ) : (
-          !asked && <HowTo aloud={aloud} />
+          !asked && (
+            <>
+              <Text variant="title" align="center">
+                {greeting}
+              </Text>
+              <HowTo aloud={aloud} />
+            </>
+          )
         )}
         {refused && (
           <Button
@@ -218,7 +213,9 @@ function Exchange({
   const question = asked || messages.items.find(({ role }) => role === 'user')?.content;
   const correct = async (message: Message) => {
     const correction = await askCorrection(message, { learns: memoryEnabled });
-    if (correction) void send(id, correction);
+    if (!correction) return;
+    expectAnswer();
+    void send(id, correction);
   };
   return (
     <>
@@ -276,11 +273,12 @@ function Drawn({ text, live }: { text: string; live: boolean }) {
 /** How to talk where the microphone is the one of the keyboard. */
 function HowTo({ aloud }: { aloud: boolean }) {
   const { t } = useTranslation();
+  const manners = useManners();
   const steps: [LucideIcon, string][] = [
-    hasMouse ? [Keyboard, t('talk.how.write')] : [Mic, t('talk.how.speak')],
-    [AudioLines, t(hasMouse ? 'talk.how.writeEnd' : 'talk.how.speakEnd')],
+    hasMouse ? [Keyboard, t('talk.how.write', manners)] : [Mic, t('talk.how.speak', manners)],
+    [AudioLines, t(hasMouse ? 'talk.how.writeEnd' : 'talk.how.speakEnd', manners)],
   ];
-  if (aloud) steps.push([Volume2, t(hasMouse ? 'talk.how.aloud' : 'talk.how.hear')]);
+  if (aloud) steps.push([Volume2, t(hasMouse ? 'talk.how.aloud' : 'talk.how.hear', manners)]);
   return (
     <View style={styles.how}>
       {steps.map(([Icon, words]) => (

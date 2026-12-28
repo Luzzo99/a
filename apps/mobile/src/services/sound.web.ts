@@ -11,41 +11,67 @@ const silence = () =>
     { type: 'audio/wav' },
   );
 
-/** Some browsers inside other apps have no voice. */
-export const hasVoice = () => 'speechSynthesis' in globalThis;
+/** This computer has not even one voice. */
+let isMute = false;
+/** Some browsers inside other apps have no voice either. */
+export const hasVoice = () => 'speechSynthesis' in globalThis && !isMute;
 
 let speaker: HTMLAudioElement | undefined;
+/** What the user has already let make a sound, by pressing something. */
+const ready = { voice: false, recordings: false };
 
 /**
- * Safari lets a page make a sound only while the user is pressing something. An element that has
- * already done it once, even in silence, can do it again at any moment: the voice of an answer
- * arrives later. The same is true for the voice of the system.
+ * Safari lets a page make a sound only while the user is pressing something. What has already done it
+ * once, even in silence, can do it again at any moment: the voice of an answer arrives later. This is
+ * true for the voice of the system, and for `recordings`, which are how the voice of the server
+ * arrives. These stop the music of the phone, so they are prepared only when they are about to come.
  */
-export function prepareSound(again = false): void {
-  if (speaker && !again) return;
+export function prepareSound({
+  recordings,
+  again = false,
+}: {
+  recordings: boolean;
+  again?: boolean;
+}): void {
+  if (!ready.voice || again) {
+    ready.voice = true;
+    globalThis.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
+  }
+  if (!recordings || (ready.recordings && !again)) return;
+  ready.recordings = true;
   speaker ??= new Audio();
   speaker.src = URL.createObjectURL(silence());
   void speaker.play().catch(() => undefined);
-  globalThis.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
 }
 
+/** Whether a voice can begin although nobody is pressing anything now. */
+export const canStartAlone = (): boolean => ready.voice;
+
 /**
- * Whether the voice of the system is not going to speak: Safari ignores, without saying it, what it is
- * asked before the user has pressed anything.
+ * Why the voice of the system says nothing, if it does not. Safari ignores, without saying it, what it
+ * is asked before the user has pressed anything.
  */
-export function isKeptSilent(): boolean {
-  const { speaking = false, pending = false } = globalThis.speechSynthesis ?? {};
-  return !speaking && !pending;
+export function whySilent(): 'refused' | 'mute' | null {
+  const voice = globalThis.speechSynthesis;
+  if (voice?.speaking || voice?.pending) return null;
+  isMute = !voice?.getVoices().length;
+  return isMute ? 'mute' : 'refused';
 }
 
 /** The browser wants the user to press something first. */
 export const isRefusal = (error: unknown): boolean => String(error).includes('NotAllowedError');
 
-/** For the sounds that will start by themselves. */
-export function prepareSoundAtFirstPress(): () => void {
-  const onPress = () => prepareSound();
-  document.addEventListener('click', onPress, { capture: true, once: true });
-  return () => document.removeEventListener('click', onPress, { capture: true });
+/** For a voice that will begin by itself, whatever the user presses first. */
+export function prepareVoiceAtFirstPress(): () => void {
+  const presses = ['click', 'keydown'] as const;
+  const leave = () =>
+    presses.forEach((press) => document.removeEventListener(press, onPress, { capture: true }));
+  const onPress = () => {
+    leave();
+    prepareSound({ recordings: false });
+  };
+  presses.forEach((press) => document.addEventListener(press, onPress, { capture: true }));
+  return leave;
 }
 
 /** Plays a recording. The function it returns stops it and frees the space it takes. */

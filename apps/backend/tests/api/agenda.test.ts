@@ -402,7 +402,7 @@ describe('the notices', () => {
         kind: 'briefing',
         id: automation.id,
         title: 'La mia giornata',
-        message: 'Tocca per leggere la tua giornata',
+        message: 'Tocca per leggere come sarà la giornata',
         at: iso('2027-01-12T19:00'),
         // In the evening it is about tomorrow.
         day: '2027-01-13',
@@ -422,9 +422,10 @@ describe('the summary of the day', () => {
     await add('Dentista', '2027-01-11T09:30', '2027-01-11T10:30');
     await addTodo('Rinnovo patente', '2027-01-02T12:00');
     const briefing = await user.api.call(API.getBriefing);
-    expect(briefing).toMatchObject({ date: '2027-01-11', title: 'La tua giornata' });
+    expect(briefing).toMatchObject({ date: '2027-01-11', title: 'La sua giornata' });
+    expect(briefing.text).toMatch(/^Buon\w+, signore\. /);
     expect(briefing.text).toContain(
-      'Oggi è lunedì 11 gennaio. Oggi hai un impegno: alle 9:30 Dentista. In ritardo: Rinnovo patente.',
+      'Oggi è lunedì 11 gennaio. Oggi ha un impegno: alle 9:30 Dentista. In ritardo: Rinnovo patente.',
     );
     expect(server.model.requests).toEqual([]);
   });

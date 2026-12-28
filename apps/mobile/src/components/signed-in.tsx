@@ -13,7 +13,7 @@ import { useApi } from '@/services/query';
 import { syncReminders } from '@/services/reminders';
 import { saidAlready } from '@/services/said';
 import { useSession } from '@/services/session';
-import { prepareSoundAtFirstPress } from '@/services/sound';
+import { prepareVoiceAtFirstPress } from '@/services/sound';
 import { loadDeviceVoice } from '@/services/voice/device-voice';
 import { showToast } from '@/stores/feedback';
 
@@ -21,7 +21,6 @@ import { showToast } from '@/stores/feedback';
 export function SignedIn() {
   const router = useRouter();
   const unread = useApi(API.getDashboard).data?.unreadNotifications;
-  const speakReplies = useApi(API.getSettings).data?.voice.speakReplies ?? false;
   const userId = useSession((state) => state.user?.id);
   const needsConsent = useNeedsConsent();
   useEffect(() => {
@@ -62,8 +61,9 @@ export function SignedIn() {
     });
     return () => subscription.remove();
   }, []);
-  useEffect(() => (speakReplies ? prepareSoundAtFirstPress() : undefined), [speakReplies]);
-  useEffect(() => void loadDeviceVoice(), []);
+  useEffect(() => prepareVoiceAtFirstPress(), []);
+  // A device that does not list its voices speaks all the same.
+  useEffect(() => void loadDeviceVoice().catch(() => undefined), []);
   useEffect(() => {
     if (unread !== undefined) setBadge(unread);
   }, [unread]);

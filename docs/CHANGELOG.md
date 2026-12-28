@@ -55,6 +55,11 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - **Parlare con JARVIS anche senza OpenAI,** e nella pagina di claude.ai: detti con il microfono della tastiera, chiudi
   la frase con «Jarvis» e lui risponde a voce mentre scrive, con le parole che si accendono sotto il nucleo. Se gli
   parli sopra tace, sa fin dove l'avevi ascoltato e non scambia la propria voce per la tua.
+- **JARVIS parla da solo,** anche nelle chat scritte: comincia mentre la risposta si sta scrivendo e chiede a voce una
+  conferma. Tace se premi il quadrato o tocchi il campo; con l'altoparlante in alto risponde solo per iscritto, finché
+  non lo riaccendi. Quando apri la conversazione è lui a salutarti.
+- **Ti chiama «signore» e ti dà del Lei,** oppure «signora», per nome o come preferisci: lo chiede quando crei
+  l'account. Parlano così risposte, saluto, notifiche, riepilogo della giornata e scritte della conversazione.
 - **Il carattere di JARVIS:** professionale, amichevole o essenziale, con il tu o con il Lei, e con il nome che preferisci.
 - **La voce del dispositivo** si sceglie e si ascolta in Altro → Voce e personalità.
 - **Il tuo piano Claude come cervello del server,** al posto di una chiave a pagamento: JARVIS usa il Claude Code
@@ -73,12 +78,17 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 
 - La lettura ad alta voce comincia dalla prima frase, mentre il resto si sta ancora scrivendo, e salta ciò che ha
   senso solo da guardare.
+- Chi ha già un account passa alle risposte a voce e, se non aveva scelto come farsi chiamare, a «signore» e al Lei. Si
+  cambia in Altro → Voce e personalità.
+- Senza una scelta, tra le voci italiane del dispositivo JARVIS prende una voce maschile, se c'è.
 
 ### Corretto
 
 - Le icone dell'app erano fuori centro.
 - Un'impostazione cambiata appena aperta la pagina poteva riportare le altre ai valori iniziali.
 - Dove il browser non ha una voce, «Ascolta» c'era ma non faceva nulla.
+- In Safari, fermata la lettura, JARVIS poteva ricominciare dalla frase dopo.
+- Con una voce che non c'era più sul dispositivo JARVIS poteva leggere in un'altra lingua.
 - Nella pagina, se claude.ai non diceva che cosa sa fare, nessuna risposta partiva.
 - Nel browser la pagina di un agente e quella di un documento non si scorrevano con la tastiera.
 - La barra di un progetto o di un obiettivo quasi finito diventava ambra, come un limite che si esaurisce.

@@ -31,7 +31,9 @@ const field = (page: Page) => page.getByRole('textbox', { name: 'Parla o scrivi 
 /** What the browser has said so far. */
 const spoken = (page: Page) =>
   page.evaluate(() => window.spoken.map(({ text, heard }) => ({ text, heard })));
-const texts = async (page: Page) => (await spoken(page)).map(({ text }) => text);
+const GREETING = /^(Buongiorno|Buon pomeriggio|Buonasera), signore\. Mi dica\.$/;
+const texts = async (page: Page) =>
+  (await spoken(page)).map(({ text }) => text).filter((text) => !GREETING.test(text));
 const lastMessages = async () => {
   const [conversation] = (await user.api.call(API.listConversations, { query: {} })).items;
   const params = { id: conversation?.id ?? '' };
@@ -45,11 +47,14 @@ describe('talking with JARVIS', () => {
     const { model } = app.server;
     const page = await app.open('/', user, { voice: 30 });
     await press(page, 'Parla con JARVIS');
-    await see(page, 'Dimmi pure').waitFor();
+    // He speaks first, as somebody who has been called.
+    await expect.poll(async () => (await spoken(page))[0]?.heard).toMatch(GREETING);
+    expect(await page.evaluate(() => window.spoken[0]?.voice)).toBe('Luca (migliorata)');
+    await see(page, 'Mi dica').waitFor();
     await see(page, /poi il microfono della tastiera/).waitFor();
     await field(page).tap();
     await field(page).fill('Che tempo fa domani');
-    await see(page, 'Ti ascolto').waitFor();
+    await see(page, 'La ascolto').waitFor();
     const writing = model.hold(
       'Domani a Torino piove. Porta',
       ' l’ombrello.\n\n- Mattina: 7 gradi',
@@ -65,7 +70,7 @@ describe('talking with JARVIS', () => {
       .poll(() => texts(page))
       .toEqual(['Domani a Torino piove.', 'Porta l’ombrello.', 'Mattina: 7 gradi']);
     await see(page, 'Mattina: 7 gradi').waitFor();
-    await see(page, 'Dimmi pure').waitFor();
+    await see(page, 'Mi dica').waitFor();
     expect(textIn(model.agentRequests[0])).toBe('Che tempo fa domani');
 
     // Who dictates can close the sentence with the name.
@@ -96,12 +101,12 @@ describe('talking with JARVIS', () => {
     model.reply(answer);
     await field(page).fill('Come si fa la carbonara');
     await press(page, 'Invia');
-    await see(page, 'Toccami per interrompermi').waitFor();
+    await see(page, 'Un tocco e mi fermo').waitFor();
     await expect.poll(async () => (await spoken(page))[0]?.heard).toContain('guanciale,');
     // The microphone hears the voice of JARVIS too.
     await field(page).pressSequentially('c');
     await field(page).fill('carbonara vuole guanciale aspetta quante uova');
-    await see(page, 'Ti ascolto').waitFor();
+    await see(page, 'La ascolto').waitFor();
     const { heard } = (await spoken(page)).at(-1) ?? { heard: '' };
     expect(heard.length).toBeLessThan(answer.length / 2);
     model.reply('Due a testa.');
@@ -120,19 +125,21 @@ describe('talking with JARVIS', () => {
     await expect.poll(async () => (await texts(page)).at(-1)).toBe('C’era una volta un re.');
     await press(page, 'Interrompi JARVIS');
     writing.release();
-    await see(page, 'Dimmi pure').waitFor();
+    await see(page, 'Mi dica').waitFor();
     expect((await texts(page)).at(-1)).toBe('C’era una volta un re.');
   });
 
   it('waits for a touch when the browser wants one, and can stay silent', async () => {
     const { model } = app.server;
     const page = await app.open('/voice', user, { voice: -1 });
+    // Nothing has been pressed yet: the greeting is only written.
+    await see(page, /^Buon.*, signore$/).waitFor();
     model.reply('Sono le nove.');
     await field(page).fill('Che ore sono');
     await press(page, 'Invia');
     await page.getByRole('button', { name: 'Ascolta la risposta' }).waitFor();
     await see(page, 'Sono le nove.').waitFor();
-    expect(await texts(page)).toEqual([]);
+    expect(await spoken(page)).toEqual([]);
 
     await press(page, 'Rispondi solo per iscritto');
     model.reply('Le dieci.');
@@ -156,7 +163,8 @@ describe('talking with JARVIS', () => {
     await press(page, 'Invia');
     const approve = page.getByRole('button', { name: 'Approva' });
     await approve.waitFor();
-    await see(page, 'In attesa della tua decisione').waitFor();
+    await see(page, 'In attesa della sua decisione').waitFor();
+    await expect.poll(() => texts(page)).toEqual(['Mi serve una sua conferma, signore.']);
     await expect.poll(() => inView(approve)).toBe(true);
     expect(await inView(field(page))).toBe(true);
     // The keyboard goes away by itself, and what is about to be done can be read.
@@ -177,14 +185,14 @@ describe('talking with JARVIS', () => {
       hasTouch: false,
       voice: 0,
     });
-    await see(page, 'Dimmi pure').waitFor();
+    await see(page, 'Mi dica').waitFor();
     expect(await isFocused(page)).toBe(true);
-    app.server.model.reply('Buongiorno a te.');
+    app.server.model.reply('Buongiorno a lei.');
     await page.keyboard.type('Buon');
     await page.keyboard.press('Shift+Enter');
     await page.keyboard.type('giorno');
     await page.keyboard.press('Enter');
-    await see(page, 'Buongiorno a te.').waitFor();
+    await see(page, 'Buongiorno a lei.').waitFor();
     expect(textIn(app.server.model.agentRequests[0])).toBe('Buon\ngiorno');
     expect(await isFocused(page)).toBe(true);
   });

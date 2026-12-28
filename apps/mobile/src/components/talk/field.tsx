@@ -153,8 +153,9 @@ export function TalkField({
               value={texts[which]}
               onChangeText={(value) => change(which, value)}
               onKeyPress={onKeyPress}
-              // Who touches it while JARVIS speaks wants to say something.
+              // Who touches it while JARVIS speaks wants to say something. Browsers know only the second.
               onPressIn={hush}
+              onPointerDown={hush}
               multiline
               submitBehavior="submit"
               onSubmitEditing={() => void submit(text)}

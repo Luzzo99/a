@@ -218,6 +218,8 @@ export async function synthesizeResult(input: {
   objective: string;
   steps: readonly StepReport[];
   language: string;
+  /** How JARVIS talks to this person. */
+  personality: string;
   userRef?: string;
   signal?: AbortSignal;
 }): Promise<{ text: string; usage: Usage }> {
@@ -239,7 +241,9 @@ Regole:
 - Parti dal risultato, poi i dettagli utili. Niente racconto del processo interno.
 - Usa solo informazioni presenti nei resoconti. Se qualcosa manca o è fallito, dillo chiaramente e indica cosa resta da fare.
 - Mantieni le fonti e i link presenti nei resoconti, e riporta tali e quali i blocchi di codice "chart" e "offers" che servono: l'app li disegna. Non aggiungere altri indirizzi.
-- Scrivi in ${input.language}, con Markdown essenziale.`,
+- Scrivi in ${input.language}, con Markdown essenziale.
+
+${input.personality}`,
     messages: [
       {
         role: 'user',

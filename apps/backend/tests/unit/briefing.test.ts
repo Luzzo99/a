@@ -39,11 +39,13 @@ const agenda = (
   missing: [],
   ...rest,
 });
-const reader = (time: string, locale: BriefingReader['locale'] = 'it'): BriefingReader => ({
-  name: 'Luca Bianchi',
-  locale,
+const reader = (time: string, rest: Partial<BriefingReader> = {}): BriefingReader => ({
+  name: 'Luca',
+  formal: false,
+  locale: 'it',
   timezone: ROME,
   now: parseUserTime(`2026-12-28T${time}`, ROME),
+  ...rest,
 });
 
 describe('the summary of the day', () => {
@@ -133,10 +135,24 @@ describe('the summary of the day', () => {
     expect(text).toContain('alle 15 Visita 6; e altri 3.');
   });
 
+  it('is polite with who prefers it', () => {
+    const sir = { name: 'signore', formal: true };
+    const morning = composeBriefing(agenda([dentist, meeting]), reader('08:00', sir));
+    expect(morning.title).toBe('La sua giornata');
+    expect(morning.text).toMatch(/^Buongiorno, signore\. .* Oggi ha 2 impegni: /);
+    expect(composeBriefing(agenda([]), reader('15:00', sir)).text).toContain(
+      'Oggi non ha impegni né scadenze',
+    );
+    const dinner = item('Cena', '2026-12-28T20:30', '2026-12-28T22:00');
+    const gym = item('Palestra', '2026-12-29T18:00', '2026-12-29T19:00');
+    const evening = composeBriefing(agenda([dinner], [gym]), reader('19:00', sir));
+    expect(evening.text).toMatch(/^Buonasera, signore\. Per oggi le restano: .* ha un impegno/);
+  });
+
   it('speaks English too', () => {
     const { text, title } = composeBriefing(
       agenda([dentist, meeting], [item('Flight', '2026-12-29T13:05', '2026-12-29T15:00')]),
-      reader('09:45', 'en'),
+      reader('09:45', { locale: 'en' }),
     );
     expect(title).toBe('Your day');
     expect(text).toBe(

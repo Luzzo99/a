@@ -44,7 +44,7 @@ describe('the home', () => {
     await ask('Raccontami una storia');
     await answer.started;
     const page = await app.open('/', user);
-    await see(page, 'Sto lavorando per te').waitFor();
+    await see(page, 'Sto lavorando per lei').waitFor();
     await press(page, 'Ferma: Raccontami una storia');
     await see(page, 'Niente in corso').waitFor();
     await see(page, 'Pronto').waitFor();
@@ -79,7 +79,7 @@ describe('the home', () => {
     await see(page, 'Pronto').waitFor();
     app.server.model.reply(callTool('todo_create', { title: 'Chiamare Anna' }), 'Aggiunto.');
     await ask('Segna di chiamare Anna');
-    await see(page, 'Aspetto una tua conferma').waitFor();
+    await see(page, 'Aspetto una sua conferma').waitFor();
     await press(page, 'Approva');
     await see(page, 'Pronto').waitFor();
     await see(page, /^Fatto · /).waitFor();

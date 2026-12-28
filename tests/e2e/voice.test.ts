@@ -36,7 +36,7 @@ describe.skipIf(SAFARI)('a spoken conversation', () => {
   it('connects, listens, answers and leaves its transcript', async () => {
     const page = await app.open('/', user);
     await page.getByRole('button', { name: 'Parla con JARVIS' }).first().click();
-    await page.getByText('Ti ascolto').waitFor();
+    await page.getByText('La ascolto').waitFor();
     await expect.poll(() => provider.loudness()).toBeGreaterThan(0);
 
     await provider.send({ type: 'input_audio_buffer.speech_started' });
@@ -44,9 +44,9 @@ describe.skipIf(SAFARI)('a spoken conversation', () => {
     await page.getByText('Che ore sono?').waitFor();
     await provider.send(...answered('a1', 'Sono le nove e mezza.'));
     await page.getByText('Sono le nove e mezza.').waitFor();
-    await page.getByText('Parla per interrompermi').waitFor();
+    await page.getByText('Parli per interrompermi').waitFor();
     await provider.send({ type: 'output_audio_buffer.stopped' });
-    await page.getByText('Ti ascolto').waitFor();
+    await page.getByText('La ascolto').waitFor();
 
     await page.getByRole('button', { name: 'Chiudi la conversazione' }).click();
     await expect.poll(() => provider.ended).toEqual(['rtc_1']);
@@ -63,7 +63,7 @@ describe.skipIf(SAFARI)('a spoken conversation', () => {
 
   it('is silent when the microphone is off and can be interrupted', async () => {
     const page = await app.open('/voice', user);
-    await page.getByText('Ti ascolto').waitFor();
+    await page.getByText('La ascolto').waitFor();
     await expect.poll(() => provider.loudness()).toBeGreaterThan(0);
     await page.getByRole('button', { name: 'Spegni il microfono' }).click();
     await page.getByText('Microfono spento').waitFor();
@@ -71,16 +71,16 @@ describe.skipIf(SAFARI)('a spoken conversation', () => {
     await page.getByRole('button', { name: 'Accendi il microfono' }).click();
 
     await provider.send({ type: 'response.created' }, { type: 'output_audio_buffer.started' });
-    await page.getByText('Parla per interrompermi').waitFor();
+    await page.getByText('Parli per interrompermi').waitFor();
     await page.getByRole('button', { name: 'Interrompi JARVIS' }).last().click();
     await expect.poll(typesOf).toEqual(['response.cancel', 'output_audio_buffer.clear']);
-    await page.getByText('Ti ascolto').waitFor();
+    await page.getByText('La ascolto').waitFor();
   });
 
   it('runs tools and asks for a confirmation on the screen', async () => {
     await user.api.call(API.updateSettings, { body: { autonomyMode: 'manual' } });
     const page = await app.open('/voice', user);
-    await page.getByText('Ti ascolto').waitFor();
+    await page.getByText('La ascolto').waitFor();
 
     await provider.send({ type: 'response.created' }, asks('todo_list', {}));
     await expect.poll(typesOf).toEqual(['conversation.item.create', 'response.create']);
@@ -111,7 +111,7 @@ describe.skipIf(SAFARI)('a spoken conversation', () => {
     const { id } = await user.api.call(API.createMemory, { body: { content } });
     // The smallest iPhone.
     const page = await app.open('/voice', user, { viewport: { width: 375, height: 667 } });
-    await page.getByText('Ti ascolto').waitFor();
+    await page.getByText('La ascolto').waitFor();
     const notices = await collectNotices(page);
     await provider.send({ type: 'response.created' }, asks('memory_delete', { id, content }));
     const approve = page.getByRole('button', { name: 'Approva' });
@@ -140,7 +140,7 @@ describe.skipIf(SAFARI)('a spoken conversation', () => {
       { type: 'response.created' },
       asks('goal_start', { objective: 'Fai ordine tra i ricordi' }),
     );
-    await page.getByRole('alert').getByText('JARVIS chiede la tua conferma').waitFor();
+    await page.getByRole('alert').getByText('JARVIS chiede una conferma').waitFor();
   });
 });
 
@@ -152,7 +152,7 @@ it('explains why a spoken conversation cannot begin', async () => {
     MediaDevices.prototype.getUserMedia = () => Promise.reject(new DOMException('No', reason));
   });
   for (const [reason, explanation] of [
-    ['NotAllowedError', 'Senza microfono non posso ascoltarti'],
+    ['NotAllowedError', 'Senza microfono non sento niente'],
     ['NotFoundError', 'Non trovo un microfono'],
     ['http', 'solo agli indirizzi https'],
   ] as const) {

@@ -48,7 +48,7 @@ const notice = (
 ): Notification => ({
   id: '5d1a3f9e-6c0b-4b3e-9a55-0000000000cc',
   kind,
-  title: kind === 'reminder' ? 'Medicina' : 'JARVIS chiede la tua conferma',
+  title: kind === 'reminder' ? 'Medicina' : 'JARVIS chiede una conferma',
   body: kind === 'reminder' ? '' : 'Aggiungere «Chiamare Anna»',
   data,
   readAt: null,
@@ -94,7 +94,7 @@ it('says what happens elsewhere, not what is already in front of the user', asyn
   await rerender(app());
   await say(data);
   expect(toasts().map(({ text }) => text)).toEqual([
-    'JARVIS chiede la tua conferma\nAggiungere «Chiamare Anna»',
+    'JARVIS chiede una conferma\nAggiungere «Chiamare Anna»',
   ]);
   toasts()[0]?.onPress?.();
   expect(mockRouter.push).toHaveBeenCalledWith('/approvals');

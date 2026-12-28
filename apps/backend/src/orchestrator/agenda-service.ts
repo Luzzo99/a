@@ -1,4 +1,4 @@
-import type { Clock, Logger } from '@jarvis/shared';
+import { addressFor, type Clock, type Logger } from '@jarvis/shared';
 import type { Agenda, AgendaItem, Briefing, Todo, UpcomingReminder } from '@jarvis/types';
 import { addDays, dayOf, startOf } from '../core/time';
 import type { Database } from '../database/client';
@@ -177,15 +177,15 @@ export class AgendaService {
 
   /** The day in a few words. In the evening, the one that follows. */
   async briefing(user: UserRow): Promise<Briefing> {
-    const { clock } = this.options;
+    const { db, clock } = this.options;
     const now = clock();
-    const agenda = await this.read(user, {
-      from: dayOf(now, user.timezone),
-      days: 2,
-      linked: true,
-    });
+    const [agenda, { personality }] = await Promise.all([
+      this.read(user, { from: dayOf(now, user.timezone), days: 2, linked: true }),
+      getSettings(db, user.id),
+    ]);
     return composeBriefing(agenda, {
-      name: user.display_name,
+      name: addressFor(personality.address, user.display_name, user.locale),
+      formal: personality.formal,
       locale: user.locale,
       timezone: user.timezone,
       now,

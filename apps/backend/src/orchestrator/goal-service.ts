@@ -1,4 +1,10 @@
-import { createRunState, formatNow, LANGUAGE_NAMES, type ToolRegistry } from '@jarvis/agent-sdk';
+import {
+  createRunState,
+  describePersonality,
+  formatNow,
+  LANGUAGE_NAMES,
+  type ToolRegistry,
+} from '@jarvis/agent-sdk';
 import {
   createPlan,
   nextSteps,
@@ -552,6 +558,8 @@ export class GoalService implements StepListener {
         result = steps[0]?.output ?? null;
       } else {
         usage.assertConsent(user);
+        const { personality } = await getSettings(db, user.id);
+        const { display_name: displayName, locale } = user;
         const synthesis = await synthesizeResult({
           model,
           objective: goal.objective,
@@ -562,7 +570,8 @@ export class GoalService implements StepListener {
             error: step.error,
             issues: step.verification?.issues ?? [],
           })),
-          language: LANGUAGE_NAMES[user.locale],
+          language: LANGUAGE_NAMES[locale],
+          personality: describePersonality(personality, { displayName, locale }),
           userRef: userReference(user.id, secret),
           signal: job.signal,
         });

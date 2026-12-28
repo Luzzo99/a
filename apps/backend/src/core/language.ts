@@ -6,6 +6,18 @@ export function say(locale: Locale, it: string, en: string): string {
   return locale === 'it' ? it : en;
 }
 
+/** Somebody JARVIS talks to. */
+export interface Listener {
+  locale: Locale;
+  /** In Italian "Lei" instead of "tu". */
+  formal: boolean;
+}
+
+/** What JARVIS says to a person, where Italian has two forms of address. */
+export function sayTo({ locale, formal }: Listener, tu: string, lei: string, en: string): string {
+  return say(locale, formal ? lei : tu, en);
+}
+
 /** "lunedì 4 gennaio", from `2027-01-04`. */
 export function longDay(day: string, locale: Locale): string {
   return new Intl.DateTimeFormat(locale === 'it' ? 'it-IT' : 'en-GB', {

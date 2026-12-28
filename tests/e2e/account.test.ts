@@ -28,8 +28,9 @@ describe('the account', () => {
     await press(page, 'Crea account');
     await see(page, 'La password deve avere almeno').waitFor();
     await type(page, 'Password', PASSWORD);
+    await page.getByRole('tab', { name: 'Signora', exact: true }).click();
     await press(page, 'Crea account');
-    await see(page, /(Buongiorno|Buon pomeriggio|Buonasera), Anna/).waitFor();
+    await see(page, /(Buongiorno|Buon pomeriggio|Buonasera), signora/).waitFor();
 
     await page.getByRole('tab', { name: 'Altro' }).click();
     await see(page, /^Esci$/).click();
@@ -41,7 +42,7 @@ describe('the account', () => {
     await signIn(page, 'anna@example.com', 'sbagliata-di-sicuro');
     await see(page, 'Email o password non corretti').waitFor();
     await signIn(page, 'anna@example.com', PASSWORD);
-    await see(page, /, Anna/).waitFor();
+    await see(page, /, signora$/).waitFor();
     expect(app.takeProblems().every((problem) => problem.includes('401'))).toBe(true);
   });
 
@@ -121,7 +122,7 @@ describe('the account', () => {
 
     await page.goto(app.server.url);
     await signIn(page, user.user.email, 'una-nuova-password-lunga');
-    await see(page, /, Mario/).waitFor();
+    await see(page, /, signore/).waitFor();
   });
 
   it('explains what is wrong with the link of the email', async () => {
@@ -162,7 +163,7 @@ describe('the account', () => {
   it('closes the session of a lost device', async () => {
     const user = await app.server.signUp();
     const lost = await app.open('/', user);
-    await see(lost, /, Mario/).waitFor();
+    await see(lost, /, signore/).waitFor();
     const here = app.server.asUser(
       await app.server.client().call(API.login, {
         body: {
@@ -179,7 +180,7 @@ describe('the account', () => {
     await page.getByText('iPhone 17').waitFor({ state: 'detached' });
     await see(lost, 'La sessione è scaduta').waitFor();
     expect(await lost.evaluate(() => localStorage.getItem('jarvis-session'))).toBeNull();
-    expect(await lost.getByText(/, Mario/).count()).toBe(0);
+    expect(await lost.getByText(/, signore/).count()).toBe(0);
     await see(page, 'Questo dispositivo').waitFor();
     app.takeProblems();
   });

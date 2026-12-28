@@ -28,7 +28,7 @@ export const PersonalitySchema = z.object({
   style: z.enum(['professional', 'friendly', 'essential']),
   /** Italian has a polite form of address: "Lei" instead of "tu". */
   formal: z.boolean(),
-  /** What JARVIS calls the user, such as "capo". Empty for their name. */
+  /** What JARVIS calls the user, such as "signore". Empty for their name. */
   address: z.string().trim().max(40),
 });
 export type Personality = z.infer<typeof PersonalitySchema>;
@@ -94,8 +94,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
   autonomyMode: 'assisted',
   memoryEnabled: true,
   biometricApprovals: false,
-  voice: { voice: 'marin', speakReplies: false, speed: 1 },
-  personality: { style: 'professional', formal: false, address: '' },
+  voice: { voice: 'cedar', speakReplies: true, speed: 1 },
+  // Like the butler of the films, until somebody says that they would rather be called otherwise.
+  personality: { style: 'professional', formal: true, address: 'signore' },
   notifications: {
     approvals: true,
     goals: true,

@@ -298,11 +298,31 @@ schermo.
 - **Safari tace** se nessuno ha ancora toccato la pagina, e non lo dice: chi apre la conversazione prepara la voce con
   quel tocco, e se la voce non parte compare «Ascolta la risposta».
 
+### Risposte a voce nelle chat
+
+Con `voice.speakReplies`, acceso in partenza, anche una chat scritta si ascolta. Ne sanno qualcosa in tre:
+
+- **Il modello** (`READ_ALOUD_RULES`): comincia con una o due frasi da ascoltare, poi scrive il resto.
+- **La chat** (`services/voice/read-along.ts`) segue la risposta mentre arriva, anche se la domanda è partita da un
+  altro dispositivo. Quando JARVIS si ferma per una conferma lo dice dopo ciò che ha già scritto. Una risposta fermata
+  resta muta, e ciò che c'era già aprendo la chat non viene letto.
+- **Il tocco che manda la domanda** prepara la voce (`expectAnswer`), perché la risposta arriva quando il browser non
+  accetta più suoni nuovi.
+
+Senza una voce scelta si prende quella maschile del dispositivo, se c'è (`services/voice/device-voice.ts`). Su un
+telefono Apple una pagina può essere zittita dal tasto del silenzioso e non può saperlo: la prima volta JARVIS lo
+scrive. Chi non ascolta le risposte le riceve dal lettore di schermo.
+
 ### Il carattere
 
-Stile, tu o Lei e il nome con cui chiama chi gli parla sono impostazioni della persona (`personality`).
-`describePersonality` (`agent-sdk`) le aggiunge alle istruzioni di chi le risponde, in chat e nelle chiamate, mai a
-quelle degli agenti che lavorano per un altro. Cambiano il tono, non le regole.
+Stile, tu o Lei e il nome con cui chiama chi gli parla sono impostazioni della persona (`personality`). In partenza
+sono «professionale», Lei e «signore». `describePersonality` (`agent-sdk`) le aggiunge alle istruzioni di chi le
+risponde, in chat, nelle chiamate e nella sintesi di un obiettivo, mai a quelle degli agenti che lavorano per un altro.
+Cambiano il tono, non le regole.
+
+Ciò che JARVIS dice senza un modello segue le stesse scelte: nell'app i testi con una versione `_formal`, dati a `t`
+insieme a `useManners()`; sul server `sayTo` (`core/language.ts`). Pulsanti, impostazioni ed errori restano con il tu:
+li scrive l'app, non li dice lui.
 
 ## Memoria
 
