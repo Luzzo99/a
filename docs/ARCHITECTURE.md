@@ -41,6 +41,7 @@ predefinito, un solo processo fa entrambe le cose e Redis non serve.
 | ------------------------ | --------------------------------------------------------------------------------------- |
 | `apps/mobile`            | L'app: `app/` sono le pagine (Expo Router), `src/` componenti, servizi, testi e tema    |
 | `apps/backend`           | Il server: API, orchestratore, strumenti, voce, sicurezza, notifiche, database          |
+| `apps/page`              | App, server e database in una sola pagina, per provare JARVIS senza installare nulla    |
 | `packages/types`         | Il contratto dell'API e gli schemi di tutti i dati, usati da server e app               |
 | `packages/shared`        | Client dell'API, errori, attese e ripetizioni, oscuramento dei segreti nei log          |
 | `packages/permissions`   | La regola che decide se uno strumento parte, chiede o viene rifiutato                   |
@@ -215,6 +216,29 @@ Le migrazioni sono file SQL numerati in `apps/backend/src/database/migrations`; 
 mancanti quando parte, un processo alla volta. Per lo sviluppo e per `npm start` senza Docker il server usa
 [PGlite](https://pglite.dev), PostgreSQL dentro il processo, con le stesse migrazioni.
 
+## JARVIS in una pagina
+
+`apps/page` mette app, server e database in una pagina di claude.ai. Non è una copia ridotta: compila gli
+stessi sorgenti e sostituisce solo ciò che un browser non ha.
+
+| Al posto di                           | Nella pagina                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Fastify e la rete                     | L'app chiama `fetch` come sempre; un thread del browser risponde, con le stesse rotte      |
+| PostgreSQL                            | PGlite in memoria, che parte da un database già pronto. I file cambiati vanno in IndexedDB |
+| OpenAI                                | Claude, con l'account di chi guarda                                                        |
+| Crittografia, thread e zip di Node.js | Librerie equivalenti, in `src/shims`                                                       |
+
+- **Se l'app ha una risposta, i dati sono salvi.** Una pagina si chiude senza preavviso, quindi il server
+  risponde solo dopo che il browser ha scritto ciò che è cambiato (lo aspetta al massimo un secondo). Quando il
+  browser non riesce più a salvare, la pagina lo dice.
+- **Claude riceve solo una conversazione e restituisce solo un testo.** Strumenti, risultati e formati viaggiano
+  lì dentro, tra segni casuali che cambiano a ogni richiesta (`claude-model.ts`).
+- **Niente consuma da solo.** Le risposte le paga chi guarda: ogni richiesta a Claude nasce da un suo gesto, e
+  una non riuscita si ripete solo se lo chiede (`repeatFailures`).
+- **Ciò che manca non si vede.** Con `standalone` server e app rinunciano a voce in tempo reale, notifiche a
+  pagina chiusa, servizi collegati, lettura di indirizzi web, webhook e obiettivi programmati. La prima pagina
+  dichiara le mancanze principali. L'account nasce scrivendo un nome, senza email né password.
+
 ## Agenti
 
 | Agente (`id`)             | Di che cosa si occupa                                                            |
@@ -278,7 +302,8 @@ aggiungi lì la nuova lingua, e TypeScript indica ogni testo da tradurre.
 (`ChatModel`, `EmbeddingModel`, `RealtimeProvider`, `SpeechProvider`, `WebSearchProvider`); il resto del
 codice conosce solo quelle e chiede un livello (`smart` o `fast`), mai un modello. Si collega in
 `createAi` (`apps/backend/src/container.ts`). Un servizio compatibile con OpenAI si usa già con
-`OPENAI_BASE_URL`. In entrambi i casi aggiorna i testi del consenso, che nominano OpenAI.
+`OPENAI_BASE_URL`. In entrambi i casi aggiorna il nome che compare nel consenso (`useAiName`, in
+`apps/mobile/src/services/capabilities.ts`).
 
 ## Decisioni
 
@@ -291,6 +316,7 @@ codice conosce solo quelle e chiede un livello (`smart` o `fast`), mai un modell
 | Ricerca per significato e per parole insieme | La prima trova i concetti, la seconda nomi e codici; se il modello cambia, la seconda basta |
 | Documenti e JavaScript in thread separati    | Un file fatto apposta per bloccare o riempire la memoria ferma il suo thread, non il server |
 | Versione web servita dal server stesso       | Un solo indirizzo, nessuna configurazione, si prova da iPhone senza installare nulla        |
+| Versione in una pagina con gli stessi file   | Si prova in pochi secondi, e ogni correzione vale anche per lei                             |
 | Modalità demo dichiarata                     | Si prova tutto senza chiave e nessuno la scambia per intelligenza artificiale               |
 | Sviluppo con database incorporato            | `npm start` funziona senza installare PostgreSQL                                            |
 

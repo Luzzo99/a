@@ -169,6 +169,12 @@ inviati.
 
 In modalità demo non parte nulla.
 
+### Nella versione in una pagina
+
+Non c'è un server: messaggi, documenti e ricordi stanno in chiaro nel browser di chi apre la pagina, e chi può
+usare quel browser può leggerli. Li riceve soltanto Claude, per rispondere, secondo le condizioni di
+quell'account. Consenso, permessi, conferme e difese dai testi di terzi sono gli stessi.
+
 ### Che cosa vedono Apple e Google
 
 Le notifiche attive passano dai loro servizi. Quelle dell'app installata non sono cifrate: chi le consegna può

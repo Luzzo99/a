@@ -5,6 +5,7 @@ sempre acceso, collegare i servizi e portare l'app sui telefoni.
 
 - [Un server con il tuo dominio](#un-server-con-il-tuo-dominio)
 - [Render](#render)
+- [JARVIS in una pagina](#jarvis-in-una-pagina)
 - [Servizi collegati](#servizi-collegati)
 - [L'app sul telefono](#lapp-sul-telefono)
 - [Pubblicazione sugli store](#pubblicazione-sugli-store)
@@ -101,6 +102,29 @@ telefono voce e notifiche non funzionano, perché i browser le concedono solo a 
 promemoria e automazioni aspettano; il database scade 30 giorni dopo la creazione e non ha copie. Per l'uso
 quotidiano scegli piani a pagamento per entrambi in `render.yaml` (`plan`). _Da verificare: la
 configurazione non è ancora stata provata su Render._
+
+## JARVIS in una pagina
+
+Per far provare JARVIS senza un server c'è una versione che sta in una sola pagina. Va aperta da
+[claude.ai](https://claude.ai) come artifact: è lì che una pagina può chiedere le risposte a Claude.
+
+```bash
+pnpm build:page     # app, server e database, in apps/page/dist
+```
+
+Poi si chiede a Claude Code di creare un artifact con i file di quella cartella e queste capacità:
+
+```json
+{ "sample": { "webSearch": true }, "downloads": {}, "ui": { "claims": "all" } }
+```
+
+- **Chi la vede.** Nasce privata: il link funziona solo per chi l'ha creata, finché non decide di condividerla.
+- **Chi paga le risposte.** Chi la apre: contano nei limiti del suo piano di Claude. La prima volta claude.ai
+  gli chiede il permesso.
+- **Come si aggiorna.** Si caricano i file cambiati e si tolgono quelli che non ci sono più. Chi la usa ritrova
+  i suoi dati, e le migrazioni partono da sole come sul server.
+
+Com'è fatta e che cosa le manca è spiegato in [ARCHITECTURE.md](ARCHITECTURE.md#jarvis-in-una-pagina).
 
 ## Servizi collegati
 

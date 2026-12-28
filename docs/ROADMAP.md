@@ -18,7 +18,7 @@ Il dettaglio di ogni funzione è in [TASKS.md](TASKS.md).
 | 5. Infrastruttura                   | Completata | Docker, installazione con dominio, copie cifrate, monitoraggio, controlli automatici |
 | 6. Verifica del sistema intero      | In corso   | Browser, sicurezza, carico e installazione completati; prove sui telefoni in corso   |
 | 7. Verifica con i servizi veri      | Bloccata   | Serve una chiave OpenAI; poi Google, notifiche push, un dominio                      |
-| 8. App installata su un iPhone vero | Bloccata   | Serve un Mac con Xcode oppure un account Apple Developer                             |
+| 8. App installata su un iPhone vero | Bloccata   | Serve chi firmi l'app: un Mac, un account Apple Developer o un programma di terzi    |
 | 9. Pubblicazione sugli store        | Bloccata   | Servono account degli store, nome utilizzabile, documenti legali                     |
 
 ## Che cosa serve dal proprietario

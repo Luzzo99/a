@@ -9,11 +9,26 @@ browser; il server, il database e le chiavi restano tuoi.
 
 ## Provalo
 
-Serve una **chiave OpenAI** ([platform.openai.com](https://platform.openai.com/api-keys), a consumo).
-Senza chiave JARVIS parte in modalità demo: puoi girare l'app e usarne le funzioni, ma la voce è spenta
-e le risposte non sono generate da un'intelligenza artificiale. L'app lo dichiara.
+Il modo più rapido, anche dal telefono, è la versione in una pagina: non chiede né chiavi né
+installazioni, ma non ha tutto. Per la versione completa serve una **chiave OpenAI**
+([platform.openai.com](https://platform.openai.com/api-keys), a consumo). Senza chiave parte in modalità demo:
+puoi girare l'app e usarne le funzioni, ma la voce è spenta e le risposte non sono generate da
+un'intelligenza artificiale. L'app lo dichiara.
 
 La chiave va soltanto dove indicato qui sotto. Non scriverla mai in una chat o nel codice.
+
+### In una pagina
+
+App, server e database stanno in una pagina privata di [claude.ai](https://claude.ai) e girano nel browser di
+chi la apre. Risponde Claude, con l'account di chi guarda e nei limiti del suo piano.
+
+1. Apri il link della pagina, che ha solo chi l'ha creata:
+   [così se ne crea una](docs/DEPLOYMENT.md#jarvis-in-una-pagina).
+2. Scrivi il tuo nome e dai il consenso.
+3. Alla prima domanda claude.ai chiede il permesso di usare Claude: consenti.
+
+Mancano la conversazione a voce, le notifiche a pagina chiusa e i servizi collegati. I dati restano solo in
+quel browser, che può cancellarli.
 
 ### Dal browser, con il tuo account GitHub
 
@@ -114,6 +129,7 @@ pnpm check           # formato, lint, tipi, prove, segreti
 | ---------------- | -------------------------------------------------------- |
 | `apps/mobile`    | L'app per iPhone, Android e browser (React Native, Expo) |
 | `apps/backend`   | Il server (Fastify, PostgreSQL, Redis)                   |
+| `apps/page`      | Tutto JARVIS in una pagina, per provarlo                 |
 | `packages`       | Contratto dell'API, permessi, agenti, motore AI, memoria |
 | `infrastructure` | Docker, installazione, copie di sicurezza, monitoraggio  |
 | `tests`          | Prove del sistema intero                                 |

@@ -1,8 +1,8 @@
 # JARVIS ULTIMATE: regole per chi modifica il codice
 
-Assistente personale AI: app Expo (`apps/mobile`), server Fastify (`apps/backend`), pacchetti condivisi
-(`packages/*`), prove del sistema intero (`tests`). Prima di una modifica importante leggi
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Assistente personale AI: app Expo (`apps/mobile`), server Fastify (`apps/backend`), tutto insieme in una pagina
+di prova (`apps/page`), pacchetti condivisi (`packages/*`), prove del sistema intero (`tests`). Prima di una
+modifica importante leggi [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Comandi
 
@@ -12,7 +12,7 @@ pnpm dev:backend                  # solo il server, si riavvia da solo
 pnpm dev:mobile                   # solo l'app (serve una development build)
 pnpm check                        # formato, lint, tipi, prove, segreti: prima di ogni commit
 pnpm test:backend tests/api/chat.test.ts -t "nome"   # una prova
-pnpm --filter @jarvis/mobile build:web && pnpm test:e2e   # l'app nel browser
+pnpm build:page && pnpm test:e2e  # l'app nel browser, anche nella versione in una pagina
 ```
 
 ## Regole
@@ -61,6 +61,14 @@ pnpm --filter @jarvis/mobile build:web && pnpm test:e2e   # l'app nel browser
 - Campi con caratteri da almeno 16 px, altrimenti Safari ingrandisce la pagina.
 - `*.web.ts` sostituisce il file omonimo nel browser.
 - Dopo ogni modifica all'app la versione web va ricostruita, e il server riavviato.
+
+**Pagina**
+
+- `apps/page` compila il server per il browser: un modulo di Node.js mai usato prima chiede un sostituto in
+  `src/shims`, altrimenti `build:page` si ferma. Dopo una modifica al server prova anche lei.
+- Le risposte le paga chi guarda: nessuna richiesta al modello da un timer, da un ciclo o da un nuovo tentativo
+  automatico.
+- Il server risponde solo quando i dati sono salvati (`saved`): non togliere quell'attesa.
 
 **Dipendenze**
 
