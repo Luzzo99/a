@@ -11,6 +11,10 @@ export const INSTALLER = fileURLToPath(
 
 /** The one that comes with Windows. Elsewhere, the one of today if somebody has installed it. */
 const PROGRAM = WINDOWS ? 'powershell.exe' : 'pwsh';
+/** The modules of the other PowerShell, which may have started this, are not for this one. */
+const environment = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PSMODULEPATH'),
+);
 export const hasPowerShell = WINDOWS || spawnSync(PROGRAM, ['-Version']).status === 0;
 
 export interface Said {
@@ -23,8 +27,7 @@ export function startPowershell(line: string, onText?: (text: string) => void): 
   return new Promise((resolve, reject) => {
     const child = spawn(PROGRAM, WINDOWS ? [line] : line.split(' '), {
       windowsVerbatimArguments: true,
-      // The modules of the other PowerShell, which may have started this, are not for this one.
-      env: { ...process.env, PSModulePath: undefined },
+      env: environment,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let text = '';
