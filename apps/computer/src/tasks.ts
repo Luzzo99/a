@@ -86,6 +86,8 @@ export class Tasks {
   private readonly known = new Set<string>();
   private readonly active = new Set<Job>();
   private queue: Job[] = [];
+  /** Looked at one at a time: who arrives first works first. */
+  private arrivals = Promise.resolve();
   private readonly gone = new AbortController();
 
   constructor(private readonly options: TasksOptions) {}
@@ -110,7 +112,7 @@ export class Tasks {
     const job: Job = { id, work, folder: '', controller, reporter };
     this.jobs.set(id, job);
     void reporter.done.then(() => this.jobs.delete(id));
-    void this.accept(job);
+    this.arrivals = this.arrivals.then(() => this.accept(job));
   }
 
   stop(id: string): void {

@@ -9,7 +9,10 @@ import { API, type AuthResponse } from '@jarvis/types';
 import { openDatabase, type Database } from '../../apps/backend/src/database/client';
 import { PASSWORD, randomAddress } from '../../apps/backend/tests/support/harness';
 
-export const PROGRAM = fileURLToPath(new URL('../../apps/backend/dist/main.js', import.meta.url));
+/** The one just compiled, or the one of a copy made for a computer: `scripts/pack.mjs`. */
+export const PROGRAM =
+  process.env.JARVIS_PROGRAM ??
+  fileURLToPath(new URL('../../apps/backend/dist/main.js', import.meta.url));
 
 /** A free port of this computer. */
 export async function freePort(): Promise<number> {

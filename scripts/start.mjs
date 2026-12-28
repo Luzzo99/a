@@ -1,12 +1,10 @@
 // Starts JARVIS on this computer, building what is missing: npm start
-import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { root, runPnpm } from './pnpm.mjs';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
-const windows = process.platform === 'win32';
 const port = process.env.PORT || '3000';
 const say = (text) => process.stdout.write(`${text}\n`);
 const fail = (text) => {
@@ -46,25 +44,10 @@ async function occupant() {
   }
 }
 
-const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-const installed = spawnSync('pnpm', ['--version'], { cwd: root, encoding: 'utf8', shell: windows });
-const pnpm =
-  `pnpm@${installed.stdout?.trim()}` === packageManager
-    ? ['pnpm']
-    : ['npx', '--yes', packageManager];
-
 function run(what, ...args) {
   say(what);
-  const [command, ...first] = pnpm;
-  const { status, stdout, stderr, error } = spawnSync(command, [...first, ...args], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-    shell: windows,
-    env: { ...process.env, CI: '1', EXPO_NO_TELEMETRY: '1' },
-  });
-  if (status === 0) return;
-  fail(`${stdout ?? ''}\n${stderr ?? ''}\n${error ?? ''}\nNon riuscito: il motivo è qui sopra.`);
+  const problem = runPnpm(args);
+  if (problem) fail(`${problem}\n\nNon riuscito: il motivo è qui sopra.`);
 }
 
 /** When something in these places changed for the last time. */
