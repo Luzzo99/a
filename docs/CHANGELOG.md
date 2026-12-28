@@ -33,6 +33,8 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 
 - Le icone dell'app erano fuori centro.
 - La barra di un progetto o di un obiettivo quasi finito diventava ambra, come un limite che si esaurisce.
+- Ciò che cambiava mentre una pagina si apriva poteva non comparire: il titolo di una chat nuova, ma anche una
+  richiesta di conferma.
 - Nel browser, tornando alla chat da un'altra pagina, una richiesta di conferma poteva restare sotto lo schermo.
 - I risultati di più strumenti usati insieme arrivavano al modello nell'ordine in cui finivano: con Claude nella
   pagina, che non sa a quale richiesta appartengono, potevano scambiarsi.

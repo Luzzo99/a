@@ -142,8 +142,16 @@ const filled = (page: Page) =>
 /** Looks for what would stop somebody from using the page. */
 async function inspect(page: Page): Promise<string[]> {
   await filled(page);
-  // The pages come in with a movement: colors are read when it is over.
+  // The pages come in with a movement, and some parts later than others: they are read when all is still.
   await page.waitForTimeout(450);
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        ({ playState, effect }) =>
+          playState === 'finished' || effect?.getComputedTiming().endTime === Infinity,
+      ),
+  );
   // The rules of the page forbid foreign scripts, but not to the tools of the browser.
   await page.evaluate(AXE);
   const { violations } = await page.evaluate(

@@ -236,6 +236,8 @@ describe.skipIf(SAFARI)('the notifications', () => {
 
 it('sends to the home screen who uses Safari on an iPhone', async () => {
   const page = await app.open('/', user, { userAgent: IPHONE });
+  // Leaving a page while it is still arriving counts as an error of the page.
+  await see(page, 'Pronto').waitFor();
   await page.addInitScript(() => {
     Reflect.deleteProperty(window, 'PushManager');
   });

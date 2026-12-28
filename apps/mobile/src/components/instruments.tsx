@@ -42,7 +42,6 @@ export function Reading({
       {onPress ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${label}: ${value}`}
           onPress={onPress}
           hitSlop={4}
           style={({ pressed }) => [box, pressed && styles.pressed]}

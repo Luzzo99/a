@@ -6,6 +6,7 @@ import {
   useMutation,
   useQuery,
   type InfiniteData,
+  type Query,
 } from '@tanstack/react-query';
 import { showError } from '@/stores/feedback';
 import { api, onSessionEnd } from './session';
@@ -61,14 +62,27 @@ export function refresh(...endpoints: Endpoint[]): void {
 /** The page of what was just deleted stays open for a moment: it must not ask for it again. */
 function refreshAfter(deletedId: string | null, endpoints: Endpoint[]): void {
   for (const { path } of endpoints) {
-    void queryClient.invalidateQueries({ queryKey: [path], refetchType: 'none' });
-    void queryClient.refetchQueries({
+    const exists = ({ queryKey }: Query) => !deletedId || idOf(queryKey[1]) !== deletedId;
+    const arriving = queryClient.getQueryCache().findAll({
       queryKey: [path],
-      type: 'active',
-      predicate: ({ queryKey }) => !deletedId || idOf(queryKey[1]) !== deletedId,
+      fetchStatus: 'fetching',
+      predicate: (query) => query.state.data === undefined && exists(query),
     });
+    void queryClient.invalidateQueries({ queryKey: [path], refetchType: 'none' });
+    void queryClient.refetchQueries({ queryKey: [path], type: 'active', predicate: exists });
+    if (arriving.length > 0) void readAgain(arriving);
     watchers.get(path)?.();
   }
+}
+
+/**
+ * What is being read for the first time may be older than the change, and the library does not start it
+ * again: it is read once more when it has arrived.
+ */
+async function readAgain(queries: Query[]): Promise<void> {
+  const these = { predicate: (query: Query) => queries.includes(query) };
+  await queryClient.refetchQueries(these, { cancelRefetch: false });
+  await queryClient.invalidateQueries(these);
 }
 
 const idOf = (input: unknown) => (input as { params?: { id?: string } } | undefined)?.params?.id;

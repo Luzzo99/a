@@ -67,7 +67,8 @@ describe('the home', () => {
     // The history says how it ended, here and in its own page.
     await see(page, /^Obiettivo · Fermato/).waitFor();
     await page.getByRole('link', { name: 'Apri: Cronologia' }).click();
-    await see(page, 'Organizza un viaggio a Lisbona').waitFor();
+    // The home has the same words, and goes away while the other page comes in.
+    await page.getByRole('tab', { name: 'Obiettivi' }).filter({ visible: true }).waitFor();
     await press(page, /^Organizza un viaggio a Lisbona/);
     await see(page, 'Confronta i voli').waitFor();
   });
@@ -89,10 +90,10 @@ describe('the home', () => {
     await user.api.call(API.createMemory, { body: { content: 'Ho un gatto', kind: 'fact' } });
     const page = await app.open('/', user);
     for (const [reading, address, inPage] of [
-      ['Autonomia: Assistita', '/settings/autonomy', 'Decidi quanto JARVIS può fare da solo.'],
-      ['Agenti: 11', '/agents', 'Specialisti'],
-      ['Memoria: 1', '/memory', 'Ho un gatto'],
-      [/^Strumenti: \d+$/, '/settings/tools', 'Permessi generali'],
+      ['Autonomia Assistita', '/settings/autonomy', 'Decidi quanto JARVIS può fare da solo.'],
+      ['Agenti 11', '/agents', 'Specialisti'],
+      ['Memoria 1', '/memory', 'Ho un gatto'],
+      [/^Strumenti \d+$/, '/settings/tools', 'Permessi generali'],
     ] as const) {
       await press(page, reading);
       await see(page, inPage).waitFor();

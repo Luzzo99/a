@@ -122,6 +122,15 @@ describe('an answer that arrives while its conversation is being read', () => {
     expect(await screen.findByText(shown)).toBeOnTheScreen();
   });
 
+  it('is read once more when it was stored after the list was asked for', async () => {
+    await act(() => refresh(API.listMessages));
+    server.on(API.listMessages, { items: [answer], nextCursor: null });
+    expect(server.received(API.listMessages)).toHaveLength(1);
+    await act(() => arrive());
+    expect(await screen.findByText(shown)).toBeOnTheScreen();
+    expect(server.received(API.listMessages)).toHaveLength(2);
+  });
+
   it('stays in the list when it is read again', async () => {
     await act(() => arrive());
     await screen.findByText('.');
