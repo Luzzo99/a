@@ -21,7 +21,8 @@ export interface ClaudeCall {
   turns: { role: 'user' | 'assistant'; content: string }[];
   /** They go with the last turn. The conversation calls them by their place in this list. */
   photos: { type: string; data: Uint8Array<ArrayBuffer> }[];
-  tier: 'default' | 'quick';
+  /** `chosen` is the model that the person uses in Claude, wherever the page may ask for it. */
+  tier: 'chosen' | 'default' | 'quick';
   webSearch: boolean;
 }
 export interface ClaudeAnswer {

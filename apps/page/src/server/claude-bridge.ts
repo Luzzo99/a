@@ -10,10 +10,17 @@ const FAILURES = new Map<string, [ErrorCode, string]>([
   ['cancelled', ['cancelled', 'Operazione annullata']],
   ['refused', ['ai_refused', 'Claude ha preferito non rispondere a questa richiesta']],
   [
-    'rate_limited',
+    'usage_limit',
     [
       'ai_rate_limited',
       'Hai raggiunto il limite di utilizzo di Claude previsto dal tuo piano. Riprova più tardi.',
+    ],
+  ],
+  [
+    'rate_limited',
+    [
+      'ai_rate_limited',
+      'Claude ha ricevuto troppe richieste in poco tempo. Aspetta un minuto e riprova.',
     ],
   ],
   [

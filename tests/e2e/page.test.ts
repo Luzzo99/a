@@ -81,7 +81,8 @@ describe('the page', () => {
     await write(page, 'Segna il latte');
     await see(page, 'l’ho aggiunto alle cose da fare').waitFor();
     await see(page, 'Comando').waitFor();
-    expect(claude.asked[0]?.tier).toBe('default');
+    // The model that the person uses in Claude.
+    expect(claude.asked[0]?.tier).toBe('inherit');
     await see(page, 'Una prova').waitFor();
     await page.close();
 
@@ -336,6 +337,9 @@ describe('the page', () => {
     await see(page, /permesso/).waitFor();
     await page.waitForTimeout(3_000);
     expect(claude.asked).toHaveLength(1);
+    claude.reply({ error: 'rate_limited', reason: 'usage_limit' });
+    await press(page, 'Riprova');
+    await see(page, /previsto dal tuo piano/).waitFor();
     claude.reply('Eccomi.');
     await press(page, 'Riprova');
     await see(page, 'Eccomi.').waitFor();

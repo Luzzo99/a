@@ -286,12 +286,12 @@ mancanti quando parte, un processo alla volta. Per lo sviluppo e per `npm start`
 `apps/page` mette app, server e database in una pagina di claude.ai. Non è una copia ridotta: compila gli
 stessi sorgenti e sostituisce solo ciò che un browser non ha.
 
-| Al posto di                           | Nella pagina                                                                               |
-| ------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Fastify e la rete                     | L'app chiama `fetch` come sempre; un thread del browser risponde, con le stesse rotte      |
-| PostgreSQL                            | PGlite in memoria, che parte da un database già pronto. I file cambiati vanno in IndexedDB |
-| OpenAI                                | Claude, con l'account di chi guarda                                                        |
-| Crittografia, thread e zip di Node.js | Librerie equivalenti, in `src/shims`                                                       |
+| Al posto di                           | Nella pagina                                                                                   |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Fastify e la rete                     | L'app chiama `fetch` come sempre; un thread del browser risponde, con le stesse rotte          |
+| PostgreSQL                            | PGlite in memoria, che parte da un database già pronto. I file cambiati vanno in IndexedDB     |
+| OpenAI                                | Claude, con l'account di chi guarda e il modello che usa lì. Per i titoli basta il più piccolo |
+| Crittografia, thread e zip di Node.js | Librerie equivalenti, in `src/shims`                                                           |
 
 - **Se l'app ha una risposta, i dati sono salvi.** Una pagina si chiude senza preavviso, quindi il server
   risponde solo dopo che il browser ha scritto ciò che è cambiato (lo aspetta al massimo un secondo). Quando il

@@ -89,12 +89,18 @@ interface SeenPhoto {
   /** Whether it says how, and perhaps where, it was taken. */
   exif: boolean;
 }
-type Asked = Omit<ClaudeCall, 'photos'> & { photos: SeenPhoto[] };
+interface Asked {
+  turns: ClaudeCall['turns'];
+  photos: SeenPhoto[];
+  /** As claude.ai receives it: missing when the choice is left to it. */
+  tier?: string;
+  webSearch: boolean;
+}
 interface Tool {
   name: string;
   input: object;
 }
-type Said = string | Tool | Tool[] | { error: string };
+type Said = string | Tool | Tool[] | { error: string; reason?: string };
 type Reply = Said | ((asked: Asked) => Said);
 
 /** Asks for a tool in the words that Claude is taught in every call. */
@@ -142,7 +148,7 @@ export class FakeClaude {
     return this.asked.at(-1)?.turns.at(-1)?.content ?? '';
   }
 
-  private answer(asked: Asked): { text: string } | { error: string } {
+  private answer(asked: Asked): { text: string } | { error: string; reason?: string } {
     this.asked.push(asked);
     const instructions = asked.turns[0]?.content ?? '';
     if (instructions.includes('Rispondi soltanto con un oggetto JSON')) {
@@ -170,6 +176,7 @@ export class FakeClaude {
       interface Told {
         text?: string;
         error?: string;
+        reason?: string;
       }
       const { answerOfClaude, savedFile } = window as unknown as {
         answerOfClaude: (asked: object) => Promise<Told>;
@@ -179,7 +186,7 @@ export class FakeClaude {
         turns: object,
         options: {
           onText: (progress: { text: string }) => void;
-          modelTier: string;
+          modelTier?: string;
           webSearch: boolean;
           images?: Blob[];
         },
@@ -191,15 +198,21 @@ export class FakeClaude {
             return { type: image.type, width, height, exif: (await image.text()).includes('Exif') };
           }),
         );
-        const { text = '', error } = await answerOfClaude({ turns, photos, tier, webSearch });
-        if (error) throw Object.assign(new Error(error), { code: error });
+        const said = await answerOfClaude({ turns, photos, tier, webSearch });
+        const { text = '', error, reason } = said;
+        if (error) throw Object.assign(new Error(error), { code: error, reason });
         for (let end = 0; end < text.length; end += 7) {
           onText({ text: text.slice(0, end + 7) });
           await new Promise((resolve) => setTimeout(resolve, 5));
         }
         return { text, truncated: false };
       };
-      sample.limits = () => Promise.resolve({ maxPromptBytes: 262_144, images: { maxCount: 4 } });
+      sample.limits = () =>
+        Promise.resolve({
+          maxPromptBytes: 262_144,
+          images: { maxCount: 4 },
+          modelTiers: ['default', 'complex', 'quick', 'inherit'],
+        });
       const downloads = {
         save: async ({ filename, data }: { filename: string; data: Blob }) =>
           savedFile(filename, await data.text()),

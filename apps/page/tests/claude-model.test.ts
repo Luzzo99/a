@@ -46,7 +46,7 @@ describe('a conversation with Claude', () => {
     expect(shown).toBe('Ciao **Luca**!');
     expect(result).toMatchObject({ text: 'Ciao **Luca**!', toolCalls: [], finish: 'stop' });
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ tier: 'default', webSearch: false });
+    expect(calls[0]).toMatchObject({ tier: 'chosen', webSearch: false });
     expect(calls[0]?.turns.map(({ role }) => role)).toEqual(['user', 'user']);
     expect(calls[0]?.turns[0]?.content).toContain('Sei JARVIS.');
     expect(calls[0]?.turns[0]?.content).not.toContain('Strumenti');
@@ -134,7 +134,7 @@ describe('a conversation with Claude', () => {
       const { shown, result } = await read(model, { messages: [user('x')], ...output('plan') });
       expect(shown).toBe('');
       expect(result?.text).toBe('{"title":"A"}');
-      expect(calls[0]?.tier).toBe('default');
+      expect(calls[0]?.tier).toBe('chosen');
     }
     const { model, calls } = claude('{}');
     await read(model, { messages: [user('x')], ...output('conversation_title') });

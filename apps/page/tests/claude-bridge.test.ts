@@ -61,6 +61,9 @@ describe('the questions for Claude', () => {
       expect(failureOf(code)).toMatchObject({ retryable: false, details: { reason: code } });
       expect(failureOf(code).message).toMatch(/[a-z]{3}/);
     }
+    // Who has used up the plan has to wait for longer than who has asked too often.
+    expect(failureOf('usage_limit').message).toContain('piano');
+    expect(failureOf('rate_limited').message).toContain('un minuto');
     // The server knows how to go on without the photos.
     for (const code of ['image_rejected', 'images_unavailable']) {
       expect(failureOf(code).code).toBe('unsupported_media_type');

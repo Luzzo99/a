@@ -231,7 +231,7 @@ export class ClaudeChatModel implements ChatModel {
           {
             turns,
             photos,
-            tier: QUICK_OUTPUTS.has(request.output?.name ?? '') ? 'quick' : 'default',
+            tier: QUICK_OUTPUTS.has(request.output?.name ?? '') ? 'quick' : 'chosen',
             webSearch: false,
           },
           { signal: request.signal, onText: (text) => controller.enqueue(text) },
