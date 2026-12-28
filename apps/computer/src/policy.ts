@@ -52,7 +52,14 @@ export class PolicyFile {
     try {
       const { mtimeMs, size } = statSync(this.path);
       mark = `${mtimeMs}:${size}`;
-    } catch {
+    } catch (error) {
+      if (['EACCES', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')) {
+        throw new AppError(
+          'forbidden',
+          'Le regole si leggono solo da un terminale aperto come amministratore',
+          { cause: error },
+        );
+      }
       // Without a file nothing is allowed.
       this.cached = null;
       return PolicySchema.parse({});

@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { parseEnv } from 'node:util';
 import { isAppError } from '@jarvis/shared';
 import { createApp } from './api/app';
 import { attend, runCommand } from './commands';
@@ -82,7 +84,33 @@ function fail(error: unknown): never {
   process.exit(1);
 }
 
-const words = process.argv.slice(2);
+/**
+ * What is written there counts more than the variables of the computer, which belong to every
+ * program: with the `--env-file` of Node.js it would be the opposite.
+ */
+function readSettings(file: string): void {
+  let text: string;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (error) {
+    const isMissing = (error as NodeJS.ErrnoException).code === 'ENOENT';
+    throw new ConfigError(
+      isMissing
+        ? `Il file delle impostazioni non c'è: ${file}`
+        : 'Le impostazioni non si leggono: serve un terminale aperto come amministratore',
+    );
+  }
+  Object.assign(process.env, parseEnv(text.replace(/^\uFEFF/, '')));
+}
+
+const SETTINGS = '--settings=';
+const [settings] = process.argv.filter((word) => word.startsWith(SETTINGS));
+const words = process.argv.slice(2).filter((word) => word !== settings);
+try {
+  if (settings) readSettings(settings.slice(SETTINGS.length));
+} catch (error) {
+  fail(error);
+}
 if (words.length > 0) {
   const text = await Promise.resolve()
     .then(() => runCommand(loadConfig(process.env), words))

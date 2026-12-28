@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { ClaudeReader, runClaude, type ClaudeRun } from '../src/claude';
 import { placesOf } from '../src/places';
-import { claudeVariables, Programs, useWhatCameWithJarvis } from '../src/programs';
+import { claudeVariables, Programs, useGitSettings, useWhatCameWithJarvis } from '../src/programs';
 import { failure, PROGRAM, Workspace } from './support/workspace';
 
 const SESSION = '11111111-2222-4333-8444-555555555555';
@@ -248,17 +248,23 @@ describe('the programs of a computer', () => {
 
   it('uses those that came with JARVIS after those of the computer', async () => {
     const computer = await Workspace.create();
-    const places = placesOf({ JARVIS_COMPUTER_HOME: computer.home });
     computer.allow({ path: ['/jarvis/git', '/jarvis/node'] });
     const env: NodeJS.ProcessEnv = { PATH: '/usr/bin' };
-    useWhatCameWithJarvis(computer.rules.read(), places, env);
+    useWhatCameWithJarvis(computer.rules.read(), env);
     expect(env).toEqual({ PATH: ['/usr/bin', '/jarvis/git', '/jarvis/node'].join(path.delimiter) });
+  });
 
+  it('gives Git the settings made for JARVIS, unless there are others', async () => {
+    const computer = await Workspace.create();
+    const places = placesOf({ JARVIS_COMPUTER_HOME: computer.home });
+    const env: NodeJS.ProcessEnv = {};
+    useGitSettings(places, env);
+    expect(env).toEqual({});
     await writeFile(places.git, '[user]\n  name = Anna\n');
-    useWhatCameWithJarvis(computer.rules.read(), places, env);
-    expect(env.GIT_CONFIG_GLOBAL).toBe(places.git);
-    const own = { PATH: '', GIT_CONFIG_GLOBAL: '/anna/.gitconfig' };
-    useWhatCameWithJarvis(computer.rules.read(), places, own);
+    useGitSettings(places, env);
+    expect(env).toEqual({ GIT_CONFIG_GLOBAL: places.git });
+    const own = { GIT_CONFIG_GLOBAL: '/anna/.gitconfig' };
+    useGitSettings(places, own);
     expect(own.GIT_CONFIG_GLOBAL).toBe('/anna/.gitconfig');
   });
 });

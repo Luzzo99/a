@@ -5,6 +5,7 @@ import multipart from '@fastify/multipart';
 import { AppError } from '@jarvis/shared';
 import Fastify, { LogController, type FastifyInstance } from 'fastify';
 import type { Container } from '../container';
+import { serveComputerFiles } from './computer-files';
 import { sendError } from './errors';
 import { EventStreams } from './event-stream';
 import { Router, useZod } from './router';
@@ -96,6 +97,7 @@ export async function createApp(container: Container): Promise<FastifyInstance> 
   });
   connectRoutes(router, container);
   await app.register(publicPages(container));
+  serveComputerFiles(app);
   if (config.webDir) await serveWebApp(app, config.webDir);
   return app;
 }

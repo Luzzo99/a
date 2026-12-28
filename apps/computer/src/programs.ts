@@ -36,13 +36,16 @@ export function claudeVariables({ claudeFolder }: Policy): Record<string, string
   };
 }
 
-/** What came with JARVIS is used where the computer, or the account, does not have its own. */
+/** What came with JARVIS is used where the computer does not have its own. */
 export function useWhatCameWithJarvis(
   { path: folders }: Policy,
-  { git }: Places,
   env: NodeJS.ProcessEnv = process.env,
 ): void {
   env.PATH = [env.PATH, ...folders].filter(Boolean).join(path.delimiter);
+}
+
+/** The account of JARVIS has no name for Git, and works in folders that belong to others. */
+export function useGitSettings({ git }: Places, env: NodeJS.ProcessEnv = process.env): void {
   if (existsSync(git)) env.GIT_CONFIG_GLOBAL ??= git;
 }
 

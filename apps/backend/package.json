@@ -38,6 +38,7 @@
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "quickjs-emscripten": "^0.32.0",
+    "toqr": "^0.1.1",
     "unpdf": "^3.1.0",
     "zod": "catalog:"
   },

@@ -5,6 +5,7 @@ import { cp, mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { buildProgram } from '../../computer/scripts/build.mjs';
 
 const root = new URL('..', import.meta.url);
 const path = (relative) => fileURLToPath(new URL(relative, root));
@@ -45,3 +46,6 @@ await mkdir(path('dist/onnxruntime'));
 for (const name of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
   await cp(join(onnx, name), path(`dist/onnxruntime/${name}`));
 }
+// What the server gives to a PC: the program that works there, and who installs it.
+await buildProgram(path('dist/computer/jarvis-computer.mjs'));
+await cp(path('../../infrastructure/windows/install.ps1'), path('dist/computer/install.ps1'));

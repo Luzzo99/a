@@ -4,16 +4,14 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ApiClient, type HttpFetch } from '@jarvis/shared';
-import { API, type AuthResponse } from '@jarvis/types';
-import { PASSWORD } from '../../apps/backend/tests/support/harness';
+import { Person } from './person';
 import { freePort, PROGRAM } from './server';
 
 /**
  * The server of one person on their own computer: the compiled program, with the settings of
  * production in a file and no other service.
  */
-export class PersonalServer {
+export class PersonalServer extends Person {
   /** Spaces and accents are common in the names of the folders of a person. */
   readonly home = mkdtempSync(join(tmpdir(), 'jarvis è mio '));
   readonly data = join(this.home, 'dati');
@@ -22,9 +20,6 @@ export class PersonalServer {
   output = '';
   private readonly settings = join(this.home, 'impostazioni.env');
   private process: ChildProcess | null = null;
-  private token: string | null = null;
-
-  private constructor(readonly url: string) {}
 
   static async prepare(more: Record<string, string> = {}): Promise<PersonalServer> {
     if (!existsSync(PROGRAM)) {
@@ -51,7 +46,7 @@ export class PersonalServer {
   }
 
   private get args(): string[] {
-    return [`--env-file=${this.settings}`, '--enable-source-maps', PROGRAM];
+    return ['--enable-source-maps', PROGRAM, `--settings=${this.settings}`];
   }
 
   /** Starts it, or tells why it does not. */
@@ -67,7 +62,8 @@ export class PersonalServer {
     const { PATH, SystemRoot, TEMP } = process.env;
     this.output = '';
     const child = spawn(process.execPath, this.args, {
-      env: { PATH, SystemRoot, TEMP },
+      // The last one is of another program: what is written in the settings counts more.
+      env: { PATH, SystemRoot, TEMP, PORT: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     for (const stream of [child.stdout, child.stderr]) {
@@ -116,36 +112,6 @@ export class PersonalServer {
 
   get log(): string {
     return existsSync(this.logFile) ? readFileSync(this.logFile, 'utf8') : '';
-  }
-
-  get api(): ApiClient {
-    return new ApiClient({
-      baseUrl: () => this.url,
-      fetch: fetch as unknown as HttpFetch,
-      accessToken: async () => this.token,
-    });
-  }
-
-  private readonly device = { name: 'Prova', platform: 'web' } as const;
-
-  async signUp(): Promise<AuthResponse> {
-    const answer = await this.api.call(API.register, {
-      body: {
-        email: 'anna@example.com',
-        displayName: 'Anna',
-        password: PASSWORD,
-        device: this.device,
-      },
-    });
-    this.token = answer.tokens.accessToken;
-    return answer;
-  }
-
-  async signIn(password: string = PASSWORD): Promise<void> {
-    const { tokens } = await this.api.call(API.login, {
-      body: { email: 'anna@example.com', password, device: this.device },
-    });
-    this.token = tokens.accessToken;
   }
 
   async close(): Promise<void> {

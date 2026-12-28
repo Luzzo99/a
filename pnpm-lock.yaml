@@ -137,6 +137,9 @@ importers:
       quickjs-emscripten:
         specifier: ^0.32.0
         version: 0.32.0
+      toqr:
+        specifier: ^0.1.1
+        version: 0.1.1
       unpdf:
         specifier: ^3.1.0
         version: 3.1.0

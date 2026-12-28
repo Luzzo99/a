@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   existsSync,
@@ -78,6 +79,28 @@ describe('the server of one person', () => {
     // Nobody reads the terminal of a service.
     expect(other.log).toContain('MAX_ACCOUNTS=1');
     await other.close();
+  });
+
+  it('says what is wrong when its settings are not there', async () => {
+    const other = await PersonalServer.prepare();
+    rmSync(other.home, { recursive: true });
+    const { text, code } = await other.command('status');
+    expect(code).toBe(1);
+    expect(text).toMatch(/^Il file delle impostazioni non c'è: .*impostazioni\.env\n$/);
+  });
+
+  it('gives the program for a PC, and who installs it', async () => {
+    const get = async (name: string) => {
+      const answer = await fetch(`${server.url}/computer/${name}`);
+      expect(answer.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+      return answer.text();
+    };
+    expect(await get('install.ps1')).toContain('# JARVIS on a computer with Windows');
+    const program = join(server.home, 'jarvis-computer.mjs');
+    writeFileSync(program, await get('jarvis-computer.mjs'));
+    expect(execFileSync(process.execPath, [program, 'version'], { encoding: 'utf8' })).toBe(
+      '0.1.0\n',
+    );
   });
 
   it('gives a code that links a computer', async () => {

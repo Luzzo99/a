@@ -7,6 +7,7 @@ import type { Locale } from '@jarvis/types';
 import type { Container } from './container';
 import type { Config } from './core/config';
 import { explain, longDay, say } from './core/language';
+import { qrCode } from './core/qr';
 import { dayOf, timeOf } from './core/time';
 import { Copies, sizeOf, type DataCopy } from './database/copies';
 import type { EmbeddedDatabase } from './database/embedded';
@@ -163,8 +164,11 @@ const HELP = `Comandi del server di JARVIS, su questo computer:
   restore <file>      torna ai dati di una copia; "latest" è l'ultima
   code                dà un codice per collegare un computer
   password            dà l'indirizzo per scegliere una nuova password
+  qr [indirizzo]      mostra il codice da inquadrare con il telefono per aprire JARVIS,
+                      o l'indirizzo che scrivi
 
 Con --json la risposta è fatta per un programma. Senza un comando, il server si avvia.
+Con --settings=<file> le impostazioni sono quelle scritte in un file.
 `;
 
 const megabytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
@@ -242,6 +246,7 @@ export async function runCommand(config: Config, words: readonly string[]): Prom
   const json = words.includes('--json');
   const [command = '', file] = words.filter((word) => word !== '--json');
   if (['help', '--help', '-h'].includes(command)) return HELP;
+  if (command === 'qr') return qrCode(file ?? config.publicUrl, process.stdout.isTTY);
   if (command === 'restore' && file) return restore(config, file);
   if (config.database.kind !== 'pglite') throw notHere();
   if (command === 'stop') {

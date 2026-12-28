@@ -83,6 +83,15 @@ export const failing = (error: string, said: string, status: number | null = nul
   exit: 1,
 });
 
+/** The text with which Claude asks JARVIS for one of its tools, in the way it has been told. */
+export const calling = (tool: string, args: object) => (turn: Turn) => {
+  const [, marker] = /<call-(\w+) name=/.exec(turn.started.instructions) ?? [];
+  return `Subito.\n<call-${marker} name="${tool}">\n${JSON.stringify(args)}\n</call-${marker}>`;
+};
+
+/** What JARVIS asks besides the conversation, such as a title: it goes to the quick model. */
+const isAside = ({ started }: Turn) => started.args.includes('--model=haiku');
+
 /** Decides what the stand-ins for Claude Code write, and keeps what they were asked. */
 export class FakeClaudeCode {
   readonly started: Started[] = [];
@@ -93,6 +102,7 @@ export class FakeClaudeCode {
   /** Where the test answers. */
   url = '';
   private readonly replies: Reply[] = [];
+  private readonly said: Reply[] = [];
   private server!: Server;
 
   static async start(): Promise<FakeClaudeCode> {
@@ -124,6 +134,16 @@ export class FakeClaudeCode {
     this.replies.push(...replies);
   }
 
+  /** Answers the conversation in this order, whatever else JARVIS asks meanwhile. */
+  converse(...replies: Reply[]): void {
+    this.said.push(...replies);
+  }
+
+  /** The questions of the conversation, without what JARVIS asks besides it. */
+  get conversation(): Turn[] {
+    return this.turns.filter((turn) => !isAside(turn));
+  }
+
   get last(): Turn {
     const turn = this.turns.at(-1);
     if (!turn) throw new Error('Nobody has asked anything');
@@ -145,9 +165,17 @@ export class FakeClaudeCode {
       before: this.turns.filter((other) => other.started === started).length,
     };
     this.turns.push(turn);
-    const reply = this.replies.shift() ?? 'Va bene.';
+    const reply = this.replies.shift() ?? this.answerTo(turn);
     const written = typeof reply === 'function' ? await reply(turn) : reply;
     return typeof written === 'string' ? answering(written) : written;
+  }
+
+  /** What the test has not decided gets an answer that changes nothing. */
+  private answerTo(turn: Turn): Reply {
+    if (!isAside(turn)) return this.said.shift() ?? 'Va bene.';
+    return turn.started.instructions.includes('"title"')
+      ? '{"title":"Una prova"}'
+      : '{"operations":[]}';
   }
 
   async close(): Promise<void> {

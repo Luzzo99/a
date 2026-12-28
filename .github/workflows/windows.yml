@@ -34,3 +34,26 @@ jobs:
       - run: pnpm test:computer
       - run: pnpm --filter @jarvis/shared test
       - run: pnpm --filter @jarvis/backend exec vitest run tests/unit
+
+  # The installer that a person starts with one line, on a computer that is thrown away afterwards.
+  install:
+    name: Installazione (${{ matrix.system }})
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: Windows Server, runner: windows-2025 }
+          - { system: Windows 11, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @jarvis/backend build
+      - run: pnpm test:windows
+        env:
+          # The test creates an account and changes the permissions of the disks.
+          JARVIS_TEST_COMPUTER: disposable

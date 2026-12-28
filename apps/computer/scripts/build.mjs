@@ -6,14 +6,20 @@ import { build } from 'esbuild';
 const path = (relative) => fileURLToPath(new URL(`../${relative}`, import.meta.url));
 const { version } = JSON.parse(readFileSync(path('package.json'), 'utf8'));
 
-await build({
-  entryPoints: [path('src/main.ts')],
-  outfile: path('dist/jarvis-computer.mjs'),
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  define: { JARVIS_VERSION: JSON.stringify(version) },
-  legalComments: 'none',
-  logLevel: 'warning',
-});
+export const buildProgram = (outfile) =>
+  build({
+    entryPoints: [path('src/main.ts')],
+    outfile,
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    define: { JARVIS_VERSION: JSON.stringify(version) },
+    legalComments: 'none',
+    logLevel: 'warning',
+  });
+
+// The build of the server makes it too, to give it to the computers that it will be linked to.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await buildProgram(path('dist/jarvis-computer.mjs'));
+}

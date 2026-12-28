@@ -1,5 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { API, type ComputerTask } from '@jarvis/types';
@@ -31,6 +32,12 @@ class Program {
         resolve({ status: Number(error?.code ?? 0), said: (stdout + stderr).trim() }),
       );
     });
+  }
+
+  /** What the person has told to Git about the folders of others. */
+  async trusted(): Promise<string[]> {
+    const text = await readFile(this.env.GIT_CONFIG_GLOBAL ?? '', 'utf8');
+    return [...text.matchAll(/^\tdirectory = (.*)$/gm)].map(([, folder]) => folder ?? '');
   }
 
   /** Stays on, as Windows keeps it. */
@@ -102,6 +109,29 @@ describe('typed on the computer', () => {
     expect((await program.type('--help')).said).toContain('folders add <cartella>');
   });
 
+  // On Windows the name of an account that does not exist would be refused.
+  it.skipIf(WINDOWS)('lets the person use Git in the projects that JARVIS creates', async () => {
+    const program = await Program.create();
+    const { computer } = program;
+    const other = path.join(computer.root, 'Altro');
+    await program.type('folders', 'add', other, '--create');
+    // Without an account of its own what it creates belongs to the person.
+    expect(await program.trusted()).toEqual([]);
+
+    computer.allow({ account: 'jarvis' });
+    await program.type('folders', 'add', other);
+    await program.type('folders', 'add', other);
+    expect(await program.trusted()).toEqual([`${other}/*`]);
+    await program.type('folders', 'add', other, '--read');
+    expect(await program.trusted()).toEqual([]);
+    await program.type('folders', 'add', other);
+    await program.type('folders', 'remove', other);
+    expect(await program.trusted()).toEqual([]);
+    await program.type('folders', 'add', other);
+    await program.type('retire');
+    expect(await program.trusted()).toEqual([]);
+  });
+
   it('is told by its installer what to use, and gives everything back when it goes away', async () => {
     const program = await Program.create();
     const { computer } = program;
@@ -128,6 +158,8 @@ describe('typed on the computer', () => {
       claudeFolder: own,
       folders: before.folders,
     });
+    await program.type('configure', '--claude', '/jarvis/claude.mjs');
+    expect(computer.rules.read().claude).toEqual([process.execPath, '/jarvis/claude.mjs']);
 
     const lost = path.join(computer.root, 'Perso');
     computer.allow({ folders: [{ path: lost, access: 'read' }, ...before.folders] });

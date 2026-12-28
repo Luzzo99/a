@@ -2,13 +2,13 @@ import { API } from '@jarvis/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   answering,
+  calling,
   failing,
   FakeClaudeCode,
   INIT,
   RESULT,
   message,
   type Reply,
-  type Turn,
 } from '../../../../packages/ai-engine/tests/support/claude-code';
 import { answerOf, Harness, type TestUser } from '../support/harness';
 
@@ -31,24 +31,6 @@ afterEach(async () => {
   await claude.close();
 });
 
-/** What it is asked besides the conversation, such as a title, gets an answer that changes nothing. */
-const aside = ({ started }: Turn) =>
-  started.instructions.includes('"title"') ? '{"title":"Una prova"}' : '{"operations":[]}';
-const isAside = ({ started: { args } }: Turn) => args.includes('--model=haiku');
-/** Answers the conversation in this order, whatever else is asked meanwhile. */
-function reply(...replies: Reply[]): void {
-  const next = async (turn: Turn): Promise<string | { lines: Record<string, unknown>[] }> => {
-    if (isAside(turn)) return aside(turn);
-    const reply = replies.shift() ?? 'Va bene.';
-    return typeof reply === 'function' ? reply(turn) : reply;
-  };
-  claude.reply(...Array.from({ length: 20 }, () => next));
-}
-const conversation = () => claude.turns.filter((turn) => !isAside(turn));
-const markerOf = ({ started }: Turn) => /<call-(\w+) name=/.exec(started.instructions)?.[1];
-const calling = (name: string, args: object) => (turn: Turn) =>
-  `Subito.\n<call-${markerOf(turn)} name="${name}">\n${JSON.stringify(args)}\n</call-${markerOf(turn)}>`;
-
 describe('Claude Code behind the server', () => {
   it('is told to the app, with what it can do', async () => {
     await expect(server.client().call(API.getCapabilities)).resolves.toMatchObject({
@@ -69,7 +51,7 @@ describe('Claude Code behind the server', () => {
   });
 
   it('answers, uses the tools of JARVIS and goes on in the same program', async () => {
-    reply(calling('todo_create', { title: 'Comprare il pane' }), 'L’ho segnato.');
+    claude.converse(calling('todo_create', { title: 'Comprare il pane' }), 'L’ho segnato.');
     const { conversationId, last } = await server.say(anna, 'Segna il pane');
     const answer = answerOf(last);
     expect(answer.content).toBe('Subito.\n\nL’ho segnato.');
@@ -77,7 +59,7 @@ describe('Claude Code behind the server', () => {
     const { items } = await anna.api.call(API.listTodos, { query: {} });
     expect(items).toMatchObject([{ title: 'Comprare il pane' }]);
 
-    const [first, second] = conversation();
+    const [first, second] = claude.conversation;
     expect(first?.texts.at(-1)).toContain('Segna il pane');
     expect(first?.started.instructions).toContain('Sei JARVIS');
     const clock = /Data e ora: [a-zì]+ \d+/;
@@ -88,16 +70,16 @@ describe('Claude Code behind the server', () => {
     expect(second?.texts[0]).toMatch(/^<result-\w+ name="todo_create">/);
 
     // The next message is a new conversation for the program, that finds the old one written there.
-    reply('Il pane.');
+    claude.converse('Il pane.');
     await server.say(anna, 'Che cosa ho segnato?', conversationId);
-    const third = conversation().at(-1);
+    const third = claude.conversation.at(-1);
     expect(third?.before).toBe(0);
     expect(third?.started.instructions).toBe(first?.started.instructions);
     expect(third?.texts.join('\n')).toMatch(/Segna il pane[\s\S]*L’ho segnato[\s\S]*Che cosa ho/);
   });
 
   it('counts what was really read and written', async () => {
-    reply('Eccomi.');
+    claude.converse('Eccomi.');
     await server.say(anna, 'Ciao');
     await server.idle();
     const { tokens } = await anna.api.call(API.getUsage);
@@ -115,7 +97,7 @@ describe('Claude Code behind the server', () => {
         RESULT,
       ],
     };
-    reply(calling('web_search', { query: 'meteo Genova domani' }), found, 'Domani sole.');
+    claude.converse(calling('web_search', { query: 'meteo Genova domani' }), found, 'Domani sole.');
     const { last } = await server.say(anna, 'Mi sposo domani a Genova: che tempo fa?');
     if (last.type !== 'run.approval_required') throw new Error('The permission was not asked');
     for (const { id } of last.approvals) {
@@ -123,7 +105,9 @@ describe('Claude Code behind the server', () => {
       await anna.api.call(API.decideApproval, { params: { id }, body });
     }
     await server.idle();
-    const search = conversation().find(({ started }) => started.args.includes('--tools=WebSearch'));
+    const search = claude.conversation.find(({ started }) =>
+      started.args.includes('--tools=WebSearch'),
+    );
     expect(search?.texts).toEqual(['meteo Genova domani']);
     expect(search?.started.instructions).not.toMatch(/sposo|Anna/);
     expect(search?.started.args).toContain('--model=sonnet');
@@ -138,30 +122,30 @@ describe('Claude Code behind the server', () => {
   });
 
   it('says that somebody has to sign in on the computer', async () => {
-    reply(failing('authentication_failed', 'Not logged in · Please run /login'));
+    claude.converse(failing('authentication_failed', 'Not logged in · Please run /login'));
     const { last } = await server.say(anna, 'Ciao');
     expect(last).toMatchObject({
       type: 'run.failed',
       error: { code: 'ai_not_configured', message: expect.stringContaining('accesso a Claude') },
     });
-    expect(conversation()).toHaveLength(1);
+    expect(claude.conversation).toHaveLength(1);
   });
 
   it('says when the plan starts again, without insisting', async () => {
     const limits = { status: 'rejected', resetsAt: Date.now() / 1_000 + 3_600 };
     const { lines } = failing('rate_limit', "You've hit your 5-hour limit", 429);
-    reply({ lines: [{ type: 'rate_limit_event', rate_limit_info: limits }, ...lines] });
+    claude.converse({ lines: [{ type: 'rate_limit_event', rate_limit_info: limits }, ...lines] });
     const { last } = await server.say(anna, 'Ciao');
     expect(last).toMatchObject({
       type: 'run.failed',
       error: { code: 'ai_rate_limited', message: expect.stringContaining('Riprende') },
     });
-    expect(conversation()).toHaveLength(1);
+    expect(claude.conversation).toHaveLength(1);
   });
 
   it('stops writing when the person says so', async () => {
     const { lines } = answering('Mai detto');
-    reply({ lines: [INIT, ...message('Allora', null), { wait: 60_000 }, ...lines] });
+    claude.converse({ lines: [INIT, ...message('Allora', null), { wait: 60_000 }, ...lines] });
     const { id } = await anna.api.call(API.createConversation, { body: {} });
     const said = anna.api.stream(
       API.sendMessage,
@@ -173,7 +157,7 @@ describe('Claude Code behind the server', () => {
       { params: { id }, query: {}, body: { content: 'Racconta' } },
     );
     await said;
-    const { pid } = conversation()[0]?.started ?? { pid: 0 };
+    const { pid } = claude.conversation[0]?.started ?? { pid: 0 };
     await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow());
   });
 });

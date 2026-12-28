@@ -12,9 +12,10 @@ import { Log } from './log';
 import { placesOf } from './places';
 import { OPERATIONS, PolicyFile, type Operation } from './policy';
 import { explain, invalid } from './problems';
-import { Programs, useWhatCameWithJarvis } from './programs';
+import { Programs, useGitSettings, useWhatCameWithJarvis } from './programs';
 import { SecretFiles } from './secret-files';
 import { profileOf, Service, VERSION, type ServiceStatus } from './service';
+import { trustProjects } from './trust';
 import { keepOut, letIn } from './windows';
 
 const HELP = `JARVIS Computer ${VERSION}: lavora su questo computer per JARVIS, solo dove è autorizzato.
@@ -155,6 +156,7 @@ async function addFolder(input: string, options: { read?: boolean; create?: bool
     folders: [...policy.folders.filter((other) => other.path !== folder), added],
   }));
   await letIn(account, added, folders);
+  if (account) await trustProjects(folder, !options.read);
   printFolders();
   const { OneDrive, OneDriveConsumer, OneDriveCommercial } = process.env;
   if ([OneDrive, OneDriveConsumer, OneDriveCommercial].some((c) => c && isInside(c, folder))) {
@@ -174,6 +176,7 @@ async function removeFolder(input: string): Promise<void> {
     folders: policy.folders.filter((folder) => !same(folder)),
   }));
   await keepOut(account, full, folders);
+  if (account) await trustProjects(full, false);
   printFolders();
 }
 
@@ -193,6 +196,10 @@ async function forFolders(
   }
 }
 
+/** A script is run by the same Node.js that is running this. */
+const commandOf = (program: string) =>
+  /\.[cm]?js$/.test(program) ? [process.execPath, program] : [program];
+
 /** Repeated at each update: what the person has chosen stays as it is. */
 async function configure(options: {
   account?: string;
@@ -203,7 +210,7 @@ async function configure(options: {
   const { account, folders } = rules.change((policy) => ({
     ...policy,
     account: options.account ?? policy.account,
-    claude: options.claude ? [options.claude] : policy.claude,
+    claude: options.claude ? commandOf(options.claude) : policy.claude,
     claudeFolder: options['claude-folder'] ?? policy.claudeFolder,
     path: options.path ?? policy.path,
   }));
@@ -216,6 +223,7 @@ async function retire(): Promise<void> {
   if (links.read()) await unlink();
   const { account, folders } = rules.read();
   await forFolders(folders, ({ path: folder }) => keepOut(account, folder, []));
+  if (account) for (const { path: folder } of folders) await trustProjects(folder, false);
   print('Fatto.');
 }
 
@@ -249,6 +257,7 @@ async function run(): Promise<void> {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK'] as const) {
     process.once(signal, () => stopping.abort());
   }
+  useGitSettings(places);
   const service = new Service({
     places,
     hook: { program: process.execPath, args: [fileURLToPath(import.meta.url), 'hook'] },
@@ -277,7 +286,7 @@ async function main(): Promise<void> {
   const [command, ...rest] = positionals;
   if (values.help) return print(HELP);
   // Claude Code gives the hook the same environment that it has.
-  if (command !== 'hook') useWhatCameWithJarvis(rules.read(), places);
+  if (command !== 'hook') useWhatCameWithJarvis(rules.read());
   switch (command) {
     case 'link':
       return link(values);

@@ -349,7 +349,7 @@ export class ClaudeReader {
 function failureOf(words: string): string {
   const said = truncate(readable(words).trim().replace(/\s+/g, ' '), 600);
   if (/log ?in|authenticat|api key|oauth|credential/i.test(said)) {
-    return `Claude Code non ha un accesso valido su questo computer: va rifatto da lì. Su Windows basta aprire «JARVIS» dal menu Start. Ha risposto: ${said}`;
+    return `Claude Code non ha un accesso valido su questo computer: va rifatto da lì. Su Windows basta aprire «Gestisci JARVIS» dal menu Start. Ha risposto: ${said}`;
   }
   if (/limit/i.test(said)) return `Claude Code ha raggiunto un limite del tuo piano: ${said}`;
   return said ? `Claude Code si è fermato: ${said}` : 'Claude Code si è chiuso senza una risposta';
