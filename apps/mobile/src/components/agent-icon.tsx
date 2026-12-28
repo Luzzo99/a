@@ -1,5 +1,6 @@
 import {
   Bot,
+  Brain,
   CalendarRange,
   ChartNoAxesColumn,
   CodeXml,
@@ -9,6 +10,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Wallet,
   type LucideIcon,
 } from '@/components/icons';
 import { StyleSheet, View } from 'react-native';
@@ -19,9 +21,11 @@ const ICONS: Record<string, LucideIcon> = {
   research: Search,
   coding: CodeXml,
   computer: Monitor,
-  finance: ChartNoAxesColumn,
+  finance: Wallet,
   planning: CalendarRange,
   documents: FileText,
+  data: ChartNoAxesColumn,
+  memory: Brain,
   smart_home: House,
   security: ShieldCheck,
 };

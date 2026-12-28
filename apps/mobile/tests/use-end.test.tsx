@@ -65,6 +65,7 @@ it('notices who goes back slowly', async () => {
 it('stays where it was when another page covers it', async () => {
   const list = await open();
   await list.follows(0);
+  await list.at(0, 0, 0);
   await list.at(0);
   expect(await list.follows()).toBe(true);
 

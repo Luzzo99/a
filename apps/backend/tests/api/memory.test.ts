@@ -242,6 +242,89 @@ describe('the tools', () => {
     expect(textIn(server.model.agentRequests.at(-1))).toContain('4 maggio');
   });
 
+  it('list everything a page at a time, and one kind alone', async () => {
+    user = await server.signUp();
+    await add(user, 'Il gatto si chiama Leo');
+    await user.api.call(API.createMemory, {
+      body: { kind: 'preference', content: 'Beve il caffè senza zucchero' },
+    });
+    const listed = async (args: object) =>
+      JSON.parse((await server.use(user, 'memory_list', args)).output) as {
+        memories: { kind: string; content: string }[];
+        nextCursor?: string;
+      };
+    expect(await listed({})).toMatchObject({
+      memories: [
+        { content: 'Beve il caffè senza zucchero' },
+        { content: 'Il gatto si chiama Leo' },
+      ],
+    });
+    expect((await listed({ kind: 'preference' })).memories).toHaveLength(1);
+
+    for (let index = 0; index < 100; index += 1) {
+      await server.container.memoryStore.insert({
+        userId: user.user.id,
+        kind: 'fact',
+        content: `Fatto numero ${index}`,
+        importance: 0.5,
+        pinned: false,
+        projectId: null,
+        source: 'user',
+        conversationId: null,
+        embedding: Array<number>(1536).fill(0.1),
+        embeddingModel: 'prova',
+      });
+    }
+    const first = await listed({});
+    expect(first.memories).toHaveLength(100);
+    const rest = await listed({ cursor: first.nextCursor });
+    expect(rest.memories.map(({ content }) => content)).toEqual([
+      'Beve il caffè senza zucchero',
+      'Il gatto si chiama Leo',
+    ]);
+    expect(rest.nextCursor).toBeUndefined();
+    // Their vectors are not real: whoever computes them again would have work to do.
+    await user.api.call(API.deleteAllMemories, { body: { confirm: 'ELIMINA' } });
+  });
+
+  it('correct what is no longer true, and find it by what it says now', async () => {
+    user = await server.signUp();
+    const { id } = await add(user, 'Lavora in una banca di Torino');
+    const { asked, output } = await server.use(user, 'memory_update', {
+      id,
+      content: 'Insegna matematica in un liceo di Milano',
+    });
+    expect(asked).toEqual([]);
+    expect(JSON.parse(output)).toMatchObject({ before: 'Lavora in una banca di Torino' });
+    expect(await contents(user)).toEqual(['Insegna matematica in un liceo di Milano']);
+    const found = await user.api.call(API.searchMemories, { query: { q: 'liceo matematica' } });
+    expect(found.items.map(({ memory }) => memory.id)).toEqual([id]);
+
+    // Not those of others, and never what must not be remembered.
+    const other = await server.signUp();
+    const theirs = await server.use(other, 'memory_update', { id, content: 'Cambiato da altri' });
+    expect(theirs.output).toContain('Nessun ricordo');
+    const secret = await server.use(user, 'memory_update', {
+      id,
+      content: 'La password è Rosa123!',
+    });
+    expect(secret.status).toBe('failed');
+    expect(await contents(user)).toEqual(['Insegna matematica in un liceo di Milano']);
+  });
+
+  it('do not work while memory is turned off', async () => {
+    user = await server.signUp();
+    const { id } = await add(user, 'Il gatto si chiama Leo');
+    await user.api.call(API.updateSettings, { body: { memoryEnabled: false } });
+    for (const [name, args] of [
+      ['memory_list', {}],
+      ['memory_update', { id, content: 'Il gatto si chiama Teo' }],
+    ] as const) {
+      expect((await server.use(user, name, args)).output).toContain('ha disattivato la memoria');
+    }
+    expect(await contents(user)).toEqual(['Il gatto si chiama Leo']);
+  });
+
   it('do not delete a memory different from the one shown to the user', async () => {
     user = await server.signUp();
     const { id } = await add(user, 'Il gatto si chiama Leo');

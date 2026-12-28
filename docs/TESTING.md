@@ -9,10 +9,12 @@ OpenAI o Google.
 | Comando                                       | Che cosa prova                                             | Prove |
 | --------------------------------------------- | ---------------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti       |       |
-| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   186 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         |   734 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   435 |
-| `pnpm test:e2e`                               | L'app nel browser contro il server                         |    72 |
+| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, oscuramento |   282 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero         |   988 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                          |   517 |
+| `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato        |    65 |
+| `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri          |   143 |
+| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina        |    88 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni         |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati        |     3 |
 | `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker             |    10 |
@@ -30,9 +32,9 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (740 in tutto).
-- **`test:e2e`** usa la versione web dell'app: `pnpm --filter @jarvis/mobile build:web`, da ripetere dopo
-  ogni modifica all'app. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 10
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (995 in tutto).
+- **`test:e2e`** usa la versione web dell'app e quella in una pagina: `pnpm build:page` le costruisce tutt'e due, e
+  va ripetuto dopo ogni modifica. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 11
   prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non
   riuscite finiscono in `tests/failures`.
 - **`test:security` e `test:perf`** usano il server compilato (`pnpm --filter @jarvis/backend build`) e

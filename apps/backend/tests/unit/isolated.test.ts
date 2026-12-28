@@ -1,7 +1,7 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { IsolatedRunner } from '../../src/core/isolated';
-import { docx, pdf, zip } from '../support/files';
+import { docx, pdf, xlsx, zip } from '../support/files';
 
 const isolated = new IsolatedRunner();
 const html = (text: string, baseUrl?: string) =>
@@ -44,6 +44,33 @@ describe('text extraction', () => {
     expect(portable.text).toBe('Fattura numero 42');
   });
 
+  it('reads every sheet of an Excel file as a table', async () => {
+    const book = xlsx({
+      Spese: [
+        ['Data', 'Voce', 'Importo', 'Pagata'],
+        [new Date('2026-03-01T00:00:00Z'), 'Affitto, box', 800, true],
+        [new Date('2026-03-02T18:30:00Z'), 'Detta "la spesa"', 45.5, false],
+        [null, null, null, null],
+        [null, 'Totale', 845.5, null],
+      ],
+      'Note & altro': [['Ricorda']],
+      Vuoto: [],
+    });
+    const { text } = await isolated.extractText('xlsx', book);
+    expect(text).toBe(
+      [
+        '# Foglio: Spese',
+        'Data,Voce,Importo,Pagata',
+        '2026-03-01,"Affitto, box",800,vero',
+        '2026-03-02 18:30,"Detta ""la spesa""",45.5,falso',
+        ',Totale,845.5',
+        '',
+        '# Foglio: Note & altro',
+        'Ricorda',
+      ].join('\n'),
+    );
+  });
+
   it('refuses damaged files and archives that explode', async () => {
     const bomb = zip([
       { name: 'word/document.xml', data: deflateRawSync(Buffer.alloc(120_000_000)), size: 10 },
@@ -53,6 +80,8 @@ describe('text extraction', () => {
       ['pdf', Buffer.from('non è un pdf')],
       ['docx', Buffer.from('non è un documento')],
       ['docx', bomb],
+      ['xlsx', bomb],
+      ['xlsx', Buffer.from('PK non è un foglio')],
     ] as const) {
       await expect(isolated.extractText(format, data)).rejects.toMatchObject({
         code: 'validation_error',
@@ -69,6 +98,59 @@ describe('JavaScript sandbox', () => {
       ),
     ).toEqual({ ok: true, value: 12, error: null, logs: ['passo {"a":1}'] });
     expect((await isolated.runJavaScript('Promise.resolve(5)')).value).toBe(5);
+  });
+
+  it('finds whole documents, and the rows of the tables inside them', async () => {
+    const run = (code: string, ...texts: string[]) =>
+      isolated.runJavaScript(
+        code,
+        undefined,
+        texts.map((text, index) => ({ name: `file ${index}`, text })),
+      );
+    const seen = await run('documents.map(({ name, text }) => name + text.length)', 'a', 'bb');
+    expect(seen.value).toEqual(['file 01', 'file 12']);
+    const own = 'const documents = 1, rowsOf = 2, input = 3; documents + rowsOf + input';
+    expect((await run(own, 'a')).value).toBe(6);
+
+    // As Italian banks write them: semicolons, thousands with a dot, decimals with a comma.
+    const bank = [
+      'Data;Descrizione;Importo;CAP',
+      '01/03/2026;"Affitto; box";-1.200,50 €;00184',
+      '02/03/2026;Stipendio;2.500 €;20121',
+      '03/03/2026;"Detta ""la spesa""";-45,5 €;',
+    ].join('\r\n');
+    expect((await run('rowsOf(documents[0])', bank)).value).toEqual([
+      { Data: '01/03/2026', Descrizione: 'Affitto; box', Importo: -1200.5, CAP: '00184' },
+      { Data: '02/03/2026', Descrizione: 'Stipendio', Importo: 2500, CAP: '20121' },
+      { Data: '03/03/2026', Descrizione: 'Detta "la spesa"', Importo: -45.5, CAP: null },
+    ]);
+
+    // As English programs write them, with columns that have the same title or none.
+    const shop = 'item,price,price,\nPen,"1,250.75",10%,x\nCup,3,5%,\n';
+    expect((await run('rowsOf(documents[0])', shop)).value).toEqual([
+      { item: 'Pen', price: 1250.75, 'price 3': 10, 'colonna 4': 'x' },
+      { item: 'Cup', price: 3, 'price 3': 5, 'colonna 4': null },
+    ]);
+
+    const book = xlsx({ A: [['x'], [1]], B: [['y'], [2]] });
+    const { text } = await isolated.extractText('xlsx', book);
+    expect((await run('[rowsOf(documents[0]), rowsOf(documents[0], "B")]', text)).value).toEqual([
+      [{ x: 1 }],
+      [{ y: 2 }],
+    ]);
+    expect((await run('rowsOf(documents[0], "C")', text)).error).toContain('Fogli presenti: A, B');
+  });
+
+  it('analyses the longest document that can be stored', async () => {
+    const line = '2026-03-01;Spesa al mercato;12,5\n';
+    const rows = Math.floor(990_000 / line.length);
+    const { value, error } = await isolated.runJavaScript(
+      'const rows = rowsOf(documents[0]); [rows.length, rows.reduce((sum, row) => sum + row.Importo, 0)]',
+      undefined,
+      [{ name: 'lungo', text: `Data;Voce;Importo\n${line.repeat(rows)}` }],
+    );
+    expect(error).toBeNull();
+    expect(value).toEqual([rows, rows * 12.5]);
   });
 
   it('gives no access to the server', async () => {

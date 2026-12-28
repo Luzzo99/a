@@ -8,7 +8,14 @@ import {
 import type { MemoryEngine } from '@jarvis/memory-engine';
 import { scopeDefinition } from '@jarvis/permissions';
 import type { Clock, Logger } from '@jarvis/shared';
-import type { AutonomyMode, Computer, IntegrationProvider, Locale } from '@jarvis/types';
+import {
+  MAX_CHART_BARS,
+  MAX_CHART_SERIES,
+  type AutonomyMode,
+  type Computer,
+  type IntegrationProvider,
+  type Locale,
+} from '@jarvis/types';
 import type { AgentService } from '../agents/agent-service';
 import type { UserRow } from '../database/users';
 import type { AccessSnapshot, PermissionService } from '../security/permission-service';
@@ -22,12 +29,25 @@ const BACKGROUND_RULES = `Stai lavorando in background a un passo di un obiettiv
 - Se manca un'informazione, scegli l'ipotesi più ragionevole e dichiarala.
 - Se qualcosa non è possibile, spiega esattamente che cosa è rimasto da fare.`;
 
+const CONSULTATION_RULES = `Un altro agente di JARVIS sta rispondendo all'utente e ti ha affidato una parte del lavoro. Il messaggio che ricevi è suo, e la tua risposta va a lui.
+- Puoi cercare, leggere e calcolare, non agire. Se servirebbe un'azione, descrivila con tutti i dettagli.
+- Non fare domande: se manca un'informazione scegli l'ipotesi più ragionevole e dichiarala.
+- Vai dritto al risultato, completo e verificabile, con le fonti e i loro link. Di' con chiarezza che cosa non hai trovato o di che cosa non sei certo.`;
+
 const VOICE_RULES = `Stai parlando a voce con l'utente, in tempo reale.
 - Rispondi con frasi brevi e naturali, adatte all'ascolto: niente elenchi lunghi, Markdown, link o codici letti per intero.
 - Prima di usare uno strumento che richiede tempo di' in poche parole che cosa stai facendo.
 - Se uno strumento risponde che serve una conferma, di' all'utente di approvare sullo schermo e continua la conversazione. Non dire che l'azione è fatta finché non ne ricevi il risultato.
 - Se l'utente ti interrompe, fermati e ascolta.
 - Ripeti e fatti confermare numeri, date e nomi importanti prima di usarli.`;
+
+const CHART_RULES = `Grafici: quando un confronto o un andamento si capisce meglio guardandolo, metti nella risposta un blocco come questo, che l'app disegna:
+\`\`\`chart
+{"type":"bar","title":"Spese di dicembre","unit":"€","labels":["Casa","Spesa","Auto"],"series":[{"name":"Dicembre","values":[820,412.5,95]}]}
+\`\`\`
+"bar" confronta fino a ${MAX_CHART_BARS} voci, dalla più grande; "line" mostra come cambia qualcosa nel tempo. Al massimo ${MAX_CHART_SERIES} serie della stessa unità di misura, con un valore per ogni etichetta (null dove manca). Solo dati veri. Di' sempre a parole che cosa mostra, senza ripeterne tutti i numeri. Se uno specialista ti restituisce un grafico utile, riportalo tale e quale.`;
+/** Who works with numbers. The others do without the instructions. */
+const DRAWS_WITH: ReadonlySet<string> = new Set(['run_javascript', 'finance_summary']);
 
 /** For the server inside a page: without them the model would promise what the full app does. */
 const STANDALONE_RULES = `L'utente sta provando JARVIS dentro una pagina web, che non può fare tutto.
@@ -55,8 +75,18 @@ const COMPUTER_RULES = `Come lavori sul computer:
 const STARTS_TASKS = ['computer_run', 'computer_code'];
 const FOLLOWS_TASKS = ['computer_task', 'computer_stop'];
 
-/** An agent working on a goal must not start other goals: they could multiply without end. */
-const INTERACTIVE_TOOLS = new Set(['goal_start']);
+/**
+ * Who works on a goal or for another agent must not hand over work in turn: it could multiply without
+ * end. In a call nobody can wait for minutes: there a goal goes on by itself.
+ */
+const LEFT_OUT: Record<RunChannel, ReadonlySet<string>> = {
+  chat: new Set(),
+  voice: new Set(['agent_ask']),
+  background: new Set(['goal_start', 'agent_ask']),
+  consultation: new Set(['goal_start', 'agent_ask']),
+};
+
+const onlyReads = (tool: Tool<ToolServices>) => tool.risk.startsWith('read_');
 
 export interface PreparedAgent {
   agent: AgentDefinition;
@@ -105,8 +135,17 @@ export class RunContextBuilder {
       : agent.tools;
     const selected = registry
       .select(names)
-      .filter((tool) => input.channel !== 'background' || !INTERACTIVE_TOOLS.has(tool.name));
-    const tools = permissions.usable(selected, access);
+      .filter(
+        (tool) =>
+          !LEFT_OUT[input.channel].has(tool.name) &&
+          (input.channel !== 'consultation' || onlyReads(tool)),
+      );
+    const usable = permissions.usable(selected, access);
+    const colleagues = usable.some((tool) => tool.name === 'agent_ask')
+      ? await this.colleagues(user.id, agent.id, access)
+      : [];
+    const tools =
+      colleagues.length > 0 ? usable : usable.filter((tool) => tool.name !== 'agent_ask');
     const api = tools.some((tool) => tool.provider === 'http_api')
       ? await integrations.describeHttpApi(user.id)
       : null;
@@ -120,10 +159,19 @@ export class RunContextBuilder {
       now: clock(),
       channel: [
         input.channel === 'background' ? BACKGROUND_RULES : '',
+        input.channel === 'consultation' ? CONSULTATION_RULES : '',
         input.channel === 'voice' ? VOICE_RULES : '',
+        input.channel !== 'voice' && tools.some((tool) => DRAWS_WITH.has(tool.name))
+          ? CHART_RULES
+          : '',
         this.options.standalone ? STANDALONE_RULES : '',
         project
           ? `Questa conversazione fa parte del progetto "${project.name}" (id ${project.id}). ${project.description}`.trim()
+          : '',
+        colleagues.length > 0
+          ? `Specialisti che puoi consultare con agent_ask:\n${colleagues
+              .map(({ id, name, description }) => `- ${id} (${name}): ${description.it}`)
+              .join('\n')}`
           : '',
         api ? `Servizio raggiungibile con http_api_call: ${api}` : '',
         linked.length > 0
@@ -137,6 +185,25 @@ export class RunContextBuilder {
       summary: input.summary ?? undefined,
     });
     return { agent, tools, system };
+  }
+
+  /** The agents that another one can ask for something: those with something to read or search. */
+  async colleagues(
+    userId: string,
+    agentId: string,
+    access?: AccessSnapshot,
+  ): Promise<AgentDefinition[]> {
+    const { agents, registry, permissions } = this.options;
+    const [all, allowed] = await Promise.all([
+      agents.list(userId),
+      access ?? permissions.snapshot(userId),
+    ]);
+    return all.filter(
+      (agent) =>
+        agent.id !== agentId &&
+        (!agent.provider || allowed.providers.has(agent.provider)) &&
+        permissions.usable(registry.select(agent.tools), allowed).some(onlyReads),
+    );
   }
 
   /** Memories improve the answer but are not essential: a failure here must not block it. */

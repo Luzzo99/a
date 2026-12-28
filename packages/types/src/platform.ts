@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ConversationSchema, MessageSchema, RunStatusSchema } from './chat';
+import { ConversationSchema, IntentSchema, MessageSchema, RunStatusSchema } from './chat';
 import { IdSchema, TimestampSchema } from './common';
 import { ComputerTaskSchema } from './computer';
 import { ApprovalSchema, PermissionGrantSchema, ScopeSchema } from './permissions';
@@ -320,6 +320,8 @@ export const ActivitySchema = z.object({
   title: z.string(),
   /** What is being done at this moment. */
   detail: z.string().nullable(),
+  /** How JARVIS has understood what an answer is for, once it has begun to do something. */
+  intent: IntentSchema.nullable(),
   agentId: z.string().nullable(),
   status: z.enum(['working', 'waiting', 'done', 'partial', 'failed', 'denied', 'stopped']),
   progress: z.number().min(0).max(1).nullable(),

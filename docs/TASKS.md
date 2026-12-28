@@ -38,18 +38,21 @@ sostengono in [TESTING.md](TESTING.md).
 
 ## Memoria
 
-| Funzione                                                    | Stato      | Note                                                          |
-| ----------------------------------------------------------- | ---------- | ------------------------------------------------------------- |
-| Memoria a breve e a lungo termine, preferenze, progetti     | Completata | Che cosa vale la pena ricordare lo decide il modello          |
-| Ricerca per significato e per parole                        | Completata | Soglie da ritoccare con gli embedding veri                    |
-| Leggere, scrivere, correggere, fissare, eliminare i ricordi | Completata |                                                               |
-| Documenti: caricare, leggere, cercare, riassumere           | Completata | PDF, Word, HTML, testo, Markdown, CSV, JSON. Non le scansioni |
+| Funzione                                                    | Stato      | Note                                                                 |
+| ----------------------------------------------------------- | ---------- | -------------------------------------------------------------------- |
+| Memoria a breve e a lungo termine, preferenze, progetti     | Completata | Che cosa vale la pena ricordare lo decide il modello                 |
+| Ricerca per significato e per parole                        | Completata | Soglie da ritoccare con gli embedding veri                           |
+| Leggere, scrivere, correggere, fissare, eliminare i ricordi | Completata |                                                                      |
+| Documenti: caricare, leggere, cercare, riassumere           | Completata | PDF, Word, Excel, HTML, testo, Markdown, CSV, JSON. Non le scansioni |
 
 ## Agenti e obiettivi
 
 | Funzione                                          | Stato         | Note                                     |
 | ------------------------------------------------- | ------------- | ---------------------------------------- |
-| Otto agenti e agenti creati dall'utente           | Completata    |                                          |
+| Undici agenti e agenti creati dall'utente         | Completata    |                                          |
+| Agenti che si consultano durante una risposta     | Da verificare | Quando farlo lo decide il modello        |
+| Domanda, ricerca, comando, lavoro in più passaggi | Da verificare | Come sopra                               |
+| Conti su tabelle ed Excel, grafici nelle risposte | Da verificare | Come sopra; disegno e conti sono provati |
 | Piano, scelta degli agenti, passi in parallelo    | Da verificare | La qualità del piano dipende dal modello |
 | Controllo dei risultati, nuovo tentativo, sintesi | Da verificare | Come sopra                               |
 | Ripresa dopo un arresto senza ripetere le azioni  | Completata    |                                          |

@@ -14,14 +14,50 @@ export const ToolActivityStatusSchema = z.enum([
 ]);
 export type ToolActivityStatus = z.infer<typeof ToolActivityStatusSchema>;
 
+/**
+ * What a tool was used for: to read what JARVIS already has, to look for something outside, to change
+ * something, or to give a part of the work to another agent.
+ */
+export const ToolActivityKindSchema = z.enum(['read', 'search', 'action', 'delegate']);
+export type ToolActivityKind = z.infer<typeof ToolActivityKindSchema>;
+
 export const ToolActivitySchema = z.object({
   callId: z.string(),
   tool: z.string(),
   title: z.string(),
   summary: z.string(),
   status: ToolActivityStatusSchema,
+  /** Missing from the answers of the first versions. */
+  kind: ToolActivityKindSchema.optional(),
+  /** Who used it or was given the work, when it is not the agent that answers. */
+  agentId: z.string().optional(),
 });
 export type ToolActivity = z.infer<typeof ToolActivitySchema>;
+
+/** What was asked: something to answer, to look for, to do, or a job made of several steps. */
+export const IntentSchema = z.enum(['question', 'search', 'command', 'job']);
+export type Intent = z.infer<typeof IntentSchema>;
+
+const MANY_ACTIONS = 3;
+
+/**
+ * How JARVIS has understood a request, judged on what it does to answer and not on what it says. Null
+ * when the activities do not tell, because they were stored before they had a kind.
+ */
+export function intentOf(
+  activities: readonly Pick<ToolActivity, 'kind' | 'agentId'>[],
+): Intent | null {
+  if (activities.some((activity) => !activity.kind)) return null;
+  // What the other agents do is part of the work given to them.
+  const kinds = activities.filter(({ agentId, kind }) => !agentId || kind === 'delegate');
+  const count = (wanted: ToolActivityKind) => kinds.filter(({ kind }) => kind === wanted).length;
+  const actions = count('action');
+  if (count('delegate') > 0 || actions >= MANY_ACTIONS || (actions > 0 && count('search') > 0)) {
+    return 'job';
+  }
+  if (actions > 0) return 'command';
+  return kinds.length > 0 ? 'search' : 'question';
+}
 
 export const MessageSchema = z.object({
   id: IdSchema,

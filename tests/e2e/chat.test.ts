@@ -32,7 +32,7 @@ describe('a conversation', () => {
     const page = await app.open('/', user);
     await write(page, 'Ricordami il latte');
     await see(page, 'l’ho aggiunto alle cose da fare').waitFor();
-    await see(page, '1 strumento usato').click();
+    await see(page, 'Comando').click();
     await page.getByLabel(/completata$/).waitFor();
     expect(page.url()).toMatch(/\/chat\/[\w-]{36}$/);
 
@@ -43,6 +43,40 @@ describe('a conversation', () => {
     await page.getByPlaceholder('Cerca nei messaggi').fill('latte');
     await page.getByText('Ricordami il latte').first().click();
     await see(page, 'Certo.').waitFor();
+  });
+
+  it('shows the other agents at work, and draws what they found', async () => {
+    const chart = {
+      type: 'bar',
+      title: 'Spese per categoria',
+      unit: '€',
+      labels: ['Casa', 'Spesa'],
+      series: [{ name: 'Totale', values: [1200, 800.5] }],
+    };
+    app.server.model.reply(
+      callTool('agent_ask', { agentId: 'data', task: 'Somma le spese' }),
+      callTool('run_javascript', { code: '1200 + 800.5' }),
+    );
+    const held = app.server.model.hold('Il totale è', ' 2000,5.');
+    app.server.model.reply(
+      `Hai speso **2.000,50 €**.\n\n\`\`\`chart\n${JSON.stringify(chart)}\n\`\`\``,
+    );
+    const page = await app.open('/', user);
+    await write(page, 'Quanto ho speso?');
+    await held.started;
+    await see(page, 'Chiedo a Data Analysis: Somma le spese').waitFor();
+    await see(page, 'Eseguo codice in un ambiente isolato').waitFor();
+    const other = await app.open('/activity', user);
+    await see(other, /^Lavoro in più passaggi · /).waitFor();
+    held.release();
+
+    await see(page, 'Hai speso 2.000,50 €.').waitFor();
+    const drawing = page.getByRole('figure', { name: 'Spese per categoria' });
+    await drawing.getByText('800,50').waitFor();
+    await drawing.getByRole('button', { name: 'Vedi i dati' }).click();
+    await drawing.getByText('Voce').waitFor();
+    await see(page, 'Lavoro in più passaggi · Data Analysis · 2 passaggi').click();
+    await see(page, 'Eseguo codice in un ambiente isolato').waitFor();
   });
 
   it('asks before acting, on the phone and on the other devices', async () => {
@@ -71,7 +105,7 @@ describe('a conversation', () => {
     await write(page, 'Segna di chiamare Anna');
     await press(page, 'Rifiuta');
     await see(page, 'Va bene, lascio.').waitFor();
-    await see(page, '1 strumento usato').click();
+    await see(page, 'Comando').click();
     await page.getByLabel(/rifiutata$/).waitFor();
     const { items } = await user.api.call(API.listTodos, { query: {} });
     expect(items).toEqual([]);

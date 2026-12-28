@@ -86,7 +86,8 @@ interface Tool {
   name: string;
   input: object;
 }
-type Reply = string | Tool | { error: string } | ((asked: Asked) => string);
+type Said = string | Tool | Tool[] | { error: string };
+type Reply = Said | ((asked: Asked) => Said);
 
 /** Asks for a tool in the words that Claude is taught in every call. */
 function toolCall({ name, input }: Tool, { turns }: Asked): string {
@@ -102,7 +103,9 @@ function toolCall({ name, input }: Tool, { turns }: Asked): string {
 export class FakeClaude {
   readonly asked: Asked[] = [];
   readonly saved: { filename: string; text: string }[] = [];
-  private replies: Reply[] = [];
+  private readonly replies: Reply[] = [];
+  /** Those kept for the agents that are asked something else at the same time. */
+  private readonly asides: { about: RegExp; replies: Reply[] }[] = [];
   /** What is answered to who wants an object with this property. */
   private readonly objects = new Map<string, () => unknown>([
     ['title', () => ({ title: 'Una prova' })],
@@ -111,6 +114,11 @@ export class FakeClaude {
 
   reply(...replies: Reply[]): void {
     this.replies.push(...replies);
+  }
+
+  /** Answers a conversation that begins with these words, in whatever order it arrives. */
+  replyTo(about: RegExp, ...replies: Reply[]): void {
+    this.asides.push({ about, replies });
   }
 
   json(property: string, answer: () => unknown): void {
@@ -134,10 +142,14 @@ export class FakeClaude {
         [...this.objects].find(([name]) => instructions.includes(`"${name}":`)) ?? [];
       return { text: `\`\`\`json\n${JSON.stringify(value?.())}\n\`\`\`` };
     }
-    const reply = this.replies.shift() ?? 'Va bene.';
-    if (typeof reply === 'string') return { text: reply };
-    if (typeof reply === 'function') return { text: reply(asked) };
-    return 'error' in reply ? reply : { text: toolCall(reply, asked) };
+    const beginning = asked.turns[1]?.content ?? '';
+    const aside = this.asides.find(({ about }) => about.test(beginning));
+    const reply = (aside?.replies ?? this.replies).shift() ?? 'Va bene.';
+    const said = typeof reply === 'function' ? reply(asked) : reply;
+    if (typeof said === 'string') return { text: said };
+    if ('error' in said) return said;
+    const tools = Array.isArray(said) ? said : [said];
+    return { text: tools.map((tool) => toolCall(tool, asked)).join('\n') };
   }
 
   /** Puts this Claude in every page of a browser. */

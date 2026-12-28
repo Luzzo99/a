@@ -16,6 +16,14 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - **In corso e cronologia:** nella Home e in Attività vedi ogni risposta, obiettivo e lavoro sul computer mentre
   si svolge, lo fermi da lì, o fermi tutto con un tocco. Sotto c'è che cosa JARVIS ha fatto, e com'è finita.
 - **Progetti nella Home**, con quante cose sono fatte.
+- **Agenti che si consultano:** chi ti risponde può chiedere una parte del lavoro a uno o più specialisti insieme, e
+  vedi che cosa fa ognuno. Leggono e calcolano; le azioni restano a chi parla con te.
+- **Tre agenti nuovi:** Data Analysis per i conti su tabelle, CSV ed Excel, Memory per ciò che JARVIS ricorda,
+  Computer per il PC collegato.
+- **Grafici nelle risposte,** a barre e a linee, da toccare per leggere i valori e da aprire come tabella.
+- **Domanda, ricerca, comando o lavoro in più passaggi:** sopra ogni risposta c'è come JARVIS ha inteso la richiesta,
+  con i passaggi svolti.
+- **Fogli Excel** fra i documenti, e conti su un documento intero.
 - **Voce a tutto schermo** con il microfono, la durata e lo stato.
 - **Computer collegato:** il server e il programma per Windows con cui JARVIS lavora sui tuoi progetti con Claude
   Code, PowerShell e Git, in un account separato e solo nelle cartelle scelte. Mancano ancora l'installazione
@@ -25,6 +33,9 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 
 - Le icone dell'app erano fuori centro.
 - La barra di un progetto o di un obiettivo quasi finito diventava ambra, come un limite che si esaurisce.
+- Nel browser, tornando alla chat da un'altra pagina, una richiesta di conferma poteva restare sotto lo schermo.
+- I risultati di più strumenti usati insieme arrivavano al modello nell'ordine in cui finivano: con Claude nella
+  pagina, che non sa a quale richiesta appartengono, potevano scambiarsi.
 
 ## [0.1.0] - 2026-12-25
 

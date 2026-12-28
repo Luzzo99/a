@@ -1,3 +1,4 @@
+import { parseChart } from '@jarvis/types';
 import * as Clipboard from 'expo-clipboard';
 import { Copy } from '@/components/icons';
 import { marked, type Token, type Tokens } from 'marked';
@@ -15,7 +16,9 @@ import { openLink } from '@/services/links';
 import { showToast } from '@/stores/feedback';
 import { colors, radius, space, titleLine, typography } from '@/theme';
 import { IconButton } from './button';
-import { MAX_SCALE, useTextScale } from './text';
+import { ChartView } from './chart';
+import { DataTable } from './data-table';
+import { MAX_SCALE } from './text';
 
 const Text = (props: TextProps) => <NativeText maxFontSizeMultiplier={MAX_SCALE} {...props} />;
 
@@ -34,15 +37,23 @@ const decode = (text: string) =>
  * The answers of JARVIS. HTML is shown as text and pictures as links: loading a picture chosen by
  * the model could carry data out of the conversation.
  */
-export function Markdown({ text }: { text: string }) {
+export function Markdown({ text, live = false }: { text: string; live?: boolean }) {
   const tokens = useMemo(() => marked.lexer(text), [text]);
-  return <View style={styles.blocks}>{blocks(tokens)}</View>;
+  // While an answer is being written its last block may be only a beginning.
+  const last = live ? tokens.at(-1) : undefined;
+  return (
+    <View style={styles.blocks}>
+      {tokens.map((token, index) => (
+        <Block key={index} token={token} partial={token === last} />
+      ))}
+    </View>
+  );
 }
 
 const blocks = (tokens: Token[]): ReactNode[] =>
   tokens.map((token, index) => <Block key={index} token={token} />);
 
-function Block({ token }: { token: Token }): ReactNode {
+function Block({ token, partial = false }: { token: Token; partial?: boolean }): ReactNode {
   switch (token.type) {
     case 'space':
     case 'def':
@@ -68,7 +79,11 @@ function Block({ token }: { token: Token }): ReactNode {
     case 'list':
       return <List token={token as Tokens.List} />;
     case 'code':
-      return <Code text={token.text} />;
+      return token.lang === 'chart' ? (
+        <ChartOf text={token.text} partial={partial} />
+      ) : (
+        <Code text={token.text} />
+      );
     case 'blockquote':
       return <View style={styles.quote}>{blocks(token.tokens ?? [])}</View>;
     case 'table':
@@ -107,6 +122,15 @@ function List({ token }: { token: Tokens.List }) {
   );
 }
 
+function ChartOf({ text, partial }: { text: string; partial: boolean }) {
+  const { t } = useTranslation();
+  const chart = useMemo(() => parseChart(text), [text]);
+  if (chart) return <ChartView chart={chart} />;
+  // What cannot be drawn is shown as it was written, so that nothing is lost.
+  if (!partial) return <Code text={text} />;
+  return <Text style={[styles.text, styles.coming]}>{t('chart.coming')}</Text>;
+}
+
 function Code({ text }: { text: string }) {
   const { t } = useTranslation();
   return (
@@ -132,29 +156,13 @@ function Code({ text }: { text: string }) {
 }
 
 function Table({ token }: { token: Tokens.Table }) {
-  const width = 150 * useTextScale();
   return (
-    <ScrollView horizontal style={styles.table}>
-      <View>
-        {[token.header, ...token.rows].map((cells, row) => (
-          <View key={row} style={[styles.tableRow, row === 0 && styles.tableHead]}>
-            {cells.map((cell, column) => (
-              <Text
-                key={column}
-                selectable
-                style={[
-                  styles.cell,
-                  row === 0 && styles.strong,
-                  { width, textAlign: cell.align ?? 'left' },
-                ]}
-              >
-                {inline(cell.tokens)}
-              </Text>
-            ))}
-          </View>
-        ))}
-      </View>
-    </ScrollView>
+    <DataTable
+      rows={[token.header, ...token.rows].map((cells) =>
+        cells.map(({ text, tokens }) => ({ text, content: inline(tokens) })),
+      )}
+      align={token.header.map(({ align }) => align)}
+    />
   );
 }
 
@@ -234,17 +242,5 @@ const styles = StyleSheet.create({
   code: { fontFamily: mono, fontSize: 13.5, lineHeight: 20, color: '#CFE3FF' },
   codeInline: { fontFamily: mono, fontSize: 14.5, color: '#A9E9FB' },
   copy: { position: 'absolute', top: 0, right: 0 },
-  table: { flexGrow: 0 },
-  tableRow: {
-    flexDirection: 'row',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
-  },
-  tableHead: { borderBottomColor: colors.lineStrong },
-  cell: {
-    ...typography.callout,
-    color: colors.text,
-    paddingVertical: space.sm,
-    paddingRight: space.md,
-  },
+  coming: { color: colors.muted },
 });

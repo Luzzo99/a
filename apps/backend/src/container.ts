@@ -43,6 +43,7 @@ import { ActivityService } from './orchestrator/activity-service';
 import { ApprovalService } from './orchestrator/approval-service';
 import { AutomationService } from './orchestrator/automation-service';
 import { ChatService } from './orchestrator/chat-service';
+import { Consultations } from './orchestrator/consultations';
 import { ConversationMaintenance } from './orchestrator/conversation-maintenance';
 import { GoalService } from './orchestrator/goal-service';
 import { cleanUp, refreshEmbeddings } from './orchestrator/housekeeping';
@@ -52,6 +53,7 @@ import { RunRepository } from './orchestrator/run-repository';
 import { RunStreams } from './orchestrator/run-stream';
 import { TaskFollowUp } from './orchestrator/task-follow-up';
 import { Scheduler } from './orchestrator/scheduler';
+import { ToolRecords } from './orchestrator/tool-records';
 import { AccessTokens } from './security/access-tokens';
 import { AccountService } from './security/account-service';
 import { AuditLog } from './security/audit';
@@ -312,6 +314,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     clock,
     logger,
   });
+  const records = new ToolRecords({ registry, metrics, audit });
   const executor: RunExecutor = new RunExecutor({
     db,
     runs,
@@ -325,7 +328,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     notifications,
     streams,
     events,
-    audit,
+    records,
     jobs,
     model,
     metrics,
@@ -351,6 +354,17 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     model,
     clock,
     logger,
+    secret: config.jwtSecret,
+  });
+  const consultations = new Consultations({
+    db,
+    context,
+    permissions,
+    usage,
+    records,
+    metrics,
+    model,
+    clock,
     secret: config.jwtSecret,
   });
   const automations = new AutomationService({
@@ -401,7 +415,15 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     jobs,
     voice,
   });
-  const activities = new ActivityService({ db, registry, chat, goals, computerTasks, audit });
+  const activities = new ActivityService({
+    db,
+    registry,
+    chat,
+    goals,
+    streams,
+    computerTasks,
+    audit,
+  });
   const maintenance = new ConversationMaintenance({
     db,
     conversations,
@@ -439,6 +461,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     documents,
     automations,
     goals,
+    consultations,
     integrations,
     device,
     computers,

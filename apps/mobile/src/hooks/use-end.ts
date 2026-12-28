@@ -41,6 +41,8 @@ export function useEnd<T>(list: RefObject<FlashListRef<T> | null>) {
         const before = last.current;
         const content = nativeEvent.contentSize.height;
         const room = nativeEvent.layoutMeasurement.height;
+        // Browsers tell the end of a movement a moment later, when another page may cover the list.
+        if (room === 0) return;
         const end = Math.max(0, content - room);
         // The iPhone lets a list be pulled beyond its ends, and then takes it back.
         const offset = Math.min(Math.max(0, nativeEvent.contentOffset.y), end);

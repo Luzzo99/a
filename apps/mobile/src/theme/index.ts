@@ -22,6 +22,12 @@ export const colors = {
   scrim: 'rgba(1, 3, 8, 0.76)',
 } as const;
 
+/**
+ * The series of a chart, always in this order. Chosen so that they stay apart also for who does not see
+ * all the colours, and stand out on `surface`: a different one has to be checked again.
+ */
+export const series = ['#1FA9D6', '#E76624', '#8F80EE', '#D28E05'] as const;
+
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 36 } as const;
 /** The corners are those of an instrument: only what is touched like a key is round. */
 export const radius = { xs: 3, sm: 5, md: 8, lg: 8, xl: 12, full: 999 } as const;

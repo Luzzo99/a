@@ -1,10 +1,20 @@
 import { parseModelJson, prepareSchema, type ToolSpec } from '@jarvis/ai-engine';
 import type { Logger } from '@jarvis/shared';
-import type { IntegrationProvider, Locale, Scope, ToolRisk } from '@jarvis/types';
+import type {
+  IntegrationProvider,
+  Locale,
+  Scope,
+  ToolActivity,
+  ToolActivityKind,
+  ToolRisk,
+} from '@jarvis/types';
 import type { z } from 'zod';
 
-/** Who is waiting for the answer. In the background nobody is, so a tool may take its time. */
-export type RunChannel = 'chat' | 'voice' | 'background';
+/**
+ * Who is waiting for the answer. In the background nobody is, so a tool may take its time. In a
+ * consultation it is another agent, which in turn is answering somebody.
+ */
+export type RunChannel = 'chat' | 'voice' | 'background' | 'consultation';
 
 export interface ToolContext<Services> {
   userId: string;
@@ -21,6 +31,8 @@ export interface ToolContext<Services> {
   signal: AbortSignal;
   logger: Logger;
   services: Services;
+  /** Shows what is being done inside a tool that works for long. */
+  report: (activity: ToolActivity) => void;
 }
 
 export interface ToolOutput {
@@ -30,6 +42,8 @@ export interface ToolOutput {
   source?: string;
   /** Overrides `untrustedOutput` when only some results contain third-party text. */
   untrusted?: boolean;
+  /** The third-party sources read by another agent to get to this result, as its run named them. */
+  sources?: readonly string[];
   /** Said by the tool itself: it stays outside what third parties wrote. */
   note?: string;
 }
@@ -60,6 +74,12 @@ export interface ToolOptions<Input, Services> {
   confinedTo?: string;
   /** Called again with the same call id, it goes on with the same action instead of repeating it. */
   resumable?: boolean;
+  /** Never tried again by itself after a failure, although it changes nothing: it costs too much. */
+  once?: boolean;
+  /** What it is used for, when the risk does not say it. */
+  kind?: ToolActivityKind;
+  /** The agent that is given the work. */
+  assignee?: (input: Input) => string;
   /** URLs the call would contact, checked against the ones seen during the run. */
   urls?: (input: Input) => string[];
   timeoutMs?: number;
@@ -72,6 +92,7 @@ export interface PreparedCall<Services> {
   args: Record<string, unknown>;
   risk: ToolRisk;
   urls: string[];
+  agentId: string | null;
   summarize(locale: Locale): string;
   execute(context: ToolContext<Services>): Promise<ToolOutput>;
 }
@@ -88,6 +109,8 @@ export interface Tool<Services> {
   readonly trustedWrite: boolean;
   readonly confinedTo: string | null;
   readonly resumable: boolean;
+  readonly once: boolean;
+  readonly kind: ToolActivityKind | null;
   readonly timeoutMs: number;
   readonly spec: ToolSpec;
   /** Validates the arguments written by the model. */
@@ -116,6 +139,8 @@ export function defineTool<Input extends Record<string, unknown>, Services>(
     trustedWrite: options.trustedWrite ?? false,
     confinedTo: options.confinedTo ?? null,
     resumable: options.resumable ?? false,
+    once: options.once ?? false,
+    kind: options.kind ?? null,
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     spec: { name: options.name, description: options.description, parameters: schema, strict },
     prepare(rawArguments) {
@@ -128,6 +153,7 @@ export function defineTool<Input extends Record<string, unknown>, Services>(
           args: input,
           risk: options.riskOf?.(input) ?? options.risk,
           urls: options.urls?.(input) ?? [],
+          agentId: options.assignee?.(input) ?? null,
           summarize: (locale) => options.summarize(input, locale),
           execute: (context) => options.execute(input, context),
         },

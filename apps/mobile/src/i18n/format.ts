@@ -82,6 +82,39 @@ export const capitalized = (text: string): string => text.charAt(0).toUpperCase(
 
 export const formatNumber = (value: number) => new Intl.NumberFormat(i18n.language).format(value);
 
+/** The value of a chart with its unit of measure, for example `1.250,50 €` or `12%`. */
+export function formatQuantity(value: number | null, unit: string): string {
+  if (value === null) return '—';
+  const isMoney = /^[€$£]$|^[A-Z]{3}$/.test(unit);
+  const digits = Number.isInteger(value) ? 0 : 2;
+  const text = new Intl.NumberFormat(i18n.language, {
+    useGrouping: 'always',
+    minimumFractionDigits: isMoney ? digits : 0,
+    maximumFractionDigits: Math.abs(value) < 0.1 && !isMoney ? 4 : digits,
+  }).format(value);
+  if (!unit) return text;
+  // The value and its unit are never on two lines.
+  return unit === '%' ? `${text}%` : `${text}\u00a0${unit}`;
+}
+
+/** A round number in as few letters as possible, for the scale of a chart. */
+export function formatShort(value: number): string {
+  const size = Math.abs(value);
+  const [divisor, key] =
+    size >= 1e9
+      ? [1e9, 'chart.billions' as const]
+      : size >= 1e6
+        ? [1e6, 'chart.millions' as const]
+        : size >= 1e4
+          ? [1e3, 'chart.thousands' as const]
+          : [1, null];
+  const text = new Intl.NumberFormat(i18n.language, {
+    useGrouping: 'always',
+    maximumFractionDigits: size < 0.1 ? 4 : 2,
+  }).format(value / divisor);
+  return key ? t(key, { value: text }) : text;
+}
+
 export function formatSize(bytes: number): string {
   const [value, unit] = bytes < 1_000_000 ? [bytes / 1_000, 'kB'] : [bytes / 1_000_000, 'MB'];
   return `${new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(value)} ${unit}`;

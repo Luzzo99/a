@@ -22,7 +22,7 @@ const latest = async () =>
 it('describes the agents in the language of the person', async () => {
   const { items } = await user.api.call(API.listAgents);
   const descriptions = items.map(({ description }) => description);
-  expect(descriptions).toHaveLength(9);
+  expect(descriptions).toHaveLength(11);
   expect(descriptions[0]).toMatch(/^General assistant/);
   const other = await server.signUp();
   const italian = (await other.api.call(API.listAgents)).items;

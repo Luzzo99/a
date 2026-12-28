@@ -60,6 +60,11 @@ export function RunningActivity({ activity }: { activity: Activity }) {
   const goal = useAction(API.cancelGoal, { refreshes });
   const task = useAction(API.stopComputerTask, { refreshes });
   const stop = activity.kind === 'goal' ? goal : activity.kind === 'computer' ? task : answer;
+  const words = [
+    ...(activity.intent ? [t(`activity.intent.${activity.intent}`)] : []),
+    t(`activities.status.${activity.status}`),
+    formatAgo(activity.startedAt),
+  ];
   return (
     <View style={styles.running}>
       <Pressable
@@ -84,7 +89,7 @@ export function RunningActivity({ activity }: { activity: Activity }) {
             </View>
           )}
           <Text variant="caption" tone={TONES[activity.status]}>
-            {`${t(`activities.status.${activity.status}`)} · ${formatAgo(activity.startedAt)}`}
+            {words.join(' · ')}
           </Text>
         </View>
       </Pressable>

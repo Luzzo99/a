@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, Page } from 'playwright';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { docx, pdf } from '../../apps/backend/tests/support/files';
+import { docx, pdf, xlsx } from '../../apps/backend/tests/support/files';
 import { FakeClaude, PageHost } from '../support/claude-page';
 import { confirm, launchBrowser, PHONE, press, SAFARI, see, type } from './support';
 
@@ -86,7 +86,7 @@ describe('the page', () => {
     );
     await write(page, 'Segna il latte');
     await see(page, 'l’ho aggiunto alle cose da fare').waitFor();
-    await see(page, '1 strumento usato').waitFor();
+    await see(page, 'Comando').waitFor();
     expect(claude.asked[0]?.tier).toBe('default');
     await see(page, 'Una prova').waitFor();
     await page.close();
@@ -105,6 +105,15 @@ describe('the page', () => {
     for (const [name, data] of [
       ['Affitto.docx', docx(['Contratto di affitto', 'Il canone è di 700 euro al mese.'])],
       ['Bolletta.pdf', pdf('Totale da pagare 84 euro')],
+      [
+        'Spese.xlsx',
+        xlsx({
+          Casa: [
+            ['Voce', 'Importo'],
+            ['Totale da pagare 84 euro', 12.5],
+          ],
+        }),
+      ],
     ] as const) {
       const chooser = page.waitForEvent('filechooser');
       await press(page, 'Carica un documento');
@@ -130,6 +139,52 @@ describe('the page', () => {
     await write(page, 'Quanto fa?');
     await see(page, 'Il risultato è 42.').waitFor();
     expect(claude.asked.map(({ turns }) => turns.at(-1)?.content).join()).toMatch(/"result":\s*42/);
+  });
+
+  it('asks more agents together, and draws the numbers of a document', async () => {
+    const page = await begin();
+    await tab(page, 'Altro');
+    await press(page, /^Documenti/);
+    const chooser = page.waitForEvent('filechooser');
+    await press(page, 'Carica un documento');
+    const buffer = Buffer.from('Voce;Importo\nCasa;1.200,50\nSpesa;800\n');
+    await (await chooser).setFiles({ name: 'spese.csv', mimeType: 'text/csv', buffer });
+    await see(page, 'spese.csv').waitFor();
+    await press(page, 'Indietro');
+
+    let id = '';
+    const code = 'rowsOf(documents[0]).map((row) => [row.Voce, row.Importo])';
+    claude.reply({ name: 'document_list', input: {} }, ({ turns }) => {
+      id = /"id":\s*"([\w-]{36})"/.exec(turns.at(-1)?.content ?? '')?.[1] ?? '';
+      return [
+        { name: 'agent_ask', input: { agentId: 'data', task: `Somma il documento ${id}` } },
+        { name: 'agent_ask', input: { agentId: 'research', task: 'Cerca la media nazionale' } },
+      ];
+    });
+    claude.replyTo(
+      /Somma il documento/,
+      () => ({ name: 'run_javascript', input: { code, documentIds: [id] } }),
+      'Casa 1200,50 e spesa 800.',
+    );
+    claude.replyTo(/Cerca la media nazionale/, 'La media è di 2.500 euro.');
+    claude.reply(
+      `Meno della media.\n\n\`\`\`chart\n${JSON.stringify({
+        type: 'bar',
+        title: 'Le tue spese',
+        unit: '€',
+        labels: ['Casa', 'Spesa'],
+        series: [{ name: 'Totale', values: [1200.5, 800] }],
+      })}\n\`\`\``,
+    );
+    await tab(page, 'Home');
+    await write(page, 'Confronta le mie spese con la media');
+    await see(page, 'Meno della media.').waitFor();
+    await page.getByRole('figure', { name: 'Le tue spese' }).waitFor();
+    await see(page, /^Lavoro in più passaggi · Data Analysis · Research/).click();
+    await see(page, 'Chiedo a Research: Cerca la media nazionale').waitFor();
+    const said = claude.asked.flatMap(({ turns }) => turns.map(({ content }) => content)).join();
+    expect(said).toContain('["Casa",1200.5]');
+    expect(said).toContain('La media è di 2.500 euro.');
   });
 
   it('carries on a goal, and rings a reminder while it is open', async () => {

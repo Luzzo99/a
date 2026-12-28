@@ -4,14 +4,86 @@ import {
   DashboardLayoutSchema,
   DEFAULT_SETTINGS,
   EmailSchema,
+  intentOf,
   PageQuerySchema,
+  parseChart,
   RegisterRequestSchema,
   RunEventSchema,
   TimezoneSchema,
   UserSettingsSchema,
+  type ToolActivityKind,
 } from '../src';
 
 const ID = '7b1f0f5e-3c67-4b8e-9d4c-1f2a3b4c5d6e';
+
+describe('what was asked', () => {
+  const of = (...kinds: (ToolActivityKind | [ToolActivityKind, string])[]) =>
+    intentOf(
+      kinds.map((kind) =>
+        typeof kind === 'string' ? { kind } : { kind: kind[0], agentId: kind[1] },
+      ),
+    );
+
+  it('is recognised by what is done to answer', () => {
+    expect(of()).toBe('question');
+    expect(of('read')).toBe('search');
+    expect(of('search', 'search')).toBe('search');
+    expect(of('action')).toBe('command');
+    // Looking at the data before changing them is still a command.
+    expect(of('read', 'action')).toBe('command');
+    expect(of('search', 'action')).toBe('job');
+    expect(of('action', 'action', 'action')).toBe('job');
+    expect(of(['delegate', 'research'])).toBe('job');
+  });
+
+  it('does not depend on what the other agents do', () => {
+    expect(of(['search', 'research'], 'action')).toBe('command');
+  });
+
+  it('is not guessed for what was stored without it', () => {
+    expect(intentOf([{ kind: 'read' }, {}])).toBeNull();
+  });
+});
+
+describe('charts', () => {
+  const chart = (change: object = {}) =>
+    parseChart(
+      JSON.stringify({
+        type: 'bar',
+        labels: ['Casa', 'Auto'],
+        series: [{ values: [800, null] }],
+        ...change,
+      }),
+    );
+
+  it('are read with what is missing filled in', () => {
+    expect(chart()).toEqual({
+      type: 'bar',
+      title: '',
+      unit: '',
+      labels: ['Casa', 'Auto'],
+      series: [{ name: '', values: [800, null] }],
+    });
+    // A year is easily written as a number.
+    expect(chart({ labels: [2025, 2026] })?.labels).toEqual(['2025', '2026']);
+  });
+
+  it('are refused when they would say something false', () => {
+    const five = Array.from({ length: 5 }, () => ({ values: [1, 2] }));
+    for (const wrong of [
+      { type: 'pie' },
+      { series: [{ values: [1] }] },
+      { series: [{ values: [null, null] }] },
+      { series: [{ values: ['800', 2] }] },
+      { series: five },
+      { labels: Array.from({ length: 21 }, String), series: [{ values: Array(21).fill(1) }] },
+      { type: 'line', labels: ['a'], series: [{ values: [1] }] },
+    ]) {
+      expect(chart(wrong), JSON.stringify(wrong)).toBeNull();
+    }
+    expect(parseChart('{"type":"bar",')).toBeNull();
+  });
+});
 
 describe('API contracts', () => {
   it('normalises emails and rejects malformed ones', () => {

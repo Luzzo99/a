@@ -88,14 +88,16 @@ describe('the home', () => {
   it('opens what its instruments read', async () => {
     await user.api.call(API.createMemory, { body: { content: 'Ho un gatto', kind: 'fact' } });
     const page = await app.open('/', user);
-    for (const [reading, inPage] of [
-      ['Autonomia: Assistita', 'Decidi quanto JARVIS può fare da solo.'],
-      ['Agenti: 9', 'Specialisti'],
-      ['Memoria: 1', 'Ho un gatto'],
-      [/^Strumenti: \d+$/, 'Permessi generali'],
+    for (const [reading, address, inPage] of [
+      ['Autonomia: Assistita', '/settings/autonomy', 'Decidi quanto JARVIS può fare da solo.'],
+      ['Agenti: 11', '/agents', 'Specialisti'],
+      ['Memoria: 1', '/memory', 'Ho un gatto'],
+      [/^Strumenti: \d+$/, '/settings/tools', 'Permessi generali'],
     ] as const) {
       await press(page, reading);
       await see(page, inPage).waitFor();
+      // The address changes just after the page: before that, going back would leave the app.
+      await page.waitForURL(`**${address}`);
       await page.goBack();
     }
   });

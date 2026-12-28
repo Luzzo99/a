@@ -156,6 +156,22 @@ describe('plain text', () => {
     );
   });
 
+  it('leaves out the numbers of a chart, which the app draws', () => {
+    const text = [
+      'Hai speso di più per la casa.',
+      '```chart',
+      '{"type":"bar","labels":["Casa"],"series":[{"values":[800]}]}',
+      '```',
+      'Meno per l’auto.',
+      '~~~js',
+      'a',
+      '~~~',
+      '```chart',
+      '{"type":',
+    ];
+    expect(plainText(text.join('\n'))).toBe('Hai speso di più per la casa. Meno per l’auto. a');
+  });
+
   it('does not touch what only looks like formatting', () => {
     for (const text of ['2 * 3 * 4 = 24', 'il file mio_file_nuovo.txt', 'costa 5* o 6*', 'C# e F#'])
       expect(plainText(text)).toBe(text);
@@ -172,6 +188,7 @@ describe('plain text', () => {
 describe('hostile texts', () => {
   // The server prepares texts of this length between a request and the next: a slow one stops everybody.
   const pieces = [
+    '```chart\n',
     '-',
     '|',
     ' ',

@@ -40,6 +40,39 @@ export const memoryTools = [
   }),
 
   tool({
+    name: 'memory_list',
+    title: { it: 'Elenca i ricordi', en: 'List memories' },
+    description:
+      "Elenca i ricordi permanenti dell'utente, dal più recente. Usalo per riordinarli o per dire che cosa ricordi; per trovare qualcosa di preciso usa memory_search. Se la risposta indica nextCursor, richiama con quel valore per avere i successivi.",
+    input: z.object({
+      kind: MemoryKindSchema.optional().describe('Solo quelli di questo tipo'),
+      cursor: z.string().max(200).optional(),
+    }),
+    risk: 'read_internal',
+    summarize: (_input, locale) => say(locale, 'Elenco i ricordi', 'Listing memories'),
+    execute: async ({ kind, cursor }, { services, userId }) => {
+      await assertMemoryEnabled(services, userId);
+      const { items, nextCursor } = await services.memoryStore.list(userId, {
+        kinds: kind && [kind],
+        cursor,
+        limit: 100,
+      });
+      return {
+        content: {
+          memories: items.map((memory) => ({
+            id: memory.id,
+            kind: memory.kind,
+            content: memory.content,
+            pinned: memory.pinned || undefined,
+            savedOn: memory.createdAt.slice(0, 10),
+          })),
+          nextCursor: nextCursor ?? undefined,
+        },
+      };
+    },
+  }),
+
+  tool({
     name: 'memory_save',
     title: { it: 'Salva un ricordo', en: 'Save a memory' },
     description:
@@ -68,6 +101,33 @@ export const memoryTools = [
         conversationId,
       });
       return { content: { id: memory.id, saved: memory.content, updatedExisting: !created } };
+    },
+  }),
+
+  tool({
+    name: 'memory_update',
+    title: { it: 'Correggi un ricordo', en: 'Correct a memory' },
+    description:
+      "Corregge o completa un ricordo che esiste già, quando l'utente dice che qualcosa è cambiato o era sbagliato. Trova prima l'id con memory_search o memory_list. Il nuovo testo sostituisce tutto il precedente.",
+    input: z.object({
+      id: z.uuid(),
+      content: z
+        .string()
+        .min(3)
+        .max(MEMORY_MAX_LENGTH)
+        .describe('Il ricordo come deve diventare, in una frase autonoma in terza persona'),
+      kind: MemoryKindSchema.optional(),
+    }),
+    risk: 'write_internal',
+    trustedWrite: true,
+    summarize: ({ content }, locale) =>
+      say(locale, `Correggere un ricordo in: ${content}`, `Change a memory to: ${content}`),
+    execute: async ({ id, ...patch }, { services, userId }) => {
+      await assertMemoryEnabled(services, userId);
+      const before = await services.memoryStore.get(userId, id);
+      const after = before && (await services.memory.revise(userId, id, patch));
+      if (!after) throw new AppError('not_found', 'Nessun ricordo ha questo id');
+      return { content: { id, before: before.content, now: after.content } };
     },
   }),
 

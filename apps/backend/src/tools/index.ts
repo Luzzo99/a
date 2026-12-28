@@ -1,4 +1,5 @@
 import { ToolRegistry } from '@jarvis/agent-sdk';
+import { agentTools } from './agent-tools';
 import { codeTools } from './code-tools';
 import { computerTools } from './computer-tools';
 import type { JarvisTool } from './define';
@@ -16,6 +17,7 @@ import { workTools } from './work-tools';
 
 /** To add a tool, write it with `tool()` and list it here: agents refer to it by name. */
 const ALL_TOOLS: JarvisTool[] = [
+  ...agentTools,
   ...memoryTools,
   ...workTools,
   ...webTools,

@@ -58,6 +58,7 @@ type Format = TextFormat | 'text';
 const FORMAT_BY_EXTENSION: Record<string, Format> = {
   pdf: 'pdf',
   docx: 'docx',
+  xlsx: 'xlsx',
   html: 'html',
   htm: 'html',
   txt: 'text',
@@ -75,6 +76,7 @@ const FORMAT_BY_EXTENSION: Record<string, Format> = {
 const MIME_BY_FORMAT: Record<Format, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   html: 'text/html',
   text: 'text/plain',
 };
@@ -90,8 +92,8 @@ export function detectFormat(name: string, mimeType: string, data: Uint8Array): 
     (Object.entries(MIME_BY_FORMAT).find(([, mime]) => mimeType.startsWith(mime))?.[0] as
       Format | undefined) ??
     (/^text\/|json|xml/.test(mimeType) ? 'text' : undefined);
-  if (startsWith('PK')) return format === 'docx' ? 'docx' : null;
-  if (!format || format === 'pdf' || format === 'docx') return null;
+  if (startsWith('PK')) return format === 'docx' || format === 'xlsx' ? format : null;
+  if (!format || format === 'pdf' || format === 'docx' || format === 'xlsx') return null;
   // A text file never contains zero bytes, unless it is UTF-16.
   const hasMark = data[0] === 0xff || data[0] === 0xfe;
   return !hasMark && data.subarray(0, 8_192).includes(0) ? null : format;
@@ -161,7 +163,7 @@ export class DocumentService {
     if (!format) {
       throw new AppError(
         'unsupported_media_type',
-        'Formato non supportato. Puoi caricare PDF, DOCX, HTML, TXT, Markdown, CSV e JSON.',
+        'Formato non supportato. Puoi caricare PDF, Word (DOCX), Excel (XLSX), HTML, TXT, Markdown, CSV e JSON.',
       );
     }
     return this.insert(userId, {

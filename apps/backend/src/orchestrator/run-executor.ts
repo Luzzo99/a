@@ -27,7 +27,6 @@ import { toJson, type Database, type Transaction } from '../database/client';
 import { toMessage, type ConversationRepository, type MessageRow } from '../database/conversations';
 import { getSettings, getUser, type UserRow } from '../database/users';
 import type { NotificationService } from '../notifications/notification-service';
-import type { AuditLog } from '../security/audit';
 import { userReference } from '../security/crypto';
 import type { PermissionService } from '../security/permission-service';
 import type { UsageService } from '../security/usage-service';
@@ -42,6 +41,7 @@ import {
   type RunRow,
 } from './run-repository';
 import type { RunPublisher, RunStreams } from './run-stream';
+import { metricAgent, type ToolRecords } from './tool-records';
 
 const APPROVAL_HOURS = 24;
 const VOICE_APPROVAL_MINUTES = 5;
@@ -67,7 +67,7 @@ export interface RunExecutorOptions {
   notifications: NotificationService;
   streams: RunStreams;
   events: UserEvents;
-  audit: AuditLog;
+  records: ToolRecords;
   jobs: JobQueue;
   model: ChatModel;
   metrics: Metrics;
@@ -216,7 +216,8 @@ export class RunExecutor {
     state: RunState,
     publisher: RunPublisher | null,
   ) {
-    const { runs, permissions, audit, metrics, usage, db, clock, logger } = this.options;
+    const { runs, permissions, records, usage, db, clock, logger } = this.options;
+    const who = { userId: user.id, runId: run.id, agentId: run.agent_id };
     // What the stored state already includes has been counted when it was stored.
     let counted: Usage = run.state?.usage ?? ZERO_USAGE;
 
@@ -230,10 +231,6 @@ export class RunExecutor {
           tool: tool.name,
         }),
       onToolFinished: async ({ call, tool, risk, outcome, summary, output }) => {
-        metrics.toolCalls.inc({
-          tool: this.options.registry.get(tool) ? tool : 'unknown',
-          outcome,
-        });
         await runs.recordExecution({
           runId: run.id,
           callId: call.id,
@@ -243,28 +240,9 @@ export class RunExecutor {
           summary,
           output,
         });
-        if (risk === null || risk === 'read_internal') return;
-        await audit.record({
-          userId: user.id,
-          actor: 'agent',
-          action: `tool.${tool}`,
-          target: summary,
-          outcome:
-            outcome === 'completed' ? 'success' : outcome === 'denied' ? 'denied' : 'failure',
-          metadata: { agent: run.agent_id, risk, runId: run.id },
-        });
+        await records.used(who, { tool, risk, outcome, summary });
       },
-      onInjection: async ({ tool, source, findings }) => {
-        metrics.injections.inc({ tool });
-        await audit.record({
-          userId: user.id,
-          actor: 'system',
-          action: 'security.prompt_injection',
-          target: source,
-          outcome: 'denied',
-          metadata: { tool, findings, runId: run.id },
-        });
-      },
+      onInjection: (event) => records.injection(who, event),
       onCheckpoint: async (current) => {
         const delta = subtractUsage(current.usage, counted);
         const saved = await db.transaction(async (tx) => {
@@ -331,7 +309,7 @@ export class RunExecutor {
       );
       return saved;
     });
-    metrics.runs.inc({ kind: run.kind, agent: metricAgent(run), outcome: 'completed' });
+    metrics.runs.inc({ kind: run.kind, agent: metricAgent(run.agent_id), outcome: 'completed' });
     await streams.publish({
       type: 'run.completed',
       runId: run.id,
@@ -478,7 +456,7 @@ export class RunExecutor {
     });
     if (!done) return;
     if (run.kind === 'voice' && error) await this.reportVoice(run, `Errore: ${error.message}`);
-    metrics.runs.inc({ kind: run.kind, agent: metricAgent(run), outcome: status });
+    metrics.runs.inc({ kind: run.kind, agent: metricAgent(run.agent_id), outcome: status });
     await streams.publish(
       error
         ? {
@@ -606,7 +584,7 @@ export class RunExecutor {
         ],
       );
     });
-    metrics.runs.inc({ kind: 'voice', agent: metricAgent(run), outcome: 'completed' });
+    metrics.runs.inc({ kind: 'voice', agent: metricAgent(run.agent_id), outcome: 'completed' });
 
     await this.reportVoice(run, output);
     return { status: 'completed', output };
@@ -640,9 +618,4 @@ function subtractUsage(total: Usage, counted: Usage): Usage {
     cachedInputTokens: total.cachedInputTokens - counted.cachedInputTokens,
     outputTokens: total.outputTokens - counted.outputTokens,
   };
-}
-
-/** Ids of custom agents would create one metric series for each user. */
-function metricAgent(run: RunRow): string {
-  return /^[0-9a-f-]{36}$/.test(run.agent_id) ? 'custom' : run.agent_id;
 }

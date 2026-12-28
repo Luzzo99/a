@@ -14,6 +14,7 @@ export { default as BrainCircuit } from 'lucide-react-native/icons/brain-circuit
 export { default as CalendarDays } from 'lucide-react-native/icons/calendar-days';
 export { default as CalendarRange } from 'lucide-react-native/icons/calendar-range';
 export { default as ChartNoAxesColumn } from 'lucide-react-native/icons/chart-no-axes-column';
+export { default as Table2 } from 'lucide-react-native/icons/table-2';
 export { default as Check } from 'lucide-react-native/icons/check';
 export { default as CheckCheck } from 'lucide-react-native/icons/check-check';
 export { default as ChevronDown } from 'lucide-react-native/icons/chevron-down';

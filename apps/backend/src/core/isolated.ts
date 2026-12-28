@@ -1,8 +1,20 @@
 import { Worker } from 'node:worker_threads';
 import { AppError, isAppError, Semaphore, withTimeout } from '@jarvis/shared';
-import type { ExtractedText, IsolatedReply, IsolatedTask, ScriptResult } from './isolated-worker';
+import type {
+  ExtractedText,
+  IsolatedReply,
+  IsolatedTask,
+  ScriptDocument,
+  ScriptResult,
+} from './isolated-worker';
 
-export type { ExtractedText, IsolatedReply, IsolatedTask, ScriptResult } from './isolated-worker';
+export type {
+  ExtractedText,
+  IsolatedReply,
+  IsolatedTask,
+  ScriptDocument,
+  ScriptResult,
+} from './isolated-worker';
 export type TextFormat = Extract<IsolatedTask, { type: 'extract' }>['format'];
 
 const WORKER_URL = new URL(
@@ -75,12 +87,16 @@ export class IsolatedRunner {
     );
   }
 
-  async runJavaScript(code: string, signal?: AbortSignal): Promise<ScriptResult> {
+  async runJavaScript(
+    code: string,
+    signal?: AbortSignal,
+    documents: ScriptDocument[] = [],
+  ): Promise<ScriptResult> {
     const timeoutMs = SCRIPT_TIMEOUT_MS;
     const failed = (error: string) => ({ ok: false, value: null, error, logs: [] });
     try {
       const reply = await this.run(
-        { type: 'javascript', code, timeoutMs },
+        { type: 'javascript', code, timeoutMs, documents },
         timeoutMs + START_MS,
         signal,
       );

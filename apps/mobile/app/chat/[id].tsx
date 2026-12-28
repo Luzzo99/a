@@ -14,7 +14,8 @@ import { Composer } from '@/components/composer';
 import { Loaded } from '@/components/feedback';
 import { GoalCard } from '@/components/goal-card';
 import { Markdown } from '@/components/markdown';
-import { Activities, MessageItem, UserBubble } from '@/components/message';
+import { MessageItem, UserBubble } from '@/components/message';
+import { Steps } from '@/components/steps';
 import { Header, useBack } from '@/components/screen';
 import { Sign } from '@/components/surface';
 import { Text } from '@/components/text';
@@ -362,8 +363,8 @@ function Live({
   return (
     <View style={styles.live}>
       {live.pending && <UserBubble text={live.pending.content} faded={failed} />}
-      <Activities items={live.activities} live />
-      {live.text ? <Markdown text={live.text} /> : null}
+      <Steps items={live.activities} live />
+      {live.text ? <Markdown text={live.text} live /> : null}
       {!live.text && live.phase !== 'awaiting_approval' && !failed && (
         <View style={styles.thinking} aria-live="polite">
           <ActivityIndicator size="small" color={colors.cyan} />

@@ -138,7 +138,7 @@ In ordine di valore. Ognuna finisce con prove, documenti e un invio.
 | 1   | Audit, architettura, tecnologie           | Questo documento                                                                                                        | Completata  |
 | 2   | Collegamento con il PC e programmatore    | «Correggi questo errore», «crea un'applicazione»: con Claude Code, PowerShell, Git, prove, e un tasto per fermare tutto | In corso    |
 | 3   | Server sul PC, Tailscale, cervello Claude | JARVIS intero dall'iPhone, ovunque, senza chiavi a pagamento                                                            | Da iniziare |
-| 4   | Agenti e intenzioni                       | Computer, Memory e Data Analysis; JARVIS dice come intende una richiesta                                                | Da iniziare |
+| 4   | Agenti e intenzioni                       | Computer, Memory e Data Analysis; agenti che si consultano; JARVIS dice come intende una richiesta; grafici             | Completata  |
 | 5   | Voce                                      | Conversazione a mani libere con qualsiasi cervello, personalità, Siri e tasto Azione                                    | Da iniziare |
 | 6   | Assistente quotidiano                     | «Organizzami la giornata», riepilogo del mattino, note vocali, sveglie, priorità                                        | Da iniziare |
 | 7   | Ricerca e allegati                        | Foto e file nei messaggi, prezzi a confronto, rapporti con fonti valutate                                               | Da iniziare |

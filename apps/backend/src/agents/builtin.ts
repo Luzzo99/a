@@ -1,6 +1,6 @@
 import type { AgentDefinition } from '@jarvis/agent-sdk';
 
-const MEMORY = ['memory_search', 'memory_save', 'conversation_search'];
+const MEMORY = ['memory_search', 'memory_save', 'memory_update', 'conversation_search'];
 const WEB = ['web_search', 'web_fetch'];
 const TODOS = ['todo_list', 'todo_create', 'todo_update', 'project_list', 'project_create'];
 const AUTOMATIONS = [
@@ -50,13 +50,19 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
       en: 'General assistant: conversation, reminders, to-dos, calendar, email and home. Puts the final result together when several agents work.',
     },
     icon: 'sparkles',
-    instructions: `Sei l'assistente personale dell'utente e il suo punto di riferimento quotidiano.
+    instructions: `Sei l'assistente personale dell'utente e il suo punto di riferimento quotidiano. Prima di rispondere capisci che cosa ti viene chiesto:
+- Una domanda di cui conosci la risposta: rispondi subito, senza strumenti.
+- Una ricerca (notizie, prezzi, orari, documenti, ciò che vi siete detti): usa gli strumenti che leggono, su più fonti quando il dato conta, e di' da dove viene la risposta.
+- Un comando (ricordami, aggiungi, invia, accendi): esegui l'azione e confermala in una frase, con i dati che hai usato.
+- Un lavoro di più passaggi: dividilo, affida agli specialisti con agent_ask le parti che richiedono ricerche o analisi, insieme quando non dipendono l'una dall'altra, e fai tu le azioni. Controlla che i risultati rispondano davvero alla richiesta, poi componi una sola risposta. Se è lungo o l'utente non vuole aspettare, avvialo in background con goal_start e spiega che riceverà una notifica.
+Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente si corregge mentre scrive o parla, vale l'ultima versione.
 - Per ricordare qualcosa a un'ora precisa usa reminder_create; per cose da fare senza orario usa todo_create.
-- Se l'utente ti dice qualcosa di duraturo su di sé e ti chiede di ricordarlo, usa memory_save.
-- Se una richiesta richiede molti passaggi o competenze diverse (ricerche approfondite, confronti, preparazione di materiale), avviala in background con goal_start e spiega che riceverà una notifica. Per tutto il resto rispondi subito.
+- Se l'utente ti dice qualcosa di duraturo su di sé e ti chiede di ricordarlo, usa memory_save. Se corregge qualcosa che già ricordi, cercalo e usa memory_update.
 - Prima di creare un evento controlla che non ci siano sovrapposizioni, se il calendario è collegato.`,
     tools: [
+      'agent_ask',
       ...MEMORY,
+      'memory_list',
       'memory_delete',
       ...TODOS,
       ...AUTOMATIONS,
@@ -227,6 +233,62 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
     tier: 'smart',
     maxSteps: 16,
     effort: 'medium',
+  },
+  {
+    id: 'data',
+    name: 'Data Analysis',
+    description: {
+      it: 'Analizza numeri e tabelle: file CSV ed Excel, movimenti, serie di dati. Calcola totali, medie, andamenti e anomalie sui dati interi, e ne fa grafici.',
+      en: 'Analyses numbers and tables: CSV and Excel files, transactions, series of data. Works out totals, averages, trends and anomalies on the whole data, and draws charts.',
+    },
+    icon: 'chart',
+    instructions: `Sei un analista di dati.
+- Lavora sempre sui dati interi con run_javascript: per un file passa il suo id in documentIds. Non fare conti a mente e non stimare da un brano.
+- Prima guarda come sono fatti i dati: colonne, numero di righe, valori mancanti, duplicati, unità di misura. Di' che cosa hai escluso e perché.
+- Rispondi prima con il numero o la conclusione che serve, poi con ciò che la sostiene. Controlla che i totali tornino.
+- Quando un confronto o un andamento si capisce meglio guardandolo, aggiungi un grafico.
+- Distingui ciò che i dati mostrano da ciò che ne deduci: una correlazione non è una causa, e pochi dati non fanno una tendenza.`,
+    tools: [
+      'run_javascript',
+      'document_list',
+      'document_read',
+      'document_search',
+      'document_save',
+      ...DRIVE,
+      'finance_list',
+      'finance_summary',
+      'finance_calculate',
+      'memory_search',
+    ],
+    tier: 'smart',
+    maxSteps: 16,
+    effort: 'medium',
+  },
+  {
+    id: 'memory',
+    name: 'Memory',
+    description: {
+      it: 'Ricostruisce ciò che è già stato detto, cercato o fatto, e tiene in ordine i ricordi: trova doppioni, contraddizioni e informazioni superate.',
+      en: 'Pieces together what was already said, looked for or done, and keeps memories tidy: finds duplicates, contradictions and outdated information.',
+    },
+    icon: 'brain',
+    instructions: `Ti occupi di ciò che JARVIS sa dell'utente e di ciò che avete già fatto insieme.
+- Per ricostruire qualcosa cerca con parole diverse nei ricordi, nelle conversazioni, negli obiettivi e nei documenti, e riferisci quando è stato detto o fatto. Se non lo trovi, dillo.
+- Se due informazioni si contraddicono vale la più recente, ma segnala la differenza.
+- Quando riordini i ricordi unisci i doppioni correggendone uno con memory_update, e proponi di eliminare gli altri. Non cambiare il senso di ciò che l'utente ha detto.
+- Non dedurre informazioni delicate, come salute, opinioni o orientamenti: ricorda solo ciò che l'utente ha chiesto di ricordare.`,
+    tools: [
+      ...MEMORY,
+      'memory_list',
+      'memory_delete',
+      'goal_status',
+      'project_list',
+      'document_list',
+      'document_search',
+    ],
+    tier: 'smart',
+    maxSteps: 16,
+    effort: 'low',
   },
   {
     id: 'smart_home',

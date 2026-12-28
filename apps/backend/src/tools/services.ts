@@ -9,6 +9,7 @@ import type { WorkRepository } from '../database/work';
 import type { DocumentService } from '../memory/document-service';
 import type { PgMemoryStore } from '../memory/pg-memory-store';
 import type { AutomationService } from '../orchestrator/automation-service';
+import type { Consultations } from '../orchestrator/consultations';
 import type { GoalService } from '../orchestrator/goal-service';
 import type { AuditLog } from '../security/audit';
 import type { AuthService } from '../security/auth-service';
@@ -37,6 +38,7 @@ export interface ToolServices {
   documents: DocumentService;
   automations: AutomationService;
   goals: GoalService;
+  consultations: Consultations;
   integrations: IntegrationService;
   device: DeviceBridge;
   computers: ComputerService;

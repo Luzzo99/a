@@ -17,6 +17,7 @@ jest.mock('expo-router', () => ({ useRouter: () => mockRouter, router: mockRoute
 const ID = '5d1a3f9e-6c0b-4b3e-9a55-000000000001';
 const CONVERSATION = '5d1a3f9e-6c0b-4b3e-9a55-0000000000bb';
 const activity = (values: Partial<Activity>): Activity => ({
+  intent: null,
   id: ID,
   kind: 'answer',
   title: 'Che tempo fa a Lisbona?',

@@ -1,7 +1,7 @@
 import type { WebSearchProvider } from '@jarvis/ai-engine';
 import { API } from '@jarvis/types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { pdf } from '../support/files';
+import { pdf, xlsx } from '../support/files';
 import { Harness, type TestUser } from '../support/harness';
 import { localFetcher, MockServer, type MockAnswer } from '../support/http';
 import { callTool } from '../support/model';
@@ -242,6 +242,52 @@ describe('code', () => {
       ok: false,
       error: expect.stringContaining('rotto'),
     });
+  });
+});
+
+describe('the analysis of a document', () => {
+  const add = async (owner: TestUser, name: string, data: Buffer) => {
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array(data)]), name);
+    const { id } = await owner.api.upload(API.uploadDocument, form, { query: {} });
+    await server.idle();
+    return id;
+  };
+  const code = `const rows = rowsOf(documents[0]);
+    ({ rows: rows.length, total: rows.reduce((sum, row) => sum + row.Importo, 0) })`;
+
+  it('counts on the whole of it, also when it is longer than what can be read at once', async () => {
+    const rows = 5_000;
+    const line = '2026-03-01;Spesa al mercato, con molte parole;12,5\n';
+    const csv = Buffer.from(`Data;Voce;Importo\n${line.repeat(rows)}`);
+    const id = await add(user, 'spese.csv', csv);
+    const { output } = await server.use(user, 'run_javascript', { code, documentIds: [id] });
+    expect(output).toContain(`{"rows":${rows},"total":${rows * 12.5}}`);
+    // What somebody else wrote may have ended up in the result.
+    expect(output).toMatch(/^<untrusted_content [^>]*source="documento: spese.csv">/);
+  });
+
+  it('reads the sheets of Excel', async () => {
+    const book = xlsx({
+      Marzo: [
+        ['Voce', 'Importo'],
+        ['Affitto', 800],
+        ['Luce', 62.4],
+      ],
+    });
+    const id = await add(user, 'spese.xlsx', book);
+    const { output } = await server.use(user, 'run_javascript', { code, documentIds: [id] });
+    expect(output).toContain('{"rows":2,"total":862.4}');
+  });
+
+  it('does not reach the documents of others', async () => {
+    const id = await add(await server.signUp(), 'segreti.csv', Buffer.from('Importo\n1'));
+    const { output, status } = await server.use(user, 'run_javascript', {
+      code,
+      documentIds: [id],
+    });
+    expect(status).toBe('failed');
+    expect(output).toContain('Documento non trovato');
   });
 });
 

@@ -107,6 +107,37 @@ quali avvisi ripete (`useShownHere`), perché un avviso taciuto a torto lascereb
 La decisione dipende soltanto da fatti che il modello non controlla: rischio dichiarato dallo strumento,
 permessi concessi, modalità scelta e provenienza dei testi letti. Vedi [SECURITY.md](SECURITY.md).
 
+### Come JARVIS intende una richiesta
+
+Domanda, ricerca, comando o lavoro di più passaggi: a deciderlo è il modello, che riceve istruzioni diverse per
+ognuno. L'app però non mostra ciò che il modello dice di aver capito, ma ciò che fa: `intentOf`
+(`packages/types/src/chat.ts`) lo ricava dal tipo degli strumenti usati (leggere, cercare, agire, affidare a un
+altro agente). Un'etichetta quindi non può contraddire il lavoro svolto.
+
+### Un agente che ne consulta altri
+
+Mentre l'utente aspetta, chi risponde può chiedere una parte del lavoro a uno specialista con `agent_ask`, anche a
+più d'uno insieme (`consultations.ts`). Per ciò che dura di più c'è un obiettivo, che continua da solo.
+
+- **Chi è consultato legge e basta.** Un'azione che chiederebbe conferma gli viene negata con l'invito a riferire
+  che cosa andrebbe fatto: la compie chi parla con l'utente, che può chiedergliela. Non può consultare altri né
+  avviare obiettivi, quindi le consultazioni non si annidano.
+- **La diffidenza passa nei due sensi.** Se chi chiede ha letto testi di terzi, chi è consultato parte già in quello
+  stato. Se li legge chi è consultato, la sua risposta arriva come testo di terzi, con le fonti.
+- **Consumi, registro e fermata** sono quelli della risposta di cui fa parte. I suoi passaggi si vedono dal vivo
+  sotto il suo nome.
+
+### Grafici e tabelle
+
+Un grafico è un blocco di codice con linguaggio `chart`: un oggetto JSON descritto in
+`packages/types/src/chart.ts`. L'app lo controlla prima di disegnarlo; se non è valido mostra il testo, così
+nessun numero va perso. Le istruzioni per scriverlo arrivano solo agli agenti che possono calcolare, perché i valori
+devono venire da uno strumento. Ad alta voce i grafici non vengono letti.
+
+Per i conti su un documento `run_javascript` riceve il testo intero (`documentIds`), non le parti trovate cercando:
+`rowsOf` ne ricava le righe, con separatori, date e numeri scritti all'italiana o all'inglese. Un foglio Excel diventa
+testo in CSV, un foglio dopo l'altro.
+
 ## Obiettivi
 
 ```mermaid
@@ -249,6 +280,8 @@ stessi sorgenti e sostituisce solo ciò che un browser non ha.
 | Finance (`finance`)       | Entrate e uscite, budget, rate, interessi, cambi                                 |
 | Planning (`planning`)     | Progetti, attività, scadenze, agenda                                             |
 | Documents (`documents`)   | Documenti caricati e file di Drive: cercare, leggere, riassumere, scrivere       |
+| Data Analysis (`data`)    | Conti su tabelle, CSV ed Excel: totali, medie, andamenti, grafici                |
+| Memory (`memory`)         | Ciò che JARVIS ricorda: ritrovare, correggere, unire, dimenticare                |
 | Smart Home (`smart_home`) | Dispositivi collegati a Home Assistant                                           |
 | Security (`security`)     | Sessioni, permessi, attività recenti, link sospetti                              |
 

@@ -100,8 +100,10 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
 - **Conversare** a testo e a voce in tempo reale, con la possibilità di interromperlo. Cronologia,
   ricerca, dettatura, lettura ad alta voce.
 - **Ricordare** fatti, preferenze e progetti. I ricordi si leggono, si correggono e si eliminano.
-- **Portare a termine obiettivi:** pianifica, affida i passi a otto agenti (più quelli che crei tu),
+- **Portare a termine obiettivi:** pianifica, affida i passi a undici agenti (più quelli che crei tu),
   controlla i risultati, riprova e consegna una sintesi.
+- **Lavorare in squadra:** durante una risposta consulta gli specialisti che servono, anche insieme, e unisce ciò
+  che trovano. Fa i conti sulle tue tabelle e li disegna in un grafico.
 - **Agire da solo quando serve:** promemoria, attività programmate, avvio da altri servizi.
 - **Usare strumenti:** web, documenti, finanze, codice, Google Calendar, Gmail, Contatti, Drive, Home
   Assistant, calendario e contatti del telefono, API tue.
@@ -110,7 +112,7 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
 
 ## Stato
 
-Versione 0.1.0. L'intero sistema è provato in automatico: oltre 1.400 prove su server, app, browser,
+Versione 0.1.0. L'intero sistema è provato in automatico: oltre 2.000 prove su server, app, browser,
 sicurezza, carico e installazione. **Non è ancora stato provato con una chiave OpenAI vera né su un telefono
 vero:** per farlo servono una chiave e un telefono, che ha solo chi possiede il progetto. Lo stato di ogni
 funzione è in [docs/TASKS.md](docs/TASKS.md).

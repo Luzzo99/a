@@ -63,6 +63,7 @@ describe('what is going on', () => {
         kind: 'answer',
         title: 'Quanti pianeti ci sono?',
         detail: null,
+        intent: null,
         agentId: 'personal',
         status: 'working',
         progress: null,
@@ -83,7 +84,12 @@ describe('what is going on', () => {
     const { runId } = await send('Aggiungi il pane');
     await eventually(async () => {
       expect((await home()).activities).toMatchObject([
-        { id: runId, status: 'waiting', detail: 'Aggiungere l\'attività "Pane"' },
+        {
+          id: runId,
+          status: 'waiting',
+          intent: 'command',
+          detail: 'Aggiungere l\'attività "Pane"',
+        },
       ]);
     });
   });

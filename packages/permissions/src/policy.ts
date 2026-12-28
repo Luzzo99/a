@@ -23,7 +23,7 @@ export interface PolicyContext {
 export type PolicyDecision =
   | { effect: 'allow' }
   | { effect: 'ask'; reason: ApprovalReason; grantScopes: Scope[] }
-  | { effect: 'deny'; reason: 'user_rule' | 'integration_not_connected' };
+  | { effect: 'deny'; reason: 'user_rule' | 'integration_not_connected' | 'nobody_to_ask' };
 
 const ASK_BY_MODE: Record<AutonomyMode, ReadonlySet<ToolRisk>> = {
   manual: new Set<ToolRisk>(['read_external', 'write_internal', 'write_external', 'sensitive']),

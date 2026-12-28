@@ -106,13 +106,17 @@ cancella le sue credenziali; per Google chiede anche a Google di revocare l'acce
    metriche.
 3. **Ricordati.** Ciò che JARVIS salva partendo da quei testi porta un segno: quando verrà riletto sarà
    trattato ancora come testo di terzi.
-4. **Resi innocui.** I primi tre punti riducono il rischio ma non lo annullano. La garanzia è la regola dei
+4. **Seguiti da un agente all'altro.** Un agente che ne consulta un altro gli passa anche il sospetto, e
+   ne riceve la risposta come testo di terzi se per scriverla ha letto testi di terzi. Chi è consultato non compie
+   azioni che chiedono conferma: non avrebbe a chi chiederla.
+5. **Resi innocui.** I primi quattro punti riducono il rischio ma non lo annullano. La garanzia è la regola dei
    permessi: da quel momento le azioni verso l'esterno le decidi tu.
 
 ## Isolamento
 
 - **JavaScript** degli agenti: motore QuickJS in WebAssembly, senza rete, file o funzioni di Node.js, in un
-  thread con 64 MB di memoria e 5 secondi.
+  thread con 64 MB di memoria e 5 secondi. Dei documenti riceve solo il testo di quelli indicati, e ciò che ne
+  ricava torna al modello come testo di terzi.
 - **Documenti:** letti in un thread con 192 MB; i file compressi che si espandono oltre 100 MB sono
   rifiutati.
 - **Richieste in uscita** scelte da persone o dal modello: solo indirizzi pubblici, porte 80, 443, 8080,

@@ -1,7 +1,7 @@
 import { API, type Document } from '@jarvis/types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { codeOf } from '../support/errors';
-import { docx, pdf } from '../support/files';
+import { docx, pdf, xlsx } from '../support/files';
 import { Harness, type TestUser } from '../support/harness';
 
 let server: Harness;
@@ -53,6 +53,11 @@ describe('an uploaded file', () => {
       'application/octet-stream',
     ],
     ['manuale.pdf', pdf('La caldaia va controllata ogni anno.'), 'application/pdf'],
+    [
+      'scadenze.xlsx',
+      xlsx({ Casa: [['Voce'], ['La caldaia va controllata ogni anno.']] }),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ],
     [
       'pagina.html',
       Buffer.from(

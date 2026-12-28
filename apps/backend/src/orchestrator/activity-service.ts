@@ -1,6 +1,13 @@
 import type { ToolRegistry } from '@jarvis/agent-sdk';
 import { isAppError } from '@jarvis/shared';
-import type { Activity, GoalStatus, Page, PageQuery, ToolActivity } from '@jarvis/types';
+import {
+  intentOf,
+  type Activity,
+  type GoalStatus,
+  type Page,
+  type PageQuery,
+  type ToolActivity,
+} from '@jarvis/types';
 import type { Database } from '../database/client';
 import { decodeCursor, toPage } from '../database/pagination';
 import type { AuditLog } from '../security/audit';
@@ -8,6 +15,7 @@ import type { ComputerTasks } from '../tools/computers/computer-tasks';
 import type { ToolServices } from '../tools/services';
 import type { ChatService } from './chat-service';
 import type { GoalService } from './goal-service';
+import type { RunStreams } from './run-stream';
 
 interface ActivityRow {
   id: string;
@@ -62,6 +70,7 @@ export class ActivityService {
       registry: ToolRegistry<ToolServices>;
       chat: ChatService;
       goals: GoalService;
+      streams: RunStreams;
       computerTasks: ComputerTasks;
       audit: AuditLog;
     },
@@ -102,7 +111,14 @@ export class ActivityService {
        order by created_at desc limit 50`,
       [userId],
     );
-    return rows.map(toActivity);
+    return Promise.all(
+      rows.map(async (row) => {
+        if (row.kind !== 'answer') return toActivity(row);
+        // The database knows only the steps that are over, and one can last for minutes.
+        const live = await this.options.streams.live(row.id);
+        return toActivity({ ...row, activities: live?.activities ?? row.activities });
+      }),
+    );
   }
 
   /** The most recent first. */
@@ -181,6 +197,7 @@ function toActivity(row: ActivityRow): Activity {
     kind: row.kind,
     title: row.title,
     detail: tool ? tool.summary || tool.title : row.detail,
+    intent: row.activities?.length ? intentOf(row.activities) : null,
     agentId: row.agent_id,
     status: STATUSES[row.status] ?? 'working',
     progress: row.progress,

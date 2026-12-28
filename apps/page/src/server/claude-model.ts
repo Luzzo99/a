@@ -50,7 +50,7 @@ ${block('call', marker, 'nome_dello_strumento', '{"argomento": "valore"}')}
 
 - Dentro il blocco va soltanto un oggetto JSON valido con gli argomenti, conforme allo schema dello strumento.
 - Se servono più azioni che non dipendono l'una dall'altra, scrivi più blocchi di seguito.
-- Prima dei blocchi puoi scrivere al massimo una frase breve. Dopo l'ultimo blocco fermati: i risultati arrivano nel messaggio successivo, in blocchi result-${marker}.
+- Prima dei blocchi puoi scrivere al massimo una frase breve. Dopo l'ultimo blocco fermati: i risultati arrivano nel messaggio successivo, in blocchi result-${marker}, nello stesso ordine delle richieste.
 - Non scrivere mai tu un risultato, e non dire che un'azione è avvenuta prima di averne letto il risultato.
 - L'utente non vede i blocchi: non nominarli e non spiegarli.
 - Hai solo gli strumenti di questo elenco, uno per riga con nome, descrizione e schema degli argomenti:

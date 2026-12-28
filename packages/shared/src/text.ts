@@ -8,6 +8,32 @@ export function collapseWhitespace(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+const FENCE = /^ {0,3}(```|~~~)[ \t]*(\w*)/;
+
+/** The numbers of a chart are for the app, which draws it. */
+function withoutCharts(markdown: string): string {
+  let fence: string | null = null;
+  let isChart = false;
+  return markdown
+    .split('\n')
+    .filter((line) => {
+      const [, sign, language] = FENCE.exec(line) ?? [];
+      if (!fence && sign) {
+        fence = sign;
+        isChart = language === 'chart';
+        return !isChart;
+      }
+      if (fence && sign === fence) {
+        const end = isChart;
+        fence = null;
+        isChart = false;
+        return !end;
+      }
+      return !isChart;
+    })
+    .join('\n');
+}
+
 /**
  * The words of a formatted text on one line, for the places that cannot show Markdown.
  *
@@ -16,7 +42,7 @@ export function collapseWhitespace(text: string): string {
  */
 export function plainText(markdown: string): string {
   return collapseWhitespace(
-    markdown
+    withoutCharts(markdown)
       .replace(/^ {0,3}(?:```|~~~).*$/gm, '')
       // Lines between two parts of the text, or under the titles of a table.
       .replace(/^[ \t|:-]+$/gm, (line) => (line.includes('---') ? '' : line))

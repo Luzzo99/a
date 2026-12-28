@@ -395,7 +395,8 @@ export const workTools = [
     name: 'goal_start',
     title: { it: 'Avvia un obiettivo', en: 'Start a goal' },
     description:
-      'Affida un compito complesso agli agenti in background: verrà pianificato, svolto, controllato e consegnato con una notifica. Usalo per lavori con molti passaggi, non per ciò che puoi fare subito.',
+      "Affida un compito complesso agli agenti in background: verrà pianificato, svolto, controllato e consegnato con una notifica. Usalo per lavori lunghi o quando l'utente non vuole aspettare, non per ciò che puoi fare subito.",
+    kind: 'delegate',
     input: z.object({
       objective: z
         .string()

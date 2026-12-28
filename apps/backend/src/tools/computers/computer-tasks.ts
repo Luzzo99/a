@@ -38,6 +38,8 @@ const PATIENCE_MS: Record<RunChannel, number> = {
   chat: 25_000,
   voice: 8_000,
   background: LONGEST_TASK_MS,
+  // Who is asked by another agent only looks: it starts nothing.
+  consultation: 25_000,
 };
 
 export interface TaskRow {

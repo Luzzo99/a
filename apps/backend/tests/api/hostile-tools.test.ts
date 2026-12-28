@@ -11,6 +11,9 @@ import { hostileVariants, sampleOfJson, type Json, type Schema } from '../suppor
 
 /** What the schema of a tool does not tell about its arguments. */
 const examples = (): Record<string, Record<string, Json>> => ({
+  agent_ask: { agentId: 'research', task: 'Riassumi le ultime note' },
+  memory_update: { id: owned.memories! },
+  run_javascript: { documentIds: [owned.documents!] },
   todo_update: { id: owned.todos! },
   automation_update: { id: owned.automations! },
   goal_status: { id: owned.goals! },
