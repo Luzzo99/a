@@ -179,13 +179,22 @@ export const pick = (page: Page, name: string | RegExp) =>
 /** Presses a button of the window that asks for a confirmation. */
 export const confirm = (page: Page, name: string) =>
   page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+/** What nothing covers. Under a cover the words would be lost, and Playwright would not say so. */
+const reachable = (page: Page) => page.locator(':not([inert] *)');
+
 export const type = (page: Page, label: string | RegExp, text: string) =>
-  page.getByLabel(label, { exact: true }).filter({ visible: true }).last().fill(text);
+  page
+    .getByLabel(label, { exact: true })
+    .and(reachable(page))
+    .filter({ visible: true })
+    .last()
+    .fill(text);
 
 /** Writes to JARVIS in the page that is open, and sends. */
 export const write = async (page: Page, text: string): Promise<void> => {
   await page
     .getByPlaceholder(/^(Scrivi|Chiedi) a JARVIS$/)
+    .and(reachable(page))
     .filter({ visible: true })
     .fill(text);
   await page.keyboard.press('Enter');
