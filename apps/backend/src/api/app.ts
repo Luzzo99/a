@@ -89,6 +89,7 @@ export async function createApp(container: Container): Promise<FastifyInstance> 
   const router = new Router({
     app,
     auth: container.auth,
+    computers: container.computers,
     limiter: container.limiter,
     streams,
     requestsPerMinute: config.rateLimitPerMinute,

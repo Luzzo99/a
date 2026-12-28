@@ -5,5 +5,6 @@ export * from './permissions';
 export * from './chat';
 export * from './memory';
 export * from './work';
+export * from './computer';
 export * from './platform';
 export * from './api';

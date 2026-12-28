@@ -7,13 +7,16 @@ import { z } from 'zod';
 import type { AuthContext, AuthService } from '../security/auth-service';
 import { storableJson, storableText } from '../core/storable';
 import type { RateLimit, RateLimiter } from '../security/rate-limiter';
+import type { ComputerRow, ComputerService } from '../tools/computers/computer-service';
 import { invalidInput } from './errors';
-import type { EventStreams } from './event-stream';
+import type { EventStreams, StreamGuard } from './event-stream';
 
 declare module 'fastify' {
   interface FastifyRequest {
-    /** Null on public endpoints. */
+    /** Null on public endpoints and on those of the computers. */
     auth: AuthContext | null;
+    /** The linked computer that is calling, on its own endpoints. */
+    computer: ComputerRow | null;
   }
 }
 
@@ -36,7 +39,11 @@ export interface Call<E extends Endpoint> {
   file: (maxBytes: number) => Promise<UploadedFile>;
 }
 export type SecuredCall<E extends Endpoint> = Call<E> & AuthContext;
-type CallOf<E extends Endpoint> = E extends { public: true } ? Call<E> : SecuredCall<E>;
+type CallOf<E extends Endpoint> = E extends { public: true }
+  ? Call<E>
+  : E extends { computer: true }
+    ? Call<E> & { computer: ComputerRow }
+    : SecuredCall<E>;
 
 type Result<E extends Endpoint> =
   EndpointResponse<E> extends undefined
@@ -50,6 +57,8 @@ type Result<E extends Endpoint> =
 interface RouteOptions {
   /** Stricter than the general limit, for what costs money or can be abused. */
   limit?: RateLimit;
+  /** How long the body may be, when it is more than a request of the app needs. */
+  bodyLimit?: number;
 }
 
 type Watch<E extends Endpoint> = (
@@ -60,6 +69,7 @@ type Watch<E extends Endpoint> = (
 export interface RouterOptions {
   app: Pick<FastifyInstance, 'route'>;
   auth: AuthService;
+  computers: ComputerService;
   limiter: RateLimiter;
   streams: EventStreams;
   requestsPerMinute: number;
@@ -73,6 +83,8 @@ function bearerToken(request: FastifyRequest): string {
   return token;
 }
 
+/** A computer tells every second what each of its tasks is writing. */
+const COMPUTER_REQUESTS_FACTOR = 5;
 /** Files stay in memory until they are complete. The app sends one at a time. */
 const UPLOADS_AT_ONCE = 3;
 
@@ -93,6 +105,7 @@ export class Router {
       method: endpoint.method,
       url: endpoint.path,
       schema: schemaOf(endpoint),
+      ...(options.bodyLimit ? { bodyLimit: options.bodyLimit } : {}),
       onRequest: (request) => this.admit(endpoint, request, options),
       handler: async (request, reply) => {
         const result = await handler(this.callOf(request, reply) as never);
@@ -105,10 +118,10 @@ export class Router {
   /** An endpoint that answers with a stream. Errors raised before it starts are normal answers. */
   stream<const E extends Endpoint>(
     endpoint: E,
-    handler: (call: SecuredCall<E>) => Promise<Watch<E>>,
+    handler: (call: CallOf<E>) => Promise<Watch<E>>,
     options: RouteOptions = {},
   ): void {
-    const { app, auth, streams } = this.options;
+    const { app, streams } = this.options;
     app.route({
       method: endpoint.method,
       url: endpoint.path,
@@ -116,13 +129,27 @@ export class Router {
       onRequest: (request) => this.admit(endpoint, request, options),
       handler: async (request, reply) => {
         const watch = await handler(this.callOf(request, reply) as never);
-        const { sessionId } = request.auth as AuthContext;
-        return streams.open(request, reply, watch as never, {
-          check: () => auth.authenticate(bearerToken(request)),
-          onClosed: (callback) => auth.onSessionClosed(sessionId, callback),
-        });
+        return streams.open(request, reply, watch as never, this.guardOf(request));
       },
     });
+  }
+
+  private guardOf(request: FastifyRequest): StreamGuard {
+    const { auth, computers } = this.options;
+    if (request.computer) {
+      const { id } = request.computer;
+      return {
+        owner: id,
+        check: () => computers.authenticate(bearerToken(request)),
+        onClosed: (callback) => computers.onRemoved(id, callback),
+      };
+    }
+    const { user, sessionId } = request.auth as AuthContext;
+    return {
+      owner: user.id,
+      check: () => auth.authenticate(bearerToken(request)),
+      onClosed: (callback) => auth.onSessionClosed(sessionId, callback),
+    };
   }
 
   private callOf(request: FastifyRequest, reply: FastifyReply): Call<Endpoint> {
@@ -132,6 +159,7 @@ export class Router {
     });
     return {
       ...request.auth,
+      ...(request.computer ? { computer: request.computer } : {}),
       params: request.params as never,
       query: request.query as never,
       body: request.body as never,
@@ -167,23 +195,29 @@ export class Router {
     request: FastifyRequest,
     { limit }: RouteOptions,
   ): Promise<void> {
-    const { auth, limiter, requestsPerMinute } = this.options;
+    const { auth, computers, limiter, requestsPerMinute } = this.options;
     const general = { limit: requestsPerMinute, windowSeconds: 60 };
     if (endpoint.public) {
       await limiter.consume('address', request.ip, general);
       if (limit) await limiter.consume(endpoint.path, request.ip, limit);
       return;
     }
-    let context: AuthContext;
     try {
-      context = await auth.authenticate(bearerToken(request));
-      request.auth = context;
+      const token = bearerToken(request);
+      if (endpoint.computer) request.computer = await computers.authenticate(token);
+      else request.auth = await auth.authenticate(token);
     } catch (error) {
       await limiter.consume('address', request.ip, general);
       throw error;
     }
-    await limiter.consume('user', context.user.id, general);
-    if (limit) await limiter.consume(endpoint.path, context.user.id, limit);
+    if (request.computer) {
+      const busy = { ...general, limit: requestsPerMinute * COMPUTER_REQUESTS_FACTOR };
+      await limiter.consume('computer', request.computer.id, busy);
+      return;
+    }
+    const { user } = request.auth as AuthContext;
+    await limiter.consume('user', user.id, general);
+    if (limit) await limiter.consume(endpoint.path, user.id, limit);
   }
 }
 
@@ -256,6 +290,7 @@ export function writeAnswer(schema: z.ZodType, url: string, data: unknown): stri
 export function useZod(app: FastifyInstance): void {
   z.config(z.locales.it());
   app.decorateRequest('auth', null);
+  app.decorateRequest('computer', null);
   const parseJson = app.getDefaultJsonParser('error', 'error');
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) =>
     parseJson(request, storableJson(body as string), done),

@@ -1,3 +1,4 @@
+import type { ToolCall } from '@jarvis/ai-engine';
 import { AppError } from '@jarvis/shared';
 import {
   RUN_STOP_EVENTS,
@@ -9,7 +10,7 @@ import {
 import type { AgentService } from '../agents/agent-service';
 import { DEFAULT_AGENT_ID } from '../agents/builtin';
 import type { JobQueue } from '../core/jobs';
-import type { Database } from '../database/client';
+import type { Database, Transaction } from '../database/client';
 import {
   toConversation,
   toMessage,
@@ -20,6 +21,7 @@ import { getSettings, type UserRow } from '../database/users';
 import type { WorkRepository } from '../database/work';
 import type { UsageService } from '../security/usage-service';
 import type { VoiceService } from '../voice/voice-service';
+import { openingState } from './history';
 import type { RunExecutor } from './run-executor';
 import { toApproval, type RunRepository, type RunRow } from './run-repository';
 import type { RunStreams } from './run-stream';
@@ -129,6 +131,38 @@ export class ChatService {
       'conflict',
       'JARVIS sta ancora rispondendo: attendi o interrompi la risposta',
     );
+  }
+
+  /**
+   * Goes on with a conversation without a new message, starting from the use of a tool: this is how
+   * the outcome of a long task gets to whoever asked for it. False while something else is being
+   * answered there. `claim` makes sure that it happens once.
+   */
+  async goOn(
+    user: UserRow,
+    conversationId: string,
+    call: ToolCall,
+    claim: (tx: Transaction) => Promise<boolean>,
+  ): Promise<boolean> {
+    const { db, conversations, runs, usage, jobs } = this.options;
+    const conversation = await conversations.get(user.id, conversationId);
+    await usage.assertTokens(user);
+    if (await runs.findActive(conversationId)) return false;
+    const { autonomyMode } = await getSettings(db, user.id);
+    const agentId = await this.agentOf(user.id, conversation.agent_id);
+    const state = await openingState(conversations, conversation);
+    state.messages.push({ role: 'assistant', content: '', toolCalls: [call] });
+    state.pending = [call];
+    return db.transaction(async (tx) => {
+      const run = await runs.create(
+        { userId: user.id, kind: 'chat', agentId, mode: autonomyMode, conversationId, state },
+        tx,
+      );
+      if (!run) return false;
+      if (!(await claim(tx))) throw new AppError('conflict', 'È già stato fatto');
+      await jobs.enqueue(tx, 'run.execute', { runId: run.id });
+      return true;
+    });
   }
 
   private async findSent(conversationId: string, clientMessageId: string) {

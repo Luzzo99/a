@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
-  createRunState,
   resolvePendingCalls,
   runAgent,
   type ApprovalNeed,
   type CallDecision,
+  type RunChannel,
   type RunnerHooks,
   type RunState,
   type ToolRegistry,
@@ -12,7 +12,6 @@ import {
 import { ZERO_USAGE, type ChatModel, type ModelMessage, type Usage } from '@jarvis/ai-engine';
 import {
   AppError,
-  estimateTokens,
   extractUrls,
   isAppError,
   toAppError,
@@ -33,14 +32,19 @@ import { userReference } from '../security/crypto';
 import type { PermissionService } from '../security/permission-service';
 import type { UsageService } from '../security/usage-service';
 import type { ToolServices } from '../tools/services';
+import { openingState } from './history';
 import { toolTitle, type PreparedAgent, type RunContextBuilder } from './run-context';
-import { toApproval, type ApprovalRow, type RunRepository, type RunRow } from './run-repository';
+import {
+  toApproval,
+  type ApprovalRow,
+  type RunKind,
+  type RunRepository,
+  type RunRow,
+} from './run-repository';
 import type { RunPublisher, RunStreams } from './run-stream';
 
 const APPROVAL_HOURS = 24;
 const VOICE_APPROVAL_MINUTES = 5;
-const HISTORY_MESSAGES = 120;
-const HISTORY_TOKENS = 24_000;
 export const INTERRUPTED_TEXT = '(Risposta interrotta)';
 
 /** What the goal executor wants to know about the runs of its steps. */
@@ -73,6 +77,12 @@ export interface RunExecutorOptions {
   /** Groups the maintenance of a conversation after several messages in a row. */
   maintenanceDelayMs: number;
 }
+
+const CHANNELS: Record<RunKind, RunChannel> = {
+  chat: 'chat',
+  step: 'background',
+  voice: 'voice',
+};
 
 /** Another worker has taken the run: this one must stop without touching anything. */
 class RunLost extends Error {}
@@ -110,20 +120,12 @@ export class RunExecutor {
       const conversation = run.conversation_id
         ? await this.options.conversations.get(user.id, run.conversation_id)
         : null;
-      state ??= stateFromHistory(
-        conversation
-          ? await this.options.conversations.messagesAfter(
-              conversation.id,
-              conversation.summarized_seq,
-              HISTORY_MESSAGES,
-            )
-          : [],
-      );
+      state ??= await openingState(this.options.conversations, conversation);
       const prepared = await this.options.context.build({
         user,
         agentId: run.agent_id,
         mode: run.mode,
-        channel: run.kind === 'chat' ? 'chat' : 'background',
+        channel: CHANNELS[run.kind],
         memoryEnabled: settings.memoryEnabled,
         query: lastUserText(state.messages),
         summary: run.kind === 'chat' ? conversation?.summary : null,
@@ -299,6 +301,7 @@ export class RunExecutor {
         userId: user.id,
         runId: run.id,
         conversationId: run.conversation_id,
+        channel: CHANNELS[run.kind],
         locale: user.locale,
         timezone: user.timezone,
         logger,
@@ -629,22 +632,6 @@ function lastToolOutput(messages: readonly ModelMessage[]): string {
 function lastUserText(messages: readonly ModelMessage[]): string {
   const last = messages.findLast((message) => message.role === 'user');
   return typeof last?.content === 'string' ? last.content : '';
-}
-
-/** Recent messages within the budget. The ones left out are in the summary, or soon will be. */
-function stateFromHistory(history: readonly MessageRow[]): RunState {
-  let start = history.length;
-  let tokens = 0;
-  while (start > 0) {
-    tokens += estimateTokens((history[start - 1] as MessageRow).content);
-    if (tokens > HISTORY_TOKENS && start < history.length) break;
-    start -= 1;
-  }
-  const visible = history.slice(start);
-  return createRunState(
-    visible.map((message) => ({ role: message.role, content: message.content })),
-    { untrustedSources: [...new Set(visible.flatMap((message) => message.untrusted_sources))] },
-  );
 }
 
 function subtractUsage(total: Usage, counted: Usage): Usage {

@@ -4,6 +4,8 @@ import { getSettings, toUser, type UserRow } from '../database/users';
 import type { ChatService } from '../orchestrator/chat-service';
 import type { GoalService } from '../orchestrator/goal-service';
 import type { RunStreams } from '../orchestrator/run-stream';
+import type { ComputerService } from '../tools/computers/computer-service';
+import type { ComputerTasks } from '../tools/computers/computer-tasks';
 import type { IntegrationService } from '../tools/integrations/integration-service';
 import type { VoiceService } from '../voice/voice-service';
 import type { AuditLog } from './audit';
@@ -98,6 +100,18 @@ const SECTIONS: ExportSection[] = [
     order: 'provider',
   },
   {
+    name: 'computers',
+    columns: 'id, name, profile, last_seen_at, created_at',
+    order: 'created_at, id',
+  },
+  {
+    name: 'computer_tasks',
+    columns:
+      'computer_id, conversation_id, title, work, status, output, result, error, undone, created_at, finished_at',
+    order: 'created_at, id',
+    pageSize: 20,
+  },
+  {
     name: 'documents',
     columns: 'id, project_id, name, mime_type, size, content, created_at',
     order: 'created_at, id',
@@ -152,6 +166,8 @@ export class AccountService {
       voice: VoiceService;
       chat: ChatService;
       goals: GoalService;
+      computers: ComputerService;
+      computerTasks: ComputerTasks;
       streams: RunStreams;
       audit: AuditLog;
       clock: Clock;
@@ -203,7 +219,7 @@ export class AccountService {
   }
 
   private async stopWork(userId: string): Promise<void> {
-    const { db, voice, goals, chat } = this.options;
+    const { db, voice, goals, chat, computerTasks } = this.options;
     const idsOf = async (sql: string) =>
       (await db.query<{ id: string }>(sql, [userId])).rows.map(({ id }) => id);
     /** It may end by itself just before it is stopped. */
@@ -217,14 +233,16 @@ export class AccountService {
       await goals.cancel(userId, id).catch(unlessEnded);
     }
     for (const id of await idsOf(ACTIVE_RUNS)) await chat.cancel(userId, id);
+    await computerTasks.stopAll(userId);
   }
 
   /** Deletes the account and, through the foreign keys, everything that refers to it. */
   async delete(user: UserRow, password: string): Promise<void> {
-    const { db, auth, integrations, voice, streams, audit } = this.options;
+    const { db, auth, integrations, voice, computers, streams, audit } = this.options;
     await auth.confirmPassword(user, password);
     await integrations.revokeAll(user.id);
     await voice.endAll(user.id);
+    await computers.removeAll(user.id);
     const { rows: active } = await db.query<{ id: string }>(ACTIVE_RUNS, [user.id]);
     await db.transaction(async (tx) => {
       await auth.closeSessions(tx, user.id);

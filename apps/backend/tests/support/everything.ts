@@ -1,10 +1,39 @@
+import { randomUUID } from 'node:crypto';
 import { API, type Endpoint } from '@jarvis/types';
+import type { FakeComputer } from './computer';
 import type { Harness, TestUser } from './harness';
+
+/** A task in progress on a computer. */
+export async function createTask(
+  server: Harness,
+  computer: FakeComputer,
+  conversationId: string | null = null,
+): Promise<string> {
+  const { rows } = await server.db.query<{ id: string }>(
+    `insert into computer_tasks (user_id, computer_id, conversation_id, agent_id, title, work, status)
+     select user_id, id, $2, 'coding', 'Prove', $3, 'running' from computers where id = $1
+     returning id`,
+    [
+      computer.id,
+      conversationId,
+      { kind: 'command', folder: 'negozio', command: 'npm test', minutes: 5, confirmed: false },
+    ],
+  );
+  return rows[0]?.id ?? '';
+}
+
+/** Something that the server has asked a computer, and waits for. */
+export async function createQuestion(server: Harness, computer: FakeComputer): Promise<string> {
+  const id = randomUUID();
+  await server.container.kv.set(`computer-reply:${id}`, computer.id, 3_600);
+  return id;
+}
 
 /** Creates one object of every kind for the user. Gives their ids, by the first part of the path. */
 export async function createEverything(
   server: Harness,
   owner: TestUser,
+  computer: FakeComputer,
 ): Promise<Record<string, string>> {
   const { api, user } = owner;
   const { conversationId, runId } = await server.say(owner, 'Ciao');
@@ -54,6 +83,8 @@ export async function createEverything(
        'sensitive_action', 'Invia', '{}', '{}', now() + interval '1 hour') returning id`,
     [user.id, runId, conversationId],
   );
+  const task = await createTask(server, computer, conversationId);
+  const question = await createQuestion(server, computer);
   const sessions = await api.call(API.listSessions);
   await server.idle();
   const first = (result: { rows: { id: string }[] }) => result.rows[0]?.id ?? '';
@@ -72,6 +103,10 @@ export async function createEverything(
     'finance/transactions': transaction.id,
     'voice/sessions': rows[0]?.id ?? '',
     'device-commands': first(command),
+    computers: computer.id,
+    'computer-tasks': task,
+    'computer/tasks': task,
+    'computer/requests': question,
   };
 }
 

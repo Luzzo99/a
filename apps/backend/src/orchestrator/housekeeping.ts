@@ -22,6 +22,7 @@ export async function cleanUp(db: Database, audit: AuditLog): Promise<void> {
   await db.query(`delete from password_resets where expires_at < now() - interval '1 day'`);
   await db.query(`delete from notifications where created_at < now() - interval '90 days'`);
   await db.query(`delete from device_commands where created_at < now() - interval '1 day'`);
+  await db.query(`delete from computer_tasks where finished_at < now() - interval '90 days'`);
   await db.query(`delete from automation_runs where created_at < now() - interval '90 days'`);
   await db.query(`delete from usage_daily where day < current_date - 90`);
   await db.query(`delete from reports where created_at < now() - interval '365 days'`);

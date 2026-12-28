@@ -148,6 +148,12 @@ onUserEvent((event) => {
     case 'document.updated':
       refresh(API.listDocuments);
       break;
+    case 'computer.updated':
+      refresh(API.listComputers, API.listComputerTasks, API.listIntegrations, API.listTools);
+      break;
+    case 'computer.task':
+      refresh(API.listComputerTasks);
+      break;
     case 'device.command':
       break;
   }

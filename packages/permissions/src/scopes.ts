@@ -163,6 +163,52 @@ export const SCOPES: readonly ScopeDefinition[] = [
       },
     },
   },
+  {
+    scope: 'computer:read',
+    provider: 'computer',
+    text: {
+      it: {
+        title: 'Leggere nel computer',
+        description: 'Vedere progetti, file e stato di Git nelle cartelle che hai autorizzato.',
+      },
+      en: {
+        title: 'Read on the computer',
+        description: 'See projects, files and Git status in the folders you have authorised.',
+      },
+    },
+  },
+  {
+    scope: 'computer:write',
+    provider: 'computer',
+    text: {
+      it: {
+        title: 'Modificare file nel computer',
+        description:
+          'Creare e cambiare file nelle cartelle autorizzate. Eliminarli chiede sempre conferma.',
+      },
+      en: {
+        title: 'Change files on the computer',
+        description:
+          'Create and change files in the authorised folders. Deleting them always asks first.',
+      },
+    },
+  },
+  {
+    scope: 'computer:run',
+    provider: 'computer',
+    text: {
+      it: {
+        title: 'Lavorare nel computer',
+        description:
+          "Eseguire comandi, prove e Claude Code con l'account riservato a JARVIS. Pubblicare e inviare dati chiede sempre conferma.",
+      },
+      en: {
+        title: 'Work on the computer',
+        description:
+          'Run commands, tests and Claude Code with the account reserved to JARVIS. Publishing and sending data always ask first.',
+      },
+    },
+  },
 ];
 
 const BY_SCOPE = new Map(SCOPES.map((definition) => [definition.scope, definition]));

@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { API, type Endpoint } from '@jarvis/types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FakeComputer, PROFILE } from '../support/computer';
 import { areaOf, createEverything, pathOf } from '../support/everything';
 import { Harness, type TestUser } from '../support/harness';
 
 let server: Harness;
 let owner: TestUser;
 let stranger: TestUser;
+let strangeComputer: FakeComputer;
 
 /** One object of every kind that belongs to `owner`, by the first part of the path. */
 let owned: Record<string, string>;
@@ -31,6 +33,12 @@ const BODIES: Record<string, object> = {
   callVoiceTool: { callId: 'c1', name: 'todo_list', arguments: '{}' },
   addVoiceTranscript: { itemId: 'i1', role: 'user', text: 'Ciao' },
   completeDeviceCommand: { status: 'failed', error: 'no' },
+  renameComputer: { name: 'Rubato' },
+  linkComputer: { code: 'AAAA-AAAA', name: 'Altro', profile: PROFILE },
+  followCommands: { profile: PROFILE, running: [] },
+  confirmPresence: { profile: PROFILE },
+  answerRequest: { ok: false, error: 'no' },
+  reportTask: { number: 0, output: 'Finto', step: null, end: null },
 };
 
 const endpoints = Object.entries(API) as [string, Endpoint][];
@@ -41,7 +49,8 @@ beforeAll(async () => {
   server = await Harness.start();
   owner = await server.signUp();
   stranger = await server.signUp();
-  owned = await createEverything(server, owner);
+  owned = await createEverything(server, owner, await FakeComputer.link(server, owner));
+  strangeComputer = await FakeComputer.link(server, await server.signUp());
 });
 afterAll(() => server.close());
 
@@ -66,6 +75,7 @@ describe('without signing in', () => {
     expect(open.sort()).toEqual([
       'forgotPassword',
       'getCapabilities',
+      'linkComputer',
       'login',
       'refresh',
       'register',
@@ -74,18 +84,29 @@ describe('without signing in', () => {
   });
 });
 
+describe('a token', () => {
+  it.each(secured)('of the other kind does not open %s', async (name, endpoint) => {
+    const { headers } = endpoint.computer ? stranger : strangeComputer;
+    const response = await request(name, endpoint, randomUUID(), headers);
+    expect(response.status).toBe(401);
+  });
+});
+
 describe('what belongs to somebody else', () => {
   it.each(byId)('%s treats it as something that does not exist', async (name, endpoint) => {
     const id = owned[areaOf(endpoint)];
     expect(id, 'an object of this kind').toBeTruthy();
     const answerFor = async (target: string) => {
-      const response = await request(name, endpoint, target, stranger.headers);
+      const { headers } = endpoint.computer ? strangeComputer : stranger;
+      const response = await request(name, endpoint, target, headers);
       const { error, ...rest } = (await response.json()) as { error?: Record<string, unknown> };
       return { status: response.status, code: error?.code, message: error?.message, ...rest };
     };
     const answer = await answerFor(id as string);
     expect(answer).toEqual(await answerFor(randomUUID()));
     if (name === 'listAutomationRuns') expect(answer).toMatchObject({ items: [] });
+    // A computer must stop what the server knows nothing about.
+    else if (name === 'reportTask') expect(answer).toMatchObject({ stop: true });
     else expect(answer.status).toBe(name === 'completeDeviceCommand' ? 409 : 404);
   });
 
@@ -102,6 +123,10 @@ describe('what belongs to somebody else', () => {
     expect((await api.call(API.listTransactions, { query: {} })).items).toHaveLength(1);
     expect((await api.call(API.listDeviceCommands)).items).toHaveLength(1);
     expect((await api.call(API.listProjects)).items[0]?.name).toBe('Casa');
+    expect((await api.call(API.listComputers)).items[0]?.name).toBe('MSI');
+    expect((await api.call(API.listComputerTasks, { query: {} })).items).toMatchObject([
+      { status: 'running' },
+    ]);
   });
 
   it('does not appear in the lists and in the searches of others', async () => {
@@ -118,6 +143,7 @@ describe('what belongs to somebody else', () => {
       api.call(API.listProjects),
       api.call(API.listAutomations),
       api.call(API.listDeviceCommands),
+      api.call(API.listComputerTasks, { query: {} }),
       api.call(API.searchMessages, { query: { q: 'ciao' } }),
       api.call(API.searchMemories, { query: { q: 'tè' } }),
       api.call(API.searchDocuments, { query: { q: 'note' } }),

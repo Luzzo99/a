@@ -3,12 +3,16 @@ import type { Logger } from '@jarvis/shared';
 import type { IntegrationProvider, Locale, Scope, ToolRisk } from '@jarvis/types';
 import type { z } from 'zod';
 
+/** Who is waiting for the answer. In the background nobody is, so a tool may take its time. */
+export type RunChannel = 'chat' | 'voice' | 'background';
+
 export interface ToolContext<Services> {
   userId: string;
   runId: string;
   callId: string;
   agentId: string;
   conversationId: string | null;
+  channel: RunChannel;
   locale: Locale;
   timezone: string;
   now: Date;
@@ -26,6 +30,8 @@ export interface ToolOutput {
   source?: string;
   /** Overrides `untrustedOutput` when only some results contain third-party text. */
   untrusted?: boolean;
+  /** Said by the tool itself: it stays outside what third parties wrote. */
+  note?: string;
 }
 
 export interface ToolOptions<Input, Services> {
@@ -46,6 +52,14 @@ export interface ToolOptions<Input, Services> {
   untrustedOutput?: boolean;
   /** Writes text that later runs will trust as the user's own: memories, automations, goals. */
   trustedWrite?: boolean;
+  /**
+   * A place kept apart, such as a computer where JARVIS has an account of its own. What is read there
+   * makes every other tool ask before acting, but not the tools of the same place: whatever a file
+   * can make them do stays where the file already was.
+   */
+  confinedTo?: string;
+  /** Called again with the same call id, it goes on with the same action instead of repeating it. */
+  resumable?: boolean;
   /** URLs the call would contact, checked against the ones seen during the run. */
   urls?: (input: Input) => string[];
   timeoutMs?: number;
@@ -72,6 +86,8 @@ export interface Tool<Services> {
   readonly provider: IntegrationProvider | null;
   readonly untrustedOutput: boolean;
   readonly trustedWrite: boolean;
+  readonly confinedTo: string | null;
+  readonly resumable: boolean;
   readonly timeoutMs: number;
   readonly spec: ToolSpec;
   /** Validates the arguments written by the model. */
@@ -98,6 +114,8 @@ export function defineTool<Input extends Record<string, unknown>, Services>(
     provider: options.provider ?? null,
     untrustedOutput: options.untrustedOutput ?? false,
     trustedWrite: options.trustedWrite ?? false,
+    confinedTo: options.confinedTo ?? null,
+    resumable: options.resumable ?? false,
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     spec: { name: options.name, description: options.description, parameters: schema, strict },
     prepare(rawArguments) {

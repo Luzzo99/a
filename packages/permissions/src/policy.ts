@@ -16,7 +16,7 @@ export interface PolicyContext {
   rule: ToolRule | null;
   /** True once the run has read content written by third parties. */
   tainted: boolean;
-  /** True when the arguments contain a URL that never appeared in the run. */
+  /** True when, after such content, the arguments contain a URL that never appeared in the run. */
   unverifiedUrl: boolean;
 }
 
@@ -60,7 +60,7 @@ export function evaluatePolicy(tool: ToolPolicyInput, context: PolicyContext): P
     return ask('untrusted_context');
   }
   // A URL the model composed after reading third-party text can carry private data in its query.
-  if (context.tainted && context.unverifiedUrl) return ask('unverified_url');
+  if (context.unverifiedUrl) return ask('unverified_url');
 
   if (context.rule === 'always_ask') return ask('user_rule');
   if (context.rule === 'always_allow') return { effect: 'allow' };

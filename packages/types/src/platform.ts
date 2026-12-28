@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ConversationSchema, MessageSchema, RunStatusSchema } from './chat';
 import { IdSchema, TimestampSchema } from './common';
+import { ComputerTaskSchema } from './computer';
 import { ApprovalSchema, PermissionGrantSchema, ScopeSchema } from './permissions';
 import { VoiceNameSchema } from './settings';
 import { GoalSchema, TodoSchema, AutomationSchema, FinanceSummarySchema } from './work';
@@ -29,14 +30,21 @@ export type SaveCustomAgentRequest = z.infer<typeof SaveCustomAgentRequestSchema
 
 // --- Integrations --------------------------------------------------------------
 
-export const IntegrationProviderSchema = z.enum(['google', 'home_assistant', 'http_api', 'device']);
+export const IntegrationProviderSchema = z.enum([
+  'google',
+  'home_assistant',
+  'http_api',
+  'device',
+  /** Linked from the computer itself: see `computer.ts`. */
+  'computer',
+]);
 export type IntegrationProvider = z.infer<typeof IntegrationProviderSchema>;
 
 export const IntegrationInfoSchema = z.object({
   provider: IntegrationProviderSchema,
   name: z.string(),
   description: z.string(),
-  authType: z.enum(['oauth', 'token', 'device']),
+  authType: z.enum(['oauth', 'token', 'device', 'code']),
   /** `not_configured`: the server operator has not set the credentials this provider needs. */
   status: z.enum(['not_configured', 'disconnected', 'connected', 'error']),
   accountLabel: z.string().nullable(),
@@ -189,6 +197,7 @@ export const NotificationKindSchema = z.enum([
   'goal',
   'reminder',
   'device_command',
+  'computer',
   'security',
 ]);
 export type NotificationKind = z.infer<typeof NotificationKindSchema>;
@@ -335,6 +344,9 @@ export const UserEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('conversation.updated'), conversationId: IdSchema }),
   z.object({ type: z.literal('notification.created'), notification: NotificationSchema }),
   z.object({ type: z.literal('device.command'), command: DeviceCommandSchema }),
+  /** A computer was linked, went away or came back. */
+  z.object({ type: z.literal('computer.updated') }),
+  z.object({ type: z.literal('computer.task'), task: ComputerTaskSchema }),
   z.object({ type: z.literal('document.updated'), document: DocumentSchema }),
 ]);
 export type UserEvent = z.infer<typeof UserEventSchema>;

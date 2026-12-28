@@ -30,6 +30,9 @@ export const ScopeSchema = z.enum([
   'home:read',
   'home:control',
   'http:call',
+  'computer:read',
+  'computer:write',
+  'computer:run',
 ]);
 export type Scope = z.infer<typeof ScopeSchema>;
 

@@ -15,6 +15,8 @@ import type { AuthService } from '../security/auth-service';
 import type { PermissionService } from '../security/permission-service';
 import type { SafeFetcher } from '../security/safe-fetch';
 import type { UsageService } from '../security/usage-service';
+import type { ComputerService } from './computers/computer-service';
+import type { ComputerTasks } from './computers/computer-tasks';
 import type { DeviceBridge } from './device-bridge';
 import type { ExchangeRates } from './exchange-rates';
 import type { IntegrationService } from './integrations/integration-service';
@@ -37,6 +39,8 @@ export interface ToolServices {
   goals: GoalService;
   integrations: IntegrationService;
   device: DeviceBridge;
+  computers: ComputerService;
+  computerTasks: ComputerTasks;
   /** Null when the AI provider does not offer it. */
   webSearch: WebSearchProvider | null;
   fetcher: SafeFetcher;

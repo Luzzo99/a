@@ -31,6 +31,7 @@ export interface PushServiceOptions {
 const SETTING_OF: Record<NotificationKind, keyof NotificationSettings | null> = {
   approval: 'approvals',
   goal: 'goals',
+  computer: 'goals',
   reminder: 'reminders',
   security: 'security',
   device_command: null,

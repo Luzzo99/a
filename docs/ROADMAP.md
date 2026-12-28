@@ -7,7 +7,8 @@ Stati usati in tutta la documentazione:
 - **In corso:** ci si sta lavorando.
 - **Bloccata:** non può proseguire senza qualcosa che ha solo il proprietario del progetto.
 
-Il dettaglio di ogni funzione è in [TASKS.md](TASKS.md).
+Il dettaglio di ogni funzione è in [TASKS.md](TASKS.md). Queste nove fasi hanno costruito la prima versione; dal
+28 dicembre 2026 si lavora alle dodici tappe di [MARK3.md](MARK3.md#tappe).
 
 | Fase                                | Stato      | Risultato                                                                            |
 | ----------------------------------- | ---------- | ------------------------------------------------------------------------------------ |

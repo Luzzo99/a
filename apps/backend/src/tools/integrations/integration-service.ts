@@ -11,7 +11,7 @@ import type {
 } from '@jarvis/types';
 import { z } from 'zod';
 import type { KeyValueStore } from '../../core/kv';
-import { toJson, type Database, type Queryable } from '../../database/client';
+import { toJson, type Database, type Queryable, type Transaction } from '../../database/client';
 import type { AuditLog } from '../../security/audit';
 import { randomToken, type SecretBox } from '../../security/crypto';
 import type { PermissionService } from '../../security/permission-service';
@@ -69,6 +69,16 @@ const TEXT: Record<IntegrationProvider, Record<Locale, { name: string; descripti
       description: 'Calendar and contacts on this device, available while the app is open.',
     },
   },
+  computer: {
+    it: {
+      name: 'Computer',
+      description: 'Progetti, file, terminale e Claude Code sul tuo PC, con un account riservato.',
+    },
+    en: {
+      name: 'Computer',
+      description: 'Projects, files, terminal and Claude Code on your PC, with an account apart.',
+    },
+  },
 };
 
 const AUTH_TYPE: Record<IntegrationProvider, IntegrationInfo['authType']> = {
@@ -76,6 +86,7 @@ const AUTH_TYPE: Record<IntegrationProvider, IntegrationInfo['authType']> = {
   home_assistant: 'token',
   http_api: 'token',
   device: 'device',
+  computer: 'code',
 };
 
 interface IntegrationRow {
@@ -156,9 +167,10 @@ export class IntegrationService {
     userId: string,
     provider: IntegrationProvider,
     input: { label: string; credentials: object | null; config?: object; scopes: Scope[] },
+    transaction?: Transaction,
   ): Promise<void> {
     const { db, box, permissions, audit } = this.options;
-    await db.transaction(async (tx) => {
+    const store = async (tx: Transaction) => {
       await tx.query(
         `insert into integrations (user_id, provider, status, account_label, credentials, config)
          values ($1, $2, 'connected', $3, $4, $5)
@@ -192,7 +204,8 @@ export class IntegrationService {
         },
         tx,
       );
-    });
+    };
+    await (transaction ? store(transaction) : db.transaction(store));
   }
 
   private async load<T>(
@@ -270,11 +283,15 @@ export class IntegrationService {
     );
   }
 
-  async disconnect(userId: string, provider: IntegrationProvider): Promise<void> {
+  async disconnect(
+    userId: string,
+    provider: IntegrationProvider,
+    transaction?: Transaction,
+  ): Promise<void> {
     const { db, permissions, audit } = this.options;
     // The local copy is deleted in any case, which is what the user asked for.
     if (provider === 'google') await this.revokeAll(userId);
-    await db.transaction(async (tx) => {
+    const forget = async (tx: Transaction) => {
       const { rowCount } = await tx.query(
         'delete from integrations where user_id = $1 and provider = $2',
         [userId, provider],
@@ -289,7 +306,8 @@ export class IntegrationService {
         { userId, actor: 'user', action: 'integration.disconnected', target: provider },
         tx,
       );
-    });
+    };
+    await (transaction ? forget(transaction) : db.transaction(forget));
   }
 
   // Google --------------------------------------------------------------------------------------------
@@ -506,5 +524,18 @@ export class IntegrationService {
       throw new AppError('validation_error', 'Autorizzazioni non valide per il telefono');
     }
     await this.save(userId, 'device', { label: deviceName, credentials: null, scopes });
+  }
+
+  // Computers -------------------------------------------------------------------------------------------------
+
+  /** Another computer finds the permissions as they are: they are given once, to all of them. */
+  async connectComputer(userId: string, name: string, tx: Transaction): Promise<void> {
+    const { rowCount } = await tx.query(
+      `select 1 from integrations where user_id = $1 and provider = 'computer'`,
+      [userId],
+    );
+    if (rowCount > 0) return;
+    const scopes = scopesOf('computer').map(({ scope }) => scope);
+    await this.save(userId, 'computer', { label: name, credentials: null, scopes }, tx);
   }
 }

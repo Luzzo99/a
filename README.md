@@ -141,6 +141,7 @@ pnpm check           # formato, lint, tipi, prove, segreti
 - [DEPLOYMENT.md](docs/DEPLOYMENT.md): installarlo, collegare i servizi, portarlo sui telefoni e negli store
 - [SECURITY.md](docs/SECURITY.md): difese, dati personali, rischi che restano
 - [TESTING.md](docs/TESTING.md): che cosa è provato, come, con quali risultati
+- [MARK3.md](docs/MARK3.md): la trasformazione in corso, che cosa manca e in quale ordine
 - [ROADMAP.md](docs/ROADMAP.md) e [TASKS.md](docs/TASKS.md): fasi e stato di ogni funzione
 - [CHANGELOG.md](docs/CHANGELOG.md): che cosa cambia tra una versione e l'altra
 - [CLAUDE.md](CLAUDE.md): regole per chi modifica il codice, persone o agenti

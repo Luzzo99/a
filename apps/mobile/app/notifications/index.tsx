@@ -4,6 +4,7 @@ import {
   Bell,
   BellOff,
   CheckCheck,
+  Monitor,
   ShieldAlert,
   ShieldQuestion,
   Smartphone,
@@ -25,6 +26,7 @@ import { colors, space } from '@/theme';
 const ICONS: Record<Notification['kind'], LucideIcon> = {
   approval: ShieldQuestion,
   goal: Target,
+  computer: Monitor,
   reminder: Bell,
   device_command: Smartphone,
   security: ShieldAlert,

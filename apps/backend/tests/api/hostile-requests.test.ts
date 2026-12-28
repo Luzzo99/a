@@ -2,7 +2,14 @@
 import { API, type Endpoint } from '@jarvis/types';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
-import { areaOf, createEverything, pathOf } from '../support/everything';
+import { FakeComputer } from '../support/computer';
+import {
+  areaOf,
+  createEverything,
+  createQuestion,
+  createTask,
+  pathOf,
+} from '../support/everything';
 import { docx, pdf } from '../support/files';
 import { Harness, type TestUser } from '../support/harness';
 import { localFetcher } from '../support/http';
@@ -11,13 +18,29 @@ import { hostileVariants, sampleOf, type Json } from '../support/samples';
 const endpoints = Object.entries(API) as [string, Endpoint][];
 let server: Harness;
 let user: TestUser;
+let computer: FakeComputer;
 let owned: Record<string, string>;
+
+/** What can be used only once is made again for each request. */
+const fresh: Record<string, () => Promise<string>> = {
+  answerRequest: () => createQuestion(server, computer),
+  reportTask: () => createTask(server, computer),
+};
+/** Without these parts the rest of the body would not be read. */
+const needed: Record<string, Record<string, Json>> = { reportTask: { number: 0 } };
 
 beforeAll(async () => {
   // Every name is of this computer, so that no answer depends on the network.
   server = await Harness.start({ overrides: { fetcher: localFetcher() } });
   user = await server.signUp();
-  owned = await createEverything(server, user);
+  computer = await FakeComputer.link(server, user);
+  owned = await createEverything(server, user, computer);
+  // Every code is right, or nothing after it would be read.
+  const { kv } = server.container;
+  const take = kv.take.bind(kv);
+  vi.spyOn(kv, 'take').mockImplementation(async (key) =>
+    key.startsWith('computer-code:') ? user.user.id : take(key),
+  );
   // Here nobody has to be slowed down.
   vi.spyOn(server.container.limiter, 'consume').mockResolvedValue({
     remaining: 1,
@@ -33,8 +56,21 @@ interface Request {
   type?: string;
 }
 
+/** Of what never ends by itself, the beginning is enough. */
+async function beginningOf(answer: Response): Promise<string> {
+  const reader = answer.body?.getReader();
+  const { value } = (await reader?.read()) ?? {};
+  await reader?.cancel();
+  return new TextDecoder().decode(value);
+}
+
 /** Sends the requests a few at a time. Gives those that the server did not answer as it should. */
-async function broken(method: string, requests: Request[]): Promise<string[]> {
+async function broken(
+  { method, computer: ofComputer, events, query }: Endpoint,
+  requests: Request[],
+): Promise<string[]> {
+  const { headers } = ofComputer ? computer : user;
+  const endless = events !== undefined && !query;
   const problems: string[] = [];
   const late: Request[] = [];
   const send = async (request: Request, alone = false) => {
@@ -42,10 +78,10 @@ async function broken(method: string, requests: Request[]): Promise<string[]> {
     const start = performance.now();
     const answer = await fetch(`${server.url}${path}`, {
       method,
-      headers: { ...user.headers, ...(body ? { 'content-type': type } : {}) },
+      headers: { ...headers, ...(body ? { 'content-type': type } : {}) },
       ...(body ? { body: body as BodyInit } : {}),
     });
-    const text = await answer.text();
+    const text = endless && answer.ok ? await beginningOf(answer) : await answer.text();
     const ms = performance.now() - start;
     // Another service that is missing or does not answer is a reason, unlike a mistake of this one.
     const reason = answer.ok ? 'none' : /"code":"(\w+)"/.exec(text)?.[1];
@@ -83,14 +119,14 @@ const withQuery = (path: string, query: Record<string, Json>) =>
 describe('a hostile client', () => {
   const taking = (part: 'body' | 'query') => endpoints.filter(([, endpoint]) => endpoint[part]);
 
-  it.each(taking('body'))('cannot break %s with its body', async (_name, endpoint) => {
-    const path = pathOf(endpoint, owned[areaOf(endpoint)] ?? '');
-    const requests = [...hostileVariants(validSample(endpoint.body!))].map(({ title, value }) => ({
-      title,
-      path,
-      body: JSON.stringify(value),
-    }));
-    expect(await broken(endpoint.method, requests)).toEqual([]);
+  it.each(taking('body'))('cannot break %s with its body', async (name, endpoint) => {
+    const sample = { ...(validSample(endpoint.body!) as Record<string, Json>), ...needed[name] };
+    const requests: Request[] = [];
+    for (const { title, value } of hostileVariants(sample)) {
+      const id = (await fresh[name]?.()) ?? owned[areaOf(endpoint)] ?? '';
+      requests.push({ title, path: pathOf(endpoint, id), body: JSON.stringify(value) });
+    }
+    expect(await broken(endpoint, requests)).toEqual([]);
   });
 
   it.each(taking('query'))('cannot break %s with its address', async (_name, endpoint) => {
@@ -121,7 +157,7 @@ describe('a hostile client', () => {
       }))
       // Longer addresses are refused before they are read.
       .filter(({ path: address }) => address.length < 12_000);
-    expect(await broken(endpoint.method, requests)).toEqual([]);
+    expect(await broken(endpoint, requests)).toEqual([]);
   });
 
   it('cannot break the reception of a file', async () => {
@@ -194,7 +230,8 @@ describe('a hostile client', () => {
       (other) => ({ title: `type ${other}`, path, type: other, body: whole(part(named('a.txt'))) }),
     );
 
-    expect(await broken('POST', [...names, ...contents, ...forms, ...types])).toEqual([]);
+    const files = [...names, ...contents, ...forms, ...types];
+    expect(await broken(API.uploadDocument, files)).toEqual([]);
     await server.idle();
     expect(server.takeErrors()).toEqual([]);
     const { items } = await user.api.call(API.listDocuments, { query: { limit: 100 } });
@@ -220,6 +257,6 @@ describe('a hostile client', () => {
               : {},
         ),
       }));
-    expect(await broken('GET', requests)).toEqual([]);
+    expect(await broken(API.getMe, requests)).toEqual([]);
   });
 });

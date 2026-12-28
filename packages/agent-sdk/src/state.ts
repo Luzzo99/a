@@ -33,10 +33,20 @@ export function createRunState(
 
 const MAX_SOURCES = 30;
 
+/** `place` is where the tool that read it is confined. No name of a document can pretend to be one. */
+export function sourceLabel(source: string, place: string | null): string {
+  return place ? `@${place} ${source}` : source.replace(/^@+/, '');
+}
+
 export function markUntrusted(state: RunState, source: string): void {
   if (state.untrustedSources.length < MAX_SOURCES && !state.untrustedSources.includes(source)) {
     state.untrustedSources.push(source);
   }
+}
+
+/** Whether third-party text may be steering a tool. That of its own place does not count. */
+export function isTainted(state: RunState, place: string | null): boolean {
+  return state.untrustedSources.some((source) => !place || !source.startsWith(`@${place} `));
 }
 
 function plainText(message: ModelMessage): string {

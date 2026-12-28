@@ -5,7 +5,10 @@ import type { Router } from '../router';
 /** These calls reach addresses chosen by the user. */
 const CONNECT_LIMIT = { limit: 20, windowSeconds: 600 };
 
-export function integrationRoutes(router: Router, { db, integrations }: Container): void {
+export function integrationRoutes(
+  router: Router,
+  { db, integrations, computers }: Container,
+): void {
   router.on(API.listIntegrations, async ({ user }) => ({
     items: await integrations.list(user.id, user.locale),
   }));
@@ -30,7 +33,9 @@ export function integrationRoutes(router: Router, { db, integrations }: Containe
     );
     await integrations.connectDevice(user.id, rows[0]?.device_name ?? '', body.scopes);
   });
-  router.on(API.disconnectIntegration, ({ user, params }) =>
-    integrations.disconnect(user.id, params.provider),
+  router.on(API.disconnectIntegration, ({ user, params: { provider } }) =>
+    provider === 'computer'
+      ? computers.removeAll(user.id)
+      : integrations.disconnect(user.id, provider),
   );
 }

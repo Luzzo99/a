@@ -14,6 +14,8 @@ export type SendEvent = (event: object) => void;
 
 /** Whether the client may go on listening. */
 export interface StreamGuard {
+  /** Who is listening, to count the streams of each one. */
+  owner: string;
   /** Fails when it may not, for example because its session was closed. */
   check(): Promise<unknown>;
   /** Calls back as soon as the session is closed. */
@@ -23,7 +25,7 @@ export interface StreamGuard {
 /** Answers with Server-Sent Events. Keeps track of the open ones to close them with the server. */
 export class EventStreams {
   private readonly closing = new AbortController();
-  private readonly byUser = new Map<string, Set<AbortController>>();
+  private readonly byOwner = new Map<string, Set<AbortController>>();
 
   constructor(
     private readonly metrics: Metrics,
@@ -54,7 +56,7 @@ export class EventStreams {
     }, this.heartbeatMs);
     stream.on('close', () => gone.abort());
     this.metrics.openStreams.inc();
-    const release = this.occupy(request.auth?.user.id ?? request.ip, gone);
+    const release = this.occupy(guard.owner, gone);
 
     void (async () => {
       let forget: (() => void) | undefined;
@@ -81,9 +83,9 @@ export class EventStreams {
       .send(stream);
   }
 
-  private occupy(userId: string, stream: AbortController): () => void {
-    const mine = this.byUser.get(userId) ?? new Set();
-    this.byUser.set(userId, mine.add(stream));
+  private occupy(owner: string, stream: AbortController): () => void {
+    const mine = this.byOwner.get(owner) ?? new Set();
+    this.byOwner.set(owner, mine.add(stream));
     const [oldest] = mine;
     if (oldest && mine.size > MAX_PER_USER) {
       mine.delete(oldest);
@@ -91,7 +93,7 @@ export class EventStreams {
     }
     return () => {
       mine.delete(stream);
-      if (mine.size === 0 && this.byUser.get(userId) === mine) this.byUser.delete(userId);
+      if (mine.size === 0 && this.byOwner.get(owner) === mine) this.byOwner.delete(owner);
     };
   }
 

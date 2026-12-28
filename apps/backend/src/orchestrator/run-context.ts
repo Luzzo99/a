@@ -1,16 +1,18 @@
 import {
   buildSystemPrompt,
   type AgentDefinition,
+  type RunChannel,
   type Tool,
   type ToolRegistry,
 } from '@jarvis/agent-sdk';
 import type { MemoryEngine } from '@jarvis/memory-engine';
 import { scopeDefinition } from '@jarvis/permissions';
 import type { Clock, Logger } from '@jarvis/shared';
-import type { AutonomyMode, IntegrationProvider, Locale } from '@jarvis/types';
+import type { AutonomyMode, Computer, IntegrationProvider, Locale } from '@jarvis/types';
 import type { AgentService } from '../agents/agent-service';
 import type { UserRow } from '../database/users';
 import type { AccessSnapshot, PermissionService } from '../security/permission-service';
+import type { ComputerService } from '../tools/computers/computer-service';
 import type { IntegrationService } from '../tools/integrations/integration-service';
 import type { ToolServices } from '../tools/services';
 import type { WorkRepository } from '../database/work';
@@ -38,12 +40,23 @@ const PROVIDER_TEXT: Record<IntegrationProvider, string> = {
   home_assistant: 'Home Assistant (casa)',
   http_api: 'API personalizzata',
   device: 'calendario e contatti del telefono',
+  computer: 'computer (progetti, file, terminale, Claude Code)',
 };
+
+const COMPUTER_RULES = `Come lavori sul computer:
+- Un progetto si indica con il suo nome o con il percorso della cartella. Se non lo conosci, guarda prima computer_status.
+- Per sviluppare, correggere o studiare un progetto usa computer_code con istruzioni complete: Claude Code non vede questa conversazione. Per un ritocco evidente bastano computer_read_file e computer_edit_file. Se Claude Code non è pronto, programma tu con gli altri strumenti.
+- Non dire che un lavoro è riuscito finché non lo hai verificato: esegui le prove o la compilazione con computer_run e leggi che cosa rispondono. Se falliscono, correggi e riprova; se dopo alcuni tentativi non ci riesci, spiega che cosa hai trovato.
+- Un lavoro lungo continua da solo: se lo strumento risponde che è ancora in corso, dillo in una frase e chiudi la risposta. Riceverai qui l'esito appena finisce.
+- Salva con Git solo se l'utente lo chiede. Pubblicare, eliminare e inviare dati chiedono sempre conferma.
+- Alla fine di' in breve che cosa è cambiato, come l'hai verificato e che cosa resta da fare.`;
+
+/** Whoever can start a task must be able to see how it ends, and to stop it. */
+const STARTS_TASKS = ['computer_run', 'computer_code'];
+const FOLLOWS_TASKS = ['computer_task', 'computer_stop'];
 
 /** An agent working on a goal must not start other goals: they could multiply without end. */
 const INTERACTIVE_TOOLS = new Set(['goal_start']);
-
-export type RunChannel = 'chat' | 'background' | 'voice';
 
 export interface PreparedAgent {
   agent: AgentDefinition;
@@ -59,6 +72,7 @@ export class RunContextBuilder {
       registry: ToolRegistry<ToolServices>;
       permissions: PermissionService;
       integrations: IntegrationService;
+      computers: ComputerService;
       work: WorkRepository;
       memory: MemoryEngine;
       standalone: boolean;
@@ -78,7 +92,7 @@ export class RunContextBuilder {
     summary?: string | null;
     projectId?: string | null;
   }): Promise<PreparedAgent> {
-    const { agents, registry, permissions, integrations, work, clock } = this.options;
+    const { agents, registry, permissions, integrations, computers, work, clock } = this.options;
     const { user } = input;
     const [agent, access, memories, project] = await Promise.all([
       agents.get(user.id, input.agentId),
@@ -86,13 +100,19 @@ export class RunContextBuilder {
       input.memoryEnabled ? this.recall(user.id, input.query) : '',
       input.projectId ? work.getProject(user.id, input.projectId) : null,
     ]);
+    const names = agent.tools.some((name) => STARTS_TASKS.includes(name))
+      ? [...new Set([...agent.tools, ...FOLLOWS_TASKS])]
+      : agent.tools;
     const selected = registry
-      .select(agent.tools)
+      .select(names)
       .filter((tool) => input.channel !== 'background' || !INTERACTIVE_TOOLS.has(tool.name));
     const tools = permissions.usable(selected, access);
     const api = tools.some((tool) => tool.provider === 'http_api')
       ? await integrations.describeHttpApi(user.id)
       : null;
+    const linked = tools.some((tool) => tool.provider === 'computer')
+      ? await computers.list(user.id)
+      : [];
     const system = buildSystemPrompt({
       agent,
       user: { displayName: user.display_name, locale: user.locale, timezone: user.timezone },
@@ -106,6 +126,9 @@ export class RunContextBuilder {
           ? `Questa conversazione fa parte del progetto "${project.name}" (id ${project.id}). ${project.description}`.trim()
           : '',
         api ? `Servizio raggiungibile con http_api_call: ${api}` : '',
+        linked.length > 0
+          ? `Computer collegati: ${linked.map(describeComputer).join('; ')}.\n${COMPUTER_RULES}`
+          : '',
         describeMissingServices(selected, access, user.locale),
       ]
         .filter(Boolean)
@@ -125,6 +148,15 @@ export class RunContextBuilder {
       return '';
     }
   }
+}
+
+function describeComputer({ name, online, profile }: Computer): string {
+  const { programs, operations } = profile;
+  return `«${name}» (${[
+    online ? 'acceso' : 'ora non raggiungibile',
+    profile.system,
+    programs.claudeReady && operations.claude ? 'Claude Code pronto' : 'Claude Code non pronto',
+  ].join(', ')})`;
 }
 
 /** What the user would have to connect or authorise to use the other tools of the agent. */

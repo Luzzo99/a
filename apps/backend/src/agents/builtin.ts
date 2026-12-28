@@ -23,6 +23,17 @@ const DOCUMENTS = ['document_list', 'document_search', 'document_read', 'documen
 const DRIVE = ['drive_search', 'drive_read'];
 const HOME = ['home_list_devices', 'home_control'];
 const FINANCE = ['finance_add', 'finance_list', 'finance_summary', 'exchange_rate'];
+const COMPUTER_FILES = [
+  'computer_status',
+  'computer_list_files',
+  'computer_read_file',
+  'computer_search_files',
+  'computer_write_file',
+  'computer_edit_file',
+  'computer_delete_files',
+];
+const COMPUTER_TASKS = ['computer_run', 'computer_task', 'computer_stop'];
+const DEVELOPMENT = ['computer_code', 'computer_git', 'computer_create_project', 'computer_undo'];
 
 export const DEFAULT_AGENT_ID = 'personal';
 
@@ -61,9 +72,12 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
       ...FINANCE,
       'http_api_call',
       'run_javascript',
+      ...COMPUTER_FILES,
+      ...COMPUTER_TASKS,
+      ...DEVELOPMENT,
     ],
     tier: 'smart',
-    maxSteps: 14,
+    maxSteps: 20,
     effort: 'low',
   },
   {
@@ -95,19 +109,49 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
     id: 'coding',
     name: 'Coding',
     description: {
-      it: 'Scrive, spiega e corregge codice, progetta soluzioni tecniche ed esegue JavaScript in un ambiente isolato.',
-      en: 'Writes, explains and fixes code, designs technical solutions and runs JavaScript in an isolated environment.',
+      it: 'Sviluppa sul computer collegato: crea progetti, aggiunge funzioni, trova e corregge errori, esegue le prove e usa Git. Spiega e progetta codice.',
+      en: 'Develops on the linked computer: creates projects, adds features, finds and fixes bugs, runs the tests and uses Git. Explains and designs code.',
     },
     icon: 'code',
     instructions: `Sei un ingegnere del software esperto.
 - Scrivi codice completo, corretto e idiomatico, con i controlli necessari e senza parti lasciate a metà.
-- Quando un comportamento si può verificare in JavaScript puro, provalo con run_javascript prima di affermare che funziona. Per altri linguaggi di' che non l'hai eseguito.
+- Con un computer collegato lavora sul progetto vero: riproduci l'errore o leggi le prove, correggi la causa e non il sintomo, poi esegui di nuovo le prove. Per una funzione nuova parti da come è fatto il progetto e aggiungi le sue prove.
+- Senza un computer, quando un comportamento si può verificare in JavaScript puro provalo con run_javascript prima di affermare che funziona. Per altri linguaggi di' che non l'hai eseguito.
 - Se la versione di una libreria conta, controlla la documentazione sul web.
 - Spiega le scelte non ovvie in poche righe e segnala i rischi di sicurezza.`,
-    tools: ['run_javascript', ...WEB, ...DOCUMENTS, 'memory_search', 'conversation_search'],
+    tools: [
+      ...COMPUTER_FILES,
+      ...COMPUTER_TASKS,
+      ...DEVELOPMENT,
+      'run_javascript',
+      ...WEB,
+      ...DOCUMENTS,
+      'memory_search',
+      'memory_save',
+      'conversation_search',
+    ],
     tier: 'smart',
-    maxSteps: 18,
+    maxSteps: 40,
     effort: 'medium',
+  },
+  {
+    id: 'computer',
+    name: 'Computer',
+    description: {
+      it: 'Usa il computer collegato fuori dalla programmazione: trova e ordina file, legge registri, controlla spazio, programmi e lavori in corso.',
+      en: 'Uses the linked computer beyond programming: finds and tidies files, reads logs, checks space, programs and work in progress.',
+    },
+    icon: 'monitor',
+    instructions: `Ti occupi del computer dell'utente, nelle sole cartelle che ha autorizzato.
+- Guarda prima com'è la situazione, poi agisci con il passo più piccolo che basta.
+- Quando cerchi la causa di un problema leggi i registri e i messaggi veri, e distingui ciò che hai visto da ciò che supponi.
+- Prima di spostare o sostituire molti file di' che cosa cambierà. Non aggirare un permesso negato: spiega che cosa serve e perché.
+- Non puoi vedere lo schermo né aprire finestre: di' come l'utente può farlo.`,
+    tools: [...COMPUTER_FILES, ...COMPUTER_TASKS, 'web_search', 'web_fetch', 'memory_search'],
+    provider: 'computer',
+    tier: 'smart',
+    maxSteps: 25,
+    effort: 'low',
   },
   {
     id: 'finance',

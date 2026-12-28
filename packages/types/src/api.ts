@@ -26,6 +26,21 @@ import {
 } from './chat';
 import { DateSchema, IdSchema, PageQuerySchema, pageOf } from './common';
 import {
+  ComputerCodeSchema,
+  ComputerCommandSchema,
+  ComputerNameSchema,
+  ComputerProfileSchema,
+  ComputerReplySchema,
+  ComputerSchema,
+  ComputerTaskEventSchema,
+  ComputerTaskSchema,
+  FollowCommandsRequestSchema,
+  LinkComputerRequestSchema,
+  LinkComputerResponseSchema,
+  TaskReportAnswerSchema,
+  TaskReportSchema,
+} from './computer';
+import {
   CreateMemoryRequestSchema,
   MemoryKindSchema,
   MemorySchema,
@@ -104,6 +119,8 @@ export interface Endpoint {
   path: string;
   /** Works without signing in. */
   public?: boolean;
+  /** Only for a linked computer, which shows a token of its own. */
+  computer?: boolean;
   params?: z.ZodType;
   query?: z.ZodType;
   body?: z.ZodType;
@@ -750,5 +767,97 @@ export const API = {
     path: '/v1/device-commands/:id/result',
     params: ById,
     body: DeviceCommandResultRequestSchema,
+  }),
+
+  // Computers -------------------------------------------------------------------------------------
+  listComputers: endpoint({
+    method: 'GET',
+    path: '/v1/computers',
+    response: itemsOf(ComputerSchema),
+  }),
+  /** A code that links a computer, once and within a few minutes. */
+  createComputerCode: endpoint({
+    method: 'POST',
+    path: '/v1/computers/code',
+    response: ComputerCodeSchema,
+  }),
+  renameComputer: endpoint({
+    method: 'PATCH',
+    path: '/v1/computers/:id',
+    params: ById,
+    body: z.object({ name: ComputerNameSchema }),
+    response: ComputerSchema,
+  }),
+  /** Its token stops working at once, and so does everything it was doing. */
+  removeComputer: endpoint({ method: 'DELETE', path: '/v1/computers/:id', params: ById }),
+  /** Stops everything that is going on, on every computer. */
+  stopComputers: endpoint({
+    method: 'POST',
+    path: '/v1/computers/stop',
+    response: z.object({ stopped: z.number().int() }),
+  }),
+  listComputerTasks: endpoint({
+    method: 'GET',
+    path: '/v1/computer-tasks',
+    query: PageQuerySchema.extend({ active: QueryBoolean.default(false) }),
+    response: pageOf(ComputerTaskSchema),
+  }),
+  watchComputerTask: endpoint({
+    method: 'GET',
+    path: '/v1/computer-tasks/:id',
+    params: ById,
+    query: LiveQuery,
+    events: ComputerTaskEventSchema,
+  }),
+  stopComputerTask: endpoint({
+    method: 'POST',
+    path: '/v1/computer-tasks/:id/stop',
+    params: ById,
+  }),
+  undoComputerTask: endpoint({
+    method: 'POST',
+    path: '/v1/computer-tasks/:id/undo',
+    params: ById,
+    response: z.object({ restored: z.array(z.string()) }),
+  }),
+
+  // Called by the computers -----------------------------------------------------------------------
+  linkComputer: endpoint({
+    method: 'POST',
+    path: '/v1/computer/link',
+    public: true,
+    body: LinkComputerRequestSchema,
+    response: LinkComputerResponseSchema,
+  }),
+  unlinkComputer: endpoint({ method: 'DELETE', path: '/v1/computer/link', computer: true }),
+  followCommands: endpoint({
+    method: 'POST',
+    path: '/v1/computer/commands',
+    computer: true,
+    body: FollowCommandsRequestSchema,
+    events: ComputerCommandSchema,
+  }),
+  /** Every 25 seconds. False when the server has lost the channel: it must be opened again. */
+  confirmPresence: endpoint({
+    method: 'POST',
+    path: '/v1/computer/presence',
+    computer: true,
+    body: z.object({ profile: ComputerProfileSchema }),
+    response: z.object({ connected: z.boolean() }),
+  }),
+  answerRequest: endpoint({
+    method: 'POST',
+    path: '/v1/computer/requests/:id',
+    computer: true,
+    params: ById,
+    body: ComputerReplySchema,
+  }),
+  reportTask: endpoint({
+    method: 'POST',
+    path: '/v1/computer/tasks/:id',
+    computer: true,
+    params: ById,
+    body: TaskReportSchema,
+    response: TaskReportAnswerSchema,
   }),
 };

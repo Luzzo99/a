@@ -49,6 +49,7 @@ import { RunContextBuilder } from './orchestrator/run-context';
 import { RunExecutor } from './orchestrator/run-executor';
 import { RunRepository } from './orchestrator/run-repository';
 import { RunStreams } from './orchestrator/run-stream';
+import { TaskFollowUp } from './orchestrator/task-follow-up';
 import { Scheduler } from './orchestrator/scheduler';
 import { AccessTokens } from './security/access-tokens';
 import { AccountService } from './security/account-service';
@@ -62,6 +63,8 @@ import { ReportService } from './security/report-service';
 import { SafeFetcher } from './security/safe-fetch';
 import { UsageService } from './security/usage-service';
 import { createToolRegistry, TOOL_NAMES } from './tools';
+import { ComputerService, type ComputerServiceOptions } from './tools/computers/computer-service';
+import { ComputerTasks, type ComputerTasksOptions } from './tools/computers/computer-tasks';
 import { DeviceBridge } from './tools/device-bridge';
 import { ExchangeRates } from './tools/exchange-rates';
 import { GOOGLE_URLS, GoogleOAuth, type GoogleUrls } from './tools/integrations/google';
@@ -102,6 +105,8 @@ export interface ContainerOverrides extends Partial<Ai> {
     'concurrency' | 'pollMs' | 'leaseMs' | 'retryBaseMs' | 'repeatFailures'
   >;
   deviceWait?: { waitMs: number; notifyAfterMs: number };
+  computerWait?: Pick<ComputerServiceOptions, 'requestMs'> &
+    Pick<ComputerTasksOptions, 'receivedMs' | 'patienceMs'>;
   maintenanceDelayMs?: number;
 }
 
@@ -259,6 +264,28 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     clock,
     ...overrides.deviceWait,
   });
+  const computers = new ComputerService({
+    db,
+    kv,
+    bus,
+    events,
+    integrations,
+    notifications,
+    audit,
+    clock,
+    standalone: config.standalone,
+    ...overrides.computerWait,
+  });
+  const computerTasks = new ComputerTasks({
+    db,
+    bus,
+    events,
+    jobs,
+    audit,
+    computers,
+    clock,
+    ...overrides.computerWait,
+  });
 
   // Agents. The executor, the goals and the tools need each other: functions break the circle.
   const { standalone } = config;
@@ -277,6 +304,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     registry,
     permissions,
     integrations,
+    computers,
     work,
     memory,
     standalone,
@@ -388,6 +416,8 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     voice,
     chat,
     goals,
+    computers,
+    computerTasks,
     streams,
     audit,
     clock,
@@ -411,6 +441,8 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     goals,
     integrations,
     device,
+    computers,
+    computerTasks,
     webSearch,
     fetcher,
     isolated,
@@ -454,6 +486,17 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   });
   jobs.register('push.send', { run: ({ notificationId }) => push.deliver(notificationId) });
   jobs.register('voice.hang_up', { run: async ({ callId }) => realtime?.hangUp(callId) });
+  const followUps = new TaskFollowUp({
+    db,
+    tasks: computerTasks,
+    chat,
+    notifications,
+    jobs,
+    clock,
+  });
+  jobs.register('computer.follow_up', {
+    run: ({ taskId, attempt }) => followUps.run(taskId, attempt),
+  });
 
   const scheduler = new Scheduler(
     [
@@ -461,6 +504,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
       { name: 'approvals', everyMs: 15_000, run: () => approvals.expire() },
       { name: 'voice-sessions', everyMs: 15_000, run: () => voice.closeAbandoned() },
       { name: 'device-commands', everyMs: 60_000, run: () => device.expire() },
+      { name: 'computer-tasks', everyMs: 60_000, run: () => computerTasks.expire() },
       {
         name: 'embeddings',
         everyMs: 60_000,
@@ -502,6 +546,8 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     documents,
     integrations,
     device,
+    computers,
+    computerTasks,
     agents,
     registry,
     runs,

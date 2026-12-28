@@ -11,6 +11,7 @@ import {
 import { AppError } from '@jarvis/shared';
 import { API, type Endpoint } from '@jarvis/types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { FakeComputer } from '../support/computer';
 import { codeOf, eventually } from '../support/errors';
 import { areaOf, createEverything, pathOf } from '../support/everything';
 import { Harness, type TestUser } from '../support/harness';
@@ -147,8 +148,11 @@ describe('what the server offers', () => {
     // What is deleted cannot be asked for any more.
     .sort(([, a], [, b]) => Number(a.method === 'DELETE') - Number(b.method === 'DELETE'));
 
+  let computer: FakeComputer;
+
   async function ask(name: string, endpoint: Endpoint, id: string): Promise<void> {
-    const headers: Record<string, string> = { ...person.headers };
+    const { headers: own } = endpoint.computer ? computer : person;
+    const headers: Record<string, string> = { ...own };
     let body: string | FormData | undefined;
     if (name === 'uploadDocument' || name === 'transcribe') {
       body = new FormData();
@@ -164,8 +168,8 @@ describe('what the server offers', () => {
       headers,
       ...(body ? { body } : {}),
     });
-    // The live channel never ends by itself.
-    if (name === 'watchEvents') await response.body?.cancel();
+    // These channels never end by themselves.
+    if (name === 'watchEvents' || name === 'followCommands') await response.body?.cancel();
     else await response.arrayBuffer();
   }
 
@@ -181,7 +185,8 @@ describe('what the server offers', () => {
 
   /** One object of every kind, and an automation that needs the AI. */
   async function prepare(): Promise<Record<string, string>> {
-    const owned = await createEverything(server, person);
+    computer = await FakeComputer.link(server, person);
+    const owned = await createEverything(server, person, computer);
     const { automation } = await person.api.call(API.createAutomation, {
       body: {
         name: 'Rassegna',

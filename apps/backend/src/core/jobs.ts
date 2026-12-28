@@ -16,6 +16,7 @@ export interface JobPayloads {
   'document.process': { documentId: string };
   'push.send': { notificationId: string };
   'voice.hang_up': { callId: string };
+  'computer.follow_up': { taskId: string; attempt: number };
 }
 export type JobType = keyof JobPayloads;
 
@@ -39,6 +40,7 @@ const QUEUE_OF: Record<JobType, QueueName> = {
   'document.process': 'documents',
   'push.send': 'interactive',
   'voice.hang_up': 'interactive',
+  'computer.follow_up': 'interactive',
 };
 
 /** Where the processes tell each other that there is new work. */

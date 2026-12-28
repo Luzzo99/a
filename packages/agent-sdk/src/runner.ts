@@ -20,7 +20,14 @@ import {
 } from '@jarvis/shared';
 import type { ApprovalReason, Scope, ToolActivity, ToolRisk } from '@jarvis/types';
 import type { AgentDefinition } from './registry';
-import { fitContext, hasUnverifiedUrl, markUntrusted, type RunState } from './state';
+import {
+  fitContext,
+  hasUnverifiedUrl,
+  isTainted,
+  markUntrusted,
+  sourceLabel,
+  type RunState,
+} from './state';
 import type { PreparedCall, Tool, ToolContext } from './tool';
 
 const MAX_TOOL_OUTPUT_CHARS = 32_000;
@@ -112,6 +119,7 @@ interface Approved<Services> {
   call: ToolCall;
   tool: Tool<Services>;
   prepared: PreparedCall<Services>;
+  tainted: boolean;
 }
 
 /**
@@ -161,7 +169,7 @@ export async function resolvePendingCalls<Services>(
 
   // Calls of the same turn were written before seeing each other's results, so they are all judged
   // on the context as it was when the model wrote them.
-  const tainted = state.untrustedSources.length > 0;
+  const sources = [...state.untrustedSources];
   const approvals: ApprovalNeed[] = [];
   const authorised: Approved<Services>[] = [];
 
@@ -187,10 +195,11 @@ export async function resolvePendingCalls<Services>(
       continue;
     }
 
+    const tainted = isTainted({ ...state, untrustedSources: sources }, tool.confinedTo);
     const decision = decisions?.get(call.id);
     if (decision) {
       if (decision.approved) {
-        authorised.push({ call, tool, prepared });
+        authorised.push({ call, tool, prepared, tainted });
       } else {
         const note = decision.note ? ` Motivo: ${decision.note}` : '';
         await settle(
@@ -207,10 +216,10 @@ export async function resolvePendingCalls<Services>(
       tool,
       risk: prepared.risk,
       tainted,
-      unverifiedUrl: hasUnverifiedUrl(state, prepared.urls),
+      unverifiedUrl: sources.length > 0 && hasUnverifiedUrl(state, prepared.urls),
     });
     if (policy.effect === 'allow') {
-      authorised.push({ call, tool, prepared });
+      authorised.push({ call, tool, prepared, tainted });
     } else if (policy.effect === 'deny') {
       await settle(
         call,
@@ -241,16 +250,16 @@ export async function resolvePendingCalls<Services>(
     }
   }
 
-  const run = async ({ call, tool, prepared }: Approved<Services>) => {
+  const run = async ({ call, tool, prepared, tainted }: Approved<Services>) => {
     throwIfAborted(signal);
     const writes = prepared.risk !== 'read_internal' && prepared.risk !== 'read_external';
     const claim = writes ? await hooks.claim?.(call, tool) : undefined;
     if (claim?.status === 'finished') {
-      if (tool.untrustedOutput) markUntrusted(state, tool.name);
+      if (tool.untrustedOutput) markUntrusted(state, sourceLabel(tool.name, tool.confinedTo));
       await settle(call, claim.outcome, claim.output, { tool, prepared });
       return;
     }
-    if (claim?.status === 'unknown') {
+    if (claim?.status === 'unknown' && !tool.resumable) {
       await settle(
         call,
         'failed',
@@ -293,8 +302,10 @@ export async function resolvePendingCalls<Services>(
       );
       if (result.untrusted ?? tool.untrustedOutput) {
         const findings = scanForInjection(textsIn(result.content));
-        output = await quarantine(output, findings, result.source ?? tool.name, tool.name);
+        const source = sourceLabel(result.source ?? tool.name, tool.confinedTo);
+        output = await quarantine(output, findings, source, tool.name);
       }
+      if (result.note) output += `\n${result.note}`;
     } catch (error) {
       // A cancelled run stops here; every other failure is reported to the model.
       throwIfAborted(signal);

@@ -2,6 +2,7 @@
 import { API, ScopeSchema } from '@jarvis/types';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { createToolRegistry } from '../../src/tools';
+import { FakeComputer, resultOf } from '../support/computer';
 import { createEverything } from '../support/everything';
 import { FakeGoogle } from '../support/google';
 import { Harness, type TestUser } from '../support/harness';
@@ -19,6 +20,15 @@ const examples = (): Record<string, Record<string, Json>> => ({
   calendar_create_event: { guests: ['anna@example.com'] },
   email_send: { to: ['anna@example.com'], cc: ['marco@example.com'] },
   home_control: { entityId: 'light.salotto' },
+  computer_code: { continueTask: owned['computer-tasks']! },
+  computer_task: { taskId: owned['computer-tasks']! },
+  computer_stop: { taskId: owned['computer-tasks']! },
+  computer_undo: { taskId: owned['computer-tasks']! },
+  ...Object.fromEntries(
+    tools
+      .filter((tool) => tool.provider === 'computer')
+      .map((tool) => [tool.name, { computer: 'MSI' }]),
+  ),
 });
 const tools = createToolRegistry({ webSearch: false }).list();
 
@@ -30,6 +40,33 @@ const google = new FakeGoogle();
 let server: Harness;
 let user: TestUser;
 let owned: Record<string, string>;
+
+/** A computer that does everything at once. */
+async function openComputer(): Promise<FakeComputer> {
+  const computer = await FakeComputer.link(server, user);
+  const path = 'C:\\Progetti\\negozio';
+  Object.assign(computer.answers, {
+    projects: () => ({ projects: [] }),
+    list: () => ({ path, entries: [], more: false }),
+    read: () => ({ path, text: 'Testo', from: 1, totalLines: 1, more: false }),
+    search: () => ({ matches: [], more: false }),
+    write: () => ({ path, created: true }),
+    edit: () => ({ path, replaced: 1 }),
+    delete: () => ({ deleted: [path], bin: 'C:\\ProgramData\\JARVIS\\cestino' }),
+    git: () => ({ text: 'Fatto' }),
+    create: () => ({ path }),
+    system: () => ({
+      uptimeHours: 1,
+      processor: 'Intel',
+      memory: { totalGb: 32, freeGb: 16 },
+      disks: [],
+    }),
+    undo: () => ({ restored: [path] }),
+  } satisfies FakeComputer['answers']);
+  computer.onTask = (id) => void computer.finish(id, { text: 'Fatto' }, 'Uscita\n');
+  computer.onStop = (id) => void computer.stopTask(id);
+  return computer.connect();
+}
 
 beforeAll(async () => {
   await Promise.all([house.start(), google.server.start()]);
@@ -48,7 +85,12 @@ beforeAll(async () => {
     },
   });
   user = await server.signUp();
-  owned = await createEverything(server, user);
+  const computer = await openComputer();
+  owned = await createEverything(server, user, computer);
+  await server.db.query(
+    `update computer_tasks set status = 'completed', finished_at = now(), result = $1`,
+    [resultOf({ undoable: true, session: 'sessione' })],
+  );
   const { api } = user;
   // Only https is accepted, and this computer has no certificate.
   const local = `http://casa.example:${new URL(house.url).port}`;

@@ -4,6 +4,7 @@ import { accountRoutes } from './account';
 import { agentRoutes } from './agents';
 import { authRoutes } from './auth';
 import { chatRoutes } from './chat';
+import { computerRoutes } from './computers';
 import { documentRoutes } from './documents';
 import { goalRoutes } from './goals';
 import { integrationRoutes } from './integrations';
@@ -23,6 +24,7 @@ export function connectRoutes(router: Router, container: Container): void {
   goalRoutes(router, container);
   agentRoutes(router, container);
   integrationRoutes(router, container);
+  computerRoutes(router, container);
   documentRoutes(router, container);
   voiceRoutes(router, container);
   notificationRoutes(router, container);

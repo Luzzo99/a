@@ -206,6 +206,7 @@ export class PageServer {
         route: (route: unknown) => routes.push(route as Route),
       } as unknown as RouterOptions['app'],
       auth: container.auth,
+    computers: container.computers,
       limiter: container.limiter,
       streams: this.streams,
       requestsPerMinute: container.config.rateLimitPerMinute,

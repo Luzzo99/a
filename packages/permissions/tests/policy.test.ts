@@ -87,8 +87,11 @@ describe('safety rules', () => {
       effect: 'ask',
       reason: 'unverified_url',
     });
+    // Also when what was read cannot steer the tool itself.
+    expect(evaluatePolicy(tool, context({ unverifiedUrl: true }))).toMatchObject({
+      reason: 'unverified_url',
+    });
     expect(evaluatePolicy(tool, context({ tainted: true })).effect).toBe('allow');
-    expect(evaluatePolicy(tool, context({ unverifiedUrl: true })).effect).toBe('allow');
   });
 
   it('refuses tools the user has switched off', () => {

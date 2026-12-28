@@ -1,5 +1,6 @@
 import { ToolRegistry } from '@jarvis/agent-sdk';
 import { codeTools } from './code-tools';
+import { computerTools } from './computer-tools';
 import type { JarvisTool } from './define';
 import { deviceTools } from './device-tools';
 import { documentTools } from './document-tools';
@@ -28,6 +29,7 @@ const ALL_TOOLS: JarvisTool[] = [
   ...deviceTools,
   ...homeTools,
   ...httpApiTools,
+  ...computerTools,
   ...securityTools,
 ];
 

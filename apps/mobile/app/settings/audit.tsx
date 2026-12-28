@@ -13,7 +13,15 @@ import { formatAgo } from '@/i18n/format';
 import { useApi, usePages } from '@/services/query';
 import { space } from '@/theme';
 
-const AREAS = ['auth', 'tool', 'approval', 'integration', 'permission', 'security'] as const;
+const AREAS = [
+  'auth',
+  'tool',
+  'approval',
+  'integration',
+  'computer',
+  'permission',
+  'security',
+] as const;
 const ICONS: Record<AuditEntry['actor'], LucideIcon> = {
   user: UserRound,
   agent: Bot,
