@@ -211,9 +211,9 @@ export class Service {
         if (this.connected) log.write('collegamento caduto');
         this.connected = false;
         if (ended === 'removed') {
-          log.write('scollegato dall’app');
           // In the meantime somebody may have linked it again.
           if (this.links.read()?.token === link.token) this.links.forget();
+          log.write('scollegato dall’app');
           return;
         }
         // Somebody has linked this computer again, perhaps to another server.

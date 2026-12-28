@@ -16,6 +16,8 @@ export const WINDOWS = process.platform === 'win32';
 export const command = (windows: string, unix: string) => (WINDOWS ? windows : unix);
 
 const FAKE_CLAUDE = fileURLToPath(new URL('fake-claude.mjs', import.meta.url));
+/** On Windows the temporary folder is among the data of the programs, which cannot be authorised. */
+const BASE = WINDOWS ? os.homedir() : os.tmpdir();
 
 type Changes = Partial<Omit<Policy, 'operations' | 'limits'>> & {
   operations?: Partial<Policy['operations']>;
@@ -58,7 +60,7 @@ export class Workspace {
   }
 
   static async create(changes: Changes = {}): Promise<Workspace> {
-    const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'jarvis-computer-')));
+    const root = await realpath(await mkdtemp(path.join(BASE, 'jarvis-computer-')));
     onTestFinished(() => rm(root, { recursive: true, force: true, maxRetries: 10 }));
     const projects = path.join(root, 'Progetti');
     await mkdir(projects);

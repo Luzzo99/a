@@ -20,15 +20,11 @@ const examples = (): Record<string, Record<string, Json>> => ({
   calendar_create_event: { guests: ['anna@example.com'] },
   email_send: { to: ['anna@example.com'], cc: ['marco@example.com'] },
   home_control: { entityId: 'light.salotto' },
+  computer_create_project: { repository: 'https://github.com/anna/negozio.git' },
   computer_code: { continueTask: owned['computer-tasks']! },
   computer_task: { taskId: owned['computer-tasks']! },
   computer_stop: { taskId: owned['computer-tasks']! },
   computer_undo: { taskId: owned['computer-tasks']! },
-  ...Object.fromEntries(
-    tools
-      .filter((tool) => tool.provider === 'computer')
-      .map((tool) => [tool.name, { computer: 'MSI' }]),
-  ),
 });
 const tools = createToolRegistry({ webSearch: false }).list();
 
@@ -158,6 +154,7 @@ it.each(tools.map((tool) => [tool.name, tool] as const))(
     const variants = [false, true].flatMap((bare) => {
       const sample = {
         ...(sampleOfJson(schema, { bare }) as Record<string, Json>),
+        ...(schema.properties?.computer && { computer: 'MSI' }),
         ...examples()[name],
       };
       expect(tool.prepare(JSON.stringify(sample))).toMatchObject({ ok: true });
