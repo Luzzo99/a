@@ -4,7 +4,7 @@ import type { Router } from '../router';
 
 const READ_CHARS = 20_000;
 
-export function documentRoutes(router: Router, { documents, usage }: Container): void {
+export function documentRoutes(router: Router, { documents, answers, usage }: Container): void {
   router.on(API.listDocuments, ({ user, query }) => documents.list(user.id, query));
   router.on(
     API.uploadDocument,
@@ -15,6 +15,14 @@ export function documentRoutes(router: Router, { documents, usage }: Container):
         ...(name ? { name } : {}),
         projectId,
       });
+    },
+    { limit: { limit: 60, windowSeconds: 3_600 } },
+  );
+  router.on(
+    API.saveAnswer,
+    async ({ user, body }) => {
+      usage.assertConsent(user);
+      return documents.saveText(user.id, await answers.asDocument(user, body));
     },
     { limit: { limit: 60, windowSeconds: 3_600 } },
   );

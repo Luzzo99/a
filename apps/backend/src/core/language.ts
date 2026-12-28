@@ -1,4 +1,4 @@
-import type { AppError } from '@jarvis/shared';
+import { kindOfSite, type AppError, type SiteKind } from '@jarvis/shared';
 import type { ErrorCode, Locale } from '@jarvis/types';
 
 /** What the server writes for a person, in their language. */
@@ -14,6 +14,22 @@ export function longDay(day: string, locale: Locale): string {
     month: 'long',
     timeZone: 'UTC',
   }).format(new Date(`${day}T00:00:00Z`));
+}
+
+const SITES: Record<SiteKind, [it: string, en: string]> = {
+  official: ['istituzione', 'institution'],
+  science: ['università o pubblicazione scientifica', 'university or scientific publication'],
+  reference: ['enciclopedia o dizionario', 'encyclopaedia or dictionary'],
+  documentation: ['documentazione tecnica', 'technical documentation'],
+  news: ['giornale o notiziario', 'news'],
+  shop: ['negozio', 'shop'],
+  community: ['scritto dagli utenti', 'written by users'],
+  other: ['', ''],
+};
+
+/** What a site is, in a few words. Nothing for one that is not known. */
+export function describeSite(url: string, locale: Locale): string {
+  return say(locale, ...SITES[kindOfSite(url)]);
 }
 
 /** Why something did not work. The errors are written in Italian, where they say more than this. */

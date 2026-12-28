@@ -16,9 +16,25 @@ let app: App;
 let user: TestUser;
 /** What stands for the variable parts of the addresses. */
 const examples: Record<string, string[]> = {};
+/** Two pages that the web finds, whatever is asked. */
+const FOUND = [
+  { title: 'Bonus mobili: chi ne ha diritto', url: 'https://www.agenziaentrate.gov.it/bonus' },
+  { title: 'Lampada da terra in ottone', url: 'https://negozio.example/lampada' },
+];
 beforeAll(async () => {
-  app = await App.start(EXTERNAL_AI);
+  const webSearch = {
+    search: async () => ({
+      answer: 'La lampada costa 1.249,90 € e la spedizione 12 €.',
+      results: FOUND.map((page) => ({ ...page, snippet: '' })),
+      usage: { inputTokens: 1, cachedInputTokens: 0, outputTokens: 1 },
+    }),
+  };
+  app = await App.start({
+    ...EXTERNAL_AI,
+    overrides: { ...EXTERNAL_AI.overrides, webSearch },
+  });
   user = await app.server.signUp({ displayName: 'Anna' });
+  await app.server.container.permissions.grant(user.user.id, ['web:read']);
   await fill();
 });
 checkPages(() => app);
@@ -114,6 +130,22 @@ async function fill(): Promise<void> {
     { kind: 'image', id: image.id },
     { kind: 'document', id: document.id },
   ]);
+  const offers = FOUND.map(({ url }, index) => ({
+    shop: `Negozio di illuminazione ${index + 1}`,
+    price: index ? 1249.9 : 1399,
+    shipping: index ? 12 : null,
+    url,
+    note: 'disponibile, garanzia di due anni',
+  }));
+  model.reply(
+    callTool('web_search', { query: 'lampada da terra in ottone prezzo' }),
+    `Conviene la seconda, come dice [una pagina](https://inventato.example/).\n\n\`\`\`offers\n${JSON.stringify(
+      { product: 'Lampada da terra in ottone', currency: 'EUR', offers },
+    )}\n\`\`\``,
+  );
+  const compared = await app.server.say(user, 'Dove costa meno questa lampada?');
+  const [search] = (await api.call(API.listSearches, { query: {} })).items;
+  if (!search) throw new Error('The search was not kept');
   model.reply(callTool('memory_delete', { id: memory.id, content: memory.content }));
   await app.server.say(user, 'Dimentica i voli');
 
@@ -121,12 +153,13 @@ async function fill(): Promise<void> {
     'agents/[id]': ['new', 'research', agent.id],
     'appointments/[id]': ['new', appointment.id],
     'automations/[id]': ['new', automation.id],
-    'chat/[id]': ['new', conversationId],
+    'chat/[id]': ['new', conversationId, compared.conversationId],
     'documents/[id]': [document.id],
     'goals/[id]': ['new', goal.id],
     'memory/[id]': ['new', memory.id],
     'notes/[id]': ['new', note.id],
     'projects/[id]': ['new', project.id],
+    'searches/[id]': [search.id],
     'settings/integrations/[provider]': ['google', 'device', 'home_assistant', 'http_api'],
     'todos/[id]': ['new', todo.id],
   });

@@ -12,6 +12,7 @@ import { imageRoutes } from './images';
 import { integrationRoutes } from './integrations';
 import { memoryRoutes } from './memories';
 import { notificationRoutes } from './notifications';
+import { searchRoutes } from './searches';
 import { systemRoutes } from './system';
 import { voiceRoutes } from './voice';
 import { workRoutes } from './work';
@@ -30,6 +31,7 @@ export function connectRoutes(router: Router, container: Container): void {
   computerRoutes(router, container);
   documentRoutes(router, container);
   imageRoutes(router, container);
+  searchRoutes(router, container);
   voiceRoutes(router, container);
   notificationRoutes(router, container);
   systemRoutes(router, container);

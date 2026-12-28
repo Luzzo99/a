@@ -100,6 +100,8 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
 - **Conversare** a testo e a voce in tempo reale, con la possibilità di interromperlo. Cronologia,
   ricerca, dettatura, lettura ad alta voce.
 - **Guardare:** gli mandi una foto o un documento e gli chiedi che cosa c'è dentro.
+- **Cercare sul web** e dire da dove viene ogni risposta: che sito è, se ha letto la pagina, quali indirizzi e prezzi
+  sono da verificare. Confronta i prezzi e conserva le ricerche.
 - **Ricordare** fatti, preferenze e progetti. I ricordi si leggono, si correggono e si eliminano.
 - **Portare a termine obiettivi:** pianifica, affida i passi a undici agenti (più quelli che crei tu),
   controlla i risultati, riprova e consegna una sintesi.

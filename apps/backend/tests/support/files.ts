@@ -155,10 +155,12 @@ export function png(width = 4, height = 3): Buffer {
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
   header.set([8, 0], 8);
+  // Each line begins with how it is written: a zero is as it is, and Safari refuses what does not exist.
+  const line = Buffer.concat([Buffer.alloc(1), Buffer.alloc(width, 0x55)]);
   return Buffer.concat([
     Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'),
     chunk('IHDR', header),
-    chunk('IDAT', deflateSync(Buffer.alloc((width + 1) * height, 0x55))),
+    chunk('IDAT', deflateSync(Buffer.concat(Array<Buffer>(height).fill(line)))),
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }

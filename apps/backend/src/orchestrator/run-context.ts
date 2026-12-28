@@ -11,6 +11,7 @@ import type { Clock, Logger } from '@jarvis/shared';
 import {
   MAX_CHART_BARS,
   MAX_CHART_SERIES,
+  MAX_OFFERS,
   type AutonomyMode,
   type Computer,
   type IntegrationProvider,
@@ -48,6 +49,18 @@ const CHART_RULES = `Grafici: quando un confronto o un andamento si capisce megl
 "bar" confronta fino a ${MAX_CHART_BARS} voci, dalla più grande; "line" mostra come cambia qualcosa nel tempo. Al massimo ${MAX_CHART_SERIES} serie della stessa unità di misura, con un valore per ogni etichetta (null dove manca). Solo dati veri. Di' sempre a parole che cosa mostra, senza ripeterne tutti i numeri. Se uno specialista ti restituisce un grafico utile, riportalo tale e quale.`;
 /** Who works with numbers. The others do without the instructions. */
 const DRAWS_WITH: ReadonlySet<string> = new Set(['run_javascript', 'finance_summary']);
+
+const WEB_RULES = `Quando usi il web:
+- Cita una pagina con un link sulle parole a cui si riferisce. Scrivi solo indirizzi che hai letto in un risultato, mai a memoria. L'app elenca da sola le pagine citate sotto la risposta: non ripetere l'elenco in fondo.
+- Di ogni pagina ti viene detto che tipo di sito è. Un'istituzione, una pubblicazione scientifica o chi ha fatto la cosa di cui si parla valgono più di un forum, o di un negozio che ha interesse a vendere. Cerca conferma di un dato importante in una fonte indipendente. Se le fonti non concordano, dillo e spiega a quale credi.
+- Se non trovi una risposta, dillo: non colmare i vuoti con ciò che ti sembra probabile.
+- Con web_history riprendi una ricerca già fatta. Prezzi, orari e notizie però cambiano: per quelli cerca di nuovo.
+Prezzi: quando confronti ciò che chiedono più negozi per lo stesso prodotto, metti nella risposta un blocco come questo, che l'app mostra come confronto:
+\`\`\`offers
+{"product":"Cuffie Modello X","currency":"EUR","offers":[{"shop":"Negozio Uno","price":89.9,"shipping":4.99,"url":"https://…","note":"disponibile, garanzia 2 anni"}]}
+\`\`\`
+"price" è il prezzo esatto letto adesso nella pagina, "shipping" le spese di spedizione oppure null se non sono indicate, "url" la pagina del prodotto. Al massimo ${MAX_OFFERS} offerte, tutte dello stesso prodotto e nella stessa valuta. A parole di' quale conviene e perché, senza ripetere tutti i prezzi. Se uno specialista ti restituisce un confronto, riportalo tale e quale.`;
+const SEARCHES_WITH = 'web_search';
 
 /** For the server inside a page: without them the model would promise what the full app does. */
 const STANDALONE_RULES = `L'utente sta provando JARVIS dentro una pagina web, che non può fare tutto.
@@ -170,6 +183,9 @@ export class RunContextBuilder {
         input.channel === 'voice' ? VOICE_RULES : '',
         input.channel !== 'voice' && tools.some((tool) => DRAWS_WITH.has(tool.name))
           ? CHART_RULES
+          : '',
+        input.channel !== 'voice' && tools.some((tool) => tool.name === SEARCHES_WITH)
+          ? WEB_RULES
           : '',
         this.options.standalone ? STANDALONE_RULES : '',
         project

@@ -52,6 +52,8 @@ const NOT_STANDALONE: ReadonlySet<string> = new Set([
   'security_revoke_session',
 ]);
 
+const SEARCHES: ReadonlySet<string> = new Set(['web_search', 'web_history']);
+
 /** Tools this server can really run: the others stay hidden from agents and users. */
 export function createToolRegistry(options: {
   webSearch: boolean;
@@ -59,7 +61,7 @@ export function createToolRegistry(options: {
 }): ToolRegistry<ToolServices> {
   return new ToolRegistry<ToolServices>().register(
     ...ALL_TOOLS.filter(({ name, provider }) => {
-      if (name === 'web_search') return options.webSearch;
+      if (SEARCHES.has(name)) return options.webSearch;
       return !options.standalone || (!provider && !NOT_STANDALONE.has(name));
     }),
   );

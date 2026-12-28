@@ -31,6 +31,7 @@ import { openDatabase, type Database } from './database/client';
 import { ConversationRepository } from './database/conversations';
 import { FinanceRepository } from './database/finance';
 import { NoteRepository } from './database/notes';
+import { SearchRepository } from './database/searches';
 import { getSettings, getUser } from './database/users';
 import { WorkRepository } from './database/work';
 import { DocumentService } from './memory/document-service';
@@ -47,6 +48,7 @@ import { AppointmentService } from './orchestrator/appointment-service';
 import { ApprovalService } from './orchestrator/approval-service';
 import { AutomationService } from './orchestrator/automation-service';
 import { ChatService } from './orchestrator/chat-service';
+import { AnswerService } from './orchestrator/answer-service';
 import { Consultations } from './orchestrator/consultations';
 import { ConversationMaintenance } from './orchestrator/conversation-maintenance';
 import { GoalService } from './orchestrator/goal-service';
@@ -247,6 +249,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const conversations = new ConversationRepository(db);
   const work = new WorkRepository(db);
   const notes = new NoteRepository(db, work);
+  const searches = new SearchRepository(db);
   const appointments = new AppointmentService({ db, notifications, clock });
   const finance = new FinanceRepository(db);
   const memoryStore = new PgMemoryStore(db);
@@ -480,8 +483,10 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     audit,
     clock,
   });
+  const answers = new AnswerService(db);
   const reports = new ReportService({
     db,
+    answers,
     mailer,
     supportEmail: config.contacts.supportEmail,
     logger,
@@ -494,6 +499,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     conversations,
     work,
     notes,
+    searches,
     appointments,
     agenda,
     finance,
@@ -597,6 +603,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     audit,
     auth,
     account,
+    answers,
     reports,
     permissions,
     usage,
@@ -605,6 +612,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     conversations,
     work,
     notes,
+    searches,
     appointments,
     agenda,
     finance,

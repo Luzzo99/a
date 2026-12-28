@@ -50,23 +50,23 @@ const touched = new Promise<void>((resolve) => {
   }
 });
 
-/** The server waits for this before it is ready: a slow answer must not keep the app closed. */
+/** The app opens after this, and so does every answer: when it does not come, they go on without it. */
 const LIMITS_MS = 15_000;
 
 /** Makes the calls that the server asks for, and gives it the answers. */
 export class ClaudeLink {
   private readonly sample = capability<Sample>('sample');
-  private readonly limits = this.sample
-    .then((sample) => sample?.limits() ?? null)
-    .catch(() => null);
+  private readonly limits = Promise.race([
+    this.sample.then((sample) => sample?.limits() ?? null).catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), LIMITS_MS)),
+  ]);
   private readonly calls = new Map<number, AbortController>();
 
   constructor(private readonly post: (message: ToServer) => void) {}
 
   /** Tells the server what Claude can do from here. */
   async introduce(): Promise<void> {
-    const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), LIMITS_MS));
-    const known = await Promise.race([this.limits, late]);
+    const known = await this.limits;
     this.post({
       type: 'claude',
       webSearch: Boolean(known?.webSearch),

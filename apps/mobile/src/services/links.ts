@@ -27,9 +27,9 @@ export function hrefOf(data: Record<string, string>): Href | null {
 
 /**
  * Opens an address found in an answer. The user always sees where it leads: a text written by
- * somebody else could have suggested it to the model.
+ * somebody else could have suggested it to the model, or the model could have made it up.
  */
-export async function openLink(href: string): Promise<void> {
+export async function openLink(href: string, { doubtful = false } = {}): Promise<void> {
   let url: URL;
   try {
     url = new URL(href);
@@ -37,9 +37,10 @@ export async function openLink(href: string): Promise<void> {
     return;
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+  const address = href.length > 400 ? `${href.slice(0, 400)}…` : href;
   const agreed = await confirm({
     title: t('chat.openLink'),
-    message: href.length > 400 ? `${href.slice(0, 400)}…` : href,
+    message: doubtful ? `${address}\n\n${t('sources.doubtfulLink')}` : address,
     action: t('common.open'),
   });
   if (agreed) await WebBrowser.openBrowserAsync(href);

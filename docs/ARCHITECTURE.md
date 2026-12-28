@@ -155,6 +155,30 @@ Per i conti su un documento `run_javascript` riceve il testo intero (`documentId
 `rowsOf` ne ricava le righe, con separatori, date e numeri scritti all'italiana o all'inglese. Un foglio Excel diventa
 testo in CSV, un foglio dopo l'altro.
 
+### Ricerche, fonti e prezzi
+
+Un modello può inventare un indirizzo o un prezzo. Le fonti di una risposta quindi non sono quelle che il modello
+dichiara: le raccoglie il server dagli strumenti usati, e alla fine le confronta con il testo scritto
+(`packages/shared/src/citations.ts`).
+
+- **Fonti.** Ogni strumento che legge il web dice quali pagine ha trovato e quali ha davvero aperto
+  (`ToolOutput.citations`). La risposta porta con sé quelle che cita, o tutte se non ne cita nessuna. Vale anche per
+  gli agenti consultati, i passi di un obiettivo, le chiamate.
+- **Indirizzi mai visti.** Un indirizzo che non sta in nessuna pagina letta, né in ciò che ha scritto l'utente, resta
+  nella risposta ma è segnato come dubbio. La pagina iniziale di un sito conosciuto non lo è.
+- **Prezzi.** Un confronto è un blocco `offers` (`packages/types/src/offers.ts`), che l'app disegna dal totale più
+  basso. Ogni prezzo si cerca nei testi letti: se non c'è è «da verificare», e non può essere indicato come il più
+  basso.
+- **Che sito è.** Istituzione, rivista scientifica, giornale, negozio o testo scritto dagli utenti: lo dice un elenco
+  scritto a mano (`sites.ts`), non il modello. L'app avverte quando la fonte è una sola o quando sono soltanto opinioni.
+- **Il controllo torna al modello** dove può ancora servire: chi verifica il passo di un obiettivo e chi ha consultato
+  un altro agente ricevono l'elenco dei dubbi.
+- **Archivio.** Ogni ricerca resta nella tabella `searches` con ciò che ha trovato (le ultime 500, se la memoria è
+  accesa). JARVIS la rilegge con `web_history`, senza pagarne un'altra.
+
+«Salva nei documenti» fa di una risposta un file Markdown che si legge anche fuori da JARVIS (`answer-service.ts`): i
+grafici e i prezzi diventano tabelle, in fondo ci sono fonti e dubbi. Lo stesso accade al testo copiato.
+
 ## Obiettivi
 
 ```mermaid
@@ -309,7 +333,7 @@ stessi sorgenti e sostituisce solo ciò che un browser non ha.
 | Agente (`id`)             | Di che cosa si occupa                                                      |
 | ------------------------- | -------------------------------------------------------------------------- |
 | Personal (`personal`)     | Conversazione, agenda, promemoria, note, email, casa; unisce i risultati   |
-| Research (`research`)     | Ricerche sul web con le fonti                                              |
+| Research (`research`)     | Ricerche sul web con le fonti, confronti di prezzi, ricerche già fatte     |
 | Coding (`coding`)         | Codice, soluzioni tecniche, JavaScript in un ambiente isolato              |
 | Finance (`finance`)       | Entrate e uscite, budget, rate, interessi, cambi                           |
 | Planning (`planning`)     | Progetti, attività, scadenze, giornate da organizzare                      |

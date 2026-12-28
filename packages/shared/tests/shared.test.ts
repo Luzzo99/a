@@ -156,13 +156,16 @@ describe('plain text', () => {
     );
   });
 
-  it('leaves out the numbers of a chart, which the app draws', () => {
+  it('leaves out charts and prices, which the app draws', () => {
     const text = [
       'Hai speso di più per la casa.',
       '```chart',
       '{"type":"bar","labels":["Casa"],"series":[{"values":[800]}]}',
       '```',
       'Meno per l’auto.',
+      '```offers',
+      '{"product":"Auto","currency":"EUR","offers":[{"shop":"Uno","price":9000}]}',
+      '```',
       '~~~js',
       'a',
       '~~~',

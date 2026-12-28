@@ -56,7 +56,7 @@ function Builtin({ agent }: { agent: AgentInfo }) {
   const { t } = useTranslation();
   const { titleOf } = useToolTitles();
   return (
-    <Screen header={<Header title={agent.name} />} footer={<Talk agentId={agent.id} />}>
+    <Screen reading header={<Header title={agent.name} />} footer={<Talk agentId={agent.id} />}>
       <View style={styles.head}>
         <AgentIcon agentId={agent.id} size={64} />
         <Text align="center">{agent.description}</Text>

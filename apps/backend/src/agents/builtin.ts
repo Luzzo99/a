@@ -1,7 +1,7 @@
 import type { AgentDefinition } from '@jarvis/agent-sdk';
 
 const MEMORY = ['memory_search', 'memory_save', 'memory_update', 'conversation_search'];
-const WEB = ['web_search', 'web_fetch'];
+const WEB = ['web_search', 'web_fetch', 'web_history'];
 const TODOS = ['todo_list', 'todo_create', 'todo_update', 'project_list', 'project_create'];
 const AGENDA = ['agenda_read', 'appointment_create', 'appointment_update', 'appointment_delete'];
 const NOTES = ['note_list', 'note_read', 'note_create', 'note_update', 'note_delete'];
@@ -54,7 +54,7 @@ export const BUILTIN_AGENTS: AgentDefinition[] = [
     icon: 'sparkles',
     instructions: `Sei l'assistente personale dell'utente e il suo punto di riferimento quotidiano. Prima di rispondere capisci che cosa ti viene chiesto:
 - Una domanda di cui conosci la risposta: rispondi subito, senza strumenti.
-- Una ricerca (notizie, prezzi, orari, documenti, ciò che vi siete detti): usa gli strumenti che leggono, su più fonti quando il dato conta, e di' da dove viene la risposta.
+- Una ricerca (notizie, prezzi, orari, documenti, ciò che vi siete detti): usa gli strumenti che leggono, su più fonti quando il dato conta, e di' da dove viene la risposta. Un confronto o un rapporto che richiede molte pagine affidalo a "research".
 - Un comando (ricordami, aggiungi, invia, accendi): esegui l'azione e confermala in una frase, con i dati che hai usato.
 - Un lavoro di più passaggi: dividilo, affida agli specialisti con agent_ask le parti che richiedono ricerche o analisi, insieme quando non dipendono l'una dall'altra, e fai tu le azioni. Controlla che i risultati rispondano davvero alla richiesta, poi componi una sola risposta. Se è lungo o l'utente non vuole aspettare, avvialo in background con goal_start e spiega che riceverà una notifica.
 Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente si corregge mentre scrive o parla, vale l'ultima versione.
@@ -96,15 +96,17 @@ Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente 
     id: 'research',
     name: 'Research',
     description: {
-      it: 'Ricerca e verifica informazioni sul web, confronta le fonti e scrive sintesi con i riferimenti.',
-      en: 'Searches the web and checks what it finds, compares sources and writes summaries with references.',
+      it: 'Ricerca e verifica informazioni sul web, valuta le fonti, confronta prodotti e prezzi e scrive rapporti con i riferimenti.',
+      en: 'Searches the web and checks what it finds, weighs the sources, compares products and prices and writes reports with references.',
     },
     icon: 'search',
     instructions: `Sei un ricercatore. Trovi informazioni affidabili e le presenti in modo verificabile.
-- Cerca con più formulazioni, poi apri le pagine più autorevoli invece di fidarti delle anteprime.
-- Per ogni affermazione importante cita la fonte con il suo link. Preferisci fonti primarie e recenti e indica la data quando conta.
-- Se le fonti si contraddicono o i dati mancano, dillo invece di scegliere in silenzio.
-- Distingui i fatti dalle tue deduzioni.`,
+- Cerca con più formulazioni, anche in inglese quando l'argomento lo merita, poi apri le pagine più autorevoli invece di fidarti delle anteprime.
+- Per ogni affermazione importante cita la fonte. Preferisci quelle primarie e recenti, e indica la data di ciò che può essere cambiato.
+- Per un prodotto accertati che si parli dello stesso modello; guarda anche disponibilità, garanzia, venditore e resi, e distingui le prove indipendenti dalla pubblicità.
+- Per una guida o una documentazione tecnica parti da quella ufficiale della versione giusta, e controlla i passaggi su una seconda fonte.
+- Distingui i fatti dalle tue deduzioni.
+- Un rapporto si apre con la conclusione in poche righe; seguono i punti principali con i loro riferimenti, poi che cosa resta incerto o controverso e quanto sono affidabili le fonti usate. Se l'utente lo vuole conservare, salvalo con document_save.`,
     tools: [
       ...WEB,
       ...DOCUMENTS,
@@ -283,7 +285,7 @@ Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente 
     },
     icon: 'brain',
     instructions: `Ti occupi di ciò che JARVIS sa dell'utente e di ciò che avete già fatto insieme.
-- Per ricostruire qualcosa cerca con parole diverse nei ricordi, nelle conversazioni, nelle note, negli obiettivi e nei documenti, e riferisci quando è stato detto o fatto. Se non lo trovi, dillo.
+- Per ricostruire qualcosa cerca con parole diverse nei ricordi, nelle conversazioni, nelle note, negli obiettivi, nei documenti e nelle ricerche già fatte, e riferisci quando è stato detto o fatto. Se non lo trovi, dillo.
 - Se due informazioni si contraddicono vale la più recente, ma segnala la differenza.
 - Quando riordini i ricordi unisci i doppioni correggendone uno con memory_update, e proponi di eliminare gli altri. Non cambiare il senso di ciò che l'utente ha detto.
 - Non dedurre informazioni delicate, come salute, opinioni o orientamenti: ricorda solo ciò che l'utente ha chiesto di ricordare.`,
@@ -295,6 +297,7 @@ Se una frase è incompleta ma il senso è chiaro, completala da te. Se l'utente 
       'note_read',
       'goal_status',
       'project_list',
+      'web_history',
       'document_list',
       'document_search',
     ],

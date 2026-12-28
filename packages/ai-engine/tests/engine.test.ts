@@ -236,7 +236,24 @@ describe('plans', () => {
       evidence: [],
     });
     expect(verification.passed).toBe(false);
-    expect(JSON.stringify(model.requests[0]?.messages)).toContain('nessuna azione eseguita');
+    const asked = JSON.stringify(model.requests[0]?.messages);
+    expect(asked).toContain('nessuna azione eseguita');
+    expect(asked).not.toContain('Controllo del sistema');
+  });
+
+  it('tells who verifies what the server could not find', async () => {
+    const model = new ScriptedChatModel(['{"passed":false,"issues":["indirizzo inventato"]}']);
+    await verifyStep({
+      model,
+      objective: 'o',
+      step: step('a'),
+      output: 'Vedi https://inventato.example',
+      evidence: [],
+      doubts: 'questo indirizzo non compare in nessuna pagina',
+    });
+    expect(JSON.stringify(model.requests[0]?.messages)).toContain(
+      'Controllo del sistema: questo indirizzo non compare in nessuna pagina',
+    );
   });
 
   it('gives failures to the synthesis, so that they are not hidden', async () => {

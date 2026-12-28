@@ -1,5 +1,5 @@
 import { ConnectionError } from '@jarvis/shared';
-import { API, type Endpoint, type Message, type RunEvent } from '@jarvis/types';
+import { API, NO_CITATIONS, type Endpoint, type Message, type RunEvent } from '@jarvis/types';
 import { AppState } from 'react-native';
 import type * as Events from '@/services/events';
 import { i18n } from '@/i18n';
@@ -35,6 +35,7 @@ const message: Message = {
   source: 'text',
   attachments: [],
   activities: [],
+  citations: NO_CITATIONS,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 const say = (content: string) => ({ content, attachments: [] });

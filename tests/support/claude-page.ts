@@ -100,6 +100,10 @@ interface Tool {
   name: string;
   input: object;
 }
+interface Found {
+  text: string;
+  sources: { url: string; title: string }[];
+}
 type Said = string | Tool | Tool[] | { error: string; reason?: string };
 type Reply = Said | ((asked: Asked) => Said);
 
@@ -117,6 +121,8 @@ function toolCall({ name, input }: Tool, { turns }: Asked): string {
 export class FakeClaude {
   readonly asked: Asked[] = [];
   readonly saved: { filename: string; text: string }[] = [];
+  /** What it finds on the web, and in which pages. */
+  found: Found = { text: 'Non ho trovato nulla.', sources: [] };
   private readonly replies: Reply[] = [];
   /** Those kept for the agents that are asked something else at the same time. */
   private readonly asides: { about: RegExp; replies: Reply[] }[] = [];
@@ -148,8 +154,9 @@ export class FakeClaude {
     return this.asked.at(-1)?.turns.at(-1)?.content ?? '';
   }
 
-  private answer(asked: Asked): { text: string } | { error: string; reason?: string } {
+  private answer(asked: Asked): { text: string } | Found | { error: string; reason?: string } {
     this.asked.push(asked);
+    if (asked.webSearch) return this.found;
     const instructions = asked.turns[0]?.content ?? '';
     if (instructions.includes('Rispondi soltanto con un oggetto JSON')) {
       const [, value] =
@@ -175,6 +182,7 @@ export class FakeClaude {
     await context.addInitScript(() => {
       interface Told {
         text?: string;
+        sources?: object[];
         error?: string;
         reason?: string;
       }
@@ -199,17 +207,18 @@ export class FakeClaude {
           }),
         );
         const said = await answerOfClaude({ turns, photos, tier, webSearch });
-        const { text = '', error, reason } = said;
+        const { text = '', sources, error, reason } = said;
         if (error) throw Object.assign(new Error(error), { code: error, reason });
         for (let end = 0; end < text.length; end += 7) {
           onText({ text: text.slice(0, end + 7) });
           await new Promise((resolve) => setTimeout(resolve, 5));
         }
-        return { text, truncated: false };
+        return { text, truncated: false, ...(sources ? { sources } : {}) };
       };
       sample.limits = () =>
         Promise.resolve({
           maxPromptBytes: 262_144,
+          webSearch: {},
           images: { maxCount: 4 },
           modelTiers: ['default', 'complex', 'quick', 'inherit'],
         });

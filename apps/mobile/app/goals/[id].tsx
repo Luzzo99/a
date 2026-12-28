@@ -18,7 +18,9 @@ import { Button, IconButton } from '@/components/button';
 import { Loaded } from '@/components/feedback';
 import { Field, Labelled, Segmented } from '@/components/form';
 import { Markdown } from '@/components/markdown';
+import { SaveAnswer } from '@/components/save-answer';
 import { Header, Screen, useBack } from '@/components/screen';
+import { Sources } from '@/components/sources';
 import { Card, ProgressBar, Section, Sign } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useShownHere } from '@/hooks/use-shown-here';
@@ -139,20 +141,24 @@ function GoalDetail({ id }: { id: string }) {
                   title={t('goals.result')}
                   plain
                   action={
-                    canReport && (
-                      <IconButton
-                        icon={Flag}
-                        size={17}
-                        color={colors.faint}
-                        label={t('report.action')}
-                        onPress={() => void reportAnswer('goal', data.id)}
-                      />
-                    )
+                    <>
+                      <SaveAnswer kind="goal" id={data.id} />
+                      {canReport && (
+                        <IconButton
+                          icon={Flag}
+                          size={17}
+                          color={colors.faint}
+                          label={t('report.action')}
+                          onPress={() => void reportAnswer('goal', data.id)}
+                        />
+                      )}
+                    </>
                   }
                 >
                   <Card>
-                    <Markdown text={data.result} />
+                    <Markdown text={data.result} citations={data.citations} at={data.finishedAt} />
                   </Card>
+                  <Sources text={data.result} citations={data.citations} />
                 </Section>
               )}
               {data.error && (

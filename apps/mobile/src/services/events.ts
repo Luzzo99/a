@@ -112,6 +112,7 @@ export const refreshAfterWork = () =>
     API.listDocuments,
     API.listMemories,
     API.listProjects,
+    API.listSearches,
     API.listTodos,
     API.listTransactions,
     API.getFinanceSummary,

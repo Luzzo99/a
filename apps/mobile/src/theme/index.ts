@@ -33,6 +33,8 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 36 } as const;
 export const radius = { xs: 3, sm: 5, md: 8, lg: 8, xl: 12, full: 999 } as const;
 /** Content stays readable on tablets and in the browser. */
 export const MAX_WIDTH = 720;
+/** Between the content of a page and the edges of the screen. */
+export const PAGE_MARGIN = space.lg + 2;
 
 export const fonts = {
   light: 'SairaSemiCondensed_300Light',

@@ -233,7 +233,9 @@ export class OpenAiWebSearch implements WebSearchProvider {
           model: this.model,
           store: false,
           instructions:
-            'Cerca sul web e rispondi in modo sintetico e fattuale, citando le fonti. ' +
+            'Cerca sul web e rispondi in modo sintetico e fattuale, citando le fonti e la data di ciò che può cambiare. ' +
+            'Per un prodotto in vendita riporta di ogni negozio il prezzo esatto con la valuta, le spese di spedizione se indicate e la disponibilità. ' +
+            'Se non trovi una risposta, dillo. ' +
             `Lingua della risposta: ${input.locale}.`,
           input: input.query,
           tools: [{ type: 'web_search', search_context_size: 'medium' }],

@@ -41,7 +41,7 @@ import {
   type Outgoing,
 } from '@/stores/chat';
 import { choose, showError } from '@/stores/feedback';
-import { MAX_WIDTH, colors, radius, space } from '@/theme';
+import { MAX_WIDTH, PAGE_MARGIN, colors, radius, space } from '@/theme';
 
 /** A conversation. With `new` as identifier it exists only after the first message. */
 export default function Chat() {
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MAX_WIDTH,
     alignSelf: 'center',
-    paddingHorizontal: space.lg + 2,
+    paddingHorizontal: PAGE_MARGIN,
     paddingVertical: space.sm + 2,
   },
   live: { gap: space.md },

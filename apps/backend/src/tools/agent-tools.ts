@@ -1,6 +1,7 @@
 import { extractUrls, truncate } from '@jarvis/shared';
 import { z } from 'zod';
 import { BUILTIN_AGENTS } from '../agents/builtin';
+import { describeDoubts } from '../orchestrator/doubts';
 import { say, tool } from './define';
 
 /** Reading some pages and thinking about them takes minutes. */
@@ -38,8 +39,17 @@ export const agentTools = [
         `Asking ${nameOf(agentId) ?? 'another agent'}: ${truncate(task, 300)}`,
       ),
     execute: async (input, context) => {
-      const { agent, answer, sources } = await context.services.consultations.ask(input, context);
-      return { content: answer, source: `risposta di ${agent}`, sources };
+      const { agent, answer, sources, citations } = await context.services.consultations.ask(
+        input,
+        context,
+      );
+      const doubts = describeDoubts(citations);
+      return {
+        content: doubts ? `${answer}\n\nControllo del sistema: ${doubts}` : answer,
+        source: `risposta di ${agent}`,
+        sources,
+        citations,
+      };
     },
   }),
 ];

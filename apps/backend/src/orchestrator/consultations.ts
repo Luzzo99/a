@@ -1,7 +1,7 @@
 import { createRunState, runAgent, type RunnerHooks, type ToolContext } from '@jarvis/agent-sdk';
 import { ZERO_USAGE, type ChatModel, type Usage } from '@jarvis/ai-engine';
 import { AppError, type Clock } from '@jarvis/shared';
-import type { AutonomyMode } from '@jarvis/types';
+import type { AutonomyMode, Citations } from '@jarvis/types';
 import type { Metrics } from '../core/metrics';
 import type { Database } from '../database/client';
 import { getSettings, getUser } from '../database/users';
@@ -40,7 +40,7 @@ export class Consultations {
   async ask(
     input: { agentId: string; task: string },
     asker: ToolContext<ToolServices>,
-  ): Promise<{ agent: string; answer: string; sources: string[] }> {
+  ): Promise<{ agent: string; answer: string; sources: string[]; citations: Citations }> {
     const { db, context, permissions, usage, records, metrics, model, clock, secret } =
       this.options;
     const { userId, runId } = asker;
@@ -119,6 +119,7 @@ export class Consultations {
         agent: prepared.agent.name,
         answer: outcome.text,
         sources: outcome.state.untrustedSources.filter((source) => source !== ASKER),
+        citations: outcome.citations,
       };
     } catch (error) {
       metrics.runs.inc({

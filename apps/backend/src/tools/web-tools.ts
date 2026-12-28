@@ -1,8 +1,21 @@
-import { AppError } from '@jarvis/shared';
+import { AppError, mergeSources, truncate } from '@jarvis/shared';
+import { NO_CITATIONS, type Source } from '@jarvis/types';
 import { z } from 'zod';
+import { describeSite } from '../core/language';
+import { formatLocal } from '../core/time';
 import { say, tool } from './define';
 
 const PAGE_CHARS = 24_000;
+/** Of the searches already made: enough to go on from there. */
+const PAST_SEARCHES = 6;
+const PAST_ANSWER_CHARS = 2_000;
+const DAY_MS = 86_400_000;
+
+/** So that the model can weigh what each page says. */
+const describe = (url: string) =>
+  describeSite(url, 'it') || 'sito non noto: valuta chi lo scrive e perché';
+
+const citing = (sources: readonly Source[]) => ({ ...NO_CITATIONS, sources: [...sources] });
 
 export const webTools = [
   tool({
@@ -20,7 +33,10 @@ export const webTools = [
     timeoutMs: 90_000,
     summarize: ({ query }, locale) =>
       say(locale, `Cercare sul web "${query}"`, `Search the web for "${query}"`),
-    execute: async ({ query, maxResults }, { services, userId, locale, signal }) => {
+    execute: async (
+      { query, maxResults },
+      { services, userId, conversationId, locale, signal },
+    ) => {
       if (!services.webSearch) {
         throw new AppError(
           'ai_not_configured',
@@ -34,7 +50,66 @@ export const webTools = [
         signal,
       });
       await services.usage.recordTokens(userId, usage);
-      return { content: { answer, results }, source: 'ricerca web' };
+      const sources = mergeSources(
+        results.map(({ url, title }) => ({ url, title: truncate(title, 300), read: false })),
+      );
+      if (answer || sources.length > 0) {
+        const { memoryEnabled } = await services.users.settings(userId);
+        if (memoryEnabled) {
+          await services.searches.add(userId, {
+            query,
+            answer: answer ?? '',
+            sources,
+            conversationId,
+          });
+        }
+      }
+      return {
+        content: {
+          answer,
+          results: results.map((result) => ({ ...result, site: describe(result.url) })),
+        },
+        source: 'ricerca web',
+        citations: citing(sources),
+      };
+    },
+  }),
+
+  tool({
+    name: 'web_history',
+    title: { it: 'Rileggi le ricerche fatte', en: 'Look at past searches' },
+    description:
+      "Ritrova le ricerche sul web già fatte per l'utente, dalla più recente, con ciò che si era trovato e le pagine. Senza parole elenca le ultime. Per ciò che può essere cambiato cerca di nuovo.",
+    input: z.object({
+      query: z.string().max(200).optional().describe('Parole da cercare'),
+      days: z.number().int().min(1).max(3_650).optional().describe('Solo gli ultimi giorni'),
+    }),
+    risk: 'read_internal',
+    untrustedOutput: true,
+    summarize: ({ query }, locale) =>
+      query
+        ? say(
+            locale,
+            `Rileggo le ricerche fatte: ${query}`,
+            `Looking at the past searches: ${query}`,
+          )
+        : say(locale, 'Rileggo le ultime ricerche', 'Looking at the last searches'),
+    execute: async ({ query, days }, { services, userId, timezone, now }) => {
+      const { items } = await services.searches.list(userId, {
+        search: query,
+        since: days ? new Date(now.getTime() - days * DAY_MS) : undefined,
+        limit: PAST_SEARCHES,
+      });
+      return {
+        content: items.map((search) => ({
+          when: formatLocal(new Date(search.createdAt), timezone),
+          query: search.query,
+          answer: truncate(search.answer, PAST_ANSWER_CHARS),
+          pages: search.sources.map(({ url, title }) => ({ url, title })),
+        })),
+        source: 'ricerche già fatte',
+        citations: citing(items.flatMap((search) => search.sources)),
+      };
     },
   }),
 
@@ -96,6 +171,7 @@ export const webTools = [
       return {
         content: {
           url: response.url,
+          site: describe(response.url),
           title,
           text:
             text.slice(offset, end) ||
@@ -103,6 +179,7 @@ export const webTools = [
           nextOffset: end < text.length ? end : undefined,
         },
         source: response.url,
+        citations: citing([{ url: response.url, title: truncate(title ?? '', 300), read: true }]),
       };
     },
   }),

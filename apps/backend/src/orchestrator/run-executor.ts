@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  citationsOfRun,
   resolvePendingCalls,
   runAgent,
   type ApprovalNeed,
@@ -18,7 +19,7 @@ import {
   type Clock,
   type Logger,
 } from '@jarvis/shared';
-import type { Approval, ToolActivity, VoiceToolCallResponse } from '@jarvis/types';
+import type { Approval, Citations, ToolActivity, VoiceToolCallResponse } from '@jarvis/types';
 import type { UserEvents } from '../core/events';
 import type { JobContext, JobQueue } from '../core/jobs';
 import { say } from '../core/language';
@@ -52,7 +53,11 @@ export const INTERRUPTED_TEXT = '(Risposta interrotta)';
 /** What the goal executor wants to know about the runs of its steps. */
 export interface StepListener {
   stepPaused(tx: Transaction, run: RunRow): Promise<void>;
-  stepAnswered(tx: Transaction, run: RunRow, text: string, sources: string[]): Promise<void>;
+  stepAnswered(
+    tx: Transaction,
+    run: RunRow,
+    answer: { text: string; citations: Citations; untrustedSources: string[] },
+  ): Promise<void>;
   stepFailed(tx: Transaction, run: RunRow, error: AppError): Promise<void>;
 }
 
@@ -165,7 +170,7 @@ export class RunExecutor {
       });
       await publisher.drain();
       if (outcome.status === 'completed') {
-        await this.complete(run, executor, outcome.state, publisher);
+        await this.complete(run, executor, outcome.state, outcome.citations, publisher);
       } else {
         await this.pause(run, executor, user, outcome.state, outcome.approvals, publisher);
       }
@@ -309,6 +314,7 @@ export class RunExecutor {
     run: RunRow,
     executor: string,
     state: RunState,
+    citations: Citations,
     publisher: RunPublisher,
   ): Promise<void> {
     const { db, runs, usage, streams, metrics } = this.options;
@@ -317,7 +323,7 @@ export class RunExecutor {
       const stored = await runs.lock(tx, run);
       const owned = await runs.finish(tx, run.id, 'completed', { executor, activities });
       if (!owned) throw new RunLost();
-      const saved = await this.saveAnswer(tx, run, state, activities);
+      const saved = await this.saveAnswer(tx, run, state, citations, activities);
       // Last, because this row is shared by all that the user has in progress.
       await usage.recordTokens(
         run.user_id,
@@ -341,10 +347,12 @@ export class RunExecutor {
     tx: Transaction,
     run: RunRow,
     state: RunState,
+    citations: Citations,
     activities: ToolActivity[],
   ): Promise<MessageRow | null> {
+    const { text, untrustedSources } = state;
     if (run.kind === 'step') {
-      await this.options.steps().stepAnswered(tx, run, state.text, state.untrustedSources);
+      await this.options.steps().stepAnswered(tx, run, { text, citations, untrustedSources });
       return null;
     }
     const conversationId = run.conversation_id as string;
@@ -353,11 +361,12 @@ export class RunExecutor {
         conversationId,
         userId: run.user_id,
         role: 'assistant',
-        content: state.text,
+        content: text,
         agentId: run.agent_id,
         runId: run.id,
         activities,
-        untrustedSources: state.untrustedSources,
+        citations,
+        untrustedSources,
       },
       tx,
     );
@@ -506,6 +515,7 @@ export class RunExecutor {
         agentId: run.agent_id,
         runId: run.id,
         activities: activities.filter((activity) => activity.status !== 'running'),
+        citations: state && citationsOfRun(state),
         untrustedSources: state?.untrustedSources ?? [],
       },
       tx,
@@ -591,13 +601,15 @@ export class RunExecutor {
         `update voice_sessions set
            untrusted_sources = array(select distinct unnest(untrusted_sources || $2::text[]) limit 30),
            seen_urls = array(select distinct unnest(seen_urls || $3::text[]) limit 200),
-           activities = activities || $4::jsonb
+           activities = activities || $4::jsonb,
+           sources = sources || $5::jsonb
          where id = $1`,
         [
           run.voice_session_id,
           state.untrustedSources,
           extractUrls(output).slice(0, 50),
           toJson(activities),
+          toJson(state.citations?.sources ?? []),
         ],
       );
     });

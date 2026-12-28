@@ -93,6 +93,11 @@ export async function createEverything(
     },
   });
   const note = await api.call(API.createNote, { body: { text: 'Idee per il salotto' } });
+  const search = await server.db.query<{ id: string }>(
+    `insert into searches (user_id, conversation_id, query, answer)
+     values ($1, $2, 'orari del museo', 'Apre alle 9') returning id`,
+    [user.id, conversationId],
+  );
   const image = await server.container.images.upload(user.id, { name: 'gatto.png', data: png() });
   const task = await createTask(server, computer, conversationId);
   const question = await createQuestion(server, computer);
@@ -114,6 +119,7 @@ export async function createEverything(
     images: image.id,
     appointments: appointment.id,
     notes: note.id,
+    searches: first(search),
     'finance/transactions': transaction.id,
     'voice/sessions': rows[0]?.id ?? '',
     'device-commands': first(command),

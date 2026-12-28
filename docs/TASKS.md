@@ -91,7 +91,10 @@ sostengono in [TESTING.md](TESTING.md).
 | --------------------------------------- | ------------- | ------------------------------------ |
 | Attività, progetti, finanze             | Completata    |                                      |
 | Lettura di pagine web                   | Completata    |                                      |
-| Ricerca sul web                         | Da verificare | Usa OpenAI                           |
+| Ricerca sul web                         | Da verificare | Usa OpenAI; nella pagina, Claude     |
+| Fonti, indirizzi e prezzi inventati     | Completata    | Il controllo non dipende dal modello |
+| Prezzi a confronto                      | Da verificare | Manca una prova con un modello vero  |
+| Archivio delle ricerche                 | Completata    |                                      |
 | JavaScript in un ambiente isolato       | Completata    |                                      |
 | Google Calendar, Gmail, Contatti, Drive | Da verificare | Serve un progetto Google Cloud       |
 | Calendario e contatti del telefono      | Da verificare | Su telefoni veri                     |
@@ -114,7 +117,7 @@ sostengono in [TESTING.md](TESTING.md).
 
 | Dove                        | Stato         | Note                                                                                           |
 | --------------------------- | ------------- | ---------------------------------------------------------------------------------------------- |
-| Browser con motore Chrome   | Completata    | 72 prove su 72                                                                                 |
+| Browser con motore Chrome   | Completata    | 99 prove su 99                                                                                 |
 | Browser con motore Safari   | Completata    | 62 prove; 10 chiedono cose che quella versione non ha, come microfono e notifiche              |
 | Android                     | Da verificare | 5 prove su 5 con Android 14 emulato; manca un telefono vero                                    |
 | iPhone                      | In corso      | Si costruisce e si apre su un iPhone simulato; il file per un iPhone vero è pronto, da firmare |

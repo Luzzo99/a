@@ -8,6 +8,7 @@ import {
   FileText,
   FolderKanban,
   Gauge,
+  Globe,
   LayoutDashboard,
   LockKeyhole,
   LogOut,
@@ -41,6 +42,7 @@ const GROUPS = [
       ['more.memory', '/memory', Brain],
       ['more.agents', '/agents', Bot],
       ['more.documents', '/documents', FileText],
+      ['more.searches', '/searches', Globe],
       ['more.projects', '/projects', FolderKanban],
       ['more.finance', '/finance', ChartNoAxesColumn],
       ['more.approvals', '/approvals', ShieldQuestion],
@@ -78,8 +80,10 @@ export default function More() {
   const { t } = useTranslation();
   const router = useRouter();
   const user = useSession((state) => state.user);
-  const version = useCapabilities()?.version;
+  const capabilities = useCapabilities();
   const standalone = useStandalone();
+  const isOffered = (href: Href) =>
+    href === '/searches' ? capabilities?.webSearch : !(standalone && NOT_STANDALONE.includes(href));
   const askSignOut = async () => {
     const agreed = await confirm({
       title: t('more.signOut'),
@@ -102,7 +106,7 @@ export default function More() {
       {GROUPS.map((group) => (
         <Section key={group.title} title={t(group.title)}>
           {group.rows
-            .filter(([, href]) => !(standalone && NOT_STANDALONE.includes(href)))
+            .filter(([, href]) => isOffered(href))
             .map(([label, href, icon], index) => (
               <View key={href}>
                 {index > 0 && <Divider />}
@@ -126,7 +130,10 @@ export default function More() {
       <Text variant="caption" tone="faint" align="center">
         {standalone
           ? `${t('standalone.welcomeText')} ${t('standalone.limits')}`
-          : [`JARVIS ${version ?? ''}`.trim(), server.url.replace(/^https?:\/\//, '')].join(' · ')}
+          : [
+              `JARVIS ${capabilities?.version ?? ''}`.trim(),
+              server.url.replace(/^https?:\/\//, ''),
+            ].join(' · ')}
       </Text>
     </Screen>
   );

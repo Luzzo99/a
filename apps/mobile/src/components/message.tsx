@@ -1,18 +1,19 @@
 import type { Attachment, Message } from '@jarvis/types';
-import * as Clipboard from 'expo-clipboard';
 import { Copy, Flag, Volume2, VolumeX } from '@/components/icons';
 import { memo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useTranslation } from '@/i18n';
+import { copyAnswer } from '@/services/answers';
 import { useCapabilities, useStandalone } from '@/services/capabilities';
 import { reportAnswer } from '@/services/reports';
 import { useSettings } from '@/services/settings';
 import { speak, stopSpeaking, useSpeech } from '@/services/speech';
-import { showToast } from '@/stores/feedback';
 import { colors, radius, space } from '@/theme';
 import { Attachments } from './attachments';
 import { IconButton } from './button';
 import { Markdown } from './markdown';
+import { SaveAnswer } from './save-answer';
+import { Sources } from './sources';
 import { Steps } from './steps';
 import { Text } from './text';
 
@@ -55,17 +56,15 @@ export const MessageItem = memo(function MessageItem({ message }: { message: Mes
   return (
     <View style={styles.assistant} role="article" aria-label="JARVIS">
       <Steps items={message.activities} />
-      <Markdown text={message.content} />
+      <Markdown text={message.content} citations={message.citations} at={message.createdAt} />
+      <Sources text={message.content} citations={message.citations} />
       <View style={styles.tools}>
         <IconButton
           icon={Copy}
           size={17}
           color={colors.faint}
           label={t('common.copy')}
-          onPress={() => {
-            void Clipboard.setStringAsync(message.content);
-            showToast(t('common.copied'));
-          }}
+          onPress={() => void copyAnswer(message.content)}
           style={styles.tool}
         />
         <IconButton
@@ -80,6 +79,7 @@ export const MessageItem = memo(function MessageItem({ message }: { message: Mes
           }
           style={styles.tool}
         />
+        <SaveAnswer kind="message" id={message.id} style={styles.tool} />
         {canReport && (
           <IconButton
             icon={Flag}

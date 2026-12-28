@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ErrorCodeSchema, IdSchema, TimestampSchema } from './common';
 import { ApprovalSchema } from './permissions';
+import { CitationsSchema, NO_CITATIONS } from './research';
 
 export const MessageRoleSchema = z.enum(['user', 'assistant']);
 export type MessageRole = z.infer<typeof MessageRoleSchema>;
@@ -91,6 +92,7 @@ export const MessageSchema = z.object({
   source: z.enum(['text', 'voice', 'automation']),
   attachments: z.array(AttachmentSchema).default([]),
   activities: z.array(ToolActivitySchema),
+  citations: CitationsSchema.default(NO_CITATIONS),
   createdAt: TimestampSchema,
 });
 export type Message = z.infer<typeof MessageSchema>;
@@ -167,10 +169,12 @@ export type RunStatus = z.infer<typeof RunStatusSchema>;
 export const ReportReasonSchema = z.enum(['offensive', 'dangerous', 'wrong', 'other']);
 export type ReportReason = z.infer<typeof ReportReasonSchema>;
 
+/** Something JARVIS has written: a message, or the result of a goal. */
+export const AnswerReferenceSchema = z.object({ kind: z.enum(['message', 'goal']), id: IdSchema });
+export type AnswerReference = z.infer<typeof AnswerReferenceSchema>;
+
 /** Tells whoever runs the server that JARVIS should not have written something. */
-export const ReportRequestSchema = z.object({
-  kind: z.enum(['message', 'goal']),
-  id: IdSchema,
+export const ReportRequestSchema = AnswerReferenceSchema.extend({
   reason: ReportReasonSchema,
   note: z.string().trim().max(1_000).default(''),
 });

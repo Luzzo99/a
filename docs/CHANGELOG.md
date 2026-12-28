@@ -33,8 +33,19 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - **Foto e file nei messaggi:** scatti una foto, ne scegli dalla galleria o alleghi un documento, e JARVIS risponde
   su ciò che c'è dentro. Nel browser si possono anche incollare. Una foto si apre a tutto schermo e si ingrandisce
   con due dita. Prima di partire viene ridotta e perde il luogo in cui è stata scattata.
+- **Fonti in schede** sotto ogni risposta che viene dal web: che sito è (istituzione, giornale, negozio, scritto dagli
+  utenti) e se JARVIS ha letto la pagina. Un avviso dice quando la fonte è una sola, quando sono solo opinioni e quando
+  un indirizzo non è stato trovato in nessuna pagina.
+- **Prezzi a confronto:** una tabella dal totale più basso, con spedizione, differenza e ora in cui sono stati letti. Un
+  prezzo che JARVIS non ha letto davvero è «da verificare», e non diventa mai il più conveniente.
+- **Ricerche conservate:** in Altro → Ricerche ritrovi ciò che JARVIS ha cercato, lo rileggi o lo fai cercare di nuovo
+  per sapere che cosa è cambiato. Le ricorda anche lui.
+- **Risposte salvate nei documenti** con un tocco, complete di tabelle e fonti. I documenti Markdown si leggono
+  impaginati.
 - **Fogli Excel** fra i documenti, e conti su un documento intero.
 - **Voce a tutto schermo** con il microfono, la durata e lo stato.
+- **Nella pagina risponde il modello di Claude che hai scelto,** e un avviso distingue chi fa troppe domande insieme da
+  chi ha finito quelle del suo piano.
 - **Computer collegato:** il server e il programma per Windows con cui JARVIS lavora sui tuoi progetti con Claude
   Code, PowerShell e Git, in un account separato e solo nelle cartelle scelte. Mancano ancora l'installazione
   guidata e la pagina nell'app.
@@ -42,6 +53,8 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 ### Corretto
 
 - Le icone dell'app erano fuori centro.
+- Nella pagina, se claude.ai non diceva che cosa sa fare, nessuna risposta partiva.
+- Nel browser la pagina di un agente e quella di un documento non si scorrevano con la tastiera.
 - La barra di un progetto o di un obiettivo quasi finito diventava ambra, come un limite che si esaurisce.
 - Ciò che cambiava mentre una pagina si apriva poteva non comparire: il titolo di una chat nuova, ma anche una
   richiesta di conferma.

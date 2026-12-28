@@ -1,3 +1,5 @@
+import { withoutDrawings } from './drawings';
+
 /** Truncates on a character budget, marking the cut. */
 export function truncate(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
@@ -8,32 +10,6 @@ export function collapseWhitespace(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
-const FENCE = /^ {0,3}(```|~~~)[ \t]*(\w*)/;
-
-/** The numbers of a chart are for the app, which draws it. */
-function withoutCharts(markdown: string): string {
-  let fence: string | null = null;
-  let isChart = false;
-  return markdown
-    .split('\n')
-    .filter((line) => {
-      const [, sign, language] = FENCE.exec(line) ?? [];
-      if (!fence && sign) {
-        fence = sign;
-        isChart = language === 'chart';
-        return !isChart;
-      }
-      if (fence && sign === fence) {
-        const end = isChart;
-        fence = null;
-        isChart = false;
-        return !end;
-      }
-      return !isChart;
-    })
-    .join('\n');
-}
-
 /**
  * The words of a formatted text on one line, for the places that cannot show Markdown.
  *
@@ -42,7 +18,7 @@ function withoutCharts(markdown: string): string {
  */
 export function plainText(markdown: string): string {
   return collapseWhitespace(
-    withoutCharts(markdown)
+    withoutDrawings(markdown)
       .replace(/^ {0,3}(?:```|~~~).*$/gm, '')
       // Lines between two parts of the text, or under the titles of a table.
       .replace(/^[ \t|:-]+$/gm, (line) => (line.includes('---') ? '' : line))
@@ -77,7 +53,7 @@ export function canonicalJson(value: unknown): string {
   });
 }
 
-const URL_PATTERN = /https?:\/\/[^\s<>"'`\\^{}|[\]]+/gi;
+const URL_PATTERN = /https?:\/\/[^\s<>"'`\\^{}|[\]«»“”„‘’…]+/gi;
 
 /** Extracts the URLs written in a text, without trailing punctuation. */
 export function extractUrls(text: string): string[] {
@@ -85,7 +61,7 @@ export function extractUrls(text: string): string[] {
   for (const [match] of text.matchAll(URL_PATTERN)) {
     const ending = match.includes('(') ? '' : ')';
     let end = match.length;
-    while ('.,;:!?'.includes(match.charAt(end - 1))) end -= 1;
+    while ('.,;:!?*'.includes(match.charAt(end - 1))) end -= 1;
     while (match.charAt(end - 1) === ending) end -= 1;
     urls.add(match.slice(0, end));
   }

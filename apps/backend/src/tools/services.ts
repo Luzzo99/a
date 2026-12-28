@@ -6,6 +6,7 @@ import type { IsolatedRunner } from '../core/isolated';
 import type { ConversationRepository } from '../database/conversations';
 import type { FinanceRepository } from '../database/finance';
 import type { NoteRepository } from '../database/notes';
+import type { SearchRepository } from '../database/searches';
 import type { UserRow } from '../database/users';
 import type { WorkRepository } from '../database/work';
 import type { DocumentService } from '../memory/document-service';
@@ -39,6 +40,7 @@ export interface ToolServices {
   conversations: ConversationRepository;
   work: WorkRepository;
   notes: NoteRepository;
+  searches: SearchRepository;
   appointments: AppointmentService;
   agenda: AgendaService;
   finance: FinanceRepository;

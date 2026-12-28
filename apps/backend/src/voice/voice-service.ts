@@ -1,14 +1,16 @@
 import { createRunState } from '@jarvis/agent-sdk';
 import type { RealtimeProvider, SpeechProvider } from '@jarvis/ai-engine';
-import { AppError, extractUrls, truncate, type Clock } from '@jarvis/shared';
-import type {
-  Message,
-  ToolActivity,
-  VoiceName,
-  VoiceSession,
-  VoiceToolCallRequest,
-  VoiceToolCallResponse,
-  VoiceTranscriptRequest,
+import { AppError, citationsOf, extractUrls, truncate, type Clock } from '@jarvis/shared';
+import {
+  NO_CITATIONS,
+  type Message,
+  type Source,
+  type ToolActivity,
+  type VoiceName,
+  type VoiceSession,
+  type VoiceToolCallRequest,
+  type VoiceToolCallResponse,
+  type VoiceTranscriptRequest,
 } from '@jarvis/types';
 import type { AgentService } from '../agents/agent-service';
 import { DEFAULT_AGENT_ID } from '../agents/builtin';
@@ -54,6 +56,7 @@ interface VoiceSessionRow {
   untrusted_sources: string[];
   seen_urls: string[];
   activities: ToolActivity[];
+  sources: Source[];
   created_at: Date;
   last_seen_at: Date;
   ended_at: Date | null;
@@ -300,11 +303,14 @@ export class VoiceService {
     const externalId = `voice:${input.itemId}`;
     const saved = await db.transaction(async (tx) => {
       const fromAssistant = input.role === 'assistant';
-      const { rows } = await tx.query<Pick<VoiceSessionRow, 'activities' | 'untrusted_sources'>>(
-        'select activities, untrusted_sources from voice_sessions where id = $1 for update',
+      const { rows } = await tx.query<
+        Pick<VoiceSessionRow, 'activities' | 'sources' | 'untrusted_sources'>
+      >(
+        `select activities, sources, untrusted_sources from voice_sessions
+         where id = $1 for update`,
         [sessionId],
       );
-      const { activities = [], untrusted_sources: sources = [] } = rows[0] ?? {};
+      const { activities = [], sources = [], untrusted_sources: untrusted = [] } = rows[0] ?? {};
       const conversation = await conversations.get(userId, session.conversation_id, tx);
       const message = await conversations.addMessage(
         {
@@ -315,13 +321,19 @@ export class VoiceService {
           source: 'voice',
           agentId: fromAssistant ? conversation.agent_id : null,
           activities: fromAssistant ? activities : [],
-          untrustedSources: fromAssistant ? sources : [],
+          citations: fromAssistant
+            ? citationsOf(input.text, session.seen_urls, { ...NO_CITATIONS, sources })
+            : null,
+          untrustedSources: fromAssistant ? untrusted : [],
           externalId,
         },
         tx,
       );
       if (message && fromAssistant && activities.length > 0) {
-        await tx.query(`update voice_sessions set activities = '[]' where id = $1`, [sessionId]);
+        await tx.query(
+          `update voice_sessions set activities = '[]', sources = '[]' where id = $1`,
+          [sessionId],
+        );
       }
       return message;
     });

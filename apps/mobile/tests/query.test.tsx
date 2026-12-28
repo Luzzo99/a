@@ -1,4 +1,4 @@
-import { API, type Memory, type Message } from '@jarvis/types';
+import { API, NO_CITATIONS, type Memory, type Message } from '@jarvis/types';
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
@@ -97,6 +97,7 @@ describe('an answer that arrives while its conversation is being read', () => {
     source: 'text',
     attachments: [],
     activities: [],
+    citations: NO_CITATIONS,
     createdAt: '2026-01-01T00:00:00.000Z',
   };
   function Messages() {

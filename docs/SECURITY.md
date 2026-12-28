@@ -113,6 +113,10 @@ cancella le sue credenziali; per Google chiede anche a Google di revocare l'acce
 5. **Resi innocui.** I primi quattro punti riducono il rischio ma non lo annullano. La garanzia è la regola dei
    permessi: da quel momento le azioni verso l'esterno le decidi tu.
 
+Le fonti di una risposta le raccoglie il server, non il modello. Un indirizzo o un prezzo che non compare in nessuna
+pagina letta viene segnato, e prima di aprirlo l'app lo ripete. Anche una ricerca già fatta, quando JARVIS la rilegge, è
+testo di terzi.
+
 ## Isolamento
 
 - **JavaScript** degli agenti: motore QuickJS in WebAssembly, senza rete, file o funzioni di Node.js, in un
@@ -142,6 +146,7 @@ cancella le sue credenziali; per Google chiede anche a Google di revocare l'acce
 | Uso giornaliero dell'IA, piano free        | 300.000 token e 10 minuti di voce                                               |
 | Uso giornaliero dell'IA, piano pro         | 5.000.000 token e 2 ore di voce                                                 |
 | Documenti                                  | 10 MB l'uno, 500 per account, 60 caricamenti all'ora e 3 insieme                |
+| Risposte salvate nei documenti             | 60 all'ora                                                                      |
 | Foto                                       | 5 MB l'una, 6 per messaggio, 120 all'ora, 1 GB per account (40 MB nella pagina) |
 | Webhook                                    | 30 al minuto, 64 KB                                                             |
 | Esportazioni, segnalazioni                 | 5 all'ora, 20 all'ora                                                           |
@@ -167,11 +172,13 @@ I limiti giornalieri si cambiano con le variabili `FREE_*` e `PRO_*`.
 ### Che cosa riceve OpenAI
 
 Con una chiave configurata, per rispondere il server invia: nome visualizzato, lingua, fuso orario e ora; i
-messaggi e il riassunto della conversazione; le foto e i file allegati ai suoi messaggi; i ricordi pertinenti; ciò che gli strumenti hanno letto per
-quella richiesta (parti di documenti, email, eventi, contatti, pagine, stato della casa; se chiedi della
-sicurezza, i dispositivi connessi con il loro indirizzo IP e il nome degli account collegati); l'audio di
-chiamate e dettatura e i testi da leggere ad alta voce. Per la ricerca invia i testi di ricordi e documenti. Al
-posto dell'identità invia uno pseudonimo.
+messaggi e il riassunto della conversazione; le foto e i file allegati ai suoi messaggi; i ricordi pertinenti; ciò
+che gli strumenti hanno letto per quella richiesta (parti di documenti, email, eventi, contatti, pagine, ricerche già
+fatte, stato della casa; se chiedi della sicurezza, i dispositivi connessi con il loro indirizzo IP e il nome degli
+account collegati); l'audio di chiamate e dettatura e i testi da leggere ad alta voce. Per trovare ricordi e documenti
+invia i loro testi. Al posto dell'identità invia uno pseudonimo.
+
+Le parole di una ricerca sul web arrivano anche a chi la svolge: la prima volta JARVIS chiede il permesso.
 
 Una foto parte ridotta e senza ciò che il telefono ci scrive dentro: luogo, data, modello della fotocamera.
 JARVIS vede soltanto le foto che scegli, mai la galleria.
@@ -211,6 +218,7 @@ scade (`BACKUP_DAYS`, 14 giorni).
 | ------------------------------------------------------------------ | ------------------------------------------------------- |
 | Conversazioni, ricordi, documenti, agenda, note, attività, finanze | finché li elimini tu                                    |
 | Foto                                                               | quanto la loro conversazione; un giorno se non le invii |
+| Ricerche sul web                                                   | quanto la loro conversazione; al massimo le ultime 500  |
 | Registro delle operazioni, risposte segnalate                      | 365 giorni                                              |
 | Notifiche, storia delle automazioni, consumi                       | 90 giorni                                               |
 | Sessioni chiuse                                                    | 30 giorni                                               |
@@ -242,7 +250,8 @@ commento, e arriva a `SUPPORT_EMAIL` senza dire chi l'ha inviata.
 ## Rischi che restano
 
 - **Un modello ingannato può mentire.** Nessuna azione parte senza conferma, ma una risposta può contenere
-  informazioni false scritte da altri. Per questo le fonti sono sempre indicate.
+  informazioni false scritte da altri. Le fonti sono sempre indicate, con il tipo di sito, e gli indirizzi e i prezzi
+  mai letti sono segnati. Che una pagina dica il vero, però, non lo controlla nessuno.
 - **Una conferma data senza leggere vale.** La richiesta mostra l'effetto reale, ma decide la persona.
 - **Chi controlla il server vede i dati.** Messaggi, foto e documenti nel database non sono cifrati uno per uno:
   servono per la ricerca. Usa un disco cifrato.

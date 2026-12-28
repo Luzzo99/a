@@ -238,6 +238,7 @@ describe('what the server offers', () => {
         () => api.call(API.createVoiceSession, { body: { conversationId: null } }),
         () => api.download(API.speak, { body: { text: 'Ciao' } }),
         () => api.upload(API.uploadDocument, note()),
+        () => api.call(API.saveAnswer, { body: { kind: 'message', id: memory.id } }),
         () => api.upload(API.uploadImage, note()),
       ]) {
         expect(await codeOf(refused())).toBe('consent_required');

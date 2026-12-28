@@ -27,6 +27,7 @@ import {
   UserSchema,
 } from './auth';
 import {
+  AnswerReferenceSchema,
   ConversationSchema,
   CreateConversationRequestSchema,
   ImageAttachmentSchema,
@@ -104,6 +105,7 @@ import {
   VoiceToolCallResponseSchema,
   VoiceTranscriptRequestSchema,
 } from './platform';
+import { SearchSchema } from './research';
 import { UpdateSettingsRequestSchema, UserSettingsSchema } from './settings';
 import {
   AutomationCreatedSchema,
@@ -573,6 +575,22 @@ export const API = {
   }),
   deleteNote: endpoint({ method: 'DELETE', path: '/v1/notes/:id', params: ById }),
 
+  // Searches on the web ---------------------------------------------------------------------------------------------
+  listSearches: endpoint({
+    method: 'GET',
+    path: '/v1/searches',
+    query: PageQuerySchema.extend({ search: z.string().trim().max(200).optional() }),
+    response: pageOf(SearchSchema),
+  }),
+  getSearch: endpoint({
+    method: 'GET',
+    path: '/v1/searches/:id',
+    params: ById,
+    response: SearchSchema,
+  }),
+  deleteSearch: endpoint({ method: 'DELETE', path: '/v1/searches/:id', params: ById }),
+  clearSearches: endpoint({ method: 'DELETE', path: '/v1/searches' }),
+
   // Goals and automations ----------------------------------------------------------------------------------------
   listGoals: endpoint({
     method: 'GET',
@@ -748,6 +766,13 @@ export const API = {
     path: '/v1/documents',
     query: FileNameQuery.extend({ projectId: IdSchema.optional() }),
     upload: true,
+    response: DocumentSchema,
+  }),
+  /** Keeps an answer as a document, with its sources. */
+  saveAnswer: endpoint({
+    method: 'POST',
+    path: '/v1/documents/answers',
+    body: AnswerReferenceSchema,
     response: DocumentSchema,
   }),
   searchDocuments: endpoint({

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Button, IconButton } from '@/components/button';
 import { Loaded } from '@/components/feedback';
+import { Markdown } from '@/components/markdown';
 import { Header, Screen, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
@@ -60,6 +61,7 @@ export default function DocumentPage() {
   };
   return (
     <Screen
+      reading
       header={
         <Header
           title={document?.name}
@@ -97,6 +99,9 @@ export default function DocumentPage() {
               <Text tone={document.status === 'failed' ? 'danger' : 'muted'}>
                 {document.error ?? t(`documents.status.${document.status}`)}
               </Text>
+            ) : document?.mimeType === 'text/markdown' ? (
+              // A part can end in the middle of a table.
+              <Markdown text={pages.map((page) => page.text).join('')} />
             ) : (
               pages.map((page, index) => (
                 <Text key={index} selectable>

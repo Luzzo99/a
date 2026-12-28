@@ -48,6 +48,7 @@ pnpm build:page && pnpm test:e2e  # l'app nel browser, anche nella versione in u
 - Le transazioni possono ripetersi: niente effetti esterni al loro interno. Ordine dei blocchi: `goals`,
   `agent_runs`, `approvals`, `conversations`, e `usage_daily` per ultima.
 - I lavori in coda vengono consegnati almeno una volta: chi li svolge deve poterli ripetere.
+- Uno strumento che legge il web restituisce `citations`: da lì vengono le fonti di una risposta e i suoi dubbi.
 - Ogni tabella con dati personali va in `SECTIONS` o in `NOT_EXPORTED` (`account-service.ts`): una prova lo
   controlla.
 - Una variabile d'ambiente nuova va in `config.ts` e in `.env.example`: una prova confronta i due elenchi.

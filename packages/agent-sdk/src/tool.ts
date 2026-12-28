@@ -1,6 +1,7 @@
 import { parseModelJson, prepareSchema, type ToolSpec } from '@jarvis/ai-engine';
 import type { Logger } from '@jarvis/shared';
 import type {
+  Citations,
   IntegrationProvider,
   Locale,
   Scope,
@@ -44,6 +45,8 @@ export interface ToolOutput {
   untrusted?: boolean;
   /** The third-party sources read by another agent to get to this result, as its run named them. */
   sources?: readonly string[];
+  /** The pages of the web behind the result, for who wants to check it. */
+  citations?: Citations;
   /** Said by the tool itself: it stays outside what third parties wrote. */
   note?: string;
 }

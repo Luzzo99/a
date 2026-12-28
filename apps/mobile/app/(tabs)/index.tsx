@@ -29,7 +29,7 @@ import { useSession } from '@/services/session';
 import { useSettings } from '@/services/settings';
 import type { Outgoing } from '@/stores/chat';
 import { showError } from '@/stores/feedback';
-import { MAX_WIDTH, colors, radius, space } from '@/theme';
+import { MAX_WIDTH, PAGE_MARGIN, colors, radius, space } from '@/theme';
 
 function greetingKey(timezone: string | undefined) {
   const hour = Number(
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MAX_WIDTH,
     alignSelf: 'center',
-    paddingHorizontal: space.lg + 2,
+    paddingHorizontal: PAGE_MARGIN,
     gap: space.lg,
   },
   grow: { flex: 1, minWidth: 0 },

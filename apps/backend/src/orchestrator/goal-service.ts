@@ -11,10 +11,20 @@ import {
   type Verification,
 } from '@jarvis/ai-engine';
 import type { MemoryEngine } from '@jarvis/memory-engine';
-import { AppError, plainText, truncate, type Clock, type Logger } from '@jarvis/shared';
+import {
+  AppError,
+  citationsOf,
+  mergeCitations,
+  plainText,
+  truncate,
+  type Clock,
+  type Logger,
+} from '@jarvis/shared';
 import {
   FINISHED_GOAL_STATUSES,
+  NO_CITATIONS,
   type AutonomyMode,
+  type Citations,
   type Goal,
   type GoalDetail,
   type GoalStatus,
@@ -29,7 +39,7 @@ import type { UserEvents } from '../core/events';
 import type { JobContext, JobQueue } from '../core/jobs';
 import { explain, say } from '../core/language';
 import { toJson, type Database, type Queryable, type Transaction } from '../database/client';
-import { toMessage, type ConversationRepository } from '../database/conversations';
+import { citationsToJson, toMessage, type ConversationRepository } from '../database/conversations';
 import { decodeCursor, toPage } from '../database/pagination';
 import { getSettings, getUser, localeOf, type UserRow } from '../database/users';
 import type { NotificationService } from '../notifications/notification-service';
@@ -38,6 +48,7 @@ import { userReference } from '../security/crypto';
 import type { PermissionService } from '../security/permission-service';
 import type { UsageService } from '../security/usage-service';
 import type { ToolServices } from '../tools/services';
+import { describeDoubts } from './doubts';
 import type { StepListener } from './run-executor';
 import { toApproval, type ApprovalRow, type RunRepository, type RunRow } from './run-repository';
 import type { RunStreams } from './run-stream';
@@ -57,6 +68,7 @@ interface GoalRow {
   status: GoalStatus;
   closing: boolean;
   result: string | null;
+  citations: Citations | null;
   error: string | null;
   untrusted_sources: string[];
   created_at: Date;
@@ -78,6 +90,7 @@ interface StepRow {
   status: GoalStepStatus;
   attempts: number;
   output: string | null;
+  citations: Citations | null;
   error: string | null;
   verification: Verification | null;
   started_at: Date | null;
@@ -239,6 +252,7 @@ export class GoalService implements StepListener {
     ]);
     return {
       ...toGoal(rows[0]),
+      citations: rows[0].citations ?? NO_CITATIONS,
       steps: steps.map(toStep),
       approvals: approvals.rows.map(toApproval),
     };
@@ -416,6 +430,7 @@ export class GoalService implements StepListener {
       },
       output: step.output,
       evidence: await runs.evidence(runId),
+      doubts: describeDoubts(step.citations),
       userRef: userReference(goal.user_id, secret),
       signal: job.signal,
     });
@@ -552,16 +567,20 @@ export class GoalService implements StepListener {
     this.publishAfterCommit(tx, step.user_id, step.goal_id);
   }
 
-  async stepAnswered(tx: Transaction, run: RunRow, text: string, sources: string[]): Promise<void> {
-    await tx.query(`update goal_steps set output = $2 where id = $1 and status = 'running'`, [
-      run.goal_step_id,
-      text,
-    ]);
-    if (sources.length > 0) {
+  async stepAnswered(
+    tx: Transaction,
+    run: RunRow,
+    { text, citations, untrustedSources }: Parameters<StepListener['stepAnswered']>[2],
+  ): Promise<void> {
+    await tx.query(
+      `update goal_steps set output = $2, citations = $3 where id = $1 and status = 'running'`,
+      [run.goal_step_id, text, citationsToJson(citations)],
+    );
+    if (untrustedSources.length > 0) {
       await tx.query(
         `update goals set untrusted_sources =
            array(select distinct unnest(untrusted_sources || $2::text[]) limit 30) where id = $1`,
-        [run.goal_id, sources],
+        [run.goal_id, untrustedSources],
       );
     }
     await this.options.jobs.enqueue(
@@ -650,7 +669,7 @@ export class GoalService implements StepListener {
     const { runs, jobs } = this.options;
     await tx.query(
       `update goal_steps set status = 'running', attempts = attempts + 1, output = null,
-         started_at = coalesce(started_at, now()) where id = $1`,
+         citations = null, started_at = coalesce(started_at, now()) where id = $1`,
       [step.id],
     );
     const run = await runs.create(
@@ -664,6 +683,7 @@ export class GoalService implements StepListener {
         goalStepId: step.id,
         state: createRunState([{ role: 'user', content: stepPrompt(goal, step, steps, issues) }], {
           untrustedSources: goal.untrusted_sources,
+          citations: citationsIn([...dependenciesOf(step, steps), ...(issues ? [step] : [])]),
         }),
       },
       tx,
@@ -690,10 +710,11 @@ export class GoalService implements StepListener {
     const { conversations, notifications, events } = this.options;
     const { status, result, error } = outcome;
     const locale = await localeOf(tx, goal.user_id);
+    const citations = result ? await this.citations(tx, goal, result) : null;
     await tx.query(
-      `update goals set status = $2, result = $3, error = $4, closing = false, finished_at = now()
-       where id = $1`,
-      [goal.id, status, result, error],
+      `update goals set status = $2, result = $3, error = $4, citations = $5, closing = false,
+         finished_at = now() where id = $1`,
+      [goal.id, status, result, error, citationsToJson(citations)],
     );
     await tx.query(
       `update automation_runs set status = $2, error = $3 where goal_id = $1 and status = 'running'`,
@@ -721,6 +742,7 @@ export class GoalService implements StepListener {
           content: text,
           agentId: 'personal',
           source: 'automation',
+          citations,
           untrustedSources: goal.untrusted_sources,
           externalId: `goal:${goal.id}`,
         },
@@ -744,6 +766,17 @@ export class GoalService implements StepListener {
         dedupeKey: `goal:${goal.id}`,
       },
       tx,
+    );
+  }
+
+  /** The result is written from what the steps have found. */
+  private async citations(tx: Transaction, goal: GoalRow, result: string): Promise<Citations> {
+    const steps = await this.steps(tx, goal.id);
+    const seen = [goal.objective, goal.input, ...steps.map((step) => step.output)];
+    return citationsOf(
+      result,
+      seen.filter((text) => text !== null),
+      citationsIn(steps),
     );
   }
 
@@ -825,6 +858,12 @@ function outcomeOf(
   return { status: failed.length === steps.length ? 'failed' : 'partial', error };
 }
 
+const dependenciesOf = (step: StepRow, steps: readonly StepRow[]) =>
+  steps.filter((other) => step.depends_on.includes(other.key));
+
+const citationsIn = (steps: readonly StepRow[]) =>
+  mergeCitations(...steps.flatMap((step) => step.citations ?? []));
+
 function stepPrompt(
   goal: GoalRow,
   step: StepRow,
@@ -842,7 +881,7 @@ function stepPrompt(
   if (goal.input) {
     sections.push(`Dati ricevuti con la richiesta:\n${wrapUntrusted(goal.input, 'webhook')}`);
   }
-  const dependencies = steps.filter((other) => step.depends_on.includes(other.key));
+  const dependencies = dependenciesOf(step, steps);
   if (dependencies.length > 0) {
     sections.push(
       `Risultati dei passi precedenti:\n\n${dependencies

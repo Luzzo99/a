@@ -1,5 +1,6 @@
 import { ZERO_USAGE, type ModelMessage, type ToolCall, type Usage } from '@jarvis/ai-engine';
-import { estimateTokens, extractUrls, normalizeUrl } from '@jarvis/shared';
+import { citationsOf, estimateTokens, extractUrls, normalizeUrl } from '@jarvis/shared';
+import type { Citations } from '@jarvis/types';
 
 /** Everything needed to continue a run in another process. It must stay JSON-serialisable. */
 export interface RunState {
@@ -13,12 +14,14 @@ export interface RunState {
   text: string;
   /** Third-party sources read during the run. Not empty means the context is tainted. */
   untrustedSources: string[];
+  /** The pages found so far, and what was in doubt in the texts of JARVIS that come before the run. */
+  citations?: Citations;
   usage: Usage;
 }
 
 export function createRunState(
   messages: ModelMessage[],
-  options: { untrustedSources?: string[] } = {},
+  options: { untrustedSources?: string[]; citations?: Citations } = {},
 ): RunState {
   return {
     version: 1,
@@ -27,6 +30,7 @@ export function createRunState(
     steps: 0,
     text: '',
     untrustedSources: options.untrustedSources ?? [],
+    ...(options.citations ? { citations: options.citations } : {}),
     usage: ZERO_USAGE,
   };
 }
@@ -72,6 +76,15 @@ export function hasUnverifiedUrl(state: RunState, urls: readonly string[]): bool
     const normalized = normalizeUrl(url);
     return normalized === null || !seen.has(normalized);
   });
+}
+
+/** What the answer of a run rests on. The instructions count too: they contain what is remembered. */
+export function citationsOfRun(state: RunState, system = ''): Citations {
+  // Before the request there are the other answers, whose doubts are in the state. After it there is
+  // what the model has just written, which proves nothing.
+  const request = state.messages.findLastIndex(({ role }) => role === 'user');
+  const seen = state.messages.filter(({ role }, index) => index <= request || role !== 'assistant');
+  return citationsOf(state.text, [system, ...seen.map(plainText)], state.citations);
 }
 
 /** What a photo weighs, more or less, whatever its size: the providers make the large ones smaller. */

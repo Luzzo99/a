@@ -7,7 +7,9 @@ import {
   intentOf,
   MAX_ATTACHMENTS,
   PageQuerySchema,
+  costOf,
   parseChart,
+  parseOffers,
   RegisterRequestSchema,
   RunEventSchema,
   SendMessageRequestSchema,
@@ -84,6 +86,55 @@ describe('charts', () => {
       expect(chart(wrong), JSON.stringify(wrong)).toBeNull();
     }
     expect(parseChart('{"type":"bar",')).toBeNull();
+  });
+});
+
+describe('prices', () => {
+  const offer = (change: object = {}) => ({
+    shop: 'Unieuro',
+    price: 549,
+    url: 'https://www.unieuro.it/p/1',
+    ...change,
+  });
+  const compared = (offers: object[], change: object = {}) =>
+    parseOffers(JSON.stringify({ product: 'Lavatrice', currency: 'eur', offers, ...change }));
+
+  it('are read from the cheapest, with what is spent to receive the product', () => {
+    const read = compared([
+      offer({ shop: 'Uno', price: 100, shipping: 20 }),
+      offer({ shop: 'Due', price: 110, note: 'Usato' }),
+      offer({ shop: 'Tre', price: 105, shipping: 0 }),
+    ]);
+    expect(read).toMatchObject({ product: 'Lavatrice', currency: 'EUR' });
+    expect(read?.offers.map((one) => [one.shop, costOf(one)])).toEqual([
+      ['Tre', 105],
+      ['Due', 110],
+      ['Uno', 120],
+    ]);
+    // What the page does not tell is not said to be free.
+    expect(read?.offers[1]).toEqual({
+      ...offer({ shop: 'Due', price: 110 }),
+      shipping: null,
+      note: 'Usato',
+    });
+  });
+
+  it('are refused when they would say something false', () => {
+    for (const wrong of [
+      offer({ price: 0 }),
+      offer({ price: '549' }),
+      offer({ price: null }),
+      offer({ shipping: -1 }),
+      offer({ url: 'unieuro.it' }),
+      offer({ url: 'javascript:alert(1)' }),
+      offer({ shop: ' ' }),
+    ]) {
+      expect(compared([wrong]), JSON.stringify(wrong)).toBeNull();
+    }
+    expect(compared([])).toBeNull();
+    expect(compared(Array.from({ length: 13 }, () => offer()))).toBeNull();
+    expect(compared([offer()], { currency: 'euro' })).toBeNull();
+    expect(parseOffers('{"product":"Lavatrice",')).toBeNull();
   });
 });
 

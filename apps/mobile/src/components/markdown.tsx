@@ -1,8 +1,9 @@
-import { parseChart } from '@jarvis/types';
+import { addressKey } from '@jarvis/shared';
+import { NO_CITATIONS, parseChart, parseOffers, type Citations } from '@jarvis/types';
 import * as Clipboard from 'expo-clipboard';
 import { Copy } from '@/components/icons';
 import { marked, type Token, type Tokens } from 'marked';
-import { useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import {
   Platform,
   ScrollView,
@@ -18,6 +19,7 @@ import { colors, radius, space, titleLine, typography } from '@/theme';
 import { IconButton } from './button';
 import { ChartView } from './chart';
 import { DataTable } from './data-table';
+import { OffersView } from './offers';
 import { MAX_SCALE } from './text';
 
 const Text = (props: TextProps) => <NativeText maxFontSizeMultiplier={MAX_SCALE} {...props} />;
@@ -33,20 +35,35 @@ const ENTITIES: Record<string, string> = {
 const decode = (text: string) =>
   text.replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (e) => ENTITIES[e]!);
 
+interface Origin {
+  citations: Citations;
+  /** When it was written. */
+  at: string | null;
+}
+const OriginContext = createContext<Origin>({ citations: NO_CITATIONS, at: null });
+
 /**
  * The answers of JARVIS. HTML is shown as text and pictures as links: loading a picture chosen by
  * the model could carry data out of the conversation.
  */
-export function Markdown({ text, live = false }: { text: string; live?: boolean }) {
+export function Markdown({
+  text,
+  live = false,
+  citations = NO_CITATIONS,
+  at = null,
+}: { text: string; live?: boolean } & Partial<Origin>) {
   const tokens = useMemo(() => marked.lexer(text), [text]);
+  const origin = useMemo(() => ({ citations, at }), [citations, at]);
   // While an answer is being written its last block may be only a beginning.
   const last = live ? tokens.at(-1) : undefined;
   return (
-    <View style={styles.blocks}>
-      {tokens.map((token, index) => (
-        <Block key={index} token={token} partial={token === last} />
-      ))}
-    </View>
+    <OriginContext.Provider value={origin}>
+      <View style={styles.blocks}>
+        {tokens.map((token, index) => (
+          <Block key={index} token={token} partial={token === last} />
+        ))}
+      </View>
+    </OriginContext.Provider>
   );
 }
 
@@ -79,11 +96,9 @@ function Block({ token, partial = false }: { token: Token; partial?: boolean }):
     case 'list':
       return <List token={token as Tokens.List} />;
     case 'code':
-      return token.lang === 'chart' ? (
-        <ChartOf text={token.text} partial={partial} />
-      ) : (
-        <Code text={token.text} />
-      );
+      if (token.lang === 'chart') return <ChartOf text={token.text} partial={partial} />;
+      if (token.lang === 'offers') return <OffersOf text={token.text} partial={partial} />;
+      return <Code text={token.text} />;
     case 'blockquote':
       return <View style={styles.quote}>{blocks(token.tokens ?? [])}</View>;
     case 'table':
@@ -126,9 +141,20 @@ function ChartOf({ text, partial }: { text: string; partial: boolean }) {
   const { t } = useTranslation();
   const chart = useMemo(() => parseChart(text), [text]);
   if (chart) return <ChartView chart={chart} />;
-  // What cannot be drawn is shown as it was written, so that nothing is lost.
-  if (!partial) return <Code text={text} />;
-  return <Text style={[styles.text, styles.coming]}>{t('chart.coming')}</Text>;
+  return <Undrawn text={text} coming={partial ? t('chart.coming') : null} />;
+}
+
+function OffersOf({ text, partial }: { text: string; partial: boolean }) {
+  const { t } = useTranslation();
+  const origin = useContext(OriginContext);
+  const compared = useMemo(() => parseOffers(text), [text]);
+  if (compared) return <OffersView compared={compared} {...origin} />;
+  return <Undrawn text={text} coming={partial ? t('offers.coming') : null} />;
+}
+
+/** What cannot be drawn is shown as it was written, so that nothing is lost. */
+function Undrawn({ text, coming }: { text: string; coming: string | null }) {
+  return coming ? <Text style={[styles.text, styles.coming]}>{coming}</Text> : <Code text={text} />;
 }
 
 function Code({ text }: { text: string }) {
@@ -166,6 +192,22 @@ function Table({ token }: { token: Tokens.Table }) {
   );
 }
 
+function Link({ href, children }: { href: string; children: ReactNode }) {
+  const { unverifiedLinks } = useContext(OriginContext).citations;
+  const key = addressKey(href);
+  const doubtful = key !== null && unverifiedLinks.some((url) => addressKey(url) === key);
+  return (
+    <Text
+      role="link"
+      style={[styles.link, doubtful && styles.doubtful]}
+      onPress={() => void openLink(href, { doubtful })}
+    >
+      {children}
+      {doubtful && ' ⚠\uFE0E'}
+    </Text>
+  );
+}
+
 function inline(tokens: Token[] | undefined): ReactNode[] {
   return (tokens ?? []).map((token, index): ReactNode => {
     switch (token.type) {
@@ -198,14 +240,9 @@ function inline(tokens: Token[] | undefined): ReactNode[] {
       case 'link':
       case 'image':
         return (
-          <Text
-            key={index}
-            role="link"
-            style={styles.link}
-            onPress={() => void openLink(token.href)}
-          >
+          <Link key={index} href={token.href}>
             {token.type === 'link' ? inline(token.tokens) : token.text || token.href}
-          </Text>
+          </Link>
         );
       default:
         return 'tokens' in token && token.tokens
@@ -225,6 +262,7 @@ const styles = StyleSheet.create({
   emphasis: { fontStyle: 'italic' },
   deleted: { textDecorationLine: 'line-through', color: colors.muted },
   link: { color: colors.cyan, textDecorationLine: 'underline' },
+  doubtful: { color: colors.warning },
   list: { gap: 6 },
   item: { flexDirection: 'row' },
   itemBody: { flex: 1, minWidth: 0, gap: 6 },

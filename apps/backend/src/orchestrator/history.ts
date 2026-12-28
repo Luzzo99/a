@@ -5,7 +5,7 @@ import {
   type ContentPart,
   type ModelMessage,
 } from '@jarvis/ai-engine';
-import { estimateTokens, sleep } from '@jarvis/shared';
+import { estimateTokens, mergeCitations, sleep } from '@jarvis/shared';
 import type { Attachment, Document, Locale, ToolActivity } from '@jarvis/types';
 import { say } from '../core/language';
 import type {
@@ -76,8 +76,11 @@ export class ConversationHistory {
       parts.push({ type: 'text', text: content || NOTHING_WRITTEN });
       messages.unshift({ role, content: parts });
     }
+    const known = mergeCitations(...history.flatMap(({ citations }) => citations ?? []));
     return createRunState(messages, {
       untrustedSources: [...new Set(history.flatMap(sourcesIn))],
+      // The pages of an answer are its own, while what was in doubt stays so for the next ones too.
+      citations: { ...known, sources: [] },
     });
   }
 

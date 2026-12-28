@@ -1,13 +1,15 @@
 import { AppError, plainText, truncate } from '@jarvis/shared';
-import type {
-  Attachment,
-  Conversation,
-  Message,
-  MessageSearchResult,
-  Page,
-  PageQuery,
-  ToolActivity,
-  UpdateConversationRequest,
+import {
+  NO_CITATIONS,
+  type Attachment,
+  type Citations,
+  type Conversation,
+  type Message,
+  type MessageSearchResult,
+  type Page,
+  type PageQuery,
+  type ToolActivity,
+  type UpdateConversationRequest,
 } from '@jarvis/types';
 import { buildUpdate, toJson, type Database, type Queryable } from './client';
 import { decodeCursor, toPage } from './pagination';
@@ -40,12 +42,13 @@ export interface MessageRow {
   source: Message['source'];
   attachments: Attachment[];
   activities: ToolActivity[];
+  citations: Citations | null;
   untrusted_sources: string[];
   created_at: Date;
 }
 
 const MESSAGE_COLUMNS = `id, seq, conversation_id, role, content, agent_id, run_id, source, attachments,
-  activities, untrusted_sources, created_at`;
+  activities, citations, untrusted_sources, created_at`;
 
 export function toConversation(row: ConversationRow): Conversation {
   return {
@@ -71,8 +74,16 @@ export function toMessage(row: MessageRow): Message {
     source: row.source,
     attachments: row.attachments,
     activities: row.activities,
+    citations: row.citations ?? NO_CITATIONS,
     createdAt: row.created_at.toISOString(),
   };
+}
+
+/** Most texts rest on no page: for them there is nothing to store. */
+export function citationsToJson(citations: Citations | null | undefined): string | null {
+  return citations && Object.values(citations).some((list) => list.length > 0)
+    ? toJson(citations)
+    : null;
 }
 
 export interface NewMessage {
@@ -87,6 +98,7 @@ export interface NewMessage {
   runId?: string | null;
   source?: Message['source'];
   activities?: ToolActivity[];
+  citations?: Citations | null;
   untrustedSources?: string[];
   externalId?: string | null;
 }
@@ -188,8 +200,8 @@ export class ConversationRepository {
   async addMessage(message: NewMessage, db: Queryable = this.db): Promise<MessageRow | null> {
     const { rows } = await db.query<MessageRow>(
       `insert into messages (conversation_id, user_id, role, content, agent_id, run_id, source,
-         activities, untrusted_sources, external_id, attachments)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         activities, untrusted_sources, external_id, attachments, citations)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        on conflict (conversation_id, external_id) do nothing returning ${MESSAGE_COLUMNS}`,
       [
         message.conversationId,
@@ -203,6 +215,7 @@ export class ConversationRepository {
         message.untrustedSources ?? [],
         message.externalId ?? null,
         toJson(message.attachments ?? []),
+        citationsToJson(message.citations),
       ],
     );
     const row = rows[0];

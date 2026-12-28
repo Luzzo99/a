@@ -230,6 +230,51 @@ describe('the page', () => {
     expect(said).toContain('La media è di 2.500 euro.');
   });
 
+  it('searches the web with Claude, compares the prices and keeps what it found', async () => {
+    const page = await begin();
+    const [shop, rival] = ['https://negozio.example/cuffie', 'https://rivale.example/cuffie'];
+    claude.found = {
+      text: 'Costano 89,90 € da Negozio, con 4,99 € di spedizione, e 92 € da Rivale.',
+      sources: [
+        { url: shop, title: 'Cuffie X nere' },
+        { url: rival, title: 'Cuffie X in offerta' },
+      ],
+    };
+    const offers = {
+      product: 'Cuffie X',
+      currency: 'EUR',
+      offers: [
+        { shop: 'Negozio', price: 89.9, shipping: 4.99, url: shop },
+        { shop: 'Rivale', price: 92, shipping: 0, url: rival },
+      ],
+    };
+    claude.reply(
+      { name: 'web_search', input: { query: 'prezzo cuffie X' } },
+      `Conviene Rivale.\n\n\`\`\`offers\n${JSON.stringify(offers)}\n\`\`\``,
+    );
+    await write(page, 'Dove costano meno le cuffie X?');
+    // The words of a search leave the page: the first time JARVIS asks for it.
+    await press(page, 'Approva');
+    const compared = page.getByRole('figure', { name: 'Cuffie X' });
+    await compared.getByRole('link', { name: /^Rivale\s*Il più basso\s*92,00/ }).waitFor();
+    await page.getByRole('link', { name: /rivale\.example\s*Cuffie X in offerta/ }).waitFor();
+    const searches = claude.asked.filter(({ webSearch }) => webSearch);
+    expect(searches.map(({ turns }) => turns.length)).toEqual([1]);
+    expect(searches[0]?.turns[0]?.content).toContain('prezzo cuffie X');
+    await press(page, 'Salva nei documenti');
+    await page.getByRole('alert').filter({ hasText: 'Salvata nei documenti' }).click();
+    await see(page, 'Spedizione').waitFor();
+    await see(page, 'gratuita').waitFor();
+    await page.close();
+
+    const again = await open();
+    await tab(again, 'Altro');
+    await press(again, /^Ricerche/);
+    await press(again, /^prezzo cuffie X/);
+    await see(again, /^Costano 89,90 € da Negozio/).waitFor();
+    await see(again, 'Cuffie X nere').waitFor();
+  });
+
   it('keeps the agenda and the notes', async () => {
     const page = await begin();
     // Always tomorrow, also for who tries it a minute before midnight.

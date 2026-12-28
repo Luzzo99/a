@@ -23,6 +23,8 @@ export const PRIVATE_SCREENS = [
   'profile/index',
   'projects/[id]',
   'projects/index',
+  'searches/[id]',
+  'searches/index',
   'settings/audit',
   'settings/autonomy',
   'settings/dashboard',

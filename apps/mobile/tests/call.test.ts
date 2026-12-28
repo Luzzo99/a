@@ -1,5 +1,5 @@
 import { AppError } from '@jarvis/shared';
-import { API, type Approval, type Message } from '@jarvis/types';
+import { API, NO_CITATIONS, type Approval, type Message } from '@jarvis/types';
 import { AppState } from 'react-native';
 import { i18n } from '@/i18n';
 import type * as Events from '@/services/events';
@@ -23,6 +23,7 @@ const message: Message = {
   source: 'voice',
   attachments: [],
   activities: [],
+  citations: NO_CITATIONS,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 

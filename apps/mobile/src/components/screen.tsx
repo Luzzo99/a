@@ -1,11 +1,18 @@
 import { useRouter } from 'expo-router';
 import { ChevronLeft, X } from '@/components/icons';
 import { useState, type ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
+import {
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewProps,
+} from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from '@/i18n';
-import { MAX_WIDTH, colors, space } from '@/theme';
+import { MAX_WIDTH, PAGE_MARGIN, colors, space } from '@/theme';
 import { IconButton } from './button';
 import { useUnderCaret } from './form';
 import { Text, useLargeText } from './text';
@@ -79,6 +86,7 @@ export function Screen({
   onRefresh,
   refreshing = false,
   form = false,
+  reading = false,
   tabs = false,
   contentStyle,
 }: {
@@ -89,6 +97,8 @@ export function Screen({
   onRefresh?: () => void;
   refreshing?: boolean;
   form?: boolean;
+  /** There is nothing to press in it: in a browser the keyboard has to reach it, to scroll it. */
+  reading?: boolean;
   /** Leaves room for the tab bar. */
   tabs?: boolean;
   contentStyle?: ScrollViewProps['contentContainerStyle'];
@@ -101,6 +111,7 @@ export function Screen({
   const spared = underFooter - space.md;
   const page: ScrollViewProps = {
     keyboardShouldPersistTaps: 'handled',
+    ...(reading && Platform.OS === 'web' ? { tabIndex: 0 } : {}),
     contentContainerStyle: [
       styles.content,
       { paddingBottom: insets.bottom + (tabs ? 110 : space.xxl) },
@@ -154,7 +165,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MAX_WIDTH,
     alignSelf: 'center',
-    paddingHorizontal: space.lg + 2,
+    paddingHorizontal: PAGE_MARGIN,
     paddingTop: space.sm,
     gap: space.xl,
   },
@@ -162,7 +173,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MAX_WIDTH,
     alignSelf: 'center',
-    paddingHorizontal: space.lg + 2,
+    paddingHorizontal: PAGE_MARGIN,
     paddingTop: space.md,
     backgroundColor: colors.background,
   },

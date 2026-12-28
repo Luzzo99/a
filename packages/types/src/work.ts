@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { DateSchema, IdSchema, TimestampSchema, TimezoneSchema } from './common';
 import { ApprovalSchema } from './permissions';
+import { CitationsSchema, NO_CITATIONS } from './research';
 import { AutonomyModeSchema } from './settings';
 
 // --- Projects and to-dos ---------------------------------------------------
@@ -130,6 +131,8 @@ export const GoalSchema = z.object({
 export type Goal = z.infer<typeof GoalSchema>;
 
 export const GoalDetailSchema = GoalSchema.extend({
+  /** Of the result. */
+  citations: CitationsSchema.default(NO_CITATIONS),
   steps: z.array(GoalStepSchema),
   approvals: z.array(ApprovalSchema),
 });

@@ -14,21 +14,25 @@ import {
   canonicalJson,
   isAppError,
   mapLimit,
+  mergeCitations,
   retry,
   throwIfAborted,
   truncate,
   withTimeout,
 } from '@jarvis/shared';
-import type {
-  ApprovalReason,
-  Scope,
-  ToolActivity,
-  ToolActivityKind,
-  ToolActivityStatus,
-  ToolRisk,
+import {
+  NO_CITATIONS,
+  type ApprovalReason,
+  type Citations,
+  type Scope,
+  type ToolActivity,
+  type ToolActivityKind,
+  type ToolActivityStatus,
+  type ToolRisk,
 } from '@jarvis/types';
 import type { AgentDefinition } from './registry';
 import {
+  citationsOfRun,
   fitContext,
   hasUnverifiedUrl,
   isTainted,
@@ -123,7 +127,13 @@ export interface AgentRunOptions<Services> extends RunnerOptions<Services> {
 }
 
 export type RunOutcome =
-  | { status: 'completed'; text: string; finish: FinishReason; state: RunState }
+  | {
+      status: 'completed';
+      text: string;
+      finish: FinishReason;
+      citations: Citations;
+      state: RunState;
+    }
   | { status: 'awaiting_approval'; approvals: ApprovalNeed[]; state: RunState };
 
 const DENIALS: Record<Extract<PolicyDecision, { effect: 'deny' }>['reason'], string> = {
@@ -327,6 +337,9 @@ export async function resolvePendingCalls<Services>(
         output = await quarantine(output, findings, source, tool.name);
       }
       if (result.note) output += `\n${result.note}`;
+      if (result.citations) {
+        state.citations = mergeCitations(state.citations ?? NO_CITATIONS, result.citations);
+      }
     } catch (error) {
       // A cancelled run stops here; every other failure is reported to the model.
       throwIfAborted(signal);
@@ -436,7 +449,13 @@ export async function runAgent<Services>(options: AgentRunOptions<Services>): Pr
             : 'Non sono riuscito a formulare una risposta. Prova a riformulare la richiesta.';
         hooks.onText?.(state.text, 0);
       }
-      return { status: 'completed', text: state.text, finish: result.finish, state };
+      return {
+        status: 'completed',
+        text: state.text,
+        finish: result.finish,
+        citations: citationsOfRun(state, options.system),
+        state,
+      };
     }
     state.pending = [...toolCalls];
     await hooks.onCheckpoint?.(state);

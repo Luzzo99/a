@@ -2,7 +2,7 @@ import type { ToolCall } from '@jarvis/ai-engine';
 import { ScriptedChatModel, type ScriptedReply } from '@jarvis/ai-engine/testing';
 import { evaluatePolicy, type PolicyDecision } from '@jarvis/permissions';
 import { AppError, silentLogger, sleep } from '@jarvis/shared';
-import type { AutonomyMode, Scope, ToolActivity } from '@jarvis/types';
+import { NO_CITATIONS, type AutonomyMode, type Scope, type ToolActivity } from '@jarvis/types';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import {
@@ -597,6 +597,79 @@ describe('untrusted content', () => {
       [true, false],
       [true, true],
     ]);
+  });
+});
+
+describe('what an answer rests on', () => {
+  const NEWS = 'https://news.example/uno';
+  const SECOND = 'https://news.example/due';
+  const INVENTED = 'https://news.example/inventata';
+  const open = defineTool<{ url: string }, Services>({
+    name: 'web_fetch',
+    title: { it: 'Apri pagina', en: 'Open page' },
+    description: 'Legge una pagina',
+    input: z.object({ url: z.string() }),
+    risk: 'read_external',
+    untrustedOutput: true,
+    summarize: ({ url }) => `Apri ${url}`,
+    execute: async ({ url }) => ({
+      content: `Costa 799 euro. Vedi ${SECOND}`,
+      source: url,
+      citations: { ...NO_CITATIONS, sources: [{ url, title: 'Uno', read: true }] },
+    }),
+  });
+
+  it('is what the tools have read, and what comes from none of it is in doubt', async () => {
+    const { run } = setup(
+      [
+        { toolCalls: [call('1', 'web_fetch', { url: NEWS })] },
+        `[Qui](${NEWS}), [qui](${SECOND}) e [qui](${INVENTED}).`,
+      ],
+      { tools: [open], mode: 'autonomous' },
+    );
+    expect(await run()).toMatchObject({
+      citations: {
+        sources: [{ url: NEWS, title: 'Uno', read: true }],
+        unverifiedLinks: [INVENTED],
+        unverifiedPrices: [],
+      },
+    });
+  });
+
+  it('includes the words of the user and the instructions, but not those of the answer', async () => {
+    const { options, model } = setup([`${NEWS} ${SECOND} ${INVENTED}`], {
+      message: `Che cosa dice ${NEWS}?`,
+    });
+    const outcome = await runAgent({ ...options, system: `Ricordi: ${SECOND}`, model });
+    expect(outcome).toMatchObject({ citations: { sources: [], unverifiedLinks: [INVENTED] } });
+  });
+
+  it('does not become certain because another agent, or an earlier answer, says it', async () => {
+    const doubtful = { ...NO_CITATIONS, unverifiedLinks: [INVENTED] };
+    const asked = setup(
+      [{ toolCalls: [call('1', 'ask', { agentId: 'research' })] }, `Vedi ${INVENTED}`],
+      { tools: [ask(async () => ({ content: `Vedi ${INVENTED}`, citations: doubtful }))] },
+    );
+    expect(await asked.run()).toMatchObject({ citations: { unverifiedLinks: [INVENTED] } });
+
+    const { run } = setup([`Come dicevo: ${INVENTED}`], {
+      state: createRunState(
+        [
+          { role: 'user', content: 'Dove?' },
+          { role: 'assistant', content: `Vedi ${INVENTED}` },
+          { role: 'user', content: 'Sicuro?' },
+        ],
+        { citations: doubtful },
+      ),
+    });
+    expect(await run()).toMatchObject({ citations: { unverifiedLinks: [INVENTED] } });
+  });
+
+  it('is known also of a run that began before there were sources', async () => {
+    const { citations, ...older } = createRunState([{ role: 'user', content: 'ciao' }]);
+    expect(citations).toBeUndefined();
+    const { run } = setup([`Vedi ${INVENTED}`], { state: persisted(older) });
+    expect(await run()).toMatchObject({ citations: { unverifiedLinks: [INVENTED] } });
   });
 });
 

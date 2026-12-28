@@ -58,8 +58,13 @@ const SECTIONS: ExportSection[] = [
   {
     name: 'messages',
     columns:
-      'conversation_id, role, content, attachments, agent_id, source, activities, created_at',
+      'conversation_id, role, content, attachments, agent_id, source, activities, citations, created_at',
     order: 'seq',
+  },
+  {
+    name: 'searches',
+    columns: 'id, conversation_id, query, answer, sources, created_at',
+    order: 'created_at, id',
   },
   {
     name: 'images',
@@ -76,7 +81,7 @@ const SECTIONS: ExportSection[] = [
   {
     name: 'goals',
     columns:
-      'id, conversation_id, automation_id, objective, input, mode, status, result, error, created_at, finished_at',
+      'id, conversation_id, automation_id, objective, input, mode, status, result, citations, error, created_at, finished_at',
     order: 'created_at, id',
   },
   {

@@ -60,7 +60,8 @@ export async function manageConversation(
     } else {
       return;
     }
-    refresh(API.listConversations, API.getConversation, API.getDashboard);
+    // The searches of a conversation go away with it.
+    refresh(API.listConversations, API.getConversation, API.listSearches, API.getDashboard);
   } catch (error) {
     showError(error);
   }
