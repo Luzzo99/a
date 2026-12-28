@@ -2,18 +2,21 @@ import { AppError } from '@jarvis/shared';
 import { API, DEFAULT_SETTINGS, STANDALONE_ACCOUNT } from '@jarvis/types';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import * as Clipboard from 'expo-clipboard';
 import type * as React from 'react';
 import type * as SafeArea from 'react-native-safe-area-context';
 import Activity from '../app/(tabs)/activity';
 import More from '../app/(tabs)/more';
 import Login from '../app/(auth)/login';
 import Automation from '../app/automations/[id]';
+import Computers from '../app/computers';
 import Consent from '../app/consent';
 import Privacy from '../app/settings/privacy';
 import Voice from '../app/voice';
 import { DialogHost } from '@/components/feedback';
 import { i18n } from '@/i18n';
 import { readCapabilities } from '@/services/capabilities';
+import { INSTALL_LINE } from '@/services/computers';
 import { queryClient } from '@/services/query';
 import { endSession, useSession } from '@/services/session';
 import { useFeedback } from '@/stores/feedback';
@@ -36,6 +39,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   useFocusEffect: () => undefined,
 }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 jest.mock('@/components/nucleus', () => ({ Nucleus: () => null }));
 jest.mock('@/services/voice/call', () => ({}));
 jest.mock('@/services/voice/platform', () => ({}));
@@ -201,6 +205,23 @@ describe('inside', () => {
     await screen.findByText(/Suona mentre la pagina è aperta/);
     screen.getByText('Dirmi la giornata');
     expect(screen.queryByText('Svolgere un compito')).toBeNull();
+  });
+
+  it('says how to have JARVIS on a PC, which a page cannot reach', async () => {
+    const { unmount } = await show(<More />);
+    await press('Computer');
+    expect(mockRouter.push).toHaveBeenCalledWith('/computers');
+    await unmount();
+
+    await show(<Computers />);
+    await screen.findByText('JARVIS sul tuo PC con Windows');
+    screen.getByText(/Ciò che hai scritto in questa pagina resta qui/);
+    screen.getByText(INSTALL_LINE);
+    await press('Copia');
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(INSTALL_LINE);
+    // Here there is nothing to link, and no list to ask for.
+    expect(screen.queryByRole('button', { name: 'Collega un computer' })).toBeNull();
+    expect(server.received(API.listComputers)).toEqual([]);
   });
 
   it('can be talked to with the microphone of the keyboard', async () => {

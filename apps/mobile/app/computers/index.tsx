@@ -5,18 +5,24 @@ import { View } from 'react-native';
 import { RunningActivity } from '@/components/activity';
 import { Button, IconButton } from '@/components/button';
 import { Empty, Loaded } from '@/components/feedback';
+import { InstallOnPc } from '@/components/install-on-pc';
 import { Header, Screen } from '@/components/screen';
 import { Chip, Divider, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
 import { formatAgo } from '@/i18n/format';
+import { useStandalone } from '@/services/capabilities';
 import { nameOf, stateOf, toActivity } from '@/services/computers';
 import { useAction, useApi, usePages } from '@/services/query';
 import { showToast } from '@/stores/feedback';
 
+export default function ComputersPage() {
+  return useStandalone() ? <InstallOnPc /> : <Computers />;
+}
+
 /** The computers where JARVIS works, and what it does there. */
-export default function Computers() {
+function Computers() {
   const { t } = useTranslation();
   const router = useRouter();
   const computers = useApi(API.listComputers);

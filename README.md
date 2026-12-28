@@ -34,6 +34,26 @@ volume e togli la modalità silenziosa. La sua voce si scarica da Altro → Voce
 
 Mancano le notifiche a pagina chiusa e i servizi collegati. I dati restano solo in quel browser, che può cancellarli.
 
+### Sul tuo PC con Windows
+
+È la versione completa, e con un piano Claude non c'è altro da pagare: server, dati e voce restano sul tuo PC, lo apri
+dall'iPhone ovunque sei, e può lavorare ai tuoi progetti con Claude Code.
+
+1. Premi il tasto Windows, scrivi `PowerShell` e aprilo.
+2. Incolla questa riga e premi Invio. Quando Windows chiede il permesso, rispondi **Sì**.
+
+   ```powershell
+   irm https://raw.githubusercontent.com/luzzo99/a/claude/fervent-johnson-sb79s5/infrastructure/windows/install.ps1 | iex
+   ```
+
+3. Rispondi alle domande. Prima di cominciare ti elenca ciò che cambierà sul computer, e aspetta il tuo sì.
+4. Quando serve si apre il browser: per accedere a Claude e a Tailscale, e per creare il tuo account di JARVIS.
+5. Sull'iPhone installa Tailscale dall'App Store e accedi con lo stesso account. Inquadra il codice che compare sul
+   PC, poi in Safari tocca **Condividi → Aggiungi alla schermata Home**.
+
+La stessa riga, più avanti, lo aggiorna. Che cosa mette sul PC, che cosa può toccare e come si toglie è in
+[DEPLOYMENT.md](docs/DEPLOYMENT.md#un-pc-con-windows). _È provato su due Windows di GitHub, non ancora su un PC di casa._
+
 ### Dal browser, con il tuo account GitHub
 
 Va bene anche dal telefono e non serve installare nulla. GitHub Codespaces avvia il progetto su un suo
@@ -120,6 +140,9 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
 - **Agire da solo quando serve:** promemoria, attività programmate, avvio da altri servizi.
 - **Usare strumenti:** web, documenti, finanze, codice, Google Calendar, Gmail, Contatti, Drive, Home
   Assistant, calendario e contatti del telefono, API tue.
+- **Programmare sul tuo PC:** corregge un errore, aggiunge una funzione o crea un'applicazione con Claude Code,
+  PowerShell e Git, fa girare le prove e ti dice che cosa ha cambiato. Lavora con un account Windows suo, che vede solo
+  le cartelle che scegli; un tasto ferma tutto, un altro rimette i file com'erano.
 - **Chiedere prima di agire.** Tre modalità: manuale, assistita, autonoma controllata. Inviare un'email o
   aprire una serratura richiede sempre un sì.
 

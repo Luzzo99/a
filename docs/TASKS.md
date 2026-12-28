@@ -16,21 +16,21 @@ sostengono in [TESTING.md](TESTING.md).
 
 ## Assistente
 
-| Funzione                                              | Stato         | Note                                                                                |
-| ----------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------- |
-| Chat con risposte che si scrivono mentre arrivano     | Completata    | Provata attraverso il server con il vero Claude; con OpenAI manca una chiave        |
-| Cervello: il proprio piano Claude, al posto di OpenAI | Completata    | Provato con il vero Claude Code su Linux; su Windows arriva con l'installazione     |
-| Cronologia, titoli, ricerca nelle conversazioni       | Completata    |                                                                                     |
-| Contesto e riassunto delle conversazioni lunghe       | Da verificare | La qualità del riassunto dipende dal modello                                        |
-| Fermare, riprendere e ripetere una risposta           | Completata    |                                                                                     |
-| Foto e file in un messaggio, con foto a tutto schermo | Da verificare | Provati nel browser; fotocamera e galleria mancano di una prova su un telefono vero |
-| Conversazione vocale in tempo reale, con interruzione | Da verificare | Provata con WebRTC vero e un fornitore simulato, nel browser e su Android           |
-| Conversazione a mani libere senza OpenAI              | Da verificare | Nel browser; il riconoscimento vocale vero di un iPhone non è ancora stato provato  |
-| Dettatura                                             | Da verificare | Con OpenAI o con il browser, come sopra                                             |
-| Risposte a voce da sole, mentre si scrivono           | Da verificare | Manca un iPhone vero                                                                |
-| Voce di JARVIS e altre dieci, senza servizi esterni   | Da verificare | Provate dal vero su Linux; quanto siano veloci su un iPhone è da misurare           |
-| Carattere, tu o Lei, «signore» o un altro nome        | Completata    | Quanto si senta dipende dal modello                                                 |
-| Consenso, avvisi e segnalazione delle risposte        | Completata    |                                                                                     |
+| Funzione                                              | Stato         | Note                                                                                     |
+| ----------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------- |
+| Chat con risposte che si scrivono mentre arrivano     | Completata    | Provata attraverso il server con il vero Claude; con OpenAI manca una chiave             |
+| Cervello: il proprio piano Claude, al posto di OpenAI | Completata    | Provato con il vero Claude Code su Linux; su Windows l'installazione usa un Claude finto |
+| Cronologia, titoli, ricerca nelle conversazioni       | Completata    |                                                                                          |
+| Contesto e riassunto delle conversazioni lunghe       | Da verificare | La qualità del riassunto dipende dal modello                                             |
+| Fermare, riprendere e ripetere una risposta           | Completata    |                                                                                          |
+| Foto e file in un messaggio, con foto a tutto schermo | Da verificare | Provati nel browser; fotocamera e galleria mancano di una prova su un telefono vero      |
+| Conversazione vocale in tempo reale, con interruzione | Da verificare | Provata con WebRTC vero e un fornitore simulato, nel browser e su Android                |
+| Conversazione a mani libere senza OpenAI              | Da verificare | Nel browser; il riconoscimento vocale vero di un iPhone non è ancora stato provato       |
+| Dettatura                                             | Da verificare | Con OpenAI o con il browser, come sopra                                                  |
+| Risposte a voce da sole, mentre si scrivono           | Da verificare | Manca un iPhone vero                                                                     |
+| Voce di JARVIS e altre dieci, senza servizi esterni   | Da verificare | Provate dal vero su Linux; quanto siano veloci su un iPhone è da misurare                |
+| Carattere, tu o Lei, «signore» o un altro nome        | Completata    | Quanto si senta dipende dal modello                                                      |
+| Consenso, avvisi e segnalazione delle risposte        | Completata    |                                                                                          |
 
 ## Interfaccia
 
@@ -102,21 +102,21 @@ sostengono in [TESTING.md](TESTING.md).
 
 ## Strumenti e servizi
 
-| Funzione                                | Stato         | Note                                                    |
-| --------------------------------------- | ------------- | ------------------------------------------------------- |
-| Attività, progetti, finanze             | Completata    |                                                         |
-| Lettura di pagine web                   | Completata    |                                                         |
-| Ricerca sul web                         | Completata    | Provata con il vero Claude; con OpenAI manca una chiave |
-| Fonti, indirizzi e prezzi inventati     | Completata    | Il controllo non dipende dal modello                    |
-| Prezzi a confronto                      | Da verificare | Manca una prova con un modello vero                     |
-| Archivio delle ricerche                 | Completata    |                                                         |
-| JavaScript in un ambiente isolato       | Completata    |                                                         |
-| Google Calendar, Gmail, Contatti, Drive | Da verificare | Serve un progetto Google Cloud                          |
-| Calendario e contatti del telefono      | Da verificare | Su telefoni veri                                        |
-| Home Assistant                          | Da verificare | Su un impianto vero                                     |
-| API personalizzate                      | Completata    |                                                         |
-| Computer collegato, e la sua pagina     | Da verificare | Provato su Windows 11 di GitHub, non su un PC di casa   |
-| Cambio valuta (Banca centrale europea)  | Da verificare | Provato con una copia della risposta                    |
+| Funzione                                | Stato         | Note                                                                                             |
+| --------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------ |
+| Attività, progetti, finanze             | Completata    |                                                                                                  |
+| Lettura di pagine web                   | Completata    |                                                                                                  |
+| Ricerca sul web                         | Completata    | Provata con il vero Claude; con OpenAI manca una chiave                                          |
+| Fonti, indirizzi e prezzi inventati     | Completata    | Il controllo non dipende dal modello                                                             |
+| Prezzi a confronto                      | Da verificare | Manca una prova con un modello vero                                                              |
+| Archivio delle ricerche                 | Completata    |                                                                                                  |
+| JavaScript in un ambiente isolato       | Completata    |                                                                                                  |
+| Google Calendar, Gmail, Contatti, Drive | Da verificare | Serve un progetto Google Cloud                                                                   |
+| Calendario e contatti del telefono      | Da verificare | Su telefoni veri                                                                                 |
+| Home Assistant                          | Da verificare | Su un impianto vero                                                                              |
+| API personalizzate                      | Completata    |                                                                                                  |
+| Computer collegato, e la sua pagina     | Da verificare | Provato su Windows di GitHub con un Claude finto e su Linux con quello vero; manca un PC di casa |
+| Cambio valuta (Banca centrale europea)  | Da verificare | Provato con una copia della risposta                                                             |
 
 ## Sicurezza e dati
 
@@ -132,14 +132,14 @@ sostengono in [TESTING.md](TESTING.md).
 
 ## Piattaforme
 
-| Dove                        | Stato         | Note                                                                                           |
-| --------------------------- | ------------- | ---------------------------------------------------------------------------------------------- |
-| Browser con motore Chrome   | Completata    | 126 prove su 126                                                                               |
-| Browser con motore Safari   | Completata    | 110 prove; 12 chiedono cose che quella versione non ha, come microfono e notifiche             |
-| Android                     | Da verificare | 8 prove su 8 con Android 14 emulato; manca un telefono vero                                    |
-| iPhone                      | In corso      | Si costruisce e si apre su un iPhone simulato; il file per un iPhone vero è pronto, da firmare |
-| Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero                                       |
-| GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio                                          |
-| Render                      | Da verificare | Mai provato sul servizio                                                                       |
-| Avvio con `npm start`       | Completata    | Linux, Windows e Mac                                                                           |
-| Computer di chi lo usa      | In corso      | Il server c'è, con copie e ripristino; l'installazione guidata è in prova su Windows           |
+| Dove                        | Stato         | Note                                                                                                      |
+| --------------------------- | ------------- | --------------------------------------------------------------------------------------------------------- |
+| Browser con motore Chrome   | Completata    | 127 prove su 127                                                                                          |
+| Browser con motore Safari   | Completata    | 110 prove; 12 chiedono cose che quella versione non ha, come microfono e notifiche                        |
+| Android                     | Da verificare | 8 prove su 8 con Android 14 emulato; manca un telefono vero                                               |
+| iPhone                      | In corso      | Si costruisce e si apre su un iPhone simulato; il file per un iPhone vero è pronto, da firmare            |
+| Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero                                                  |
+| GitHub Codespaces           | Da verificare | Stessa immagine e stesso comando provati a ogni invio                                                     |
+| Render                      | Da verificare | Mai provato sul servizio                                                                                  |
+| Avvio con `npm start`       | Completata    | Linux, Windows e Mac                                                                                      |
+| Computer di chi lo usa      | Da verificare | Installazione guidata provata su due Windows di GitHub; mancano un PC di casa e un vero account Tailscale |

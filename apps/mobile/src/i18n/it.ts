@@ -1171,6 +1171,19 @@ export const it = {
     empty: 'Nessun computer collegato',
     emptyText:
       'Collega il tuo PC: JARVIS può aprire i progetti, programmare, eseguire prove e comandi, solo nelle cartelle che scegli tu.',
+    install: {
+      title: 'JARVIS sul tuo PC con Windows',
+      text: 'Qui JARVIS vive nel browser, e da qui un computer non si raggiunge. Sul tuo PC è completo: apre i progetti e programma con Claude Code, ti avvisa anche quando è chiuso, e lo apri dall’iPhone ovunque sei. Usa lo stesso piano Claude: non c’è altro da pagare.',
+      how: 'Come si fa',
+      open: 'Sul PC premi il tasto Windows, scrivi «PowerShell» e aprilo.',
+      paste: 'Incolla questa riga e premi Invio. Quando Windows chiede il permesso, rispondi Sì.',
+      copy: 'Per copiarla senza scriverla, apri questa pagina dal browser del PC.',
+      answer:
+        'Rispondi alle domande. Prima di cominciare ti elenca che cosa cambierà sul PC, e aspetta il tuo sì.',
+      phone:
+        'Sull’iPhone installa Tailscale dall’App Store, accedi con lo stesso account e inquadra il codice che compare sul PC.',
+      data: 'Ciò che hai scritto in questa pagina resta qui: sul PC si comincia da capo.',
+    },
     link: 'Collega un computer',
     open: 'Apri Computer',
     online: 'In linea',

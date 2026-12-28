@@ -81,7 +81,12 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - **Nella pagina risponde il modello di Claude che hai scelto,** e un avviso distingue chi fa troppe domande insieme da
   chi ha finito quelle del suo piano.
 - **Computer collegato:** JARVIS lavora sui tuoi progetti con Claude Code, PowerShell e Git, in un account di Windows
-  separato e solo nelle cartelle scelte. L'installazione guidata è in prova.
+  separato e solo nelle cartelle scelte. Prima di ogni lavoro ne tiene una copia, per tornare indietro.
+- **Installazione guidata per Windows:** si incolla una riga in PowerShell, si risponde a qualche domanda e JARVIS è sul
+  PC, completo: server, voce, programma per i progetti e, con Tailscale, l'iPhone da ovunque. La stessa riga lo aggiorna;
+  se la versione nuova non parte torna quella di prima. Si toglie dalle app di Windows, e il computer resta com'era.
+- **Nella pagina di claude.ai** Altro → Computer spiega come averlo sul PC. JARVIS lo ricorda a chi gli chiede di lavorare
+  a un progetto, che da lì non si raggiunge.
 - **Altro → Computer:** colleghi un PC con un codice, vedi che cosa può usare e con quale account, segui un lavoro mentre
   scrive, lo fermi, rileggi i file cambiati e annulli le modifiche con un tocco. Un lavoro in corso resta visibile anche
   nella conversazione che lo ha chiesto. A chi chiede spesso codice, JARVIS propone di collegarne uno.

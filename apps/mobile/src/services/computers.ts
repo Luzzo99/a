@@ -33,6 +33,10 @@ export const toActivity = (task: ComputerTask): Activity => ({
 export const canBeLinkedTo = (server: string): boolean =>
   /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$)/.test(server);
 
+/** What puts a whole JARVIS on a PC with Windows. The script says it too, in its first lines. */
+export const INSTALL_LINE =
+  'irm https://raw.githubusercontent.com/luzzo99/a/claude/fervent-johnson-sb79s5/infrastructure/windows/install.ps1 | iex';
+
 /** What to paste in the terminal of a computer to link it. */
 export const linkingLines = (system: 'windows' | 'unix', server: string, code: string): string =>
   system === 'windows'

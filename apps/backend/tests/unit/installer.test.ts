@@ -26,6 +26,20 @@ describe('the installer for Windows', () => {
     expect(text.startsWith('# JARVIS')).toBe(true);
   });
 
+  it('is started by the same line wherever it is written, from the branch that it installs', () => {
+    const line = /irm (https:\/\/\S+\/install\.ps1) \| iex/;
+    const [, branch] = /\[string\] \$Ref = '([^']+)'/.exec(text)!;
+    const address = `https://raw.githubusercontent.com/luzzo99/a/${branch}/infrastructure/windows/install.ps1`;
+    const places = [
+      'infrastructure/windows/install.ps1',
+      'README.md',
+      'apps/mobile/src/services/computers.ts',
+    ];
+    for (const place of places) {
+      expect(line.exec(project(place).toString())?.[1], place).toBe(address);
+    }
+  });
+
   it('prepares the server with the pnpm of this project', () => {
     const { packageManager } = JSON.parse(project('package.json').toString()) as {
       packageManager: string;

@@ -97,12 +97,79 @@ telefono voce e notifiche non funzionano, perché i browser le concedono solo a 
 
 ## Il tuo computer
 
-JARVIS può stare sul computer di chi lo usa, senza Docker e senza PostgreSQL: i dati vanno in una cartella. Serve
-Node.js 22.18 o successivo. _L'installazione guidata per Windows è in lavorazione: questi sono i pezzi che userà._
+JARVIS può stare sul computer di chi lo usa, senza Docker e senza PostgreSQL: i dati vanno in una cartella. Su Windows
+fa tutto l'installazione guidata, altrove si avvia a mano.
+
+### Un PC con Windows
+
+Serve Windows 11, oppure Windows 10 dalla versione 1809, a 64 bit, con 4 GB liberi e un account che possa amministrarlo.
+La riga da incollare è nel [README](../README.md#sul-tuo-pc-con-windows). _Da verificare: è provata su Windows 11 e su
+Windows Server di GitHub, non su un PC di casa né con un vero account Tailscale._
+
+**Quanto dura.** Sui computer di GitHub da dieci a tredici minuti, tre e mezzo dei quali per chiudere il disco C:
+all'account di JARVIS: su un disco con molti più file può volerci di più. Se si interrompe, la stessa riga riprende con
+le stesse risposte.
+
+**Che cosa mette sul computer:**
+
+| Che cosa                                                        | Dove, o come si chiama                                                     |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Server, programma del PC, Node.js, Claude Code; Git, se non c'è | `C:\Program Files\JARVIS`: copie sue, che non toccano quelle che hai già   |
+| Dati, impostazioni e log                                        | `C:\ProgramData\JARVIS`, che apre solo chi amministra il PC                |
+| Due attività pianificate, che partono con Windows               | «JARVIS Server» e «JARVIS Computer»; se si fermano, ripartono in un minuto |
+| Un account Windows, con cui nessuno può entrare                 | `jarvis`                                                                   |
+| Una regola del firewall, che gli chiude la rete di casa         | «JARVIS: niente rete di casa»                                              |
+| Tailscale, se vuoi l'iPhone e non c'è                           | Il programma originale, che resta anche quando togli JARVIS                |
+| Due voci nel menu Start, e una nelle app installate             | «JARVIS» e «Gestisci JARVIS»                                               |
+
+Nelle tue impostazioni di Git scrive che ti fidi dei progetti di quella cartella: senza, Git si rifiuterebbe di
+lavorare sui file che ha creato un altro account. I permessi del nuovo account, e i loro limiti, sono in
+[SECURITY.md](SECURITY.md#il-computer-collegato).
+
+**L'iPhone.** Tailscale dà al PC un indirizzo `https://nome-del-pc.….ts.net` che funziona soltanto dai dispositivi del tuo
+account, ovunque siano: sul router non si apre nulla. Essendo `https`, funzionano anche microfono e notifiche. Tailscale
+deve restare acceso anche sul telefono. Il PC deve essere acceso e sveglio: l'installazione può tenerlo sveglio quando è
+collegato alla corrente.
+
+**Ogni giorno** basta «JARVIS» nel menu Start, o l'icona sull'iPhone. «Gestisci JARVIS» mostra il codice per il telefono,
+dice com'è la situazione, cambia le cartelle dove può lavorare e chi risponde, ferma i lavori, fa una copia dei dati,
+sceglie una nuova password, rinnova l'accesso a Claude. Da un terminale aperto come amministratore ci sono anche
+`jarvis-server` e `jarvis-computer`: il primo ha i [comandi](#a-mano-su-qualsiasi-sistema) spiegati più avanti.
+
+**Aggiornarlo.** La stessa riga, oppure «Gestisci JARVIS» → «Aggiorna JARVIS». La versione nuova si prepara accanto a
+quella in uso; se poi non risponde torna quella di prima. I dati restano, e prima di cambiarli se ne fa una copia.
+
+**Toglierlo.** Da «App installate» di Windows o da «Gestisci JARVIS». I progetti restano dove sono, e i dati si
+cancellano solo se lo chiedi. Windows tiene aperta la cartella personale dell'account `jarvis` finché non si riavvia: la
+elimina da solo al prossimo **Riavvia** (con «Arresta il sistema» di solito Windows non riparte da capo).
+
+**Se qualcosa non va:**
+
+| Che cosa succede                             | Che cosa fare                                                                                                                                                                                                                                           |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| «PowerShell è limitato…»                     | È acceso il Controllo intelligente delle app (Smart App Control), o il PC è di un'azienda. Sta in Sicurezza di Windows → Controllo delle app e del browser. È una difesa: spegnila solo se vuoi, e riaccendila alla fine, se il tuo Windows lo permette |
+| L'iPhone non trova JARVIS                    | Tailscale è acceso sul telefono? Il PC è sveglio?                                                                                                                                                                                                       |
+| JARVIS dice che l'accesso a Claude è scaduto | «Gestisci JARVIS» → «Accedi di nuovo a Claude»                                                                                                                                                                                                          |
+| Non lavora in una cartella                   | «Gestisci JARVIS» → «Le cartelle dove può lavorare»                                                                                                                                                                                                     |
+| L'installazione si è fermata                 | Il motivo è scritto alla fine; i dettagli sono in `C:\ProgramData\JARVIS\install.log`. Poi rilancia la riga                                                                                                                                             |
+| Altro                                        | I log sono in `server\log\server.log` e `computer\state\log.txt`, nella cartella dei dati                                                                                                                                                               |
+
+**Solo il programma che lavora sul PC,** per un JARVIS che sta altrove (un tuo server, Render): in Altro → Computer
+l'app dà la riga pronta, con dentro il codice.
+
+**Un modello sul tuo PC.** Chi risponde può essere anche un modello locale, servito da un programma compatibile con
+OpenAI come [Ollama](https://ollama.com). In «Gestisci JARVIS» scegli OpenAI con una chiave qualsiasi, poi in
+`C:\ProgramData\JARVIS\server\jarvis.env` scrivi `OPENAI_BASE_URL='http://127.0.0.1:11434/v1'` e i nomi dei modelli in
+`OPENAI_MODEL_SMART` e `OPENAI_MODEL_FAST`. _Da verificare: usare gli strumenti e ragionare su più passi chiede un modello
+grande, e un PC che lo regga._
+
+### A mano, su qualsiasi sistema
+
+Serve Node.js 22.18 o successivo.
 
 ```bash
 pnpm install --frozen-lockfile && pnpm build
-node --env-file=jarvis.env apps/backend/dist/main.js
+node apps/backend/dist/main.js --settings=jarvis.env
 ```
 
 ```ini

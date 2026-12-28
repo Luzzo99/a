@@ -587,6 +587,21 @@ describe('the page', () => {
     await see(page, 'Le conversazioni con JARVIS compariranno qui').waitFor();
   });
 
+  it('tells how to have JARVIS on a PC, which cannot be reached from here', async () => {
+    const page = await begin();
+    await tab(page, 'Altro');
+    await press(page, 'Computer');
+    await see(page, 'JARVIS sul tuo PC con Windows').waitFor();
+    await see(
+      page,
+      /^irm https:\/\/raw\.githubusercontent\.com\/.+\/install\.ps1 \| iex$/,
+    ).waitFor();
+    await press(page, 'Copia');
+    await see(page, 'Copiato').waitFor();
+    await press(page, 'Indietro');
+    await see(page, 'Agenda').waitFor();
+  });
+
   it('says why Claude does not answer, and asks again only when told to', async () => {
     const page = await begin();
     claude.reply({ error: 'not_granted' });

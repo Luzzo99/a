@@ -127,7 +127,7 @@ export class SuggestionService {
       { kind: 'habit', most: 1, find: (at) => this.repeatedReminders(at) },
       { kind: 'habit', most: 2, find: (at) => this.sameAnswers(at) },
       { kind: 'discover', most: 1, find: (at) => this.naturalVoice(at) },
-      { kind: 'discover', most: 1, when: alwaysOn, find: (at) => this.computer(at) },
+      { kind: 'discover', most: 1, find: (at) => this.computer(at) },
       { kind: 'discover', most: 1, when: alwaysOn, find: (at) => this.dailySummary(at) },
       { kind: 'discover', most: 1, when: alwaysOn, find: (at) => this.google(at) },
       { kind: 'discover', most: 1, when: remembers, find: (at) => this.manyMemories(at) },
@@ -624,14 +624,22 @@ export class SuggestionService {
           'Posso programmare sul suo computer',
           'I can write code on your computer',
         ),
-        text: tellYou(
-          'Se lo colleghi apro i progetti, correggo gli errori ed eseguo le prove lì, solo nelle cartelle che scegli tu.',
-          'Se lo collega apro i progetti, correggo gli errori ed eseguo le prove lì, solo nelle cartelle che sceglie lei.',
-          'If you link it I can open your projects, fix errors and run the tests there, only in the folders you choose.',
-        ),
+        text: this.options.standalone
+          ? tellYou(
+              'Da questa pagina non lo raggiungo. Se mi metti sul tuo PC apro i progetti, correggo gli errori ed eseguo le prove lì.',
+              'Da questa pagina non lo raggiungo. Se mi mette sul suo PC apro i progetti, correggo gli errori ed eseguo le prove lì.',
+              'From this page I cannot reach it. If you put me on your PC I can open your projects, fix errors and run the tests there.',
+            )
+          : tellYou(
+              'Se lo colleghi apro i progetti, correggo gli errori ed eseguo le prove lì, solo nelle cartelle che scegli tu.',
+              'Se lo collega apro i progetti, correggo gli errori ed eseguo le prove lì, solo nelle cartelle che sceglie lei.',
+              'If you link it I can open your projects, fix errors and run the tests there, only in the folders you choose.',
+            ),
         action: {
           type: 'open',
-          label: tell('Collega un computer', 'Link a computer'),
+          label: this.options.standalone
+            ? tell('Come si fa', 'How to do it')
+            : tell('Collega un computer', 'Link a computer'),
           data: { screen: 'computers' },
         },
       },

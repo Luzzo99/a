@@ -1,8 +1,8 @@
 # JARVIS ULTIMATE: regole per chi modifica il codice
 
 Assistente personale AI: app Expo (`apps/mobile`), server Fastify (`apps/backend`), tutto insieme in una pagina
-di prova (`apps/page`), pacchetti condivisi (`packages/*`), prove del sistema intero (`tests`). Prima di una
-modifica importante leggi [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+di prova (`apps/page`), programma che lavora ai progetti sul PC (`apps/computer`), pacchetti condivisi (`packages/*`),
+prove del sistema intero (`tests`). Prima di una modifica importante leggi [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Comandi
 
@@ -74,6 +74,16 @@ pnpm build:page && pnpm test:e2e  # l'app nel browser, anche nella versione in u
 - Le risposte le paga chi guarda: nessuna richiesta al modello da un timer, da un ciclo o da un nuovo tentativo
   automatico.
 - Il server risponde solo quando i dati sono salvati (`saved`): non togliere quell'attesa.
+
+**PC**
+
+- Che cosa può fare JARVIS su un computer lo dicono Windows e `policy.json`, che il server non può cambiare. Che cosa
+  chiede conferma lo dice `concernsAbout` (`packages/permissions`), per il server e per il PC insieme.
+- `infrastructure/windows/install.ps1` gira nel PowerShell 5.1 di Windows, senza segno all'inizio del file (`irm | iex`).
+  Si prova davvero solo su GitHub, in mezz'ora: raccogli le modifiche. Qui, con `pwsh`, `pnpm test:windows` ne prova i
+  pezzi.
+- `scripts/pack.mjs` prepara i file del server che l'installazione mette sul PC. `pnpm test:personal` prova il server
+  compilato come lo usa una persona sola.
 
 **Dipendenze**
 

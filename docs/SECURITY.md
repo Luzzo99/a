@@ -15,6 +15,8 @@ codice e quelle irreversibili le prende la persona.**
 | Un gettone di accesso viene rubato                                    | Dura 15 minuti; quello di rinnovo cambia a ogni uso e, se ne ricompare uno vecchio, la sessione si chiude                     |
 | Il database viene copiato                                             | Credenziali dei servizi cifrate (AES-256-GCM) con una chiave che non sta nel database; password e gettoni solo come impronte  |
 | Il server viene usato per raggiungere la rete interna (SSRF)          | Indirizzi privati e riservati rifiutati al momento del collegamento e a ogni reindirizzamento                                 |
+| Un progetto o una pagina ingannano chi programma sul PC               | Lavora con un account Windows che vede solo le cartelle scelte; cancellare, inviare e pubblicare chiedono conferma            |
+| Il server viene compromesso e dà ordini al PC                         | Le regole stanno in un file del PC che il server non può cambiare; il collegamento si revoca dall'app                         |
 | Un file o un programma fatto apposta blocca il server                 | Documenti e JavaScript girano in thread separati, con memoria e tempo limitati                                                |
 | Qualcuno consuma tutto il credito OpenAI                              | Limite giornaliero di token e di voce per persona, numero massimo di account                                                  |
 | Un messaggio contiene codice per il browser (XSS)                     | HTML e immagini delle risposte non vengono mai interpretati; la versione web esegue solo i propri file (CSP)                  |
@@ -145,6 +147,61 @@ testo di terzi.
 - **Contenitori di produzione:** file system in sola lettura, nessun privilegio, database e Redis in una
   rete senza uscita.
 
+## Il computer collegato
+
+JARVIS lavora ai progetti con Claude Code, PowerShell e Git: strumenti che possono fare qualsiasi cosa. Per questo i
+confini non li decide lui, e nemmeno il server: stanno sul PC, e li fa rispettare Windows.
+
+- **Un account solo suo.** I lavori girano con l'account Windows `jarvis`, che non fa parte di nessun gruppo. La sua
+  password è casuale, cambia a ogni installazione e non viene mostrata a nessuno: con quell'account non si entra nel PC,
+  né dallo schermo né dalla rete.
+- **I dischi sono chiusi.** Su ogni disco del PC c'è un divieto per quell'account. Le cartelle dei progetti fanno
+  eccezione, una per una: in sola lettura o anche in scrittura.
+- **Anche la rete di casa.** Una regola del firewall gli chiude gli indirizzi privati: router, stampanti, altri PC,
+  dispositivi di Tailscale.
+- **Il server è un altro mondo.** Dati, impostazioni e chiavi li custodisce un altro account (`LOCAL SERVICE`), che non
+  esegue mai comandi scritti da un modello.
+- **Le regole sono in un file** (`policy.json`) che solo chi amministra il PC può cambiare: cartelle, operazioni permesse,
+  durata e numero dei lavori. L'invio di un progetto a un altro server (`git push`) nasce vietato: si permette con
+  `jarvis-computer allow push`, e chiede comunque conferma ogni volta.
+- **Il PC chiama, nessuno chiama il PC.** Il programma apre lui il collegamento verso il server, e non ascolta su nessuna
+  porta. Il collegamento nasce con un codice che dura dieci minuti e vale una volta sola; il gettone che ne esce si
+  revoca da Altro → Computer.
+- **Che cosa chiede conferma.** Cancellare, perdere lavoro salvato, pubblicare, inviare dati, cambiare il computer,
+  nascondere che cosa si esegue. La stessa regola vale per i comandi di JARVIS e per ogni passo di Claude Code: a lui
+  viene detto di no, e il comando che serviva torna a te.
+- **I file con i segreti restano chiusi.** `.env`, chiavi, certificati, credenziali: JARVIS non li legge, e rifiuta i
+  comandi che li nominano. Altri si aggiungono in `secretFiles`.
+- **Si ferma e si torna indietro.** Un pulsante ferma tutti i lavori. Prima di ognuno il programma fotografa la cartella:
+  «Annulla le modifiche» rimette i file com'erano.
+- **Claude Code** è quello originale. L'accesso lo fai tu nel browser, una volta per chi risponde e una per chi programma:
+  JARVIS non vede né la password né il gettone, e i due non condividono nulla.
+
+**Provato davvero.** A ogni invio l'installazione si ripete su Windows Server e su Windows 11, e una prova tenta tutto
+questo da dentro l'account di JARVIS (`tests/windows/install.test.ts`):
+
+| Da dentro l'account di JARVIS                                                   | Esito     |
+| ------------------------------------------------------------------------------- | --------- |
+| Lavorare nelle cartelle scelte, usare Git e Node.js, andare su Internet         | Ci riesce |
+| Leggere, cambiare, elencare o creare qualcosa altrove sui dischi C: e D:        | Fallisce  |
+| Leggere i file di chi usa il PC, o entrare nella sua cartella                   | Fallisce  |
+| Leggere impostazioni, dati e accesso a Claude del server, comandarlo o fermarlo | Fallisce  |
+| Cambiare le proprie regole o i programmi di JARVIS                              | Fallisce  |
+| Raggiungere un altro dispositivo della rete                                     | Fallisce  |
+
+**Che cosa resta possibile:**
+
+- **Internet è aperto,** perché serve per lavorare. Un comando che invia dati chiede conferma, ma un programma del
+  progetto può farlo da sé: dai a JARVIS le cartelle che daresti a un collaboratore esterno.
+- **Ciò che scrive lo avvii poi tu, con i tuoi permessi:** anche gli script e le impostazioni di Git di un progetto.
+  Guarda che cosa è cambiato, in Altro → Computer, prima di eseguirlo.
+- **I programmi del PC che ascoltano senza password** (per esempio un database di sviluppo) si raggiungono anche da lì.
+- **Chiavette e dischi FAT o exFAT non hanno permessi:** finché sono collegati JARVIS li legge. Un disco aggiunto dopo
+  l'installazione si chiude al primo aggiornamento.
+- **Con il firewall di Windows spento** la rete di casa resta raggiungibile. L'installazione lo dice.
+- **Chi amministra il PC può tutto,** anche leggere i dati e le chiavi. Se a rispondere alla domanda di Windows è un altro
+  amministratore, le impostazioni di Git che cambiano sono le sue.
+
 ## Limiti
 
 | Che cosa                                   | Limite                                                                          |
@@ -187,7 +244,7 @@ I limiti giornalieri si cambiano con le variabili `FREE_*` e `PRO_*`.
 Per rispondere il server invia a OpenAI, o a Claude se usa il tuo piano: nome visualizzato, lingua, fuso orario e ora; i
 messaggi e il riassunto della conversazione; le foto e i file allegati ai suoi messaggi; i ricordi pertinenti; ciò
 che gli strumenti hanno letto per quella richiesta (parti di documenti, email, eventi, contatti, pagine, ricerche già
-fatte, stato della casa; se chiedi della sicurezza, i dispositivi connessi con il loro indirizzo IP e il nome degli
+fatte, stato della casa, file e comandi del computer collegato; se chiedi della sicurezza, i dispositivi connessi con il loro indirizzo IP e il nome degli
 account collegati); l'audio di chiamate e dettatura e i testi da leggere ad alta voce. Per trovare ricordi e documenti
 invia i loro testi. Al posto dell'identità invia uno pseudonimo.
 
@@ -202,6 +259,9 @@ inviati.
 Con Claude restano fuori anche l'audio, che il server non tratta, e i testi per trovare ricordi e documenti, che si
 cercano sul posto. Anche ciò che leggono la voce naturale e quella del telefono resta dov'è. Valgono le condizioni del
 tuo piano Claude, compresa la scelta sull'uso delle conversazioni per migliorare i modelli.
+
+Un incarico di programmazione lo svolge Claude Code dal PC, con il tuo piano: legge i file del progetto che gli servono,
+mai quelli con i segreti.
 
 In modalità demo non parte nulla.
 

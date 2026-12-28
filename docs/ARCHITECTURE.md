@@ -41,6 +41,7 @@ predefinito, un solo processo fa entrambe le cose e Redis non serve.
 | ------------------------ | --------------------------------------------------------------------------------------- |
 | `apps/mobile`            | L'app: `app/` sono le pagine (Expo Router), `src/` componenti, servizi, testi e tema    |
 | `apps/backend`           | Il server: API, orchestratore, strumenti, voce, sicurezza, notifiche, database          |
+| `apps/computer`          | Il programma che lavora ai progetti su un PC: file, Git, comandi, Claude Code           |
 | `apps/page`              | App, server e database in una sola pagina, per provare JARVIS senza installare nulla    |
 | `packages/types`         | Il contratto dell'API e gli schemi di tutti i dati, usati da server e app               |
 | `packages/shared`        | Client dell'API, errori, attese e ripetizioni, oscuramento dei segreti nei log          |
@@ -49,7 +50,7 @@ predefinito, un solo processo fa entrambe le cose e Redis non serve.
 | `packages/agent-sdk`     | Che cosa sono un agente e uno strumento, e il ciclo che li fa lavorare                  |
 | `packages/memory-engine` | Memoria a breve e lungo termine: che cosa ricordare, cercare, riassumere                |
 | `packages/voice-engine`  | La voce naturale: dal testo alle parole, e dalle parole al suono                        |
-| `infrastructure`         | Immagine Docker, servizi di produzione, copie di sicurezza, monitoraggio                |
+| `infrastructure`         | Immagine Docker, servizi di produzione, copie, monitoraggio, installazione su Windows   |
 | `tests`                  | Prove del sistema intero: browser, telefoni, sicurezza, carico, installazione           |
 | `scripts`                | Avvio con un comando, controllo dei segreti, icone                                      |
 
@@ -475,6 +476,30 @@ la testa (`packages/ai-engine/src/claude-code`).
 - **Dice che cosa non va.** Accesso scaduto, limite del piano con l'ora in cui riprende, conversazione troppo lunga:
   ogni caso ha la sua frase, e si ritenta solo quando può servire.
 
+## Il computer collegato
+
+`apps/computer` è un programma in un solo file che sta sul PC e lavora ai progetti. Il disegno d'insieme è in
+[MARK3.md](MARK3.md#architettura), i confini in [SECURITY.md](SECURITY.md#il-computer-collegato).
+
+- **Il PC chiama il server** e resta collegato (`POST /v1/computer/commands`, SSE): da lì gli arrivano le richieste, e lui
+  risponde con normali chiamate `https`. Ogni 25 secondi dice che c'è ancora.
+- **Richieste e lavori.** Elencare, leggere, cercare e cambiare un file hanno una risposta subito. Un comando e un
+  incarico a Claude Code sono lavori (`computer_tasks`): la loro uscita si legge mentre avviene, hanno una durata massima
+  e si possono fermare.
+- **Un lavoro lungo non trattiene la conversazione.** In chat lo strumento aspetta 25 secondi, poi JARVIS dice che continua.
+  Quando finisce, `task-follow-up.ts` fa riprendere la conversazione con il risultato.
+- **Una regola sola per ciò che chiede conferma** (`concernsAbout`, in `packages/permissions`): la usa il server prima di
+  mandare un comando e il PC prima di ogni passo di Claude Code (`hook.ts`).
+- **Una fotografia prima di ogni lavoro,** in un archivio Git a parte che non tocca quello del progetto
+  (`snapshots.ts`). Se i file sono cambiati ancora, l'annullamento si rifiuta: non deve cancellare il lavoro di altri.
+- **Regole rilette appena cambiano** (`policy.ts`). Senza il file nulla è permesso.
+
+**L'installazione** (`infrastructure/windows/install.ps1`) è un solo script per il PowerShell che Windows ha già. Mette le
+versioni nuove accanto a quelle in uso, ferma tutto, scambia le cartelle e fa ripartire: se il server non risponde entro
+tre minuti rimette quelle di prima. Server e programma del PC sono attività pianificate: partono con Windows anche se
+nessuno ha fatto l'accesso, e se finiscono ripartono entro un minuto. Lo script e il programma li dà il server stesso
+(`/computer/install.ps1`), così un PC può collegarsi anche a un JARVIS che sta altrove.
+
 ## JARVIS in una pagina
 
 `apps/page` mette app, server e database in una pagina di claude.ai. Non è una copia ridotta: compila gli
@@ -579,6 +604,8 @@ codice conosce solo quelle e chiede un livello (`smart` o `fast`), mai un modell
 | Versione in una pagina con gli stessi file   | Si prova in pochi secondi, e ogni correzione vale anche per lei                             |
 | Modalità demo dichiarata                     | Si prova tutto senza chiave e nessuno la scambia per intelligenza artificiale               |
 | Database incorporato per una persona sola    | JARVIS sta sul PC di chi lo usa senza installare e tenere aggiornato PostgreSQL             |
+| Un account di Windows per i lavori sul PC    | Claude Code su Windows non ha un recinto suo; i permessi dei file li fa rispettare Windows  |
+| Attività pianificate, non servizi di Windows | Node.js non sa fare il servizio, e un programma in mezzo sarebbe un altro da aggiornare     |
 
 ## Che cosa iOS e Android non permettono
 

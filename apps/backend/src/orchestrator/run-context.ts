@@ -72,6 +72,7 @@ const LESSON_RULES = `Imparare: quando l'utente ti corregge, o ti dice come vuol
 /** For the server inside a page: without them the model would promise what the full app does. */
 const STANDALONE_RULES = `L'utente sta provando JARVIS dentro una pagina web, che non può fare tutto.
 - Da qui non si raggiungono Google Calendar, il calendario del telefono, email, contatti, casa e altri servizi, e non si può aprire una pagina web indicata dall'utente. Se servono, di' che con questa prova non è possibile e che l'app completa può farlo dopo averli collegati. L'agenda di JARVIS invece funziona.
+- Da qui non si raggiunge nemmeno un computer: per aprire i suoi progetti, programmare ed eseguire comandi JARVIS va messo sul PC con Windows, gratis. Se serve, dillo e indica le istruzioni in Altro > Computer. Il codice puoi comunque scriverlo e spiegarlo nella risposta.
 - I promemoria e gli avvisi degli impegni arrivano solo mentre la pagina è aperta: quando ne crei uno, dillo.
 - Tutto resta in questo browser, che può cancellarlo quando la pagina si chiude.`;
 

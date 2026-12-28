@@ -145,8 +145,25 @@ describe('the server inside the page', () => {
     model.reply(callTool('todo_create', { title: 'Latte' }), 'Fatto.');
     await expect(say('Segna il latte')).resolves.toMatchObject({ type: 'run.completed' });
     expect(model.agentRequests[0]?.system).toContain('dentro una pagina web');
+    expect(model.agentRequests[0]?.system).toContain('Altro > Computer');
     const { items } = await api.call(API.listTodos);
     expect(items.map(({ title }) => title)).toEqual(['Latte']);
+  });
+
+  it('tells who often asks for code how to have it work on a PC', async () => {
+    const { api, begin } = await open();
+    await begin();
+    await database.db.query(
+      `insert into agent_runs (user_id, kind, agent_id, mode, status)
+       select id, 'chat', 'coding', 'assisted', 'completed' from users, generate_series(1, 3)`,
+    );
+    const { items } = await api.call(API.listSuggestions);
+    expect(items).toContainEqual(
+      expect.objectContaining({
+        text: expect.stringContaining('Da questa pagina non lo raggiungo'),
+        action: { type: 'open', label: 'Come si fa', data: { screen: 'computers' } },
+      }),
+    );
   });
 
   it('receives a photo and gives it to the model', async () => {

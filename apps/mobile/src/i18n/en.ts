@@ -1132,6 +1132,19 @@ export const en: Dictionary = {
     empty: 'No computer linked',
     emptyText:
       'Link your PC: JARVIS can open projects, write code, run tests and commands, only in the folders you choose.',
+    install: {
+      title: 'JARVIS on your PC with Windows',
+      text: 'Here JARVIS lives in the browser, and from here no computer can be reached. On your PC it is complete: it opens your projects and writes code with Claude Code, it notifies you even when it is closed, and you open it from your iPhone wherever you are. It uses the same Claude plan: there is nothing else to pay.',
+      how: 'How to do it',
+      open: 'On the PC press the Windows key, type “PowerShell” and open it.',
+      paste: 'Paste this line and press Enter. When Windows asks for permission, answer Yes.',
+      copy: 'To copy it without typing, open this page in the browser of the PC.',
+      answer:
+        'Answer the questions. Before it starts it lists what will change on the PC, and waits for your yes.',
+      phone:
+        'On the iPhone install Tailscale from the App Store, sign in with the same account and point the camera at the code shown on the PC.',
+      data: 'What you have written in this page stays here: on the PC you start from scratch.',
+    },
     link: 'Link a computer',
     open: 'Open Computers',
     online: 'Online',

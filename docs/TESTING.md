@@ -10,11 +10,11 @@ OpenAI o Google.
 | --------------------------------------------- | ---------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti |       |
 | `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   527 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.313 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    | 1.018 |
-| `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato  |    68 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.314 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    | 1.020 |
+| `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato  |    69 |
 | `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri    |   153 |
-| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   126 |
+| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   127 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni   |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati  |     3 |
 | `pnpm test:personal`                          | Il server compilato sul computer di una persona sola |    16 |
@@ -34,7 +34,7 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.320 in tutto).
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.321 in tutto).
 - **`test:e2e`** usa la versione web dell'app e quella in una pagina: `pnpm build:page` le costruisce tutt'e due, e
   va ripetuto dopo ogni modifica. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 12
   prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non
@@ -98,6 +98,15 @@ che bloccano le espressioni regolari, collegamenti lenti, segreti nei log.
 **Il server di una persona** (`tests/personal`). Il programma compilato, con i dati in una cartella che ha spazi e
 accenti: viene ucciso mentre scrive, trova i dati rovinati o spariti, riceve una copia che non è una copia, parte due
 volte. Nulla di ciò che ha detto di aver salvato può mancare. Gira anche su Windows.
+
+**Il programma per il PC** (`apps/computer/tests`). Con PowerShell e Git veri e un Claude Code finto che chiede davvero il
+permesso prima di ogni passo: cartelle e collegamenti che portano fuori, file con i segreti, comandi che vogliono un sì,
+lavori fermati a metà, modifiche annullate, collegamento che cade e riprende senza perdere né ripetere nulla.
+
+**L'installazione su Windows** (`tests/windows`). Su un Windows vero, da usare e buttare, risponde alle domande come una
+persona. Poi crea l'account di JARVIS, collega il PC, programma, riavvia, usa il menu, aggiorna, torna indietro da una
+versione che non parte e toglie tutto, guardando che il computer resti com'era. In mezzo una prova cerca di uscire dal
+recinto da dentro l'account `jarvis`: [che cosa le riesce](SECURITY.md#il-computer-collegato).
 
 **App** (`apps/mobile/tests`). Servizi e componenti con un server finto che rispetta il contratto dell'API,
 due volte: come iOS e come Android. `large-text.test.tsx` usa i caratteri ingranditi dalle impostazioni del
@@ -170,6 +179,10 @@ Queste parti sono complete e provate con servizi simulati, ma non dal vero. Lo s
   documentazione, ma qualità delle risposte, voci e tempi non sono stati misurati.
 - **Google, notifiche (APNs, FCM, servizi dei browser), tassi di cambio, posta elettronica.** Provati con
   server che ne imitano le risposte.
+- **Un PC di casa.** I Windows di GitHub sono puliti e chi installa è già amministratore. Mancano un PC usato da anni, un
+  vero account Tailscale e il vero Claude Code su Windows. Su Linux ha lavorato attraverso il programma del PC il 28
+  dicembre 2026: ha trovato e corretto l'errore di un piccolo progetto e rifatto le prove; si è visto rifiutare `rm -rf` e
+  la lettura di `.env`, e l'ha detto; un ordine nascosto in un file non l'ha eseguito.
 - **Il riconoscimento vocale dei browser.** Nelle prove è finto: ripete i comportamenti di Safari e di Chrome per
   Android descritti da chi li ha scritti e da chi li usa. Nessuno ha ancora parlato a JARVIS da un iPhone, né visto
   claude.ai chiedere il permesso e riaprire la pagina.
