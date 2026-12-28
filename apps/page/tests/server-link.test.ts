@@ -103,4 +103,29 @@ describe('the requests of the app', () => {
     server.receive({ type: 'answer.broken', id: 2 });
     await expect((await during).text()).rejects.toBeInstanceOf(TypeError);
   });
+
+  it('fail all together when the server goes away', async () => {
+    const { server, sent } = link();
+    const waiting = server.fetch(url('/v1/me'));
+    const reading = server.fetch(url('/v1/events'));
+    await Promise.resolve();
+    server.receive({ type: 'answer.head', id: 2, status: 200, headers: {} });
+    const body = new FormData();
+    body.set('file', new File(['ciao'], 'nota.txt', { type: 'text/plain' }));
+    // Its file is still being read: it must not leave for a server that is no longer there.
+    const sending = server.fetch(url('/v1/documents'), { method: 'POST', body });
+    const outcome = Promise.allSettled([waiting, reading.then((answer) => answer.text()), sending]);
+    server.interrupt();
+    for (const { status, reason } of (await outcome) as PromiseRejectedResult[]) {
+      expect(status).toBe('rejected');
+      expect(reason).toBeInstanceOf(TypeError);
+    }
+    expect(sent).toHaveLength(2);
+
+    const next = server.fetch(url('/v1/me'));
+    await Promise.resolve();
+    server.receive({ type: 'answer.head', id: 3, status: 204, headers: {} });
+    server.receive({ type: 'answer.end', id: 3 });
+    expect((await next).status).toBe(204);
+  });
 });

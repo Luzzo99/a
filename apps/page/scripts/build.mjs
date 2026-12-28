@@ -16,6 +16,11 @@ const app = join(root, '../mobile/dist');
 const dist = join(root, 'dist');
 const require = createRequire(import.meta.url);
 
+/** Where the page will be shown: it cannot know it, and the shortcuts of a phone have to. */
+const address = process.env.JARVIS_PAGE_ADDRESS ?? '';
+if (address && !/^https:\/\/[\w.-]+(?:\/[\w.-]+)*$/.test(address)) {
+  throw new Error('JARVIS_PAGE_ADDRESS è l’indirizzo https della pagina, senza altro in fondo');
+}
 if (!existsSync(join(app, 'index.html'))) {
   throw new Error('Manca la versione web dell’app: pnpm --filter @jarvis/mobile build:web');
 }
@@ -277,8 +282,10 @@ const scripts = [
 const preload = scripts.map(
   ([, name]) => `<link rel="preload" as="script" href="${newNames.get(name)}" />`,
 );
-const page = await readFile(join(root, 'index.html'), 'utf8');
-await writeFile(join(dist, 'index.html'), page.replace('<!-- app -->', preload.join('\n    ')));
+const page = (await readFile(join(root, 'index.html'), 'utf8'))
+  .replace('name="jarvis:address" content=""', `name="jarvis:address" content="${address}"`)
+  .replace('<!-- app -->', preload.join('\n    '));
+await writeFile(join(dist, 'index.html'), page);
 await cp(join(root, 'src/page/opening.css'), join(dist, 'opening.css'));
 
 const made = (await readdir(dist, { recursive: true, withFileTypes: true })).filter((entry) =>

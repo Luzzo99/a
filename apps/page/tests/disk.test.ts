@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { BrowserDisk, type KeptFile, type Store } from '../src/server/disk';
+import { BrowserDisk, TakenError, type KeptFile, type Store } from '../src/server/disk';
 
 /** What the browser keeps, without a browser. */
 class FakeStore implements Store {
@@ -9,10 +9,12 @@ class FakeStore implements Store {
   failures = 0;
   /** What happens in the middle of the next write. */
   during: (() => Promise<unknown>) | undefined;
+  /** Whether another window has claimed the files. */
+  taken = false;
 
   constructor(readonly files = new Map<string, KeptFile>()) {}
 
-  async read() {
+  async claim() {
     return structuredClone(this.files);
   }
 
@@ -21,6 +23,7 @@ class FakeStore implements Store {
     const { during } = this;
     this.during = undefined;
     await during?.();
+    if (this.taken) throw new TakenError();
     if (this.failures > 0) {
       this.failures -= 1;
       throw new Error('No space left');
@@ -40,7 +43,7 @@ async function open(store: FakeStore) {
   const troubles: unknown[] = [];
   const disk = new BrowserDisk(
     store,
-    await store.read(),
+    await store.claim(),
     // PostgreSQL makes a new database by itself.
     async () => {},
     (error) => troubles.push(error),
@@ -145,5 +148,21 @@ describe('the files kept by the browser', () => {
     await add('Uova');
     await disk.save();
     expect(await (await open(store)).titles()).toEqual(['Latte', 'Pane', 'Uova']);
+  });
+
+  it('are left alone once they belong to another window', async () => {
+    const store = used();
+    const { add, disk, troubles } = await open(store);
+    await add('Latte');
+    await disk.save();
+    const writes = store.writes.length;
+    store.taken = true;
+    await add('Pane');
+    await disk.save();
+    // Told at once, and not as a disk that is full.
+    expect(troubles).toEqual([new TakenError()]);
+    expect(store.writes).toHaveLength(writes);
+    store.taken = false;
+    expect(await (await open(store)).titles()).toEqual(['Latte']);
   });
 });

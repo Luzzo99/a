@@ -240,6 +240,13 @@ Poi si chiede a Claude Code di creare un artifact con i file di quella cartella 
 }
 ```
 
+Una volta creata, la pagina ha un indirizzo e non può scoprirlo da sola. Per avere anche «Ehi Siri, parla con JARVIS» si
+costruisce di nuovo dicendole qual è, si aggiorna, e così ogni volta dopo:
+
+```bash
+JARVIS_PAGE_ADDRESS=https://claude.ai/artifact/… pnpm build:page
+```
+
 - **Chi la vede.** Nasce privata: il link funziona solo per chi l'ha creata, finché non decide di condividerla.
 - **Chi paga le risposte.** Chi la apre: contano nei limiti del suo piano di Claude. La prima volta claude.ai
   gli chiede il permesso.

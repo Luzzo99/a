@@ -7,6 +7,7 @@ import { startBackgroundRefresh } from '@/services/background';
 import { firstTimeAsking, useNeedsConsent } from '@/services/consent';
 import { runDeviceCommands } from '@/services/device-bridge';
 import { followUserEvents, onUserEvent } from '@/services/events';
+import { followHost } from '@/services/host';
 import { hrefOf } from '@/services/links';
 import { onNotificationTap, setBadge } from '@/services/push';
 import { useApi } from '@/services/query';
@@ -28,6 +29,7 @@ export function SignedIn() {
     void firstTimeAsking(userId).then((first) => first && router.push('/consent'));
   }, [needsConsent, userId, router]);
   useEffect(() => followUserEvents(), []);
+  useEffect(() => followHost(), []);
   useEffect(
     () =>
       onUserEvent((event) => {

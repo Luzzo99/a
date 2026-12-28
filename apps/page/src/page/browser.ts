@@ -47,40 +47,6 @@ export function canKeepData(): Promise<boolean> {
   });
 }
 
-const PLACE = 'jarvis-place';
-/** Who comes back within this goes on from where they were. */
-const PLACE_MS = 10 * 60_000;
-
-/** The address of the app where the person was before claude.ai opened the page again. */
-export function lastPlace(): string {
-  try {
-    const { path, at } = JSON.parse(sessionStorage.getItem(PLACE) ?? '{}') as {
-      path?: string;
-      at?: number;
-    };
-    if (path && at && /^\/(?!\/)/.test(path) && Date.now() - at < PLACE_MS) return path;
-  } catch {
-    // Nothing is kept here: the page begins from the beginning.
-  }
-  return '/';
-}
-
-/** claude.ai opens the page again when it gives a permission, and when there is a new version. */
-export function rememberPlace(): void {
-  const save = () => {
-    try {
-      const { pathname, search } = window.location;
-      sessionStorage.setItem(PLACE, JSON.stringify({ path: pathname + search, at: Date.now() }));
-    } catch {
-      // As above.
-    }
-  };
-  window.addEventListener('pagehide', save);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) save();
-  });
-}
-
 /** Saved through claude.ai, which asks the person: a page cannot start a download by itself. */
 async function save(link: HTMLAnchorElement, data: Blob): Promise<void> {
   const downloads = await capability<Downloads>('downloads');

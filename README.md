@@ -30,7 +30,8 @@ chi la apre. Risponde Claude, con l'account di chi guarda e nei limiti del suo p
 **Per parlargli** tocca il nucleo: ti ascolta, capisce dalle pause quando hai finito e risponde a voce. La prima volta
 claude.ai chiede il permesso di usare il microfono e poi riapre la pagina: tocca di nuovo il nucleo. Serve Safari,
 Chrome o Edge: nell'app di Claude il microfono non è concesso, e si usa quello della tastiera. Se non lo senti, alza il
-volume e togli la modalità silenziosa. La sua voce si scarica da Altro → Voce e personalità.
+volume e togli la modalità silenziosa. La sua voce si scarica da Altro → Voce e personalità, e da Altro → Ehi Siri si
+prepara il comando rapido che lo apre dicendo «Ehi Siri, parla con JARVIS».
 
 Mancano le notifiche a pagina chiusa e i servizi collegati. I dati restano solo in quel browser, che può cancellarli.
 
@@ -124,7 +125,8 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
 - **Conversare** a testo e a voce, senza premere nulla mentre si parla e con la possibilità di interromperlo: in tempo
   reale con OpenAI, con il riconoscimento vocale del browser senza. Legge da solo le risposte, anche nelle chat scritte,
   con una voce sua, naturale e gratuita, che lavora sul posto (o con una delle altre dieci), e ti chiama «signore»
-  finché non scegli altro. Cronologia, ricerca, dettatura.
+  finché non scegli altro. Dall'iPhone si apre anche con «Ehi Siri, parla con JARVIS» o con il tasto Azione. Cronologia,
+  ricerca, dettatura.
 - **Guardare:** gli mandi una foto o un documento e gli chiedi che cosa c'è dentro.
 - **Cercare sul web** e dire da dove viene ogni risposta: che sito è, se ha letto la pagina, quali indirizzi e prezzi
   sono da verificare. Confronta i prezzi e conserva le ricerche.

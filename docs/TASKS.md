@@ -26,6 +26,7 @@ sostengono in [TESTING.md](TESTING.md).
 | Foto e file in un messaggio, con foto a tutto schermo | Da verificare | Provati nel browser; fotocamera e galleria mancano di una prova su un telefono vero      |
 | Conversazione vocale in tempo reale, con interruzione | Da verificare | Provata con WebRTC vero e un fornitore simulato, nel browser e su Android                |
 | Conversazione a mani libere senza OpenAI              | Da verificare | Nel browser; il riconoscimento vocale vero di un iPhone non è ancora stato provato       |
+| «Ehi Siri, parla con JARVIS», tasto Azione            | Da verificare | Provato ciò che il comando apre; prepararlo su un iPhone vero no                         |
 | Dettatura                                             | Da verificare | Con OpenAI o con il browser, come sopra                                                  |
 | Risposte a voce da sole, mentre si scrivono           | Da verificare | Manca un iPhone vero                                                                     |
 | Voce di JARVIS e altre dieci, senza servizi esterni   | Da verificare | Provate dal vero su Linux; quanto siano veloci su un iPhone è da misurare                |
@@ -137,8 +138,8 @@ sostengono in [TESTING.md](TESTING.md).
 
 | Dove                        | Stato         | Note                                                                                                     |
 | --------------------------- | ------------- | -------------------------------------------------------------------------------------------------------- |
-| Browser con motore Chrome   | Completata    | 131 prove su 131                                                                                         |
-| Browser con motore Safari   | Completata    | 110 prove; 12 chiedono cose che quella versione non ha, come microfono e notifiche                       |
+| Browser con motore Chrome   | Completata    | 140 prove su 140                                                                                         |
+| Browser con motore Safari   | Completata    | 119 prove; 12 chiedono cose che quella versione non ha, come microfono e notifiche                       |
 | Android                     | Da verificare | 8 prove su 8 con Android 14 emulato; manca un telefono vero                                              |
 | iPhone                      | In corso      | Si costruisce e si apre su un iPhone simulato; il file per un iPhone vero è pronto, da firmare           |
 | Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero                                                 |

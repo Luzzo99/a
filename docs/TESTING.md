@@ -11,10 +11,10 @@ OpenAI o Google.
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti |       |
 | `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   530 |
 | `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.375 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    | 1.054 |
-| `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato  |    69 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    | 1.064 |
+| `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato  |    72 |
 | `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri    |   153 |
-| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   131 |
+| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   140 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni   |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati  |     3 |
 | `pnpm test:personal`                          | Il server compilato sul computer di una persona sola |    17 |
@@ -138,6 +138,11 @@ solo dopo un tocco, dice a che parola è, tace senza avvisare quando non le è p
 sentono più nulla dopo che la pagina ha parlato. Controlla turni, interruzioni, eco e dettatura. Con la stessa voce
 `aloud.test.ts` controlla le chat scritte: che la risposta si senta mentre arriva, e che cosa la fa tacere.
 
+**Finestre e nomi della pagina.** `page.test.ts` apre JARVIS in due finestre: continua l'ultima, l'altra si riprende il
+posto con un tocco, e chi lo ha perso non può cambiare i dati, neanche quando una delle due è bloccata nel mezzo di una
+scrittura. Poi imita claude.ai quando all'indirizzo si aggiunge `#parla`: si apre la conversazione a voce, e ciò che si
+stava scrivendo resta dov'era.
+
 **Voce naturale.** Le prove usano una voce di pochi kilobyte che canticchia soltanto (`voice-engine/src/testing.ts`):
 passa dagli stessi modelli, dallo stesso motore e dagli stessi thread di quella vera, e la durata di ciò che si sente
 dice quale testo è stato detto. `timbre.test.ts` controlla l'eco di JARVIS: quando arriva, quanto è forte e che finisca
@@ -192,6 +197,9 @@ Queste parti sono complete e provate con servizi simulati, ma non dal vero. Lo s
 - **Il riconoscimento vocale dei browser.** Nelle prove è finto: ripete i comportamenti di Safari e di Chrome per
   Android descritti da chi li ha scritti e da chi li usa. Nessuno ha ancora parlato a JARVIS da un iPhone, né visto
   claude.ai chiedere il permesso e riaprire la pagina.
+- **«Ehi Siri» su un iPhone.** Le prove aprono l'indirizzo del comando e arrivano alla conversazione. I nomi dei pulsanti
+  vengono da guide in italiano, e che `x-safari-` apra Safari lo dice chi lo usa: nessuno ha ancora preparato il comando
+  seguendo quella pagina.
 - **La voce naturale su un telefono.** Con la voce vera, su un computer con 4 processori a 2,3 GHz, la pagina comincia
   a rispondere dopo 2 o 3 secondi, o 5 se la voce dormiva, e poi non fa pause. Su un iPhone non è stata misurata.
 - **Un iPhone vero.** Provati il motore di Safari e l'app come iPhone in laboratorio. Mancano la mano, la

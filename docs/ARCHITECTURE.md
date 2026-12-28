@@ -326,6 +326,21 @@ toccando lo schermo.
 - **Safari tace** se nessuno ha ancora toccato la pagina, e non lo dice: chi apre la conversazione prepara la voce con
   quel tocco, e se la voce non parte compare «Ascolta la risposta».
 
+### Cominciare da Siri o da un tasto
+
+«Ehi Siri, parla con JARVIS» è un comando rapido dell'iPhone, che la persona prepara una volta sola seguendo Altro →
+Ehi Siri. Apre un indirizzo, sempre quello della conversazione a voce: `jarvis://voice` nell'app installata, `/voice`
+nella versione web, `#parla` nella [pagina](#jarvis-in-una-pagina). Lo stesso comando può stare sul tasto Azione, su due
+colpetti dietro il telefono o in un'icona della schermata Home. Due limiti non dipendono da JARVIS:
+
+- **Serve Safari.** I link di claude.ai possono aprirsi nell'app di Claude, dove una pagina non ha il microfono: per
+  questo l'indirizzo comincia con `x-safari-` (`services/host.web.ts`).
+- **Serve un tocco.** Prima che qualcuno tocchi la pagina, Safari non la lascia parlare né ascoltare: JARVIS si apre
+  pronto, e comincia quando si tocca il nucleo.
+
+Chi installa la versione web su Android o su un computer trova «Parla con JARVIS» nel menu della sua icona
+(`shortcuts` in `manifest.webmanifest`).
+
 ### Risposte a voce nelle chat
 
 Con `voice.speakReplies`, acceso in partenza, anche una chat scritta si ascolta. Ne sanno qualcosa in tre:
@@ -530,6 +545,17 @@ stessi sorgenti e sostituisce solo ciò che un browser non ha.
   browser non riesce più a salvare, la pagina lo dice.
 - **Niente consuma da solo.** Le risposte le paga chi guarda: ogni richiesta a Claude nasce da un suo gesto, e
   una non riuscita si ripete solo se lo chiede (`repeatFailures`).
+- **Una finestra alla volta.** Due finestre non possono usare insieme gli stessi dati: li ha l'ultima aperta
+  (`src/page/turn.ts`). Quella di prima salva, tace e offre «Usa qui»; se non risponde, perché l'iPhone l'ha
+  addormentata, il posto le viene tolto in meno di un secondo. Una finestra aperta dietro alle altre aspetta di essere
+  guardata. Chi ha perso il posto non può più scrivere, neanche se non lo sa ancora: accanto ai dati c'è di quale
+  finestra sono, e ogni scrittura lo rilegge nella stessa transazione (`src/server/disk.ts`).
+- **Un nome dopo l'indirizzo.** Di un indirizzo di claude.ai alla pagina arriva soltanto il nome dopo `#`: `#parla` apre
+  la conversazione a voce, anche se la pagina è già aperta (`src/page/address.ts`). Un nome non può fare altro: né
+  scrivere un messaggio né farlo partire. Dove si trova, la pagina non può saperlo: glielo dice chi la costruisce
+  (`JARVIS_PAGE_ADDRESS`), e se non lo sa «Ehi Siri» non compare.
+- **La pagina dice due cose all'app** (`services/host.web.ts`): `jarvis:talk`, apri la conversazione a voce, e
+  `jarvis:quiet`, smetti di parlare e di ascoltare.
 - **Ciò che manca non si vede.** Con `standalone` server e app rinunciano a voce in tempo reale, notifiche a
   pagina chiusa, servizi collegati, lettura di indirizzi web, webhook e obiettivi programmati. La prima pagina
   dichiara le mancanze principali. L'account nasce scrivendo un nome, senza email né password.

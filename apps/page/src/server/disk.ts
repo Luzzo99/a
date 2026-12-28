@@ -14,10 +14,20 @@ export interface KeptFile {
 
 /** Where the files are kept. */
 export interface Store {
-  /** All of them, a folder before what it contains. */
-  read(): Promise<Map<string, KeptFile>>;
-  /** Writes everything or nothing. `null` stands for a file that is no longer there. */
+  /** All of them, a folder before what it contains. From now on only this window can write them. */
+  claim(): Promise<Map<string, KeptFile>>;
+  /**
+   * Writes everything or nothing. `null` stands for a file that is no longer there. Fails with
+   * `TakenError` once another window has claimed the files.
+   */
   write(changes: Map<string, KeptFile | null>, options: { fromNothing: boolean }): Promise<void>;
+}
+
+/** Another window has the files now. */
+export class TakenError extends Error {
+  constructor() {
+    super('The files belong to another window');
+  }
 }
 
 /** A file or a folder in memory, as Emscripten writes it. */
@@ -137,7 +147,7 @@ export class BrowserDisk extends IdbFs {
         await this.copyChanges();
         return;
       } catch (error) {
-        if (attempt < ATTEMPTS) continue;
+        if (attempt < ATTEMPTS && !(error instanceof TakenError)) continue;
         this.onTrouble(error);
         return;
       }
@@ -168,6 +178,8 @@ export class BrowserDisk extends IdbFs {
 /** Those of Emscripten, which wrote the files of the first versions of this page. */
 const VERSION = 21;
 const TABLE = 'FILE_DATA';
+/** Which window has the files. It is kept among them, in a place that none of them can have. */
+const OWNER = `${ROOT}.owner`;
 
 const failureOf = (request: { error: DOMException | null }) =>
   request.error ?? new Error('The browser gave no reason');
@@ -175,22 +187,29 @@ const failureOf = (request: { error: DOMException | null }) =>
 /** The files in the database that every browser gives to a page. */
 export class BrowserStore implements Store {
   private connection: Promise<IDBDatabase> | undefined;
+  /** The versions of the page that did not have an owner see it as one more folder, and remove it. */
+  private readonly owner = { timestamp: new Date(0), mode: 0, window: crypto.randomUUID() };
 
   /** Throws away everything, for whoever finds a database that no longer opens. */
-  static forget(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.deleteDatabase(ROOT);
-      request.addEventListener('success', () => resolve());
-      request.addEventListener('error', () => reject(failureOf(request)));
-    });
+  static async forget(): Promise<void> {
+    const store = new BrowserStore();
+    await store.claim();
+    await store.write(new Map(), { fromNothing: true });
   }
 
-  read(): Promise<Map<string, KeptFile>> {
-    return this.transaction('readonly', (table) => {
+  claim(): Promise<Map<string, KeptFile>> {
+    return this.transaction((table, finish) => {
+      table.put(this.owner, OWNER);
       const paths = table.getAllKeys();
       const files = table.getAll() as IDBRequest<KeptFile[]>;
-      return () =>
-        new Map(paths.result.map((path, index) => [path as string, files.result[index]!]));
+      finish();
+      return () => {
+        const found = new Map(
+          paths.result.map((path, index) => [path as string, files.result[index]!]),
+        );
+        found.delete(OWNER);
+        return found;
+      };
     });
   }
 
@@ -198,28 +217,43 @@ export class BrowserStore implements Store {
     changes: Map<string, KeptFile | null>,
     { fromNothing }: { fromNothing: boolean },
   ): Promise<void> {
-    return this.transaction('readwrite', (table) => {
-      if (fromNothing) table.clear();
-      for (const [path, file] of changes) {
-        if (file) table.put(file, path);
-        else table.delete(path);
-      }
+    return this.transaction((table, finish) => {
+      const request = table.get(OWNER) as IDBRequest<typeof this.owner | undefined>;
+      request.addEventListener('success', () => {
+        // Nobody has them after the person has deleted what the sites keep.
+        if (request.result && request.result.window !== this.owner.window) {
+          return finish(new TakenError());
+        }
+        if (fromNothing) table.clear();
+        table.put(this.owner, OWNER);
+        for (const [path, file] of changes) {
+          if (file) table.put(file, path);
+          else table.delete(path);
+        }
+        finish();
+      });
       return () => undefined;
     });
   }
 
+  /** `finish` is for when nothing else will be asked: with an error, nothing changes. */
   private async transaction<T>(
-    mode: IDBTransactionMode,
-    work: (table: IDBObjectStore) => () => T,
+    work: (table: IDBObjectStore, finish: (error?: Error) => void) => () => T,
   ): Promise<T> {
     this.connection ??= this.connect();
     try {
       const db = await this.connection;
       return await new Promise<T>((resolve, reject) => {
-        const transaction = db.transaction(TABLE, mode, { durability: 'relaxed' });
-        const result = work(transaction.objectStore(TABLE));
+        const transaction = db.transaction(TABLE, 'readwrite', { durability: 'relaxed' });
+        let failure: Error | undefined;
+        const result = work(transaction.objectStore(TABLE), (error) => {
+          failure = error;
+          if (error) transaction.abort();
+          // The browser can end it even if this page is put to sleep, and the others do not wait for it.
+          else transaction.commit();
+        });
         transaction.addEventListener('complete', () => resolve(result()));
-        transaction.addEventListener('abort', () => reject(failureOf(transaction)));
+        transaction.addEventListener('abort', () => reject(failure ?? failureOf(transaction)));
       });
     } catch (error) {
       // An iPhone can take the connection away from a page left behind for long: a new one is needed.

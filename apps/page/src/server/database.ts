@@ -106,6 +106,9 @@ const NO_PROGRAM = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
 /** An answer does not wait longer than this for the browser to write. */
 const LONGEST_COPY_MS = 1_000;
 
+/** Reading them takes less, unless another window is in the middle of writing and has been put to sleep. */
+const LONGEST_CLAIM_MS = 5_000;
+
 function within(ms: number, work: Promise<void>): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)));
@@ -118,13 +121,16 @@ export interface OpenDatabase {
   saved: () => Promise<void>;
 }
 
+interface Listeners {
+  onStep: () => void;
+  /** Another window has to be closed before going on. */
+  onWait: () => void;
+  onTrouble: (error: unknown) => void;
+}
+
 export async function openDatabase(
   files: Files,
-  {
-    keep,
-    onStep,
-    onTrouble,
-  }: { keep: boolean; onStep: () => void; onTrouble: (error: unknown) => void },
+  { keep, onStep, onWait, onTrouble }: Listeners & { keep: boolean },
 ): Promise<OpenDatabase> {
   const step = async <T>(work: Promise<T>): Promise<T> => {
     const result = await work;
@@ -132,8 +138,12 @@ export async function openDatabase(
     return result;
   };
   const store = new BrowserStore();
+  const claim = () => {
+    const late = setTimeout(onWait, LONGEST_CLAIM_MS);
+    return store.claim().finally(() => clearTimeout(late));
+  };
   const readKept = async () => {
-    const kept = keep ? await store.read() : new Map<never, never>();
+    const kept = keep ? await claim() : new Map<never, never>();
     const ready = BrowserDisk.isEmpty(kept)
       ? await files.json('database.json', ReadyDatabaseSchema)
       : null;

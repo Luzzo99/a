@@ -2,7 +2,9 @@
 const it = {
   preparing: 'Preparo tutto in questo browser. La prima volta può servire un minuto.',
   progress: 'Preparazione',
-  elsewhere: 'JARVIS è aperto in un’altra finestra. Chiudi quella, e questa continuerà da sola.',
+  elsewhere: 'JARVIS è aperto in un’altra finestra.',
+  here: 'Usa qui',
+  closeOther: 'JARVIS è aperto in un’altra finestra. Chiudi quella, e questa continuerà da sola.',
   forgetful:
     'Questo browser non permette di conservare i dati: quando chiudi la pagina, quello che hai fatto si perde.',
   unsaved:
@@ -21,7 +23,10 @@ const it = {
 const en: typeof it = {
   preparing: 'Getting everything ready in this browser. The first time it can take a minute.',
   progress: 'Preparation',
-  elsewhere: 'JARVIS is open in another window. Close that one, and this one will go on by itself.',
+  elsewhere: 'JARVIS is open in another window.',
+  here: 'Use it here',
+  closeOther:
+    'JARVIS is open in another window. Close that one, and this one will go on by itself.',
   forgetful:
     'This browser does not allow the page to keep its data: when you close it, what you did is lost.',
   unsaved:

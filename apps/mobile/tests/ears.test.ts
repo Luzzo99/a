@@ -39,6 +39,8 @@ const wait = (ms: number) => jest.advanceTimersByTime(ms);
 
 const browser = globalThis as Record<string, unknown>;
 const { navigator } = globalThis;
+/** What the page around the app says to it. */
+let host: EventTarget;
 const load = (
   userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) Safari/604.1',
 ) => {
@@ -53,9 +55,14 @@ beforeEach(() => {
   FakeRecognition.refusal = null;
   browser.isSecureContext = true;
   browser.webkitSpeechRecognition = FakeRecognition;
+  host = new EventTarget();
+  browser.addEventListener = host.addEventListener.bind(host);
+  browser.removeEventListener = host.removeEventListener.bind(host);
   load();
 });
 afterEach(() => {
+  delete browser.addEventListener;
+  delete browser.removeEventListener;
   delete browser.webkitSpeechRecognition;
   delete browser.isSecureContext;
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: navigator });
@@ -171,6 +178,20 @@ describe('the ears of a browser', () => {
     expect(all).toHaveLength(2);
     expect(listener.onWords).toHaveBeenCalledTimes(2);
     expect(listener.onClose).not.toHaveBeenCalled();
+  });
+
+  it('are closed when another window takes the place of this one', () => {
+    const open = ears.openEars('it-IT', listener);
+    last().hears('che ore sono');
+    open.forget();
+    host.dispatchEvent(new Event('jarvis:quiet'));
+    expect(last().abort).toHaveBeenCalled();
+    expect(listener.onClose.mock.calls).toEqual([[null]]);
+    // Once closed, nothing else concerns them.
+    host.dispatchEvent(new Event('jarvis:quiet'));
+    wait(5_000);
+    expect(all).toHaveLength(2);
+    expect(listener.onClose).toHaveBeenCalledTimes(1);
   });
 
   it('say why they cannot be opened', () => {

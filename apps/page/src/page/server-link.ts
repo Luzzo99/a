@@ -23,12 +23,15 @@ async function readFile(form: FormData): Promise<PageFile | null> {
 export class ServerLink {
   private readonly waiting = new Map<number, Waiting>();
   private last = 0;
+  /** How many servers have gone away. */
+  private gone = 0;
 
   constructor(private readonly post: (message: ToServer, transfer?: Transferable[]) => void) {}
 
   /** What `fetch` does with an address of the server. */
   async fetch(url: URL, init: RequestInit = {}): Promise<Response> {
     const { signal, body } = init;
+    const { gone } = this;
     const request: PageRequest = {
       method: init.method ?? 'GET',
       url: `${url.pathname}${url.search}`,
@@ -37,6 +40,7 @@ export class ServerLink {
       file: body instanceof FormData ? await readFile(body) : null,
     };
     signal?.throwIfAborted();
+    if (gone !== this.gone) throw interrupted();
     const id = (this.last += 1);
     return new Promise<Response>((resolve, reject) => {
       this.waiting.set(id, { resolve, reject, body: undefined });
@@ -76,10 +80,20 @@ export class ServerLink {
         waiting.body?.close();
         return;
       case 'answer.broken':
-        this.waiting.delete(id);
-        waiting.body?.error(interrupted());
-        waiting.reject(interrupted());
+        this.break(id, waiting);
     }
+  }
+
+  /** The server has gone away, and nobody will bring the answers that are missing. */
+  interrupt(): void {
+    this.gone += 1;
+    for (const [id, waiting] of this.waiting) this.break(id, waiting);
+  }
+
+  private break(id: number, { body, reject }: Waiting): void {
+    this.waiting.delete(id);
+    body?.error(interrupted());
+    reject(interrupted());
   }
 
   /** The app no longer wants the answer. */

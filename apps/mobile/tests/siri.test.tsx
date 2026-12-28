@@ -1,0 +1,117 @@
+import { API } from '@jarvis/types';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, userEvent } from '@testing-library/react-native';
+import * as Clipboard from 'expo-clipboard';
+import type * as React from 'react';
+import { Platform } from 'react-native';
+import type * as SafeArea from 'react-native-safe-area-context';
+import More from '../app/(tabs)/more';
+import Siri from '../app/settings/siri';
+import { i18n } from '@/i18n';
+import type * as Host from '@/services/host.web';
+import { queryClient } from '@/services/query';
+import { stopSpeaking } from '@/services/speech';
+import { capabilities, signIn } from './support';
+
+/** How an iPhone opens the page where one talks with JARVIS, and what the page around the app asks of it. */
+
+const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true };
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  get router() {
+    return mockRouter;
+  },
+}));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
+jest.mock('@/services/speech', () => ({ stopSpeaking: jest.fn() }));
+
+const { SafeAreaProvider } = jest.requireActual<typeof SafeArea>('react-native-safe-area-context');
+const show = (page: React.ReactElement) =>
+  render(
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 47, bottom: 34, left: 0, right: 0 },
+      }}
+    >
+      <QueryClientProvider client={queryClient}>{page}</QueryClientProvider>
+    </SafeAreaProvider>,
+  );
+const isApple = Platform.OS === 'ios';
+
+beforeAll(async () => {
+  await i18n.changeLanguage('it');
+  await signIn();
+  server.on(API.getCapabilities, capabilities);
+});
+beforeEach(() => jest.clearAllMocks());
+afterAll(() => queryClient.clear());
+
+describe('«Ehi Siri»', () => {
+  it('is offered only where there is Siri', async () => {
+    await show(<More />);
+    await screen.findByRole('button', { name: 'Voce e personalità' });
+    const row = screen.queryByRole('button', { name: 'Ehi Siri' });
+    if (!isApple) return expect(row).toBeNull();
+    await userEvent.press(row!);
+    expect(mockRouter.push.mock.calls).toEqual([['/settings/siri']]);
+  });
+
+  it('gives the address to paste, and promises only what an app can do', async () => {
+    await show(<Siri />);
+    screen.getByText('Di’ «Ehi Siri, parla con JARVIS»');
+    screen.getByText('jarvis://voice');
+    await userEvent.press(screen.getByRole('button', { name: 'Copia' }));
+    expect(jest.mocked(Clipboard.setStringAsync).mock.calls).toEqual([['jarvis://voice']]);
+    screen.getByText(/iPhone bloccato/);
+    // This is about the browser.
+    expect(screen.queryByText(/Safari/)).toBeNull();
+  });
+});
+
+describe('in a browser', () => {
+  const web = jest.requireActual<typeof Host>('@/services/host.web');
+  const browser = globalThis as Record<string, unknown>;
+  const before = { ...browser };
+  const names = ['addEventListener', 'removeEventListener', 'document', 'location'];
+  let around: EventTarget;
+  let page: { content: string } | null;
+  beforeEach(() => {
+    around = new EventTarget();
+    page = null;
+    browser.addEventListener = around.addEventListener.bind(around);
+    browser.removeEventListener = around.removeEventListener.bind(around);
+    browser.document = { querySelector: () => page };
+    browser.location = { origin: 'https://jarvis.example.com' };
+  });
+  afterEach(() => names.forEach((name) => (browser[name] = before[name])));
+
+  it('the shortcut opens Safari, where the page is', () => {
+    expect(web.talkAddress()).toBe('x-safari-https://jarvis.example.com/voice');
+    page = { content: 'https://claude.ai/artifact/prova' };
+    expect(web.talkAddress()).toBe('x-safari-https://claude.ai/artifact/prova#parla');
+    // It cannot know it by itself.
+    page = { content: '' };
+    expect(web.talkAddress()).toBeNull();
+  });
+
+  it('the page around the app can open the voice, and silence it', () => {
+    const ask = (name: string) => {
+      const event = new Event(name, { cancelable: true });
+      around.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const leave = web.followHost();
+    expect(ask('jarvis:talk')).toBe(true);
+    expect(mockRouter.push.mock.calls).toEqual([['/voice']]);
+    expect(stopSpeaking).not.toHaveBeenCalled();
+    ask('jarvis:quiet');
+    expect(stopSpeaking).toHaveBeenCalledTimes(1);
+    leave();
+    // Nobody answers: the page has to do it by itself.
+    expect(ask('jarvis:talk')).toBe(false);
+    ask('jarvis:quiet');
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    expect(stopSpeaking).toHaveBeenCalledTimes(1);
+  });
+});

@@ -26,6 +26,8 @@ export type ToServer =
   | { type: 'start'; files: string; keep: boolean }
   /** Throws away the data, when they can no longer be opened. */
   | { type: 'forget' }
+  /** Saves what has been done: another window is about to take the data. */
+  | { type: 'stop' }
   | { type: 'request'; id: number; request: PageRequest }
   | { type: 'request.abort'; id: number }
   /** Whether Claude can also search the web, and how many photos it can look at together. */
@@ -40,6 +42,11 @@ export type FromServer =
   | { type: 'ready' }
   | { type: 'failed' }
   | { type: 'forgotten' }
+  | { type: 'stopped' }
+  /** Another window, which does not answer, is still writing the data. */
+  | { type: 'waiting' }
+  /** Another window has the data: what is done here is not kept. */
+  | { type: 'taken' }
   /** From now on the browser does not keep the data. */
   | { type: 'unsaved' }
   | { type: 'answer.head'; id: number; status: number; headers: Record<string, string> }

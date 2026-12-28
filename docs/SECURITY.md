@@ -307,6 +307,9 @@ usare quel browser può leggerli. Li riceve soltanto Claude, per rispondere, sec
 quell'account. Consenso, permessi, conferme, difese dai testi di terzi e blocco sono gli stessi. Password e secondo
 fattore non ci sono, perché nella pagina non entra nessun altro: per sbloccare JARVIS basta confermare.
 
+Un link non può far fare nulla a JARVIS. Quello dei comandi rapidi, che finisce con `#parla`, apre la conversazione a
+voce: a cominciare è sempre un tocco di chi guarda.
+
 ### Che cosa vedono Apple e Google
 
 Le notifiche attive passano dai loro servizi. Quelle dell'app installata non sono cifrate: chi le consegna può

@@ -81,6 +81,7 @@ export class ClaudeLink {
       const sample = await this.sample;
       if (!sample) return this.post({ type: 'claude.error', id, code: 'missing' });
       await touched;
+      controller.signal.throwIfAborted();
       const { text, truncated, sources } = await sample(turns, {
         onText: ({ text }) => this.post({ type: 'claude.text', id, text }),
         signal: controller.signal,
@@ -121,5 +122,10 @@ export class ClaudeLink {
 
   abort(id: number): void {
     this.calls.get(id)?.abort();
+  }
+
+  /** Who was asking is no longer there: the answers would be paid for nothing. */
+  abortAll(): void {
+    for (const call of this.calls.values()) call.abort();
   }
 }

@@ -76,16 +76,23 @@ export function openEars(language: string, { onOpen, onWords, onClose }: EarsLis
   let words = '';
   let short = 0;
 
-  const close = () => {
+  const leave = () => {
     clearTimeout(timer);
     const last = current;
     current = null;
     last?.abort();
   };
+  const close = () => {
+    window.removeEventListener('jarvis:quiet', onQuiet);
+    leave();
+  };
   const giveUp = (why: Deafness | null) => {
     close();
     onClose(why);
   };
+  /** Another window has taken the place of this one, and will want the microphone. */
+  const onQuiet = () => giveUp(null);
+  window.addEventListener('jarvis:quiet', onQuiet);
   const keep = () => {
     before = `${before} ${words}`.trim();
     words = '';
@@ -150,7 +157,7 @@ export function openEars(language: string, { onOpen, onWords, onClose }: EarsLis
       before = '';
       words = '';
       if (!repeats) return;
-      close();
+      leave();
       listen();
     },
     close,

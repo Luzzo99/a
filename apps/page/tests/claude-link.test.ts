@@ -53,6 +53,19 @@ describe('the link with Claude', () => {
     expect(sent.at(-1)).toMatchObject({ type: 'claude.answer', id: 1, answer: { text: 'Ecco' } });
   });
 
+  it('does not ask what nobody waits for any more', async () => {
+    const { link: claude } = await link();
+    const asking = [claude.call(1, call('chosen')), claude.call(2, call('default'))];
+    await vi.advanceTimersByTimeAsync(1_000);
+    claude.abortAll();
+    touch();
+    await Promise.all(asking);
+    expect(sample).not.toHaveBeenCalled();
+    // The server that comes after it asks as before.
+    await claude.call(3, call('chosen'));
+    expect(sample).toHaveBeenCalledTimes(1);
+  });
+
   it('does not wait for ever to know what Claude can do', async () => {
     sample.limits.mockReturnValue(new Promise(() => undefined));
     const { link: claude, sent } = await link();

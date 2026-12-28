@@ -855,6 +855,30 @@ export const en: Dictionary = {
     better:
       'For a more natural voice download an “enhanced” or “premium” one in the settings of the iPhone: Accessibility, then Read & Speak or Spoken Content, then Voices.',
   },
+  siri: {
+    title: 'Hey Siri',
+    heading: 'Say “Hey Siri, talk to JARVIS”',
+    text: 'With a shortcut of the iPhone, JARVIS opens from any screen, ready to listen to you. It has to be prepared only once.',
+    how: 'How to prepare it',
+    create: 'On the iPhone open the Shortcuts app and tap +.',
+    action: 'Add the action “Open URLs”: you find it by searching for its name.',
+    address: 'In the action, in place of “URL”, paste this address.',
+    name: 'Tap the name at the top, change it to “Talk to JARVIS” and save.',
+    others: 'Also without calling Siri',
+    button: 'Action button',
+    buttonText: 'From iPhone 15 Pro onwards: Settings, Action Button, Shortcut.',
+    back: 'Two taps on the back',
+    backText: 'Settings, Accessibility, Touch, Back Tap.',
+    home: 'An icon on the Home Screen',
+    homeText: 'From the options of the shortcut: Add to Home Screen.',
+    facts: 'Good to know',
+    safari: 'JARVIS opens in Safari, which may ask you to sign in the first time.',
+    touch:
+      'When it opens, touch the nucleus once: Safari does not let a page speak or listen before a touch.',
+    locked: 'When the iPhone is locked, Siri asks you to unlock it first.',
+    older:
+      'If the iPhone does not recognize the address, remove “x-safari-” from its beginning: it is there to open Safari even if you use another browser.',
+  },
   notificationSettings: {
     title: 'Notifications',
     kinds: 'What to tell you about',
@@ -1397,6 +1421,7 @@ export const en: Dictionary = {
     integrations: 'Connected services',
     tools: 'Tools and permissions',
     voice: 'Voice and personality',
+    siri: 'Hey Siri',
     notifications: 'Notifications',
     dashboard: 'Home screen',
     profile: 'Profile, language and usage',

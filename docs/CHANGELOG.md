@@ -57,6 +57,12 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
   le parole che si accendono sotto il nucleo, e torna ad ascoltare. Lo interrompi con un tocco o, su un computer,
   parlandogli sopra: sa fin dove l'avevi ascoltato e non scambia la propria voce per la tua. «Basta» lo fa tacere. Dove
   il browser non riconosce la voce si detta con il microfono della tastiera, chiudendo la frase con «Jarvis».
+- **«Ehi Siri, parla con JARVIS»:** un comando rapido dell'iPhone apre JARVIS sulla conversazione a voce, da qualsiasi
+  schermata. Lo stesso fanno il tasto Azione, due colpetti dietro il telefono e un'icona nella schermata Home. Si
+  prepara una volta sola, con i passi in Altro → Ehi Siri. Poi basta toccare il nucleo: prima di un tocco Safari non
+  lascia parlare né ascoltare una pagina.
+- **Più finestre nella pagina di claude.ai:** continua l'ultima che apri, e le altre si fanno da parte senza perdere nulla.
+  «Usa qui» le riporta davanti.
 - **Dettare messaggi e note** con il riconoscimento vocale del browser, dove il server non sa trascrivere: le parole
   compaiono mentre le dici.
 - **JARVIS parla da solo,** anche nelle chat scritte: comincia mentre la risposta si sta scrivendo e chiede a voce una

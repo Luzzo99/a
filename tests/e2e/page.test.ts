@@ -59,18 +59,24 @@ afterAll(async () => {
   await host.close();
 });
 
-async function open(): Promise<Page> {
+/** What happens to a page before it opens, and the name after the address. */
+interface Opening {
+  prepare?: (page: Page) => Promise<unknown>;
+  name?: string;
+}
+async function open({ prepare, name = '' }: Opening = {}): Promise<Page> {
   const page = await context.newPage();
   page.setDefaultTimeout(20_000);
-  await page.goto(host.url);
+  await prepare?.(page);
+  await page.goto(host.url + name);
   return page;
 }
 /** What JARVIS calls people, unless they want something else. */
 const GREETING = /^(Buongiorno|Buon pomeriggio|Buonasera), signore$/;
 /** Opens the page for the first time and says yes to Claude. */
-async function begin(name = 'Luca'): Promise<Page> {
+async function begin(name = 'Luca', opening?: Opening): Promise<Page> {
   const started = performance.now();
-  const page = await open();
+  const page = await open(opening);
   await see(page, 'Come ti chiami?').waitFor({ timeout: 60_000 });
   process.stdout.write(`Page opened in ${Math.round(performance.now() - started)} ms\n`);
   await type(page, 'Il tuo nome', name);
@@ -655,15 +661,224 @@ describe('the page', () => {
   });
 });
 
-describe('when something is in the way', () => {
-  it('a second window waits for the first one', async () => {
-    const page = await begin();
+/** A page beside that of JARVIS, which can touch what the browser keeps for both. */
+async function beside(): Promise<Page> {
+  const page = await context.newPage();
+  await page.goto(new URL('page.css', host.url).href);
+  return page;
+}
+
+describe('more than one window', () => {
+  const ELSEWHERE = /aperto in un’altra finestra/;
+  const ask = async (page: Page, title: string) => {
+    claude.replyTo(new RegExp(title), { name: 'todo_create', input: { title } }, `Ecco ${title}.`);
+    await write(page, `Segna ${title}`);
+  };
+  const add = async (page: Page, title: string) => {
+    await ask(page, title);
+    await see(page, `Ecco ${title}.`).waitFor();
+    await press(page, 'Indietro');
+  };
+  const isThere = async (page: Page, title: string) => {
+    await tab(page, 'Attività');
+    await tab(page, 'Da fare');
+    await page.getByText(title, { exact: true }).filter({ visible: true }).first().waitFor();
+    await tab(page, 'Home');
+  };
+
+  it('the last one opened goes on, and the first can have its place again', async () => {
+    const first = await begin();
+    await add(first, 'il latte');
     const second = await open();
-    await see(second, /aperto in un’altra finestra/).waitFor();
-    await page.close();
     await see(second, GREETING).waitFor();
+    await see(first, ELSEWHERE).waitFor();
+    // Behind that, nobody can press anything.
+    expect(await first.locator('#root').getAttribute('inert')).toBe('');
+    await add(second, 'il pane');
+
+    await press(first, 'Usa qui');
+    await see(second, ELSEWHERE).waitFor();
+    await see(first, GREETING).waitFor();
+    await isThere(first, 'il latte');
+    await isThere(first, 'il pane');
+    await add(first, 'le uova');
+    await second.close();
+    await first.close();
+    await isThere(await open(), 'le uova');
   });
 
+  it('one opened behind it leaves the turn to the one in use, until it is looked at', async () => {
+    const first = await begin();
+    const second = await open({
+      prepare: (page) =>
+        page.addInitScript(() => {
+          Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        }),
+    });
+    await add(first, 'il latte');
+    expect(await see(second, GREETING).count()).toBe(0);
+    await second.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await see(first, ELSEWHERE).waitFor();
+    await isThere(second, 'il latte');
+  });
+
+  it('one that does not answer does not keep the others waiting', async () => {
+    const first = await begin();
+    await add(first, 'il latte');
+    // An iPhone puts to sleep the tabs left behind. This one does nothing until it is woken up.
+    host.voice.set('awake.json', Buffer.from('false'));
+    const sleeping = first.evaluate(() => {
+      const isAsleep = () => {
+        const request = new XMLHttpRequest();
+        request.open('GET', 'voice/awake.json', false);
+        request.send();
+        return request.responseText === 'false';
+      };
+      while (isAsleep());
+    });
+    const second = await open();
+    await see(second, GREETING).waitFor();
+    await add(second, 'il pane');
+    host.voice.set('awake.json', Buffer.from('true'));
+    await sleeping;
+    await see(first, ELSEWHERE).waitFor();
+    await isThere(second, 'il pane');
+  });
+
+  it('one that cannot give way has to be closed', async () => {
+    await (await begin()).close();
+    /** The first versions of the page kept the turn for as long as they were open. */
+    const keepTurn = () => void navigator.locks.request('jarvis', () => new Promise(() => {}));
+    /** Put to sleep in the middle of a copy, which the browser cannot end. */
+    const keepFiles = () => {
+      const request = indexedDB.open('/pglite/jarvis');
+      request.onsuccess = () => {
+        const files = request.result.transaction('FILE_DATA', 'readwrite').objectStore('FILE_DATA');
+        const goOn = () => {
+          files.count().onsuccess = goOn;
+        };
+        goOn();
+      };
+    };
+    for (const keep of [keepTurn, keepFiles]) {
+      const other = await beside();
+      await other.evaluate(keep);
+      const page = await open();
+      await see(page, /Chiudi quella, e questa continuerà da sola/).waitFor();
+      await other.close();
+      await see(page, GREETING).waitFor();
+      await page.close();
+    }
+  });
+
+  it('one that has not been told cannot change what the other one does', async () => {
+    const first = await begin('Luca', {
+      // It cannot know that another one has been opened.
+      prepare: (page) =>
+        page.addInitScript(() => {
+          BroadcastChannel.prototype.addEventListener = () => undefined;
+          LockManager.prototype.request = async (_name: string, ...rest: unknown[]) =>
+            (rest.at(-1) as (lock: object) => unknown)({});
+        }),
+    });
+    await add(first, 'il latte');
+    const second = await open();
+    await see(second, GREETING).waitFor();
+    await add(second, 'il pane');
+    await ask(first, 'le uova');
+    await see(first, ELSEWHERE).waitFor();
+    await add(second, 'il burro');
+    await first.close();
+    await second.close();
+    const third = await open();
+    await isThere(third, 'il pane');
+    await isThere(third, 'il burro');
+    expect(await third.getByText('le uova').count()).toBe(0);
+  });
+});
+
+describe('the name after the address', () => {
+  /** As claude.ai does when its own address gets a name while the page is open. */
+  const giveName = (page: Page, name: string) =>
+    page.evaluate((hash) => {
+      History.prototype.replaceState.call(window.history, null, '', hash);
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    }, name);
+  const voice = (page: Page) => page.getByRole('textbox', { name: 'Parla o scrivi a JARVIS' });
+
+  it('opens the page where one talks with JARVIS, for the shortcuts of a phone', async () => {
+    // Who has not begun yet begins from the beginning.
+    const first = await begin('Luca', { name: '#parla' });
+    await first.close();
+    const page = await open({ name: '#parla' });
+    await voice(page).waitFor();
+    // The name has done its work: opening the page again must not open the voice again.
+    expect(new URL(page.url()).hash).toBe('');
+    await press(page, 'Chiudi');
+    await see(page, GREETING).waitFor();
+  });
+
+  it('does the same while the page is open, without losing what is under it', async () => {
+    const page = await begin();
+    claude.reply('Ciao Luca!');
+    await write(page, 'Ciao');
+    await see(page, 'Ciao Luca!').waitFor();
+    await page.getByPlaceholder('Scrivi a JARVIS').fill('Volevo dirti');
+    const address = page.url();
+    // Another name is not for JARVIS.
+    await giveName(page, '#altro');
+    expect(page.url()).toBe(address);
+    await giveName(page, '#parla');
+    await voice(page).waitFor();
+    await giveName(page, '#parla');
+    await press(page, 'Chiudi');
+    await expect.poll(() => page.url()).toBe(address);
+    expect(await page.getByPlaceholder('Scrivi a JARVIS').inputValue()).toBe('Volevo dirti');
+    await page.goBack();
+    await see(page, GREETING).waitFor();
+  });
+
+  it('is what the shortcut of an iPhone opens, when the page knows where it is', async () => {
+    const onPhone: Opening = {
+      prepare: (page) =>
+        page.addInitScript(() =>
+          Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => 'iPhone' }),
+        ),
+    };
+    await (await begin('Luca', onPhone)).close();
+    const more = async (address: string) => {
+      const page = await open(onPhone);
+      await see(page, GREETING).waitFor();
+      await page
+        .locator('meta[name="jarvis:address"]')
+        .evaluate((meta, content) => meta.setAttribute('content', content), address);
+      await tab(page, 'Altro');
+      await see(page, 'Voce e personalità').waitFor();
+      return page;
+    };
+    const unknown = await more('');
+    expect(await unknown.getByRole('button', { name: 'Ehi Siri' }).count()).toBe(0);
+    await unknown.close();
+    const page = await more('https://claude.ai/artifact/prova');
+    await press(page, 'Ehi Siri');
+    await see(page, 'x-safari-https://claude.ai/artifact/prova#parla').waitFor();
+  });
+
+  it('brings back a window that had left its place to another one', async () => {
+    const first = await begin();
+    const second = await open();
+    await see(first, /aperto in un’altra finestra/).waitFor();
+    await giveName(first, '#parla');
+    await voice(first).waitFor();
+    await see(second, /aperto in un’altra finestra/).waitFor();
+  });
+});
+
+describe('when something is in the way', () => {
   it('a browser that keeps nothing says so, and works all the same', async () => {
     await context.addInitScript(() => {
       const refuse = () => {
@@ -700,6 +915,30 @@ describe('when something is in the way', () => {
     claude.reply('Ciao Luca!');
     await write(page, 'Ciao');
     await see(page, 'Ciao Luca!').waitFor();
+  });
+
+  it('data that no longer open can be thrown away', async () => {
+    await (await begin()).close();
+    const other = await beside();
+    await other.evaluate(async () => {
+      const ended = (request: IDBRequest) =>
+        new Promise((resolve) => (request.onsuccess = resolve));
+      const request = indexedDB.open('/pglite/jarvis');
+      await ended(request);
+      const files = request.result.transaction('FILE_DATA', 'readwrite').objectStore('FILE_DATA');
+      await ended(files.delete('/pglite/jarvis/global/pg_control'));
+      request.result.close();
+    });
+    const page = await open();
+    await see(page, /non è riuscito ad aprirsi/).waitFor();
+    await press(page, 'Ricomincia da capo');
+    await see(page, /Verrà cancellato per sempre/).waitFor();
+    await press(page, 'Annulla');
+    await see(page, /non è riuscito ad aprirsi/).waitFor();
+    await press(page, 'Ricomincia da capo');
+    await press(page, 'Cancella e ricomincia');
+    await see(page, 'Come ti chiami?').waitFor();
+    problems = [];
   });
 
   it('a file that does not arrive can be asked for again', async () => {

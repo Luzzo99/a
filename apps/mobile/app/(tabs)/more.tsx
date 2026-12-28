@@ -1,5 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
 import {
+  AudioLines,
   Bot,
   Brain,
   CalendarDays,
@@ -29,6 +30,8 @@ import { Header, Screen } from '@/components/screen';
 import { Divider, Row, Section } from '@/components/surface';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
+import { isApplePhone } from '@/services/device';
+import { talkAddress } from '@/services/host';
 import { server } from '@/services/server';
 import { signOut, useSession } from '@/services/session';
 import { useCapabilities, useStandalone } from '@/services/capabilities';
@@ -57,6 +60,7 @@ const GROUPS = [
       ['more.integrations', '/settings/integrations', Plug],
       ['more.tools', '/settings/tools', SlidersHorizontal],
       ['more.voice', '/settings/voice', Mic],
+      ['more.siri', '/settings/siri', AudioLines],
       ['more.notifications', '/settings/notifications', Bell],
       ['more.dashboard', '/settings/dashboard', LayoutDashboard],
     ],
@@ -84,8 +88,11 @@ export default function More() {
   const user = useSession((state) => state.user);
   const capabilities = useCapabilities();
   const standalone = useStandalone();
-  const isOffered = (href: Href) =>
-    href === '/searches' ? capabilities?.webSearch : !(standalone && NOT_STANDALONE.includes(href));
+  const isOffered = (href: Href) => {
+    if (href === '/searches') return capabilities?.webSearch;
+    if (href === '/settings/siri') return isApplePhone() && talkAddress() !== null;
+    return !(standalone && NOT_STANDALONE.includes(href));
+  };
   const askSignOut = async () => {
     const agreed = await confirm({
       title: t('more.signOut'),

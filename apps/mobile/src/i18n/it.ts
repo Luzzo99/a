@@ -892,6 +892,30 @@ export const it = {
     better:
       'Per una voce più naturale scaricane una «migliorata» o «premium» nelle impostazioni dell’iPhone: Accessibilità, poi Lettura e voce o Contenuto letto ad alta voce, poi Voci.',
   },
+  siri: {
+    title: 'Ehi Siri',
+    heading: 'Di’ «Ehi Siri, parla con JARVIS»',
+    text: 'Con un comando rapido dell’iPhone, da qualsiasi schermata JARVIS si apre già pronto ad ascoltarti. Si prepara una volta sola.',
+    how: 'Come si prepara',
+    create: 'Sull’iPhone apri l’app Comandi Rapidi e tocca +.',
+    action: 'Aggiungi l’azione «Apri URL»: la trovi cercando il suo nome.',
+    address: 'Nell’azione, al posto di «URL», incolla questo indirizzo.',
+    name: 'Tocca il nome in alto, cambialo in «Parla con JARVIS» e salva.',
+    others: 'Anche senza chiamare Siri',
+    button: 'Tasto Azione',
+    buttonText: 'Da iPhone 15 Pro in poi: Impostazioni, Tasto Azione, Comando rapido.',
+    back: 'Due colpetti sul retro',
+    backText: 'Impostazioni, Accessibilità, Tocco, Tocco posteriore.',
+    home: 'Un’icona nella schermata Home',
+    homeText: 'Dalle opzioni del comando: Aggiungi alla schermata Home.',
+    facts: 'Da sapere',
+    safari: 'JARVIS si apre in Safari, che la prima volta può chiederti di accedere.',
+    touch:
+      'Quando si apre, tocca il nucleo una volta: Safari non lascia parlare né ascoltare una pagina prima di un tocco.',
+    locked: 'Con l’iPhone bloccato, Siri ti chiede prima di sbloccarlo.',
+    older:
+      'Se l’iPhone non riconosce l’indirizzo, togli «x-safari-» dall’inizio: è lì per aprire Safari anche se usi un altro browser.',
+  },
   notificationSettings: {
     title: 'Notifiche',
     kinds: 'Di cosa avvisarti',
@@ -1435,6 +1459,7 @@ export const it = {
     integrations: 'Servizi collegati',
     tools: 'Strumenti e permessi',
     voice: 'Voce e personalità',
+    siri: 'Ehi Siri',
     notifications: 'Notifiche',
     dashboard: 'Schermata principale',
     profile: 'Profilo, lingua e consumo',
