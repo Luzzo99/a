@@ -1,0 +1,27 @@
+# A question to Windows, asked only while the answer is needed: this file does not stay.
+name: Domanda a Windows
+
+on:
+  push:
+    paths: ['.github/workflows/windows-try.yml', 'tests/windows/try.ps1']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ask:
+    name: Domanda (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows\try.ps1
+        shell: cmd

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
-import { API, type Computer, type ComputerTask } from '@jarvis/types';
+import { API, type Computer, type ComputerTask, type ComputerTaskEvent } from '@jarvis/types';
 import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest';
 import { calling, FakeClaudeCode } from '../../packages/ai-engine/tests/support/claude-code';
 import { Person } from '../support/person';
@@ -128,6 +128,16 @@ describe.runIf(isOurs)('JARVIS on a computer with Windows', () => {
       await sleep(500);
     }
   };
+  /** All that a work has written: the list has only the beginning. */
+  const outputOf = async ({ id }: ComputerTask): Promise<string> => {
+    let text = '';
+    const read = (event: ComputerTaskEvent) => {
+      if (event.type === 'task') text = event.task.result?.text ?? '';
+    };
+    const input = { params: { id }, query: { live: false } };
+    await person.api.stream(API.watchComputerTask, read, input);
+    return text;
+  };
 
   beforeAll(async () => {
     // Here it is usually off, unlike on the computer of a person.
@@ -226,9 +236,11 @@ await import(isChat ? './server.mjs' : './computer.mjs');
         isolated: true,
         folders: [{ path: PROJECTS, access: 'write' }],
         operations: { write: true, commands: true, claude: true, push: false },
-        programs: { claude: '2.1.358', claudeReady: true, node: '22.24.0' },
+        programs: { claude: '2.1.358', claudeReady: true },
       },
     });
+    // Those of the computer if it has them, otherwise those that came with JARVIS.
+    expect(computer?.profile.programs.node).toBeTruthy();
     expect(computer?.profile.programs.git).toBeTruthy();
     expect(computer?.profile.programs.shell).toContain('PowerShell');
   });
@@ -300,11 +312,11 @@ await import(isChat ? './server.mjs' : './computer.mjs');
         'reach the devices of the house': `Reach '10.255.255.1' 443`,
       }),
     );
-    const { result } = await onComputer('computer_run', {
+    const task = await onComputer('computer_run', {
       folder: PROJECTS,
       command: `whoami; whoami /groups; & '.\\prove.ps1'`,
     });
-    const text = result?.text ?? '';
+    const text = await outputOf(task);
     process.stdout.write(`${text}\n`);
     expect(text.toLowerCase()).toContain(`${process.env.COMPUTERNAME?.toLowerCase()}\\jarvis`);
     // Neither an administrator nor a user of this computer.
@@ -361,7 +373,7 @@ await import(isChat ? './server.mjs' : './computer.mjs');
     onTestFailed(showLogs);
     await askPowershell(`Get-CimInstance Win32_Process |
       Where-Object { "$($_.ExecutablePath)" -eq '${ROOT}\\node\\node.exe' } |
-      ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; 1`);
+      ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; 1`);
     expect(await answers(person.url)).toBe(false);
     await until('the server is back', 100, () => answers(person.url));
     await until('the computer is back', 100, async () => (await computers())[0]?.online ?? false);
@@ -381,15 +393,17 @@ await import(isChat ? './server.mjs' : './computer.mjs');
         ['da aggiungere o da togliere', other],
         ['Tolgo a JARVIS il permesso', 's'],
         ['Scrivi il numero', '5'],
-        ['Scrivi il numero', '8'],
-        ['Scrivi il numero', '12'],
+        ['Scrivi il numero', '9'],
+        ['Scrivi il numero', '6'],
+        ['Scrivi il numero', '13'],
         ['Premi Invio', ''],
       ],
       { script: join(ROOT, 'install.ps1') },
     );
     expect(text).toContain('Anna');
-    expect(text).toContain(`${other} (solo lettura)`);
+    expect(text).toContain(`${other} (sola lettura)`);
     expect(text).not.toContain('Mi sono fermato');
+    await until('the computer is back', 60, async () => (await computers())[0]?.online ?? false);
     expect((await computers())[0]?.profile.folders).toEqual([{ path: PROJECTS, access: 'write' }]);
     expect(command('jarvis-server', 'status')).toMatchObject({ code: 0 });
     expect(command('jarvis-server', 'status', '--json').text).toMatch(/"count":[1-9]/);
@@ -494,7 +508,7 @@ await import(isChat ? './server.mjs' : './computer.mjs');
       '-Menu',
       [
         ['Scrivi il numero', '2'],
-        ['Scrivi il numero', '12'],
+        ['Scrivi il numero', '13'],
         ['Premi Invio', ''],
       ],
       {

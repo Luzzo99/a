@@ -17,6 +17,11 @@ describe('the installer for Windows', () => {
     expect(wrong).toEqual([]);
   });
 
+  it('has no name followed by a question mark, which Windows would read as part of the name', () => {
+    const wrong = text.split('\n').filter((line) => /"[^"]*\$\w+\?[^"]*"/.test(line));
+    expect(wrong).toEqual([]);
+  });
+
   it('has no mark at its beginning, which would stop who runs it from its address', () => {
     expect(text.startsWith('# JARVIS')).toBe(true);
   });

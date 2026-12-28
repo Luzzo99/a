@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
   askPowershell,
   hasPowerShell,
@@ -11,6 +11,9 @@ import {
   startPowershell,
   WINDOWS,
 } from '../support/powershell';
+
+// The first PowerShell of a computer that has just been switched on is slow.
+vi.setConfig({ testTimeout: 120_000 });
 
 /** The functions of the installer, without what it does to the computer. */
 const FUNCTIONS = `

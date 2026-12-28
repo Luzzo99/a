@@ -14,7 +14,7 @@
     "test:perf": "vitest run performance",
     "test:personal": "vitest run personal",
     "test:security": "vitest run security",
-    "test:windows": "vitest run windows"
+    "test:windows": "vitest run windows --no-file-parallelism"
   },
   "devDependencies": {
     "@jarvis/ai-engine": "workspace:*",

@@ -172,7 +172,10 @@ $given = $PSBoundParameters
       })
     if ($LASTEXITCODE -ne 0) {
       $name = [IO.Path]::GetFileName($Program)
-      throw "$name si è fermato con il codice ${LASTEXITCODE}: $(($lines | Select-Object -Last 30) -join "`n")"
+      $why = ($lines | Select-Object -Last 30) -join "`n"
+      # Those of JARVIS already say it in the words of a person.
+      if ($why -and $name -eq 'node.exe') { throw $why }
+      throw "$name si è fermato con il codice ${LASTEXITCODE}: $why"
     }
     return $lines
   }
@@ -447,8 +450,9 @@ $given = $PSBoundParameters
     if ($shared) { Say "Git: uso quello che c'è già, in $shared" }
     elseif (Test-Missing 'Git' 'git\bin\bash.exe') {
       Say "Git $($catalog.Git.Version)"
-      # Without windows and without questions. At the end it prepares itself.
-      $process = Start-Process (Get-Download 'Git') -ArgumentList '-y', '-gm2', "-o`"$root\git.new`"" -PassThru
+      # It opens without questions, and at the end it prepares itself. These are the only words it knows:
+      # with any other one it would not read those that follow.
+      $process = Start-Process (Get-Download 'Git') -ArgumentList '-y', "-o`"$root\git.new`"" -PassThru
       $process.WaitForExit()
       if (-not (Test-Path "$root\git.new\bin\bash.exe")) { throw 'Git non si è aperto: riprova.' }
     }
@@ -1355,7 +1359,7 @@ public static class JarvisRights {
   # What has changed in the settings counts from the next start.
   function Restart-Jarvis {
     Stop-Jarvis
-    Start-Server
+    if (-not $Server) { Start-Server }
     Start-Task $computerTask
   }
 
@@ -1365,7 +1369,7 @@ public static class JarvisRights {
     if (-not $folder) { return }
     $words = @('folders', 'add', $folder, '--create')
     if (@((Get-ComputerStatus).folders | ForEach-Object { $_.path }) -contains $folder) {
-      if (-not (Ask "Tolgo a JARVIS il permesso di lavorare in $folder? I file restano.")) { return }
+      if (-not (Ask "Tolgo a JARVIS il permesso di lavorare in ${folder}? I file restano.")) { return }
       $words = @('folders', 'remove', $folder)
     }
     elseif (-not (Ask 'Può anche modificarla?')) { $words += '--read' }
@@ -1375,9 +1379,10 @@ public static class JarvisRights {
   function Show-Menu {
     $lines = [ordered] @{
       open = 'Apri JARVIS'; phone = "Mostra il codice per l'iPhone"; status = "Com'è la situazione"
-      folders = 'Le cartelle dove può lavorare'; stop = 'Ferma subito tutti i lavori'; brain = 'Cambia chi risponde'
-      claude = 'Accedi di nuovo a Claude'; copy = 'Fai una copia dei dati'; password = 'Scegli una nuova password'
-      update = 'Aggiorna JARVIS'; remove = 'Togli JARVIS da questo computer'; exit = 'Esci'
+      folders = 'Le cartelle dove può lavorare'; stop = 'Ferma subito tutti i lavori'; restart = 'Riavvia JARVIS'
+      brain = 'Cambia chi risponde'; claude = 'Accedi di nuovo a Claude'; copy = 'Fai una copia dei dati'
+      password = 'Scegli una nuova password'; update = 'Aggiorna JARVIS'
+      remove = 'Togli JARVIS da questo computer'; exit = 'Esci'
     }
     if ($Server) { foreach ($name in 'open', 'phone', 'brain', 'copy', 'password') { $lines.Remove($name) } }
     $choices.Programmer = (Get-Note 'Choices').Programmer
@@ -1398,11 +1403,18 @@ public static class JarvisRights {
             Show-Phone
           }
           status {
-            if (-not $Server) { Invoke-Server @('status') | ForEach-Object { Say $_ }; Say }
+            if (-not $Server) {
+              try { Invoke-Server @('status') | ForEach-Object { Say $_ } } catch { Warn "$($_.Exception.Message)" }
+              Say
+            }
             Invoke-ComputerProgram @('status') | ForEach-Object { Say $_ }
           }
           folders { Edit-Project }
           stop { Invoke-ComputerProgram @('stop') -Show | Out-Null }
+          restart {
+            Restart-Jarvis
+            Say 'Fatto.' 'Green'
+          }
           brain {
             Read-Brain
             Read-Key
