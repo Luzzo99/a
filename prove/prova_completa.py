@@ -34,6 +34,9 @@ def prepara(comfy):
     fuori = {".git", "models", "user", "input", "output", "temp"}  # solo quelle in cima: «comfy/ldm/models» serve
     shutil.copytree(comfy, base / "motore" / "ComfyUI",
                     ignore=lambda dove, nomi: fuori & set(nomi) if Path(dove) == comfy else {"__pycache__"} & set(nomi))
+    segno = Path(comfy).parent / "componenti.json"
+    if segno.exists():  # su Windows il programma guarda qui se il motore e' installato
+        shutil.copy(segno, base / "motore")
     return base
 
 
@@ -252,7 +255,8 @@ if __name__ == "__main__":
         meta = asyncio.run(prove(base))
         proc.kill()
         proc.wait()
-        subprocess.run(["pkill", "-f", str(base / "motore" / "ComfyUI" / "main.py")])
+        if os.name != "nt":  # su Windows il motore si chiude insieme al programma
+            subprocess.run(["pkill", "-f", str(base / "motore" / "ComfyUI" / "main.py")])
         proc = accendi(base)
         asyncio.run(dopo_il_riavvio(meta))
         ok("si spegne da solo", proc.wait(30) == 0)
