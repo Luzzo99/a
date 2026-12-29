@@ -472,6 +472,31 @@ class Coda(unittest.IsolatedAsyncioTestCase):
             self.assertGreaterEqual(quota, 0.5)
         self.assertEqual(a.misura()[0], 0.99)
 
+    def test_barra_la_prima_volta(self):
+        """Senza tempi imparati, e su un PC molto lento, la barra sale piano e non salta avanti."""
+        lavori.TEMPI.unlink(missing_ok=True)
+        ora, viste = [0], []
+        with mock.patch.object(lavori, "orologio", lambda: ora[0]):
+            a = lavori.Avanzamento([("testi", 3), ("scena", 1), ("video:veloce:1280x704:73", 1), ("suono", 1)])
+            with a.passo("testi", "Scrivo", 3):
+                for nome in ("testo_moto", "testo_suono", "testo_foto"):
+                    for q in (0, 0.2, 0.4):
+                        a.dal_motore(nome, q)
+                        ora[0] += 170
+                        viste.append(a.misura()[0])
+            for chiave, dura in (("scena", 500), ("video:veloce:1280x704:73", 3000), ("suono", 400)):
+                viste.append(a.misura()[0])
+                with a.passo(chiave, "Creo"):
+                    for q in (0, 0.5, 1):
+                        a.dal_motore("ks", q)
+                        ora[0] += dura / 3
+                        viste.append(a.misura()[0])
+        self.assertTrue(all(b >= a - 0.03 for a, b in zip(viste, viste[1:])), viste)
+        self.assertGreater(viste[5], 0.05)   # si muove gia' mentre scrive
+        self.assertLess(viste[8], 0.25)      # finiti i testi
+        self.assertLess(viste[13], 0.45)     # appena cominciato il video
+        self.assertGreater(viste[-1], 0.9)
+
     def test_ogni_effetto_extra_ha_i_suoi_file(self):
         for e in catalogo.EFFETTI_EXTRA:
             self.assertTrue(flussi.parola_speciale(e))

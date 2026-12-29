@@ -58,6 +58,7 @@ class Avanzamento:
         self.tempi = leggi_json(TEMPI, {})
         self.passi = list(passi)
         self.fatti = 0
+        self.scritti = set()  # i testi gia' cominciati
         self.etichetta = ""
         self.inizio = None
         self.quota, self.base, self.fetta = 0, 0, 1
@@ -82,6 +83,7 @@ class Avanzamento:
             self.passi.append((chiave, quanti))
         self.etichetta, self.inizio = etichetta, orologio() if da is None else da
         self.quota, self.base, self.fetta = 0, 0, 1
+        self.scritti.clear()
         yield
         durata = (orologio() - self.inizio) / quanti
         self.tempi = leggi_json(TEMPI, {})
@@ -89,7 +91,7 @@ class Avanzamento:
         self.tempi[chiave] = round(durata if prima is None else prima * 0.5 + durata * 0.5, 2)
         scrivi_json(TEMPI, self.tempi)
         self.fatti += 1
-        self.inizio = None
+        self.inizio, self.quota = None, 0
 
     def pezzo(self, i, quanti, fine=1.0):
         """Il passaggio e' fatto di piu' giri del motore: la barra avanza giro dopo giro."""
@@ -98,12 +100,20 @@ class Avanzamento:
 
     def dal_motore(self, nodo, quota):
         a, b = _NODI.get(nodo, (0, 0))
+        if str(nodo).startswith("testo_"):  # si scrivono uno dopo l'altro, e finiscono quasi sempre prima di meta' del limite
+            self.scritti.add(nodo)
+            quanti = max(len(self.scritti), self.passi[self.fatti][1])
+            a, b, quota = (len(self.scritti) - 1) / quanti, len(self.scritti) / quanti, min(0.9, quota * 2)
         self.quota = max(self.quota, self.base + self.fetta * (a + (b - a) * quota))
 
     def misura(self):
         """(quanto e' fatto da 0 a 1, secondi che mancano oppure None se non si sa ancora)."""
         previsti = [self._previsto(*p) for p in self.passi]
-        pesi = [v or _PESI[c.split(":")[0]] * 20 * q for v, (c, q) in zip(previsti, self.passi)]
+        pesi = [_PESI[c.split(":")[0]] * q for c, q in self.passi]
+        # Quelli mai misurati si immaginano in proporzione agli altri: su un PC piu' lento o piu' svelto la barra non salta.
+        noti = [(v, p) for v, p in zip(previsti, pesi) if v]
+        uno = sum(v for v, _ in noti) / sum(p for _, p in noti) if noti else 1
+        pesi = [v or p * uno for v, p in zip(previsti, pesi)]
         fatto, restano = sum(pesi[:self.fatti]), None
         if self.fatti < len(pesi):
             passati = orologio() - self.inizio if self.inizio is not None else 0
