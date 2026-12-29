@@ -29,7 +29,7 @@ VIDEO_SECONDI = 60      # i video caricati piu' lunghi vengono accorciati: il 4K
 PRUDENZA = ([], ["--disable-pinned-memory"],
             ["--disable-pinned-memory", "--disable-fast-disk", "--disable-comfy-compiler"],
             ["--disable-pinned-memory", "--disable-fast-disk", "--disable-comfy-compiler", "--disable-dynamic-vram"])
-_INTERNI = {"seme", "tentativi", "testi", "senza_testi", "clip", "prima", "rifinito", "grezzo"}  # la pagina non li riceve
+_INTERNI = {"seme", "tentativi", "testi", "clip", "prima", "rifinito", "grezzo"}  # la pagina non li riceve
 # Quanto pesa ogni passaggio finche' non si conoscono i tempi veri di questo PC.
 _PESI = {"testi": 1, "scena": 2, "foto": 2, "ritocco": 2, "video": 8, "4k": 4, "suono": 1, "unisci": 0.5}
 # A che punto e' un passaggio quando il motore lavora su un certo nodo: (inizio, fine).
@@ -409,10 +409,11 @@ class Lavori:
     # ------------------------------------------------------------ che cosa resta da fare
 
     def _testi_mancanti(self, l):
-        """I testi che il modello deve ancora scrivere per questo lavoro."""
+        """I testi che il modello deve ancora scrivere: dove non ci e' riuscito c'e' l'idea com'era, e si riprova."""
         tipo, voci = l["tipo"], []
         if tipo == "storia":
-            voci = [f"{c}{i}" for i, s in enumerate(l["scene"]) if "testi" not in s for c in ("foto", "moto")]
+            voci = [f"{c}{i}" for i, s in enumerate(l["scene"]) for c in ("foto", "moto")
+                    if s.get("testi", {}).get(c, s["idea"]) == s["idea"]]
         elif tipo == "ritocco":
             voci = ["ritocco"]
         elif tipo in ("foto", "video", "allunga"):
@@ -421,7 +422,7 @@ class Lavori:
                 voci = []
         if l.get("suono") == "auto":
             voci.append("suono")
-        return [v for v in voci if v not in l.get("testi", {})]
+        return [v for v in voci if l.get("testi", {}).get(v) in (None, l["idea"], l.get("testo_suono"))]
 
     def _previsti(self, l):
         """I passaggi che questo lavoro fara', per disegnare la barra fin dall'inizio."""
@@ -554,12 +555,12 @@ class Lavori:
                 await self.motore.pronto(self._annullato)  # se non parte ci si ferma qui: l'idea non prende il posto dei testi
                 try:
                     scritti = await self._scrivi({n: self._richiesta(l, n) for n in mancano}, l["seme"])
-                    l.pop("senza_testi", None)
+                    ricorda("senza_testi", 0, 0)
                 except (m.PocaMemoria, m.Caduto) as e:
-                    # Con l'idea al posto dei testi «Riprova» non li scriverebbe piu', quindi la prima volta ci si ferma. La
-                    # seconda si va avanti lo stesso: un PC che non ce la fa mai altrimenti non creerebbe niente.
-                    if not l.get("senza_testi"):
-                        l["senza_testi"] = True
+                    # La prima volta ci si ferma: basta chiudere gli altri programmi e viene molto meglio. Se succede ancora
+                    # si va avanti lo stesso: un PC che non ce la fa mai altrimenti non creerebbe niente.
+                    if not ricordo("senza_testi", 0):
+                        ricorda("senza_testi", 1, 7)
                         raise
                     scritti = {}
                     registra(f"testi non scritti: {e}")

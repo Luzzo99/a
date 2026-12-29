@@ -7,7 +7,8 @@ const aggiorna = () => document.dispatchEvent(new Event('aggiorna'));
 
 export async function leggiPc(ora = false) {
   pc = await api('computer' + (ora ? '?ora' : ''));
-  if (!scelti) scelti = new Set(pc.pacchetti.filter(p => p.serve || p.installato || tutto.installazione.scelti?.includes(p.id) || (!tutto.installazione.scelti?.length && p.consigliato && !p.no)).map(p => p.id));
+  if (!scelti) scelti = new Set(pc.pacchetti.filter(p => p.serve || p.installato || (!tutto.installazione.scelti?.length && p.consigliato && !p.no)).map(p => p.id));
+  tutto.installazione.scelti?.forEach(id => scelti.add(id)); // puo' averli chiesti un altro telefono o computer
   return pc;
 }
 
@@ -36,15 +37,21 @@ const daScaricare = () => pc.pacchetti.filter(p => scelti.has(p.id) && !p.instal
 // ------------------------------------------------------------ pacchetti
 
 function pacco(p, ridisegna) {
-  const fermo = p.serve || !!p.no && !p.installato;
+  const fermo = p.serve || !!p.no && !p.installato || tutto.installazione.attiva;
+  const lascia = () => {
+    scelti.delete(p.id);
+    pc.pacchetti.filter(x => x.vuole === p.id).forEach(x => scelti.delete(x.id));
+    ridisegna();
+  };
   const tocca = () => {
     if (scelti.has(p.id)) {
-      scelti.delete(p.id);
-      pc.pacchetti.filter(x => x.vuole === p.id).forEach(x => scelti.delete(x.id));
-    } else {
-      scelti.add(p.id);
-      if (p.vuole) scelti.add(p.vuole);
+      if (!tutto.installazione.scelti?.includes(p.id)) return lascia();
+      // gia' chiesto ma non ancora arrivato: va detto al programma, se no lo cerca di nuovo a ogni accensione
+      return conferma(`Rinuncio a «${p.nome}»?`, 'La parte già scaricata si cancella e libera spazio. Puoi riprenderlo quando vuoi.', 'Rinuncia',
+        async () => { await api('installa/togli', {pacchetto: p.id}); await leggiPc(true); lascia(); aggiorna(); });
     }
+    scelti.add(p.id);
+    if (p.vuole) scelti.add(p.vuole);
     ridisegna();
   };
   if (p.installato) {
@@ -148,7 +155,7 @@ export async function disegna(rileggi = false) {
   const attesa = !tutto.installazione.completo && !tutto.installazione.scelti?.length;
   sulPosto(dove, () => dove.replaceChildren(...[
     sezione(o.dal_pc ? 'Usalo dall’iPhone' : 'iPhone', telefono()),
-    !attesa && sezione('Pacchetti', h('p', {class: 'nota'}, `Sul disco occupano ${gb(pc.modelli_gb)}.`), h('div', {class: 'pacchi'}, pc.pacchetti.map(p => pacco(p, () => disegna()))), bottoneInstalla(false)),
+    !attesa && sezione('Pacchetti', h('p', {class: 'nota'}, `Sul disco occupano ${gb(pc.modelli_gb)}.` + (tutto.installazione.attiva ? ' Per cambiare la scelta metti prima in pausa.' : '')), h('div', {class: 'pacchi'}, pc.pacchetti.map(p => pacco(p, () => disegna()))), bottoneInstalla(false)),
     sezione('Il tuo PC', controlli(), pc.ora && h('p', {class: 'nota'}, `Scheda video adesso: ${pc.ora.gradi} gradi, al lavoro per il ${pc.ora.lavoro}%.`),
       h('button', {class: 'secondo', onclick: azione(async () => { await leggiPc(true); disegna(); })}, 'Ricontrolla')),
     sezione('Come lavora', levetta('Arricchisci le mie idee', 'Il PC traduce in inglese e aggiunge i dettagli che aiutano il motore. Se lo spegni usa le tue parole così come sono.', o.traduci,

@@ -368,7 +368,8 @@ class Coda(unittest.IsolatedAsyncioTestCase):
     async def test_memoria_finita_mentre_scrive_i_testi(self):
         """«Riprova» deve poterli scrivere; ma un PC che non ce la fa mai va avanti con le parole di chi ha scritto l'idea."""
         inglese = "Wide shot. A small white sailboat crosses a calm sea at sunset, and the warm light shines on the water."
-        for quanti, esiti in ((1, [inglese]), (2, [None, inglese]), (9, [None, "una barca a vela"])):
+        for quanti, esiti in ((1, [inglese]), (2, [None, inglese]), (4, [None, "una barca a vela", inglese])):
+            comune.ricorda("senza_testi", 0, 0)
             m = MotoreFinto(*[motore.PocaMemoria("poca") for _ in range(quanti)])
 
             async def esegui(grafo, *resto, m=m):
@@ -386,10 +387,17 @@ class Coda(unittest.IsolatedAsyncioTestCase):
                         with self.assertRaises(motore.PocaMemoria):
                             await coda._testi(l)
                         self.assertNotIn("testi", l)
-                    else:
+                    else:  # dopo un'altra «Riprova» si chiedono di nuovo solo i testi che mancano davvero
                         await coda._testi(l)
-            self.assertEqual(l["testi"], {"foto": esiti[-1]})
-            self.assertEqual(("nota" in l, "senza_testi" in l), (quanti == 9,) * 2, "si dice solo se e' successo")
+                        self.assertEqual(l["testi"], {"foto": atteso})
+            self.assertEqual("nota" in l, quanti == 4, "si dice solo se e' successo")
+            self.assertEqual(coda._testi_mancanti(l), [])
+
+    async def test_di_una_storia_si_riscrivono_solo_i_testi_mancanti(self):
+        coda = lavori.Lavori(MotoreFinto())
+        l = coda.nuovo("storia", idea="un viaggio", formato="orizzontale", suono="auto", testi={"suono": "un viaggio"}, scene=[
+            {"idea": "un treno", "testi": {"foto": "A red train.", "moto": "un treno"}}, {"idea": "il mare"}])
+        self.assertEqual(coda._testi_mancanti(l), ["moto0", "foto1", "moto1", "suono"])
 
     async def test_il_tempo_conta_anche_il_tentativo_non_riuscito(self):
         """Se si rifa' solo l'ultimo passaggio, il video non deve sembrare veloce come quello."""

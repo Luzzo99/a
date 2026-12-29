@@ -16,7 +16,7 @@ const MODI = {video: 'Video', foto: 'Immagine', ritocco: 'Modifica', storia: 'St
 const DOMANDE = {video: 'Che cosa succede?', foto: 'Che cosa vuoi vedere?', ritocco: 'Che cosa cambio?', storia: 'Che storia racconti?'};
 const ESEMPI = {
   video: 'Un drago nero atterra sul tetto del castello e ruggisce, è notte e piove',
-  foto: 'Una vecchia officina con una moto smontata, luce calda dalla finestra',
+  foto: "Un vecchio bar con l'insegna «Da Mario», di sera, luce calda dalle finestre",
   ritocco: 'Metti sullo sfondo una spiaggia al tramonto',
   storia: 'Un piccolo robot trova un fiore in una fabbrica abbandonata e lo porta alla luce',
   mossa: 'Si gira verso di noi e sorride, il vento muove i capelli',

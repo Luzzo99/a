@@ -26,7 +26,7 @@ Per avere un video in Foto: aprilo, tocca **Salva sull'iPhone** e segui i passag
 ## Come si usa
 
 - **Video**: scrivi in italiano che cosa succede, oppure parti da una tua foto: il video può tenere la forma della foto intera. Scegli camera, effetto e stile.
-- **Immagine**: da un'idea a 1, 2 o 4 immagini.
+- **Immagine**: da un'idea a 1, 2 o 4 immagini. Se vuoi una scritta, mettila tra virgolette.
 - **Modifica**: cambia una foto con le parole.
 - **Storia**: fino a 8 scene montate in un solo video.
 - **Galleria**: ogni creazione si può scaricare, rifare, allungare, portare in 4K, unire ad altre o completare con suoni e musica (serve il pacchetto Suoni).

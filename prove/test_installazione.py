@@ -81,15 +81,28 @@ class Prove(unittest.TestCase):
         installazione.SEGNO.write_text("{}")
         self.assertRaisesRegex(Problema, "servono circa 8 GB", self.i.ripara)
         self.assertTrue(installazione.SEGNO.exists())
+        presi = comune.MOTORE / "temp/torch.whl"  # i 2 GB gia' scaricati non si chiedono un'altra volta
+        presi.parent.mkdir(exist_ok=True)
+        with open(presi, "wb") as f:
+            f.truncate(2_100_000_000)
+        self.i._controlla_disco(installazione.motore_gb())
+
+    def test_rinunciare_a_un_pacchetto_che_non_ci_sta(self):
+        self.i.scelti = [p["id"] for p in catalogo.PACCHETTI]
+        self.i.stato["errore"] = "Sul disco servono circa 90 GB"
+        self.i.togli("massima")
+        self.assertFalse({"massima", "effetti"} & set(comune.leggi_json(installazione.SCELTE, [])))
+        self.assertEqual(self.i.pubblico()["errore"], "")
 
     def test_la_fila_aspetta_il_motore(self):
         """Aperta una versione nuova con dei lavori in fila, non devono finire tutti in errore mentre si installa."""
-        coda = mock.Mock(ciclo=mock.AsyncMock())
-        self.finto(server, "coda", coda)
-        self.finto(installazione, "motore_pronto", mock.Mock(side_effect=[False, False, True]))
-        with mock.patch.object(server.asyncio, "sleep", mock.AsyncMock()) as dorme:
-            asyncio.run(server._ciclo())
-        self.assertEqual((dorme.await_count, coda.ciclo.await_count), (2, 1))
+        for tipo, attese in (("video", 2), ("unisci", 0)):  # per unire i video il motore non serve
+            coda = mock.Mock(ciclo=mock.AsyncMock(), elenco=[{"stato": "in coda", "tipo": tipo}, {"stato": "fatto", "tipo": "video"}])
+            self.finto(server, "coda", coda)
+            self.finto(installazione, "motore_pronto", mock.Mock(side_effect=[False, False, True]))
+            with mock.patch.object(server.asyncio, "sleep", mock.AsyncMock()) as dorme:
+                asyncio.run(server._ciclo())
+            self.assertEqual((dorme.await_count, coda.ciclo.await_count), (attese, 1))
 
     def test_ripara_con_il_driver_vecchio_non_smonta_niente(self):
         for nome, valore in (("WINDOWS", True), ("CPU", False), ("raggiungibile", lambda url: True)):

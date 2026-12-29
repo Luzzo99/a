@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 import zipfile
+from contextlib import suppress
 from pathlib import Path
 
 import catalogo
@@ -147,12 +148,13 @@ class Installazione:
                 raise Problema(sistema.SENZA_SCHEDA)
             if sistema.driver_vecchio(s):
                 raise Problema(sistema.DRIVER_VECCHIO)
-        self._controlla_disco(0 if python_pronto() else catalogo.COMPONENTI_GB)
+        self._controlla_disco(motore_gb())
 
     def _controlla_disco(self, motore):
-        """motore: i GB che servono per installarlo (0 se c'e' gia')."""
+        """motore: i GB che servono ancora per installarlo."""
         modelli = self.da_scaricare(self.scelti) / 1e9
-        serve = modelli + motore + (MARGINE_GB if modelli else 0)
+        # Riparando niente margine: i modelli rovinati c'erano gia', e a quel punto il motore e' smontato.
+        serve = modelli + motore + (MARGINE_GB if modelli and not self.a_fondo else 0)
         libero = sistema.disco_libero_gb(BASE)
         if libero < serve and not PROVA:
             raise Problema(f"Sul disco servono circa {serve:.0f} GB liberi e ce ne sono {libero:.0f}. Libera spazio "
@@ -299,7 +301,7 @@ class Installazione:
             raise Problema(sistema.DRIVER_VECCHIO if s else sistema.SENZA_SCHEDA)
         if not raggiungibile(catalogo.RUOTE[0][0]):
             raise Problema("Per riparare serve internet: controlla la connessione e riprova.")
-        self._controlla_disco(catalogo.COMPONENTI_GB)
+        self._controlla_disco(motore_gb(da_capo=True))
         if not self.riparando.acquire(blocking=False):  # chiesto due volte insieme, dal PC e dall'iPhone
             return
         try:
@@ -341,6 +343,7 @@ class Installazione:
             p.with_name(p.name + ".parziale").unlink(missing_ok=True)
         self.scelti = [x for x in self.scelti if x != id_]
         scrivi_json(SCELTE, self.scelti)
+        self.stato["errore"] = ""  # poteva essere proprio lui che non ci stava
 
     def pubblico(self):
         s = dict(self.stato, attiva=self.attiva(), completo=completo(), da_riprendere=self.da_riprendere(),
@@ -348,6 +351,18 @@ class Installazione:
         if s["velocita"] and s["totale"]:
             s["restano"] = round((s["totale"] - s["fatti"]) / s["velocita"])
         return s
+
+
+def motore_gb(da_capo=False):
+    """Lo spazio che serve ancora per il motore: quello che e' gia' in «temp» non si conta un'altra volta."""
+    if python_pronto() and not da_capo:
+        return 0
+    presi = 0
+    for cartella, _, nomi in os.walk(MOTORE / "temp"):
+        for n in nomi:
+            with suppress(OSError):  # se si sta installando i file vanno e vengono
+                presi += os.path.getsize(os.path.join(cartella, n))
+    return max(0, catalogo.COMPONENTI_GB - presi / 1e9)
 
 
 def elenco_pacchetti(pc):

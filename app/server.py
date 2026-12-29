@@ -333,12 +333,8 @@ async def azione(req):
             ricorda(f"misura_{l.get('motore', 'veloce')}", 0, 0)
         if "metodo semplice" in l.get("nota", ""):
             ricorda("quattrok_no", 0, 0)
-        via = {"scena"}
-        if l.get("senza_testi"):  # erano le parole cosi' come sono: si prova di nuovo ad arricchirle
-            via.add("testi")
-            copia.pop("testi", None)
         if l["tipo"] == "storia":
-            copia["scene"] = [{k: v for k, v in s.items() if k not in via} for s in l["scene"]]
+            copia["scene"] = [{k: v for k, v in s.items() if k != "scena"} for s in l["scene"]]
         return web.json_response([coda.pubblico(coda.aggiungi(coda.nuovo(l["tipo"], **copia)))])
     if l["stato"] != "fatto" or not l.get("file") or not trova_file(l["file"]).exists():
         raise Problema("Il file non c'è: aspetta che sia pronto.")
@@ -494,7 +490,7 @@ async def computer(req):
         _pc.update(quando=time.time(), dati=await asyncio.to_thread(sistema.riassunto, BASE))
     pc = dict(_pc["dati"])
     pc["pacchetti"] = await asyncio.to_thread(installazione.elenco_pacchetti, pc)
-    pc["componenti_gb"] = 0 if installazione.python_pronto() else catalogo.COMPONENTI_GB
+    pc["componenti_gb"] = await asyncio.to_thread(installazione.motore_gb)
     pc["margine_gb"] = installazione.MARGINE_GB
     pc["modelli_gb"] = await asyncio.to_thread(installazione.spazio_modelli)
     pc["ora"] = await asyncio.to_thread(sistema.corrente_scheda)
@@ -505,7 +501,7 @@ async def installa_ora(req):
     d = await corpo(req)
     cosa = req.match_info["cosa"]
     if cosa == "avvia":
-        if "pacchetti" in d:
+        if "pacchetti" in d and not installa.attiva():  # mentre scarica la scelta non si cambia
             ids = [str(i) for i in d["pacchetti"] if str(i) in catalogo.PER_ID]
             for i in list(ids):
                 if v := catalogo.PER_ID[i].get("vuole"):
@@ -770,8 +766,9 @@ async def principale():
 
 
 async def _ciclo():
-    """La fila parte solo quando il motore c'e': dopo un aggiornamento i lavori rimasti finirebbero tutti in errore."""
-    while not (PROVA or installazione.motore_pronto()):
+    """I lavori rimasti in fila aspettano il motore: dopo un aggiornamento finirebbero tutti in errore."""
+    while not (PROVA or installazione.motore_pronto()) and any(
+            l["stato"] == "in coda" and l["tipo"] != "unisci" for l in coda.elenco):  # per unire i video il motore non serve
         await asyncio.sleep(2)
     await coda.ciclo()
 
