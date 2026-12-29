@@ -1,5 +1,7 @@
 """Controlla il montaggio con video finti: numero esatto di fotogrammi, giunte, audio, misure, rotazione."""
+import array
 import asyncio
+import math
 import re
 import subprocess
 import sys
@@ -131,6 +133,24 @@ class Prove(unittest.TestCase):
             va(mo.metti_audio(v, D / nome, D / "s2.mp4"))
             self.assertAlmostEqual(self.durata_audio(D / "s2.mp4"), 2, delta=0.08)
             self.assertEqual(numeri(D / "s2.mp4"), [*range(60)])
+
+    def test_il_suono_si_sente_dall_inizio_alla_fine(self):
+        """Il modello lascia silenzio all'inizio e volumi diversissimi: nel video si deve sentire subito, e bene."""
+        v = barre("u.mp4", 90)
+        for nome, volume in (("piano.wav", 0.04), ("forte.wav", 7)):  # sine va gia' a un ottavo del massimo
+            ff("-f", "lavfi", "-i", f"sine=frequency=700:duration=7,volume={volume},adelay=900:all=1", D / nome)
+            va(mo.metti_audio(v, D / nome, D / "u2.mp4"))
+            r = subprocess.run([mo.FFMPEG, "-v", "error", "-i", str(D / "u2.mp4"), "-map", "0:a:0", "-f", "s16le", "-ac", "1",
+                                "-ar", "8000", "-"], capture_output=True)
+            onda = array.array("h", r.stdout)
+            self.assertAlmostEqual(len(onda) / 8000, 3, delta=0.08)
+            for da in (0.15, 1, 2.2):  # poi comincia a sfumare
+                pezzo = onda[int(da * 8000):int(da * 8000) + 800]
+                livello = 10 * math.log10(sum(x * x for x in pezzo) / len(pezzo) / 32768 ** 2 + 1e-12)
+                self.assertTrue(-20 < livello < -12, (nome, da, livello))
+        ff("-f", "lavfi", "-i", "anullsrc=d=4", D / "muto.wav")
+        va(mo.metti_audio(v, D / "muto.wav", D / "u3.mp4"))
+        self.assertAlmostEqual(self.durata_audio(D / "u3.mp4"), 3, delta=0.08)
 
     def test_tagli(self):
         for n in (1, 30, 31, 32, 60, 97, 161, 300, 900):

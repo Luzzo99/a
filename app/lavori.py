@@ -734,7 +734,7 @@ class Lavori:
         secondi = (await asyncio.to_thread(montaggio.leggi, video))["secondi"]
         with self.avanzamento.passo("suono", "Creo la musica" if musica else "Creo i suoni"):
             grafo = (flussi.finto("suono", fotogrammi=round(secondi) + 1) if PROVA else
-                     flussi.suono(testo, secondi + 1, l["seme"], musica))
+                     flussi.suono(testo, secondi + 5, l["seme"], musica))  # la coda si spegne piano: si taglia via
             audio = await self._motore(grafo)
             await montaggio.metti_audio(video, audio, dest, self._annullato)
 

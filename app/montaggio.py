@@ -1,4 +1,5 @@
 """Tutto quello che si fa con ffmpeg: leggere, tagliare, unire, portare in 4K, aggiungere l'audio."""
+import array
 import asyncio
 import math
 import os
@@ -209,12 +210,31 @@ async def unisci(pezzi, dest, misura, fps, annullato=lambda: False, dissolvenza=
                    *(["-map", "[a]", *_AUDIO] if con_audio else []), *_x264(14), dest], annullato)
 
 
-async def metti_audio(video, audio, dest, annullato=lambda: False, volume=1.0):
+def _ascolta(audio, secondi):
+    """(da che secondo prendere il suono, di quanti decibel alzarlo).
+
+    Quello che esce dal modello comincia spesso con un po' di silenzio, e certi suoni leggeri dal telefono non si
+    sentirebbero: si parte da dove c'e' davvero qualcosa e si porta tutto allo stesso volume dei video che si trovano in rete.
+    """
+    prova = lambda *a: subprocess.run([FFMPEG, "-hide_banner", "-nostats", *a], capture_output=True, timeout=120,
+                                      stdin=subprocess.DEVNULL, creationflags=sistema.SENZA_FINESTRA)
+    onda = array.array("h", prova("-i", str(audio), "-ac", "1", "-ar", "8000", "-f", "s16le", "-").stdout)
+    forza = [sum(v * v for v in onda[i:i + 400]) for i in range(0, len(onda), 400)]  # 20 misure al secondo
+    primo = next((i for i, v in enumerate(forza) if v > max(forza) / 3000), 0)  # 35 decibel sotto il punto piu' forte
+    da = max(0, min((primo - 1) / 20, len(onda) / 8000 - secondi))
+    r = prova("-ss", f"{da:.3f}", "-t", f"{secondi:.3f}", "-i", str(audio), "-af", "loudnorm=print_format=json", "-f", "null", "-")
+    m = dict(re.findall(r'"input_(i|tp)" : "(-?[\d.]+)"', r.stderr.decode("utf8", "replace")))
+    # Le punte possono passare il massimo di qualche decibel: le abbassa «alimiter».
+    return da, min(-16 - float(m["i"]), 6 - float(m["tp"]), 36) if len(m) == 2 else 0
+
+
+async def metti_audio(video, audio, dest, annullato=lambda: False):
     """Sostituisce l'audio: il video non viene toccato, quindi non perde qualita'."""
     d = await asyncio.to_thread(leggi, video)
     fine = d["fotogrammi"] / d["fps"]
-    filtro = (f"[1:a]volume={volume},atrim=0:{fine:.3f},apad,atrim=0:{fine:.3f},"
-              f"afade=t=in:d=0.08,afade=t=out:st={max(0, fine - 0.6):.3f}:d=0.6[a]")
+    da, alza = await asyncio.to_thread(_ascolta, audio, fine)
+    filtro = (f"[1:a]atrim={da:.3f}:{da + fine:.3f},asetpts=PTS-STARTPTS,volume={alza:.1f}dB,alimiter=limit=0.8:level=0,"
+              f"aresample=48000,apad,atrim=0:{fine:.3f},afade=t=in:d=0.08,afade=t=out:st={max(0, fine - 0.6):.3f}:d=0.6[a]")
     await comando([FFMPEG, "-y", "-i", video, "-i", audio, "-filter_complex", filtro, "-map", "0:v:0", "-map", "[a]",
                    "-c:v", "copy", *_AUDIO, "-movflags", "+faststart", dest], annullato)
 
