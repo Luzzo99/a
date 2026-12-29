@@ -4,7 +4,7 @@
 
 ### I Nonni
 
-**Capo:** Bruno Tarallo, diciannove anni.
+**Capo:** Bruno Tarallo, ventun anni.
 
 Quelli dell'ultimo anno. Ciabatte, canottiera, bocce in corridoio. Riscuotono la pensione dai nuovi con tanto di ricevuta. I suoi bracci destri sono Reuma e Sciatica.
 

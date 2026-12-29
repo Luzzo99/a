@@ -1,9 +1,11 @@
 # Maturità <!-- cap6 | 6. Maturità -->
 
-![disegno](maturita)
+![Un microfono acceso in mezzo al cortile. Sul muro della scuola, a lettere enormi, c'è scritto Mi chiamo. Le finestre sono accese](disegni/maturita.svg)
 
 > **Nota sul registro**
+>
 > L'intera classe 3ª B risulta presente. Sono le due di notte.
+>
 > — I. Corvino
 
 *Da fine maggio al 13 giugno.*
@@ -12,17 +14,17 @@
 
 Radio Randagia ha riaperto con i nomi. «Qui Tacito Zeri.» «Qui Ada Conti, siamo in trentadue.» Il Corvo scriveva un segreto su Bruno, e la sera Bruno veniva al microfono e diceva: «È vero. E allora?» In una settimana si sono accese più finestre che in tutto l'anno.
 
-L'elenco dei guasti e le lettere, Bonaventura li aveva mandati in Procura.
+L'elenco dei guasti e le lettere, Bonaventura li aveva mandati in Procura. Che avevo ritrovato pure il telefono non gliel'avevo detto.
 
-«Rispondono per giugno», ha detto.
+«Finché non rispondono, di Volta non si parla», ha detto. «Sennò fa sparire il resto. Rispondono per giugno.»
 
 «Di quale anno?»
 
 «Questo non l'hanno scritto.»
 
-Poi il preside ha parlato dagli altoparlanti. Due notizie. La prima: da settembre, in tutte le scuole, arriva Serena, un'app per il benessere degli studenti. Racconti senza firma i problemi dei tuoi compagni, e qualcuno se ne occupa. Si firma lunedì 7 giugno. La seconda: lo stesso giorno le ruspe buttano giù l'Ala Nord.
+Poi il preside ha parlato dagli altoparlanti. Due notizie. La prima: da settembre, in tutte le scuole, arriva Nido, un'app per il benessere degli studenti. Racconti senza firma i problemi dei tuoi compagni, e qualcuno se ne occupa. Si firma lunedì 7 giugno. La seconda: lo stesso giorno le ruspe buttano giù l'Ala Nord.
 
-Ada ha guardato Serena per dieci secondi. Sull'icona c'era una colomba bianca. «È il Corvo», ha detto. «L'hanno ridipinto.»
+Ada ha guardato Nido per dieci secondi. Sull'icona c'era una colomba bianca. «È il Corvo», ha detto. «L'hanno ridipinto.»
 
 E nei muri dell'Ala Nord c'erano ancora i fili di tre anni prima. Buttata giù quella, non restava più niente da controllare.
 
@@ -30,7 +32,7 @@ Abbiamo chiesto un'assemblea. Negata: nell'ultimo mese di scuola la legge non le
 
 Allora si è alzata Luce. L'altra sua scuola gliel'avevano chiusa così, con un foglio sul portone. «L'assemblea è vietata», ha detto. «Restare no.»
 
-*Si gioca così.* Ti serve il sì di tutte le bande. Non vinci parlando: vinci dando la parola alla persona giusta, nel momento giusto. Ogni storia della Buca che hai risolto è una mano alzata in più. Chi hai ricattato vota sì senza guardarti.
+*Si gioca così.* Ti serve il sì di sei bande. La settima è la Ronda: non vota, filma. Non vinci parlando: vinci dando la parola alla persona giusta, nel momento giusto. Ogni storia della Buca che hai risolto è una mano alzata in più. Chi hai ricattato vota sì senza guardarti.
 
 ### 2. Occupazione
 
@@ -38,13 +40,13 @@ Allora si è alzata Luce. L'altra sua scuola gliel'avevano chiusa così, con un 
 
 «Siamo in ritardo.»
 
-Occupare una scuola è una rapina al contrario: devi entrare in quattrocento, di notte, e non rompere niente. Ogni banda aveva la sua galleria, quelle della mappa di Natale. I Baroni hanno chiesto permesso. I Nonni sono rimasti incastrati. I Tritoni sono arrivati a nuoto con le pizze, asciutte, e nessuno ha mai capito come.
+Il 2 giugno è festa e la scuola chiude, dormitori compresi. Quindi occuparla è stata una rapina al contrario: rientrare in quattrocento, di notte, e non rompere niente. Ogni banda aveva la sua galleria, quelle della mappa di Natale. I Baroni hanno chiesto permesso. I Nonni sono rimasti incastrati. I Tritoni sono arrivati a nuoto con le pizze, asciutte, e nessuno ha mai capito come.
 
 Sullo scalone c'era la Ronda. Vanni mi ha fermato con due dita: mi aveva filmato per un anno e conosceva ogni mia mossa. L'ho battuto con l'unica che non mi aveva mai visto fare. Ho abbassato le mani e sono rimasto fermo.
 
 «Perché tieni aperte le porte a tutti?», gli ho chiesto.
 
-Ha spento la telecamera. Non mi ha risposto. Però quella notte non è uscito.
+Ha spento la telecamera. Non mi ha risposto. Però quella notte è rimasto dentro con noi.
 
 Alle otto e mezza Bonaventura ha bussato al portone. «Sono qui per gli assenti.»
 
@@ -56,7 +58,7 @@ Le ho passato il registro. Ha contato due volte.
 
 ### 3. Vita da occupati
 
-L'orario lo facevamo noi e la campanella la suonavo io, all'ora giusta. Bruno insegnava bocce, Samira boxe, Luce segni, Bianca musica. Nunzia teneva un corso obbligatorio: «Come si pulisce quello che avete sporcato». Merlo entrava dalla finestra, faceva un'ora di latino e diceva: «Io non sono qui.» Ines è rimasta dentro con noi dal primo minuto. C'era anche Volta. Per i ragazzi, diceva. Mezza scuola si fidava ancora di lui.
+L'orario lo facevamo noi e la campanella la suonavo io, all'ora giusta. Bruno insegnava bocce, Samira boxe, Luce segni, Bianca musica. Nunzia teneva un corso obbligatorio: «Come si pulisce quello che avete sporcato». Merlo entrava dalla finestra, faceva un'ora di latino e diceva: «Io non sono qui.» Ines è rimasta dentro con noi dal primo minuto. C'era anche Volta. Per i ragazzi, diceva. Mezza scuola si fidava ancora di lui, e noi dovevamo stare zitti.
 
 La seconda sera si è presentato un alunno nuovo. Felpa al contrario, cappellino, baffi bianchi. «Bella, raga», ha detto.
 
@@ -66,9 +68,9 @@ Ci ha pensato. «Bò», ha detto il preside.
 
 «Gualtiero! Finalmente!»
 
-Gli abbiamo fatto lavare i piatti di quattrocento persone. Alla fine, con le maniche bagnate, ha visto l'elenco dei guasti appeso al muro. Si è messo gli occhiali e l'ha letto tutto, fino in fondo. Nunzia dice che non l'aveva mai visto leggere una cosa.
+Gli abbiamo fatto lavare i piatti di quattrocento persone. Alla fine, con le maniche bagnate, ha visto l'elenco dei guasti: Nunzia l'aveva ricopiato, senza la firma, e appeso al muro. Si è messo gli occhiali e l'ha letto tutto, fino in fondo. Nunzia dice che non l'aveva mai visto leggere una cosa.
 
-In tre giorni abbiamo riparato ventuno guasti su ventitré. Ne restavano due. Il numero 1, la leva dell'Ala Nord: per rifare i fili bisognava aprire i muri, così l'abbiamo lasciata abbassata, con lo scotch intorno e un cartello, NON TOCCARE. E il numero 7, il maniglione della porta lassù, quello che da dentro non apre. Il pezzo era ordinato.
+In tre giorni abbiamo riparato ventuno guasti su ventitré. Ne restavano due. Il numero 1, la leva dell'Ala Nord: per rifare i fili bisognava aprire i muri, così l'abbiamo lasciata stare, con lo scotch intorno e un cartello, NON TOCCARE. E il numero 7, il maniglione della porta lassù, quello che da dentro non apre. Il pezzo era ordinato.
 
 «Arriva lunedì», ha detto Nunzia.
 
@@ -80,9 +82,9 @@ Intanto Vanni ci ha messo una scarpa.
 
 Se ci staccavano la corrente la radio moriva, come tre anni prima. L'antenna doveva stare lontana dalla scuola, nel punto più alto di tutti: il Faro.
 
-Fuori dal portone c'erano le guardie private, venute a sgomberarci. Bonaventura si è messa davanti, da sola. «Voi siete pagati per guardare i muri», ha detto. «Guardateli.» Li hanno guardati. Poi lei è scesa dal gradino, soddisfatta, e si è storta una caviglia.
+Fuori dal portone c'erano le guardie private, venute a sgomberarci. La notte prima ci avevano provato con due gommoni, e li avevamo presi dai tetti con il «vitello» del mercoledì. Il loro capo aveva ancora NONNO scritto in fronte. Bonaventura si è messa davanti, da sola. «Voi siete pagati per guardare i muri», ha detto. «Guardateli.» Li hanno guardati. Poi lei è scesa dal gradino, soddisfatta, e si è storta una caviglia.
 
-Mi ha lanciato le chiavi della Panda.
+Mi ha lanciato le chiavi della Panda, e dietro il fischietto.
 
 «Guida tu.»
 
@@ -95,11 +97,12 @@ Dieci mesi a scappare da quella macchina. Da dentro è piccolissima. Abbiamo fat
 In cima al Faro, mentre Ada attaccava i cavi, ho riconosciuto la foto dell'undicesimo vocale.
 
 > **Vocale 11**
+>
 > «Indovina dove sono. Facile: si vede tutto, pure casa nostra. Un giorno l'antenna la metto qui, così la sera, se ti va, mi accendi. E se non ti va mi spegni, eh, mica mi offendo. No, vabbè, mi offendo. Senti, domani faccio una cosa. Ho un elenco di roba rotta in questa scuola e lo leggo in onda. Quello della cioccolata dice di aspettare. Io dico che se aspetti, le cose rotte restano rotte. Tifa per me. Anche senza parlarmi. Tifa zitto.»
 
 Ada ha attaccato l'ultimo cavo. Da quella sera ci sentivano fino a casa.
 
-*Si gioca così.* È l'inseguimento del primo giorno, girato al contrario: guidi tu, l'agente ti dice la strada e dietro hai le guardie. Vale tutto, tranne dimenticare la freccia.
+*Si gioca così.* Prima l'assedio, di notte: ogni banda difende un pezzo di scuola e tu corri dove stanno per cedere, con tutte le armi dell'anno. Poi l'inseguimento del primo giorno, visto dall'altro sedile: guidi tu, l'agente ti dice la strada e dietro hai le guardie. Vale tutto, tranne dimenticare la freccia.
 
 ### 5. L'offerta
 
@@ -127,19 +130,19 @@ Non ha alzato la voce. Non la alza mai. Ha detto che da tre anni, in quella scuo
 
 «È la stessa cosa.»
 
-Poi mi ha girato davanti il suo telefono. C'era un messaggio già scritto: il nome di chi, quella notte, non aveva aperto la porta. «Premi qui. Tra un minuto tutti sanno che tuo fratello non ha fatto niente. E da settembre la voce di Serena sei tu.»
+Poi mi ha girato davanti il suo telefono. C'era un messaggio già scritto: il nome di chi, quella notte, non aveva aperto la porta. «Premi qui. Tra un minuto tutti sanno chi ha salvato davvero Bianca. E da settembre la voce di Nido sei tu.»
 
-Il nome era Vanni Ferri.
+Il nome era Vanni Ferri, quello della medaglia.
 
 «E lei come fa a saperlo?», ho chiesto.
 
 Mi ha guardato quasi contento. Credo che aspettasse da tre anni qualcuno a cui dirlo.
 
-«Dario leggeva quell'elenco ad alta voce», ha detto. «Se lo sentivano fuori chiudevano tutto. Quattrocento ragazzi per strada, per dei fili. Io volevo solo spegnere una radio. Ho abbassato la leva. Poi l'ho rialzata, perché i piccoli avevano paura del buio.» Ha soffiato sulla tazza. «In ospedale, a tuo fratello, l'ho detto: la tua voce ha già fatto abbastanza danni. Ha capito subito. È un ragazzo intelligente.»
+«Dario leggeva quell'elenco ad alta voce», ha detto. «Se lo sentivano fuori chiudevano tutto. Quattrocento ragazzi per strada, per dei fili. Io volevo solo spegnere una radio. Ho abbassato la leva. Poi l'ho rialzata, perché i piccoli avevano paura del buio.» Ha soffiato sulla tazza. «A tuo fratello gliel'ho detto in ospedale: la tua voce ha già fatto abbastanza danni. Ha capito subito. È un ragazzo intelligente.»
 
 Mi fischiavano le orecchie.
 
-«Io e te siamo uguali», ha detto. «Tu hai in tasca un messaggio di quella notte, e alla polizia hai raccontato che non esisteva.»
+«E tu?», ha detto. «Hai in tasca un messaggio di quella notte, e alla polizia hai raccontato che non esisteva.»
 
 Ho spinto indietro il telefono.
 
@@ -154,28 +157,38 @@ Sono rimasto seduto non so quanto. Poi ho visto la cornetta sul tavolo.
 Era ancora alzata.
 
 > **Telefonata, domenica 6 giugno**
+>
 > …Dario?
+>
 > (Un respiro.)
+>
 > Hai sentito?
+>
 > tac
+>
 > Tutto?
+>
 > tac
+>
 > Non è stata la radio. Non sei stato tu.
+>
 > (Silenzio. Poi un rumore che non gli avevo mai sentito fare. Uno che piange piano, per non disturbare.)
+>
 > Sono qui.
+>
 > tac tac tac
 
-Nell'Acquario ti vedono tutti e non ti sente nessuno. Tranne uno, che ascoltava, come ogni domenica. Siccome non parla, Volta se n'era dimenticato. Se ne dimenticano tutti.
+Nell'Acquario ti vedono tutti e non ti sente nessuno. Tranne uno, che ascoltava, come ogni domenica. Ma è uno che non parla, e Volta se n'era dimenticato. Se ne dimenticano tutti.
 
 Mi piacerebbe dirti che l'avevo fatto apposta.
 
-*Si gioca così.* Hai dieci secondi e un tasto solo: [INVIA:sì]. Se lo premi, tuo fratello è innocente subito e il Corvo diventi tu: è il finale [Silenzio](#finali). Se nel gioco hai usato troppi segreti, la parola «no» nemmeno compare.
+*Si gioca così.* Hai dieci secondi e un tasto acceso: [INVIA:sì]. Se lo premi, tuo fratello è subito un eroe e il Corvo diventi tu: è il finale [Silenzio](16-finali.md). Per dire di no devi lasciar passare i dieci secondi. Se in tasca hai ancora cinque piume nere, non passano mai.
 
 ### 6. Nome e cognome
 
 A mezzanotte usciva la lista di chi aveva tradito chi. Il guaio era semplice: c'eravamo tutti. Per leggere un segreto ne avevamo dato uno. Lì dentro di innocenti c'era solo il cane.
 
-«Allora lo diciamo prima noi», ha detto Luce. Ha messo una regola: al microfono uno dice quello che ha fatto lui, mai quello che hanno gli altri. E chi non vuole dire niente non dice niente.
+«Allora lo diciamo prima noi», ha detto Luce. Ha messo una regola: al microfono uno dice quello che ha fatto lui, mai gli affari degli altri. E chi non vuole dire niente non dice niente.
 
 Il microfono stava in mezzo al cortile. Le parole uscivano sui muri, alte tre metri, e alla radio le sentiva tutto il golfo. Non si muoveva nessuno.
 
@@ -189,7 +202,7 @@ Un boato. «E allora cos'è?»
 
 Dopo è stato più facile.
 
-«Mi chiamo Bruno Tarallo. Vi ho preso trecentododici merende. Ho tenuto il conto.»
+«Mi chiamo Bruno Tarallo. Vi ho preso trecentododici merende e ve ne ho ridate trecento. Ho tenuto il conto.»
 
 «Mi chiamo Ginevra Malinverni. Gli apparecchi di Luce li ho fatti rubare io. E lo shampoo che vi vendo io non lo uso.»
 
@@ -203,21 +216,28 @@ Poi Luce. Ha spento l'audio e ha acceso il faretto: sui muri c'erano solo le sue
 
 Toccava a me. Erano le undici e quaranta.
 
-«Mi chiamo Tacito Zeri. Dario Morelli è mio fratello. Tre anni fa mi hanno chiesto se quella notte mi aveva mandato qualcosa, e ho detto di no.» Ho tirato fuori il telefono vecchio. «Ce l'ho in tasca da allora. Non l'ho mai ascoltato. Prima perché avevo paura che fosse stato lui. Adesso perché ho paura di sentire che non era stato lui.»
+«Mi chiamo Tacito Zeri. Dario Morelli è mio fratello. Tre anni fa mi hanno chiesto se quella notte mi aveva mandato qualcosa, e ho detto di no.» Ho tirato fuori il telefono vecchio. «Ce l'ho in tasca da allora. Non l'ho mai ascoltato. Prima perché avevo paura che fosse stato lui. Adesso perché ho paura di sentire che non è stato lui.»
 
 Per un anno mi ero guardato le scarpe. Ho alzato la testa, ho scelto una finestra, una sola, e ho premuto.
 
 > **Vocale 12**
-> «Tac. È andata via la corrente, la radio è muta. Mi sa che ho fatto saltare tutto. Vabbè, vorrà dire che la puntata la finisco per uno solo. Qui è Radio Randagia, trasmettiamo per mio fratello, che non mi parla da dodici giorni. E fa bene. La tua lettera era bella, Tac. L'ho letta in onda per far ridere, hanno riso tutti, e io sono stato uno schifo. Quando torno te lo dico in faccia.»
+>
+> «Tac. È andata via la corrente, la radio è muta. Mi sa che ho fatto saltare tutto. Vabbè, vorrà dire che la puntata la finisco per uno solo. Qui è Radio Randagia, trasmettiamo per mio fratello, che non mi parla da dodici giorni. E fa bene. La tua lettera d'amore era bella, Tac. L'ho letta in onda per far ridere, hanno riso tutti, e io sono stato uno schifo. Quando torno te lo dico in faccia.»
+>
 > (Lontano, un rumore secco. Una leva.)
+>
 > «Oh! È tornata la luce.»
+>
 > (Dal corridoio, una voce tranquilla: «Buonanotte a chi c'è.»)
+>
 > «…Bianca, senti puzza anche tu?»
 
-Quattrocento teste si sono girate verso l'Acquario. Quella frase la sentivamo tutte le sere.
+Quattrocento teste si sono girate verso l'Acquario. Quella frase Volta ce la diceva tutte le sere. Dietro il vetro non c'era nessuno.
 
 > **Vocale 12, ancora**
+>
 > (L'allarme. Gente che corre. Tosse.)
+>
 > «Bianca, dammi la mano. Dammi la mano e parla con me. Vanni, la porta! Vanni! Vanni, apri!»
 
 Ho fermato.
@@ -227,9 +247,13 @@ Vanni era in piedi vicino al portone, bianco come un lenzuolo. Se andavo avanti,
 «Fallo andare avanti», ha detto.
 
 > **Vocale 12, fino in fondo**
+>
 > (Una maniglia che si muove. Dieci secondi. Passi che se ne vanno.)
+>
 > «Va bene. Va bene, Bianca, passiamo dallo scivolo della lavanderia. Ti piacciono gli scivoli? Raccontami qualcosa. No? Allora racconto io. Ho un fratello che parla più di me, pensa che disgrazia. Da piccolo si è mangiato una gomma da cancellare. Diceva che così sbagliava di meno. Bianca. Occhi aperti. Dai, che ci siamo.»
+>
 > (Aria. Erba. Un cane che abbaia, lontano, dentro.)
+>
 > «Tac, devo rientrare, c'è rimasto Preside. Ti chiamo dopo.»
 
 Ti chiamo dopo. Sono le ultime parole che ha detto.
@@ -244,17 +268,17 @@ Nessuno li ha guardati.
 
 Anzi, una sì. «Io sono in servizio», ha detto Bonaventura, e si è messa gli occhiali.
 
-Sotto la lista dei nomi c'era un'altra cosa, partita da sola, come parte tutto su quell'app. Il registratore dell'Acquario si accende quando qualcuno alza la cornetta. L'aveva messo lui. E quella sera la cornetta l'avevo alzata io.
+Sotto la lista dei nomi c'era un'altra cosa, partita da sola. Nell'Acquario c'è un registratore che parte appena alzi la cornetta, e mette tutto in fila con i messaggi del Corvo, quelli che escono da soli. Ogni domenica Volta ascoltava e toglieva. Quella sera no: si era dimenticato che al telefono c'era qualcuno.
 
 «Volevo solo spegnere una radio. Ho abbassato la leva.»
 
 > *In rosso:* Non ho guardato nemmeno io.
 
-*Si gioca così.* Non si combatte. Tieni vivo il microfono: cambi le batterie, punti il faretto, dai la parola. Chi hai ricattato dice una frase in più: «Zeri lo sapeva. L'ha usato.» A mezzanotte il telefono vibra anche in mano a te e il tasto per guardare è lì. Resisti dieci secondi.
+*Si gioca così.* Non si combatte. Tieni vivo il microfono: cambi le batterie, punti il faretto, dai la parola. Chi hai ricattato dice una frase in più: «Zeri lo sapeva. L'ha usato.» A mezzanotte il telefono vibra anche in mano a te e il tasto per guardare è lì. Se lo premi, si girano in quattrocento.
 
 ### 7. La porta
 
-Volta era salito nell'Ala Nord, dove non va mai nessuno, ad aspettare la mezzanotte. E la mezzanotte gli è arrivata addosso da tutte le finestre, con la sua voce dentro. Bianca aveva rimesso la registrazione dall'inizio. «Buonanotte a chi c'è.»
+Volta era salito nell'Ala Nord, nel corridoio della leva, ad aspettare la mezzanotte da solo. E la mezzanotte gli è arrivata addosso da tutte le finestre, con la sua voce dentro. Bianca aveva rimesso la registrazione dall'inizio. «Buonanotte a chi c'è.»
 
 Ha fatto quello che fa quando una voce non gli piace. Ha strappato lo scotch e ha tirato la leva.
 
@@ -264,15 +288,17 @@ La radio è andata avanti.
 
 L'antenna era al Faro, e la corrente veniva dalla batteria della minicar di Ludovico. Mio fratello continuava a parlare, nel buio, più forte di prima. Allora Volta l'ha tirata ancora. Su e giù. Ancora. Nel muro c'erano gli stessi fili di tre anni fa.
 
-La prima ad accorgersene è stata Luce: noi ascoltavamo, lei guardava. L'allarme lampeggiava. Siamo usciti tutti sul ponte, in fila, come alle prove.
+La prima ad accorgersene è stata Luce: noi ascoltavamo, lei guardava. L'allarme lampeggiava. Siamo usciti tutti sul ponte, in fila, come alle prove. Bonaventura ha chiamato i pompieri.
 
 «Bianca», ha detto la Corvino.
 
 Il cavo della soffitta faceva contatto solo se lo tenevi stretto tra due dita. Bianca lo teneva stretto. Dall'altra parte c'era la voce che cercava da tre anni, e non la voleva lasciare.
 
-Sono salito. L'ho trovata in mezzo al fumo, con le cuffie in testa. L'ho presa per mano e siamo corsi giù fino alla porta. La scarpa di Vanni era scivolata via. La porta si era chiusa.
+«Si aspettano i pompieri», ha detto Bonaventura. Aveva ragione. Sono salito lo stesso.
 
-Numero 7. Da dentro non apre. Arriva lunedì. E lo scivolo, dopo l'altro incendio, l'avevano murato.
+L'ho trovata in mezzo al fumo, con le cuffie in testa. L'ho presa per mano e siamo corsi giù fino alla porta. La scarpa di Vanni era scivolata via. La porta si era chiusa.
+
+Numero 7. Da dentro non apre. Arriva lunedì. Lo scivolo l'avevano murato, e dalla parte dei tetti bruciava già.
 
 Ho bussato con tutti e due i pugni. «Vanni! Vanni, apri!»
 
@@ -288,7 +314,7 @@ In fondo al corridoio c'era Volta, seduto per terra davanti alla leva. «Andate�
 
 «Qui dentro non resta nessuno», ho detto.
 
-L'abbiamo portato fuori io e Vanni. È l'ultima frase che ho detto. Poi la voce è finita.
+È l'ultima frase che ho detto. Poi la voce è finita. Nunzia ha preso Bianca, io e Vanni abbiamo preso lui.
 
 *Si gioca così.* Tieni premuto [PARLA:sì], e per la prima volta non si spegne più. Tac racconta a Bianca la tua partita: quante volte ti ha preso Bonaventura, lo scherzo peggiore che hai fatto, la sera in terrazza. Se smetti, a lei si chiudono gli occhi.
 
@@ -308,11 +334,13 @@ Davanti al portone la Corvino ha aperto il registro. Le tremava la penna.
 
 «Damiani?» Una mano alzata.
 
-«Ferri?» «Presente», ha detto Vanni. E si è staccato la medaglia.
+«Ferri?» «Presente», ha detto Vanni. E ha posato per terra la medaglia dell'atrio.
 
 «Greco?» Hanno risposto in due.
 
 «Malinverni?» In due anche lì: la figlia e il preside. Il cane ha abbaiato, per sicurezza.
+
+«Merlo?» «Presente. Stavolta sì.»
 
 «Scuderi?» «Presente.»
 
@@ -338,13 +366,13 @@ Allora ho battuto un colpo sul portone.
 
 Sopra di noi si è staccato l'intonaco, quello che copriva metà della scritta. È venuto giù tutto insieme, in una nuvola bianca. In cent'anni nessuno aveva mai letto il resto.
 
-CHI TACE ACCONSENTE.
+![L'intonaco è caduto: sul portone adesso si legge Chi tace acconsente](disegni/scritta.svg)
 
 La Corvino ha guardato il muro. Poi ha guardato me, e l'orologio.
 
 «Quattro minuti di ritardo, Zeri», ha detto. E ha chiuso il registro senza fare clic.
 
-*Si gioca così.* Al tuo nome premi [PARLA] e non succede niente: la voce è finita, e il gioco non ti suggerisce che cosa fare. Però per un anno, al telefono, hai battuto i colpi. Prima o poi ci arrivi.
+*Si gioca così.* Al tuo nome premi [PARLA] e non succede niente: la voce è finita, e il gioco non ti suggerisce che cosa fare. Però per un anno, al telefono, hai ascoltato i colpi di Dario, e qualche volta li hai battuti anche tu. Prima o poi ci arrivi.
 
 ### Epilogo. Fa sei
 
@@ -354,9 +382,9 @@ Volta l'ha portato via Bonaventura. Prima di salire sulla Panda si è fermato da
 
 Credo che non glielo chiedesse nessuno da anni. Si è guardato le scarpe.
 
-Lunedì Serena non l'ha firmata nessuno. Il preside l'ha voluta leggere, ci ha messo due ore, e alla fine ha chiesto una penna rossa. L'Ala Nord è ancora in piedi. Il maniglione è arrivato, puntualissimo.
+Lunedì il contratto di Nido non l'ha firmato nessuno. Il preside l'ha voluto leggere, ci ha messo due ore, e alla fine ha chiesto una penna rossa. L'Ala Nord è ancora in piedi: i pompieri l'hanno spenta in mezz'ora. Il maniglione è arrivato, puntualissimo.
 
-La medaglia adesso ce l'ha il cane.
+La medaglia adesso ce l'ha il cane. A me Vanni ha cucito la settima toppa: una scarpa. In salone, per terra, lo scotch è finito.
 
 Accanto all'Acquario la porta con scritto BUSSI non è più chiusa. Ho bussato. «Avanti», ha detto la dottoressa.
 
@@ -396,13 +424,13 @@ Non erano colpi.
 
 Era il mio nome.
 
-![disegno](epilogo)
+![Il telefono della scuola con la cornetta alzata. Dalla finestra si vede la nave che arriva](disegni/epilogo.svg)
 
 ### Dopo i titoli di coda
 
 *Lunedì mattina. Adesso guidi il cane.*
 
-Vai al molo, come tutte le mattine da tre anni. La nave arriva alle 8:56. Scende la gente, e tu da lì sotto vedi solo gambe, valigie, ruote. Senti un odore. Lo segui.
+Vai al molo, come tutte le mattine da tre anni. La nave arriva alle 8:56. Scende la gente, e tu da lì sotto vedi solo gambe, valigie, ruote. Senti un odore, quello della giacca. Lo segui.
 
 In mezzo a tutti c'è un paio di scarpe ferme.
 

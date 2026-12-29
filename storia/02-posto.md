@@ -44,17 +44,17 @@ Ogni sera succede una cosa diversa, e non sai mai quale. Puoi buttarti dentro, g
 - **Il blackout.** Salta la luce e volano i cuscini. Salta spesso. Nessuno si chiede perché.
 - **L'ispezione.** Ines scende in vestaglia. Hai venti secondi per far sparire tutto: tu, la pizza e il cane.
 - **I cinghiali.** D'autunno scendono dalla Collina e passano il ponte per arrivare ai bidoni. Vince chi li fa uscire senza svegliare nessuno.
-- **La festa silenziosa.** Dopo le undici si balla con le cuffie. Da fuori vedi cento persone che saltano nel silenzio. Luce balla con la mano sulla cassa ed è l'unica che va a tempo.
-- **Biliardino con i calzini.** Infilati sulle manopole, così non fanno rumore. I campioni sono due di prima e nessuno lo accetta.
+- **La festa silenziosa.** Dopo le undici si balla con le cuffie. Da fuori vedi cento persone che saltano nel silenzio. Luce balla con le cuffie strette in mano, per sentirle tremare, ed è l'unica che va a tempo.
+- **Biliardino con i calzini.** Infilati sulle manopole, così non fanno rumore. I campioni sono due di prima, e non la manda giù nessuno.
 
 ### Le zone
 
-| Zona | Quando si apre | Cosa ci trovi |
+| Zona | Cosa ci trovi | Capitolo |
 |---|---|---|
-| Il Lazzaretto | Capitolo 1 | La scuola. Quattro lati aperti, uno chiuso con le assi. |
-| Il Borgo | Capitolo 1 | Vicoli, parroco, merciaia, tetti attaccati. |
-| Il Lungomare | Capitolo 1 | Gelaterie chiuse e ottantaquattro buche. |
-| Il Porto | Capitolo 2 | La nave, l'asta del pesce, la palestra di boxe. |
-| La Collina | Capitolo 2 | Ville, curve, ghiaia. |
-| La Periferia | Capitolo 2 | Palazzi, rampe da skate, una sala giochi chiusa. |
-| Il Faro | Capitolo 5 | Il punto più alto. Da lì si sente lontano. |
+| Il Lazzaretto | La scuola. Quattro lati aperti, uno chiuso con le assi. | 1 |
+| Il Borgo | Vicoli, parroco, merciaia, tetti attaccati. | 1 |
+| Il Lungomare | Gelaterie chiuse e ottantaquattro buche. | 1 |
+| Il Porto | La nave, l'asta del pesce, la palestra di boxe. | 2 |
+| La Collina | Ville, curve, ghiaia. | 2 |
+| La Periferia | Palazzi, rampe da skate, una sala giochi chiusa. | 2 |
+| Il Faro | Il punto più alto. Da lì si sente lontano. | 5 |

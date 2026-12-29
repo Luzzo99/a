@@ -30,7 +30,7 @@ Agente della polizia locale. Se hai lezione e non sei a lezione, arriva lei. Ha 
 
 Iolanda Corvino. Ha una penna rossa che fa clic e sa le cose prima che succedano. Nessuno l'ha mai vista ridere. L'anno scorso avevano organizzato i turni, per controllare.
 
-**Pericolo:** il massimo. Il Corvo, secondo me, è lei. Si chiama pure Corvino.
+**Pericolo:** il massimo. Il Corvo, secondo me, è lei.
 
 ### Volta
 
@@ -52,7 +52,7 @@ Italiano e latino. Dorme seduto, in piedi e durante i compiti in classe. Mi chia
 
 ### Ines
 
-L'educatrice del piano delle ragazze. Le rinnovano il contratto ogni tre mesi, da undici anni. Sente cadere uno spillo e tira ciabatte che girano gli angoli.
+L'educatrice del piano delle ragazze. Le rinnovano il contratto ogni tre mesi, da nove anni. Ha l'orecchio finissimo e gira con una ciabatta sola. L'altra la tiene in mano.
 
 **Pericolo:** a distanza.
 

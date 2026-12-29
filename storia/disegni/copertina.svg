@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 84 800 716" role="img" aria-label="Un corvo sul portone della scuola tiene nel becco un telefono con un sei rosso. Sotto c'è scritto Chi tace, poi comincia l'intonaco"><defs><pattern id="quad" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#d9e3fa" stroke-width="1.5"/></pattern></defs>
+<defs>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c3d3f9"/><stop offset="1" stop-color="#7f9fee"/></linearGradient>
+<path id="bodyp" d="M296 214C330 178 394 176 432 214C468 250 494 282 542 326C612 390 668 468 706 546C730 592 756 634 784 672L754 680C742 676 730 672 720 668L728 692C704 688 688 678 674 666C640 680 596 684 556 676C484 670 414 644 368 586C332 540 324 484 320 436C316 408 302 388 292 366C278 338 272 312 274 282C276 252 284 230 296 214Z"/>
+<clipPath id="body"><use href="#bodyp"/></clipPath>
+</defs>
+
+<path d="M0 498H800V740H0Z" fill="url(#sea)"/>
+<path d="M0 520H800M0 548H800" stroke="#fbfcff" stroke-width="2" opacity=".35" stroke-dasharray="60 90"/>
+<path d="M622 502C640 486 668 478 700 478C738 478 770 490 800 498V502Z" fill="#1d3fc4"/>
+<path d="M702 480L709 372H733L740 480Z" fill="#1d3fc4"/><path d="M706.5 412H735.5L737 436H705Z" fill="#fbfcff" opacity=".85"/><path d="M702 372H740V362H702Z" fill="#141f56"/><path d="M709 362V338H733V362Z" fill="#8fabf5"/><path d="M704 338L721 320L738 338Z" fill="#141f56"/>
+<g transform="translate(222 560)"><path d="M-6 20H112L96 46H8Z" fill="#141f56"/><path d="M10 4H84V20H10ZM26 -10H70V4H26Z" fill="#fff"/><path d="M18 9H28V15H18ZM36 9H46V15H36ZM54 9H64V15H54Z" fill="#1d3fc4"/><path d="M38 -28H52V-10H38Z" fill="#d81e34"/><path d="M116 48C150 52 190 54 240 52M124 60C176 66 220 66 300 62" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".85"/></g>
+<g fill="#5b7fe6"><path d="M0 700V636L34 610L68 636V622L100 598L134 622V650L160 632L190 654V700Z"/><path d="M190 700V662L214 646L240 662V700Z"/></g>
+<g fill="#fbfcff" opacity=".9"><path d="M20 652h12v14H20zM44 652h12v14H44zM92 640h12v14H92zM112 640h12v14h-12zM156 664h10v12h-10z"/></g>
+<path d="M0 706H800V800H0Z" fill="#1d3fc4"/><path d="M0 688H800V712H0Z" fill="#4a6cf0"/>
+<text x="42" y="772" font-family="Georgia,'Times New Roman',serif" font-weight="700" font-size="47" fill="#fff" textLength="716" lengthAdjust="spacing">CHI TACE ACCONSENTE</text>
+<path d="M386 712L374 727L391 741L377 757L394 771L383 787L391 800H800V712Z" fill="#4a6cf0"/><path d="M446 712L470 742L456 764L484 800M598 712L584 736L616 760L604 800M716 712L734 748L722 774L744 800" stroke="#1d3fc4" stroke-width="4" fill="none" stroke-linejoin="round"/>
+<g stroke="#141f56" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M486 650L480 688M480 688L446 692M480 688L506 694"/><path d="M560 664L558 688M558 688L526 694M558 688L586 694"/></g>
+<use href="#bodyp" fill="#141f56"/>
+<g clip-path="url(#body)"><path d="M428 352C486 366 566 430 624 498C680 562 722 616 790 684L700 672C640 654 566 622 506 562C456 512 426 434 428 352Z" fill="#24389a"/><g stroke="#141f56" stroke-width="6" fill="none"><path d="M480 420C528 498 604 578 706 640"/><path d="M456 460C496 540 564 610 664 660"/><path d="M530 420C596 488 664 566 734 638"/></g>
+<path d="M296 214C336 182 398 184 434 220C470 256 498 288 546 332" stroke="#8fabf5" stroke-width="11" fill="none"/></g>
+<path d="M286 352L268 384L294 378L284 412L314 398L310 438L342 410Z" fill="#141f56"/>
+<path d="M296 220C246 214 194 238 152 284C146 294 150 301 159 296C200 276 244 272 288 278Z" fill="#141f56"/>
+<path d="M290 229C250 228 212 246 180 273" stroke="#8fabf5" stroke-width="5" fill="none" stroke-linecap="round"/>
+<g transform="rotate(-8 146 400)"><rect x="84" y="286" width="126" height="236" rx="20" fill="#141f56"/><rect x="93" y="296" width="108" height="216" rx="12" fill="#fff"/><rect x="129" y="303" width="36" height="9" rx="4.5" fill="#141f56"/>
+<path d="M172 354C146 356 122 386 119 424C117 456 134 471 152 468C171 465 181 447 176 429C171 412 150 408 136 421C128 429 123 438 122 446" stroke="#d81e34" stroke-width="12" fill="none" stroke-linecap="round"/>
+<path d="M110 488C134 480 164 482 188 476" stroke="#d81e34" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+<path d="M288 290C246 286 206 296 172 314C166 321 172 326 180 324C218 316 252 322 286 328Z" fill="#141f56"/>
+<circle cx="338" cy="248" r="14" fill="#fff"/><circle cx="334" cy="248" r="7.5" fill="#d81e34"/>
+</svg>

@@ -1,13 +1,14 @@
 # Finali <!-- finali | Finali -->
 
 > **Attenzione**
-> Qui ci sono le sorprese. Prima leggi il [capitolo 6](#cap6).
+>
+> Qui ci sono le sorprese. Prima leggi il [capitolo 6](15-maturita.md).
 
 Il finale non lo decide l'ultima mossa. Lo decide come hai trattato i segreti degli altri per tutto l'anno. Ogni volta che ne usi uno per farti un favore, in tasca ti resta una piuma nera. Quando chiedi scusa bene, nel capitolo 5, una alla volta se ne vanno.
 
 ### A voce alta
 
-*Zero, una o due piume nere.* È quello che hai letto. La scritta che cade, il telefono che squilla, il suo nome. Dopo i titoli di coda, al molo, il cane trova un paio di scarpe.
+*Zero, una o due piume nere.* È quello che hai letto. L'intonaco che cade, il telefono che squilla, il suo nome. Dopo i titoli di coda, al molo, il cane trova un paio di scarpe.
 
 ### A mezza voce
 
@@ -21,11 +22,11 @@ Hai tutta l'estate per rimediare. Se ci riesci, una mattina, senza preavviso, le
 
 ### Silenzio
 
-*Cinque piume nere, oppure premi INVIA.* Quattrocento telefoni vibrano, Vanni Ferri è finito e tuo fratello è innocente. Ci hai messo un secondo.
+*Da cinque piume nere in su, oppure se premi INVIA.* Quattrocento telefoni vibrano, Vanni Ferri è finito e tuo fratello è un eroe. Ci hai messo un secondo.
 
 Poi il gioco salta a settembre.
 
-La scuola è bellissima. Muri bianchi, pavimento pulito, nessuna striscia di scotch. Nessuno corre, nessuno litiga, nessuno ride forte. Tu hai una scrivania nell'Acquario. Per dieci minuti fai Volta. Leggi i messaggi di Serena, li metti in ordine, decidi a chi fare la domanda giusta. È facile. Sei bravo.
+La scuola è bellissima. Muri bianchi, pavimento pulito, nessuna striscia di scotch. Nessuno corre, nessuno litiga, nessuno ride forte. Tu hai una scrivania nell'Acquario. Per dieci minuti fai Volta. Leggi i messaggi di Nido, li metti in ordine, decidi a chi fare la domanda giusta. È facile. Sei bravo.
 
 La sera entra un ragazzo nuovo, bagnato fradicio. Gli fai una cioccolata.
 
@@ -59,6 +60,8 @@ Puoi ricominciare l'anno sapendo già tutto. Non cambia una parola, eppure è un
 
 ### Settembre
 
-L'ultima scena è uguale per tutti. Stanza 12. Un ragazzo nuovo butta la borsa sul letto e il materasso cigola. Lo solleva.
+L'ultima scena è uguale per tutti, tranne che in Silenzio: lì, sotto il materasso, non c'è niente.
+
+Stanza 12. Un ragazzo nuovo butta la borsa sul letto e il materasso cigola. Lo solleva.
 
 C'è un quaderno a quadretti. Sulla prima pagina c'è scritto: *A te che arrivi col sei.*

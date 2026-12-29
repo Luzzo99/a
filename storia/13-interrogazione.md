@@ -1,9 +1,11 @@
 # Interrogazione <!-- cap4 | 4. Interrogazione -->
 
-![disegno](interrogazione)
+![Una folla di maschere da corvo a Carnevale: una sola ha gli occhi rossi](disegni/interrogazione.svg)
 
 > **Nota sul registro**
+>
 > L'alunno Zeri risponde a tutto, tranne che alle domande. L'alunno Bò consegna in bianco anche stavolta. Si apprezza la coerenza.
+>
 > — Prof. Merlo
 
 *Gennaio e febbraio.*
@@ -14,25 +16,25 @@ La radio cominciava a dare fastidio. La gente si parlava, e quando la gente si p
 
 Il primo a farsi avanti è stato Ettore Scuderi, capitano della pallanuoto, un metro e novanta. Per fare colpo su una ragazza ha detto: «Sono io.» Dopo un'ora lo inseguivano in trenta. Dopo due era in presidenza.
 
-C'era un modo solo per salvarlo senza dire chi ero: andare in onda mentre lui stava lì, davanti a tutti. Però se il segnale restava fermo venti secondi lo trovavano. Ho infilato il microfono nel casco, ho legato il trasmettitore alla 125 e sono andato in onda guidando.
+C'era un modo solo per salvarlo senza dire chi ero: andare in onda mentre lui stava lì, davanti a tutti. Però se il segnale restava fermo venti secondi lo trovavano. Davanti alla pizzeria c'era una 125 con le chiavi attaccate e quattro pizze già cariche. Ho infilato il microfono nel casco, ho messo il trasmettitore sotto le margherite e sono andato in onda facendo le consegne.
 
-«Buonasera da Radio Randagia», ho detto in curva. «Un saluto a Ettore Scuderi, che è alto, è bello e di radio non capisce niente.»
+«Buonasera da Radio Randagia», ho detto in curva. «Chi ha ordinato la quattro stagioni? E un saluto a Ettore Scuderi, che è alto, è bello e di radio non capisce niente.»
 
 In presidenza la radio era accesa. L'hanno lasciato andare. Non ha mai saputo chi l'aveva salvato. Ha detto in giro che quello della radio era invidioso.
 
-*Si gioca così.* Guidi e trasmetti insieme: scegli le battute, cambi canzone e non ti fermi mai per più di venti secondi. La 125 a sedici anni è in regola, se hai la patente. Ogni passante con il telefono in mano è una spia.
+*Si gioca così.* Guidi, trasmetti e consegni pizze, tutto insieme: scegli le battute, cambi canzone e non ti fermi mai per più di venti secondi. La 125 a sedici anni è in regola, se è tua e se hai la patente. Tu hai il casco. Ogni passante con il telefono in mano è una spia.
 
 ### 2. Perquisizione
 
 Il trasmettitore, di giorno, stava dove non guardava nessuno: sotto il letto di Luce. Poi una sera la Ronda ha chiuso il piano delle ragazze e ha cominciato a controllare stanza per stanza.
 
-La prima volta, lassù, mi ero nascosto dalle ragazze. Questa volta mi hanno nascosto loro. Sono entrato nel carrello della lavanderia, sotto le lenzuola, spinto da Nunzia, che fischiettava e diceva di non sapere niente. Luce dava gli ordini a segni dal fondo del corridoio. Una è svenuta. Una si è messa a cantare. Ginevra ha allagato un bagno e ha dato la colpa all'umidità.
+La prima volta, lassù, mi ero nascosto da Ines. Questa volta mi hanno nascosto le ragazze. Sono entrato nel carrello della lavanderia, sotto le lenzuola, spinto da Nunzia, che fischiettava e diceva di non sapere niente. Luce dava gli ordini a segni dal fondo del corridoio. Una è svenuta. Una si è messa a cantare. Ginevra ha allagato un bagno e ha dato la colpa all'umidità.
 
 Davanti alle scale ci ha fermati Ines, con la ciabatta in mano. Ha guardato il carrello. Il carrello ha starnutito.
 
 «Salute», ha detto Ines. E ha tirato dritto.
 
-*Si gioca così.* Dal carrello vedi solo una fessura. A segni dici alle ragazze chi distrarre e quando, e per questo ti servono le lezioni di Luce. Il carrello si muove solo quando il corridoio è libero. Il trasmettitore pesa, e cigola.
+*Si gioca così.* Dal carrello vedi solo una fessura e, in fondo al corridoio, le mani di Luce. Se hai studiato i segni, capisci quando dire a Nunzia di spingere e quando no. Con il trasmettitore dentro, il carrello pesa e cigola.
 
 ### 3. Fuori dall'acqua
 
@@ -40,13 +42,13 @@ La pallanuoto è uno sport elegante. Sopra. Sotto è una rissa al bar.
 
 I Tritoni volevano la nostra parte di pavimento, in Terra di Nessuno, e se la giocavano in piscina. Boa e Cloro ti salutano, ti sorridono e intanto ti tengono giù per un piede. L'arbitro vede solo quello che esce dall'acqua. Allora sopra facevo la faccia da bravo ragazzo, e sotto restituivo.
 
-Ettore è un campione vero. Però quella sera ho notato una cosa strana. Se la palla gli arrivava di lato, la prendeva sempre. Se gli arrivava dritta in faccia, la lasciava passare.
+Ettore è un campione vero. Però quella sera ho notato una cosa strana. Se la palla gli arrivava di lato, la prendeva sempre. Se gli arrivava dritta in faccia, la lasciava passare. Il gol della vittoria gliel'ho tirato così. E ho pure esultato.
 
-*Si gioca così.* Sopra l'acqua giochi pulito, sotto combatti. Se l'arbitro ti becca puoi chiedere di rivedere l'azione al telefono, e scegli tu l'inquadratura che ti dà ragione. Le lezioni di nuoto ti allungano il fiato: a marzo ne avrai bisogno sul serio.
+*Si gioca così.* Sopra l'acqua giochi pulito, sotto combatti. Se l'arbitro ti becca puoi chiedere di rivedere l'azione al telefono, e scegli tu l'inquadratura che ti dà ragione. Le lezioni di nuoto ti allungano il fiato: ad aprile ne avrai bisogno sul serio.
 
 ### 4. La gita
 
-I professori decidono chi accompagna la gita giocando a carte. Chi perde parte. Hanno perso Merlo e la Corvino.
+I professori decidono chi accompagna la gita giocando a carte. Chi perde, parte. Hanno perso Merlo e la Corvino.
 
 Venezia. Cioè, di giorno Venezia e a dormire a Mestre, come fanno tutti.
 
@@ -60,13 +62,16 @@ In camera ero con Vanni, il capo della Ronda. Prima di spegnere la luce ha infil
 
 «Lasciala passare.»
 
-Se la radio stava zitta proprio nei giorni della gita, tutti capivano che la voce era della nostra classe. Così alle dieci sono sceso in reception e sono andato in onda dal telefono dell'albergo. Vanni mi ha visto uscire e non ha detto niente. Ha tolto la scarpa, mi ha fatto passare e l'ha rimessa.
+Se la radio stava zitta proprio nei giorni della gita, tutti capivano che la voce era in gita con noi. Così alle dieci sono sceso in reception e sono andato in onda dal telefono dell'albergo. Vanni mi ha visto uscire e non ha detto niente. Ha tolto la scarpa, mi ha fatto passare e l'ha rimessa.
 
 Tornato a San Cassiano sono andato alla porta del terrazzo, quella dei tetti. Era lei, nella foto dell'ottavo vocale.
 
 > **Vocale 8**
+>
 > «Ti presento il mio assistente. Ha quindici anni e sa fare tutto, tranne stare fermo. Gli ho detto: se un giorno io non posso, la radio la fai tu. È diventato rosso come un pomodoro. Dai, salutalo.»
+>
 > (Un'altra voce, più sottile: «Ciao, Tac!»)
+>
 > «Hai sentito? Si chiama Vanni.»
 
 Sapeva chi ero dal primo giorno.
@@ -75,11 +80,11 @@ Sapeva chi ero dal primo giorno.
 
 ### 5. Al buio
 
-Ettore si allenava di notte, da solo, con le luci spente. L'ho scoperto passando sui tetti: ho sentito il tonfo. Aveva preso il bordo con la testa.
+Ettore si allenava di notte, da solo, con le luci spente. L'ho scoperto passando sui tetti: ho sentito il tonfo. Aveva preso il bordo con la testa. L'ho tirato fuori dall'acqua.
 
 Sta perdendo la vista al centro. I lati li vede, il mezzo no. Al buio, dice, era pari con tutti gli altri. Non l'aveva raccontato a nessuno e gareggiava con un certificato falso. «Chi te l'ha fatto?», gli ho chiesto dopo. «Uno che voleva aiutarmi.»
 
-Perdeva sangue, respirava, non rispondeva. Al 112 hanno detto: non lo spostate. L'ambulanza era partita, ma era ferma dietro i carri di Carnevale che facevano le prove. In paese però c'era la dottoressa di turno, a tre chilometri, senza macchina.
+Respirava, perdeva sangue, non rispondeva. Ho svegliato Boa e Cloro e non l'hanno più lasciato. Al 112 hanno detto: non lo spostate. L'ambulanza era partita, ma era ferma dietro i carri di Carnevale che facevano le prove. In paese però c'era la dottoressa di turno, a tre chilometri, senza macchina e senza patente.
 
 Nel parcheggio c'era l'auto del preside. Le chiavi erano appese in portineria.
 
@@ -98,7 +103,9 @@ Dietro avevo la Panda di Bonaventura con la sirena. Al secondo incrocio ha capit
 Ettore ha avuto otto punti in testa e non ha più fatto finta. «Ditelo pure, che non ci vedo», ha detto ai compagni. «Sono stanco.» E a me ha dato la toppa dei Tritoni, cucita storta. «Che c'è? Non la vedo mica.»
 
 > **Scelta: il segreto di Ettore**
+>
 > **Lo usi.** Con quel certificato falso in mano, il capitano dei Tritoni fa quello che dici tu.
+>
 > **Lo custodisci.** Glielo ridai. Lo strappa lui, davanti a tutti.
 
 *Si gioca così.* È la prima auto del gioco, e non la prendi per divertirti. Tre chilometri tra i carri di cartapesta, con il 112 in vivavoce e i compagni di Ettore che fanno quello che dice il telefono. Troppo piano non arrivi, troppo forte e la dottoressa ti tira la borsa.
@@ -107,19 +114,28 @@ Ettore ha avuto otto punti in testa e non ha più fatto finta. «Ditelo pure, ch
 
 Il Corvo aveva cominciato a scrivere cose mie. Che dormo con la luce accesa. Che il giovedì aspetto la nave della mamma. Erano vere, e non capivo da dove uscivano.
 
-La Corvino era la prima della lista, ma volevo una prova. Allora ho preso quattro adulti e a ognuno ho raccontato un segreto falso, uno diverso per ciascuno. Quello che usciva sul Corvo mi diceva chi era la spia. Al preside ho detto che ho una nonna ricca in Svizzera. A Merlo che Gualtiero Bò è mio cugino. A Volta che ho paura dei cavalli. Alla Corvino che dormo con un coniglio di pezza che si chiama Avvocato.
+La Corvino era la prima della lista, ma volevo una prova. Allora ho fatto come nei film di spie: quattro adulti, e a ognuno un segreto falso, uno diverso per ciascuno. Quello che usciva sul Corvo mi diceva chi era la spia. Al preside ho detto che ho una nonna ricca in Svizzera. A Merlo che Gualtiero Bò è mio cugino. A Volta che ho paura dei cavalli. Alla Corvino che dormo con un coniglio di pezza che si chiama Avvocato.
 
 La domenica ho spiegato il piano a Dario. A lui racconto tutto.
 
-> **Telefonata, una domenica di febbraio**
+> **Telefonata, una domenica di gennaio**
+>
 > Hai capito? La nonna, il cugino, i cavalli, il coniglio. Quello che esce è la spia.
+>
 > tac
+>
 > Geniale, eh?
+>
 > tac tac tac
+>
 > Senti. Ti devo chiedere una cosa brutta. Quell'app era tua. E le cose che il Corvo sa di me, io le ho dette solo a te.
+>
 > (Silenzio.)
+>
 > Sei tu?
+>
 > (Silenzio. Lungo.)
+>
 > tac tac
 
 Mi sono vergognato subito. Però l'avevo chiesto.
@@ -148,11 +164,11 @@ La mia.
 
 «Dario, sono io… Bruno si fa bocciare apposta… I Glitch non esistono, è Ada che si scrive da sola… Samira ha paura dell'acqua… Discount si fa pagare pure l'ora, secondo me di amici non ne ha… Luce mi piace, però quando segna in mezzo alla gente ci guardano tutti, e un po' mi vergogno… Sei tu il Corvo, Dario?»
 
-Un anno di domeniche. I segreti degli altri li avevo custoditi tutti. Li avevo detti a uno solo, che non parla mai. A lui e a un telefono.
+Cinque mesi di domeniche. I segreti degli altri li avevo custoditi tutti. Li avevo detti a uno solo, che non parla mai. A lui e a un telefono.
 
 Quel telefono.
 
-Mi sono messo le mani in tasca, come si fa quando non sai dove metterti. C'era un foglietto. Era la ricevuta del primo giorno, quella con la firma a zampa di gallina. L'ho guardata bene.
+Mi sono messo le mani in tasca, come si fa quando non sai dove metterti. C'era un foglietto. Era la ricevuta del primo giorno, quella con la firma a zampa di gallina. La stessa che c'è sul cartellino di ogni estintore della scuola. L'ho guardata bene.
 
 *Cor. Vo.*
 
@@ -162,7 +178,7 @@ Corrado Volta.
 
 Cinque minuti prima era la Corvino.
 
-Volta si è fatto largo piano piano. Si è tolto il cappotto e me l'ha messo sulle spalle. «È sconvolto», ha detto agli altri. «Lasciatelo respirare.»
+Volta si è fatto largo piano piano. Si è tolto il cappotto e me l'ha messo sulle spalle. «Mi spiavano il telefono, e lui crede che sia stato io», ha detto agli altri. «Domani lo cambio. Adesso lasciatelo respirare, è sconvolto.»
 
 Ho guardato Bruno. Bruno si è guardato le scarpe. Ho guardato Ada, Samira, Discount. Le scarpe. Allora ho saputo che cosa aveva visto Dario, tre anni prima, uscendo dal fumo.
 
@@ -178,13 +194,13 @@ Se n'è andata in skateboard. Non l'avevo mai vista andare piano.
 
 ### 8. Assente
 
-La mattina dopo la soffitta era a pezzi. Il mixer spaccato, i cavi tagliati. E il telefono vecchio, che tenevo nascosto dietro la scritta sul muro, non c'era più. I vocali ascoltati, quelli da ascoltare, il dodicesimo: sparito tutto.
+La mattina dopo la soffitta era a pezzi. Il mixer spaccato, i cavi tagliati. E il telefono vecchio, che tenevo in un buco del muro, sotto la scritta, non c'era più. I vocali ascoltati, quelli da ascoltare, il dodicesimo: sparito tutto.
 
 In corridoio Discount mi ha messo in mano una merendina. «Tieni», ha detto. «Offro io.»
 
 Discount. Ero troppo stanco per farmi la domanda giusta.
 
-Poi c'è stato il consiglio di disciplina. Per legge, prima di punirti ti devono ascoltare. «Zeri», ha detto la Corvino. «Ha qualcosa da dire?»
+Poi hanno riunito il consiglio di classe. Per legge, prima di punirti ti devono ascoltare. «Zeri», ha detto la Corvino. «Ha qualcosa da dire?»
 
 Non avevo aspettato altro in vita mia. Avevo tre anni di cose da dire.
 
@@ -198,9 +214,9 @@ Giovedì, 19:20, la nave di mia madre. Stavolta la rampa l'ho salita. Lei mi ha 
 
 *Si gioca così.* Al consiglio il tasto [PARLA] è grigio: premilo quanto vuoi. Sulla nave partono i titoli di coda. Musica triste, nomi che scorrono, schermo nero. Dura quasi un minuto e sembra finita male. Poi, sotto la musica, si sente abbaiare.
 
-Preside si era buttato. Nuotava dietro la nave con quelle zampe corte, a febbraio.
+Preside si era buttato. Nuotava dietro la nave con quelle zampe corte, a febbraio. Il comandante ha fermato i motori.
 
-Ho guardato mia madre. Lei ha guardato il cane, poi ha guardato me.
+Ho guardato mia madre. Lei ha guardato il cane, poi ha guardato me. Ha staccato un salvagente dalla parete e me l'ha infilato dalla testa, come si fa con i maglioni.
 
 «Vai», ha detto. «Firmo io.»
 
@@ -211,6 +227,7 @@ Ci ha ripescati Bonaventura, tutti e due, con un gommone. Mi ha buttato addosso 
 «Zeri», ha detto. «Sei sospeso, mica affogato.»
 
 > **Cosa sblocchi**
+>
 > - Mezzi: la moto 125, la prima auto.
 > - Armi: sparapatate, stelle filanti spray, la cassa «È PRONTO!», baffi finti.
 > - Lezioni: nuoto, informatica con Ada, musica con Bianca.

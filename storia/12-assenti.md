@@ -1,12 +1,14 @@
 # Assenti <!-- cap3 | 3. Assenti -->
 
-![disegno](assenti)
+![La scuola sotto la neve, di notte. È accesa una finestra sola, quella della cucina. Una fila di impronte porta a una minicar parcheggiata in un angolo](disegni/assenti.svg)
 
 > **Nota sul registro**
+>
 > 24 dicembre. Restano in istituto sei alunni, quattro adulti, un cane e quattordici chili di stoccafisso. Tutti dichiarano di non avere fame. Si alzano da tavola alle due.
+>
 > — Ines, educatrice di turno
 
-*Dicembre e gennaio.* A San Cassiano non nevica mai. Quell'anno ha nevicato.
+*Dicembre e gennaio.* A San Cassiano non nevica mai. Quest'inverno sì.
 
 ### 1. Chi resta
 
@@ -24,21 +26,21 @@ Mi sono guardato le scarpe. Quando ho alzato la testa, la nave era già lontana.
 
 Mia madre non mi ha mai detto niente. Il giovedì dopo mi ha portato due panini.
 
-*Si gioca così.* È l'inizio del gioco al contrario: la stessa strada, ma verso la nave, con il ghiaccio sotto e l'agente davanti che ti apre la via. Arrivi in tempo. Sullo schermo compare un tasto, [SALI], ed è grigio.
+*Si gioca così.* È la corsa del primo giorno, ma verso la nave, con il ghiaccio sotto e l'agente davanti che ti apre la via. Arrivi in tempo. Sullo schermo compare un tasto, [SALI], ed è grigio.
 
 ### 2. Il palazzo vuoto
 
-Siamo rimasti in sei, in un posto per quattrocento: Luce, Discount, Ada, Bruno, Bianca e io. Ada ha detto che restavano anche i Glitch, tutti e trentadue. Nessuno ha fatto domande.
+Siamo rimasti in sei, in un posto per quattrocento: Luce, Discount, Ada, Bruno, Bianca e io. Bianca doveva partire con sua madre, e all'ultimo ha detto: io resto. Ada ha detto che restavano anche i Glitch, tutti e trentadue. Nessuno ha fatto domande.
 
 Di grandi c'erano Nunzia, Gino il cuoco, Ines e Volta, che il turno di Natale l'aveva chiesto lui.
 
 La prima sera è morta la caldaia. Sono sceso nei cunicoli con Bruno e una torcia. Sotto il Lazzaretto è tutto bucato: secoli fa di lì passavano il cibo ai malati senza toccarli. Abbiamo segnato ogni galleria su una mappa, dietro un menù della mensa. Tienila da parte, quella mappa: torna.
 
-La caldaia l'abbiamo riaccesa. È durata quaranta minuti. Allora abbiamo portato i materassi in cucina, intorno al forno: maschi di qua, femmine di là, e Ines in mezzo con la ciabatta in mano.
+La caldaia l'abbiamo riaccesa. È durata quaranta minuti. Allora abbiamo portato i materassi in cucina, intorno al forno: maschi di qua, femmine di là, e Ines in mezzo con la ciabatta in mano. Volta ha spento la luce. «Buonanotte a chi c'è.»
 
 È il posto più caldo dove ho dormito in vita mia.
 
-*Si gioca così.* Esplori i sotterranei al buio: tubi, topi, porte murate. Ogni galleria che apri resta tua per sempre. La scuola è chiusa ma l'obbligo resta: Ines fa l'appello tre volte al giorno, e se manchi Bonaventura viene a cercarti nella neve.
+*Si gioca così.* Esplori i sotterranei al buio: tubi, topi, porte murate. Ogni galleria che apri resta tua per sempre. La scuola è chiusa ma l'obbligo resta: Ines fa l'appello tre volte al giorno, e se manchi, Bonaventura viene a cercarti nella neve.
 
 ### 3. La cena della Vigilia
 
@@ -62,11 +64,11 @@ A tavola Nunzia ha portato una frittata di pasta. Alta così. Bruciata da una pa
 
 Hanno la stessa fossetta sul mento. L'ho vista in quel momento. Ho chiesto il pane.
 
-Volta ha cantato. È stonato come una porta. Ha detto che era il Natale più bello che si ricordava, e aveva gli occhi lucidi. Quella sera il Corvo non ha scritto niente, l'unica volta in tre anni. «Anche i corvi avranno una mamma», ha detto Discount.
+Volta ha cantato. È stonato come una campana. Ha detto che era il Natale più bello che si ricordava, e aveva gli occhi lucidi. Quel giorno il Corvo non aveva scritto niente, l'unica volta in tre anni. «Anche i corvi avranno una mamma», ha detto Discount.
 
 Nunzia aveva messo un piatto in più. «Si mette sempre», ha detto. È rimasto vuoto. Intanto, dal frigo, da qualche giorno sparivano i tortellini.
 
-*Si gioca così.* Giri il paese in slittino e scambi una cosa con l'altra finché hai tutti gli ingredienti. Poi apparecchi tu e decidi chi si siede vicino a chi: cambiano i discorsi, e chi ha mangiato vicino il giorno dopo non litiga.
+*Si gioca così.* Scendi per il paese in slittino con la spesa in braccio, inseguito dai ragazzini del Borgo con le palle di neve. Quello che ti cade, a tavola manca. Poi apparecchi tu e decidi chi si siede vicino a chi: chi ha mangiato vicino, il giorno dopo non litiga.
 
 ### 4. Auguri
 
@@ -75,6 +77,7 @@ Alle undici Volta mi ha aperto l'Acquario. «Vai», ha detto. «Stasera non c'è
 Mi sono seduto e ho riconosciuto il tavolo. Nella foto del quinto vocale c'è una tazza su un vetro scheggiato nell'angolo. Era quel vetro.
 
 > **Vocale 5**
+>
 > «Indovina dove sono. Aiutino: è l'unico posto di questa scuola dove ti ascoltano davvero. C'è uno, qui, che fa la notte. Ti fa la cioccolata con la cannella e non ti interrompe mai. Gli ho raccontato un sacco di cose. Pure di te. Se un giorno vieni qua e ti va tutto storto, vai da lui.»
 
 Volta aveva conosciuto mio fratello. Gli ho detto chi ero.
@@ -84,25 +87,42 @@ Volta aveva conosciuto mio fratello. Gli ho detto chi ero.
 Dario si fidava di lui. Allora mi sono fidato anch'io.
 
 > **Telefonata, la Vigilia**
+>
 > Auguri.
+>
 > tac
+>
 > Qui siamo in undici, contando il cane.
+>
 > tac
+>
 > Lo vedi che li sto ascoltando, vero? Quando ne ascolto uno, a te la spunta diventa blu.
+>
 > tac
+>
 > Adesso ho fatto il quinto. Quello della cioccolata.
+>
 > tac tac
+>
 > Come no? Un minuto fa!
+>
 > tac tac
+>
 > Sempre a litigare, eh.
+>
 > (Silenzio. Poi, piano, un ritmo di colpetti. Ci metto un po' a riconoscerlo. È «Tu scendi dalle stelle».)
+>
 > (Gli rispondo battendo anch'io e sbaglio il tempo. Dall'altra parte esce aria dal naso, come da uno che sta per ridere.)
+>
 > Hai riso.
+>
 > tac tac
+>
 > Hai riso!
+>
 > tac tac
 
-Poi sono salito in terrazza. C'era la neve sul mare, che è una cosa che non si può spiegare. E c'era una ragazza che aveva detto a tutti di andare a dormire. Non era andata a dormire.
+Poi sono salito in terrazza. C'era la neve sul mare, che è una cosa che non si può spiegare. E c'era una ragazza che aveva detto a tutti «io vado a dormire». Non ci era andata.
 
 Chi era non lo scrivo, perché questo compito lo legge un insegnante. Io ho fatto metà strada. L'altra metà l'ha fatta lei.
 
@@ -118,7 +138,7 @@ Più tardi, vicino al forno, ho raccontato a Luce di Dario, della radio, dei dod
 
 «Te lo ascolterei io», ha detto. «Ma capisci.»
 
-*Si gioca così.* Al telefono batti la canzone a tempo. In terrazza trovi la ragazza con cui sei uscito di più: tu fai metà strada, l'altra metà la decide lei. Se non ti sei avvicinato a nessuna, trovi Discount con mezzo panettone, a metà prezzo. Va benissimo lo stesso.
+*Si gioca così.* Al telefono batti la canzone a tempo. In terrazza trovi la ragazza con cui sei uscito di più (se è Samira o Ginevra, è venuta apposta con la neve): tu fai metà strada, l'altra metà la decide lei. Se non ti sei avvicinato a nessuna, trovi Discount con mezzo panettone, a metà prezzo. Va benissimo lo stesso.
 
 ### 5. Casa Malinverni
 
@@ -164,7 +184,7 @@ A mezzanotte sono partiti i botti del porto. Ludovico aveva lo stoccafisso sotto
 
 Nella neve le bugie lasciano le impronte. Le ho seguite prima che si coprissero. Finivano dietro la casa di riposo, accanto a una minicar con i vetri appannati. Dentro c'erano una coperta, un vestito stirato appeso al finestrino e un barattolo di tortellini della nostra cucina.
 
-La casa di riposo si chiama Villa Chiaramonte. Era casa sua. La famiglia ha perso tutto in primavera, la retta del collegio non l'ha più pagata nessuno, e sua madre crede che lui dorma ancora lì. Dormiva in due metri quadrati da ottobre.
+La casa di riposo si chiama Villa Chiaramonte. Era casa sua, anni fa. In primavera la famiglia ha perso anche il resto, la retta del collegio non l'ha più pagata nessuno, e sua madre crede che lui dorma ancora lì. Dormiva in due metri quadrati da ottobre.
 
 Non gli ho detto «poverino». Gli ho detto: «C'è posto vicino al forno.»
 
@@ -177,18 +197,20 @@ Ha detto di no. La mattina dopo in cucina c'era un materasso in più, con una ca
 Il piatto in più, alla Vigilia, era il suo.
 
 > **Scelta: il segreto di Ludovico**
+>
 > **Lo usi.** Ti dà le chiavi di tutte le minicar dei Baroni, basta che stai zitto.
+>
 > **Lo custodisci.** Ti insegna la parata, e quella minicar un giorno tiene accesa una cosa importante.
 
-*Si gioca così.* Segui le orme mentre la neve le cancella: se corri fai rumore, se aspetti le perdi. Alla fine non c'è niente da vincere. C'è una frase da scegliere.
+*Si gioca così.* Segui le orme mentre la neve le cancella: se corri fai rumore, se aspetti le perdi. Alla fine devi solo scegliere una frase.
 
 ### 8. Il muro
 
 La sera del 6 gennaio la Corvino era a cena dai parenti. Abita nella torre della scuola, e a quel punto i conti tornavano. Ha la chiave dell'armadio dove la mattina chiudono i telefoni. Sa sempre tutto. Si chiama pure Corvino.
 
-Siamo entrati io e Luce. Regola di Luce: quello che sposti lo rimetti uguale, perché quella se ne accorge. Abbiamo spostato quarantuno cose. Ne abbiamo rimesse a posto quarantuno.
+Siamo entrati io e Luce. Regola di Luce: quello che sposti lo rimetti uguale, perché quella se ne accorge. Abbiamo spostato quarantuno cose. Ne abbiamo rimesse a posto quarantuno. Contate.
 
-Nello studio, dietro una tenda, c'era il muro. Le nostre fotografie, tutte, con i fili rossi da una faccia all'altra. Tre anni di messaggi del Corvo, stampati e in fila. In mezzo, più grande delle altre, la foto di sua figlia.
+Nello studio, dietro una tenda, c'era il muro. Le nostre fotografie, tutte, con righe di penna rossa da una faccia all'altra. Tre anni di messaggi del Corvo, stampati e in fila. In mezzo, più grande delle altre, la foto di sua figlia.
 
 Sulla scrivania c'era un messaggio che non avevo mai letto. Aveva la data del giorno dopo.
 
@@ -201,6 +223,7 @@ Il giorno dopo, alle 14:05, hanno vibrato quattrocento telefoni. Era quello, par
 *Si gioca così.* Una casa in cui devi ricordarti tutto: ogni oggetto che sposti va rimesso com'era, girato dalla stessa parte. Se sbagli, il giorno dopo la Corvino ti guarda e basta. Ed è peggio di una nota.
 
 > **Cosa sblocchi**
+>
 > - Mezzi: slittino, minicar.
 > - Armi: petardi, stoccafisso, palle di neve, la ciabatta di Ines.
 > - Lezioni: cucina con Gino, scherma con Ludovico.

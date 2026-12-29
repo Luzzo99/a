@@ -13,17 +13,18 @@ Mi avevi chiesto di dirti se ne avevo di migliori. Queste sono quelle a cui teng
 - **La regola della scuola che si gira.** L'agente che ti insegue ti ospita, poi ti dà le chiavi.
 - **I titoli di coda finti.** A metà gioco sembra finita male. Poi un cane abbaia.
 - **Le armi che fanno ridere.** La Zanzara, la cassa «È PRONTO!», lo stoccafisso che si accorcia.
+- **La grafica al massimo.** Io la metterei nelle facce, nelle mani e nel mare. Qui le mani parlano, le bugie si vedono in faccia e il mare cambia a ogni capitolo.
 
 ### È nostra?
 
-Di Bully ho tenuto quello che mi hai chiesto: la scuola obbligatoria, le bande, le lezioni che servono, i mezzi, gli appuntamenti. Storia, personaggi, posto e finale sono nuovi. Quando presenterai il gioco non usare il nome Bully per venderlo: è di un'altra azienda.
+Di Bully ho tenuto quello che mi hai chiesto: la scuola obbligatoria, le bande, le lezioni che servono, metà delle armi, i mezzi, gli appuntamenti. Storia, personaggi, posto e finale sono nuovi. Quando presenterai il gioco non usare il nome Bully per venderlo: è di un'altra azienda.
 
 ### Da sistemare prima di costruirlo
 
-- **Il titolo.** Ho cercato un gioco, un film o un libro che si chiami «Sei in condotta» e non ho trovato niente. Prima di usarlo serve comunque un controllo vero sui marchi registrati. Esiste invece un romanzo che si chiama [Zeno in condotta](https://www.deagostinilibri.it/libri/zeno-in-condotta), quindi ho evitato quel nome.
+- **Il titolo.** Ho cercato un gioco, un film o un libro che si chiami «Sei in condotta» e non ho trovato niente. Esistono invece un romanzo, [Zeno in condotta](https://www.deagostinilibri.it/libri/zeno-in-condotta), e un vecchio film francese su una rivolta in collegio, [Zero in condotta](https://movieplayer.it/film/zero-in-condotta_12770/): simili, non uguali. Prima di usarlo serve comunque un controllo vero sui marchi registrati, e lo stesso vale per i nomi delle app e della radio.
 - **Le marche.** Vespa, Ape e Panda sono nomi registrati. Per vendere il gioco serve il permesso, oppure si cambiano i nomi e la forma.
 - **Luce.** Va scritta e recitata insieme a persone sorde. I segni devono essere quelli veri.
-- **I ragazzi.** I personaggi hanno sedici e diciassette anni: baci sì, altro no. È giusto così, e serve anche per poterlo pubblicare.
+- **I ragazzi.** Chi si bacia ha sedici o diciassette anni: baci sì, altro no. È giusto così, e serve anche per poterlo pubblicare.
 - **I titoli di coda.** Metterei i numeri di chi ascolta davvero i ragazzi: 19696 (Telefono Azzurro) e 114 (Emergenza Infanzia).
 
 ### Le cose vere

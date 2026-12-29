@@ -104,7 +104,7 @@ A.sospensione = (() => {
   const capelli = ['M-15 -22C-16 -40 16 -40 15 -22L10 -28H-10Z', 'M-17 -14V-22C-17 -42 17 -42 17 -22V-14L10 -24H-10Z', 'M-19 -4C-24 -46 24 -46 19 -4L12 -10V-24H-12V-10Z', 'M-14 -20C-16 -38 12 -42 15 -24L2 -30Z', 'M-15 -22C-14 -39 14 -39 15 -22Z', 'M-14 -14A9 9 0 0 1 -16 -28A10 10 0 0 1 -4 -38A10 10 0 0 1 12 -34A10 10 0 0 1 15 -14L9 -26H-8Z'];
   gente.forEach(([x, y, k, c], i) => { b += `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-19 60V8C-19 -8 19 -8 19 8V60Z" fill="${c}"/>${testa(0, -20, 14, '#fff')}<path d="${capelli[i]}" fill="var(--ink)"/></g>`; });
   b += `<g transform="translate(716 250)"><circle cx="8" cy="-2" r="15" fill="#fff"/><path d="M-7 -4C-8 -22 22 -22 23 -4L10 -12Z" fill="var(--ink)"/>${tratto('M-6 24L-22 -6L-40 -26', 'var(--red)', 11)}</g>`;
-  b += waves(290, 34, 300, 'var(--mid)', H, 110) + `<path d="M198 420V340L226 330L250 420Z" fill="var(--ink)"/>` + waves(338, 26, 240, 'var(--stoneHi)', H, 20) + waves(384, 20, 300, 'var(--wing)', H, 80);
+  b += waves(290, 34, 300, 'var(--mid)', H, 110) + waves(338, 26, 240, 'var(--stoneHi)', H, 20) + waves(384, 20, 300, 'var(--wing)', H, 80);
   return svg('Una catena di ragazzi che si tengono per mano, dagli scogli fino al mare in tempesta. L\'ultima allunga il braccio verso qualcuno in acqua. Sullo scoglio ci sono una giacca rossa e un cane', b);
 })();
 

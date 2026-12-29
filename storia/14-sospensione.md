@@ -1,9 +1,11 @@
 # Sospensione <!-- cap5 | 5. Sospensione -->
 
-![disegno](sospensione)
+![Una catena di ragazzi che si tengono per mano, dagli scogli fino al mare in tempesta. L'ultima allunga il braccio verso qualcuno in acqua. Sullo scoglio ci sono una giacca rossa e un cane](disegni/sospensione.svg)
 
 > **Nota sul registro**
+>
 > L'alunno Zeri, sospeso, svolge attività utile presso la casa di riposo Villa Chiaramonte. Ha insegnato agli ospiti a barare a briscola. Gli ospiti chiedono di tenerlo.
+>
 > — La coordinatrice
 
 *Da febbraio a maggio.*
@@ -12,17 +14,17 @@
 
 Quando ti sospendono non te ne stai a letto: ti mandano a fare una cosa utile. A me è toccata la casa di riposo. E siccome casa mia è dall'altra parte del golfo, dormivo sul divano di Bonaventura. Mia madre aveva firmato davvero.
 
-Abitare con quella che ti insegue è strano. Se la mattina faccio tardi mi rincorre in ciabatte per il corridoio, e vince. Sua madre si chiama Argia, ha ottant'anni e a carte ruba. Le ho visto uscire un asso dal brodo.
+Abitare con quella che ti insegue è strano. Se la mattina facevo tardi mi rincorreva in ciabatte per il corridoio, e vinceva. Sua madre si chiama Argia, ha ottant'anni e a carte ruba. Le ho visto tirare fuori un asso dal brodo.
 
 A Villa Chiaramonte mi hanno messo al tavolo della briscola. Si gioca in coppia e senza parlare: storci la bocca, alzi gli occhi, fai spallucce, e il compagno capisce che carte hai. Per uno come me era una tortura. Dopo tre giorni ero bravissimo.
 
 Un sabato sono arrivati i Nonni, quelli della scuola, a sfidare i nonni veri. Con me non parlavano. Hanno perso le merende, gli orologi e una ciabatta. Un signore di novant'anni, Oreste, ha chiesto a Bruno: «Sabato torni?»
 
-Bruno ci ha messo un po' a rispondere. Credo che non glielo avesse mai chiesto nessuno.
+Bruno ci ha messo un po' a rispondere.
 
 È tornato tutti i sabati.
 
-*Si gioca così.* L'obbligo c'è anche da sospeso: turno dalle 8:30 alle 12:30, e stavolta l'agente sa dove dormi. A briscola il compagno ti dice le carte con la faccia, e tu impari a mentire con la tua.
+*Si gioca così.* L'obbligo c'è anche da sospeso: turno dalle 8:30 alle 12:30, e stavolta l'agente sa dove dormi. Se fai tardi l'inseguimento parte in corridoio: tu in calzini, lei in ciabatte. A briscola il compagno ti dice le carte con la faccia, e tu impari a mentire con la tua.
 
 ### 2. La frequenza giusta
 
@@ -32,11 +34,11 @@ Non sapevo che cosa rispondere. «Digli di sì», mi ha detto una signora con il
 
 Sul cartellino c'era scritto: dott.ssa Elena Bussi, psicologa.
 
-Bussi. Era un cognome.
+Bussi. Come sulla porta chiusa accanto all'Acquario. Era un cognome.
 
 Prima lavorava da noi. Dopo l'incendio voleva seguire Dario, e non le hanno rinnovato il contratto. Le ho chiesto: «E io come faccio a sapere che di lei mi posso fidare?»
 
-«Fai bene a chiederlo», ha detto. «Io ho un tesserino, delle regole e nessuna cioccolata.»
+«Fai bene a chiederlo», ha detto. «Io ho un tesserino, delle regole e niente cioccolata.»
 
 Da Anselmo sono tornato tutte le mattine. Gli portavo una cosa alla volta: una lampadina, una chiave inglese, un disco di liscio. La memoria è come una radio vecchia: giri piano, e ogni tanto prende.
 
@@ -56,9 +58,9 @@ Allora ho deciso di prendere la nave della notte, di nascosto. Sono passato in c
 
 La fabbrica è grande come un paese. Le presse battono così forte che ti trema la pancia. Mio fratello era dietro un finestrone. È dimagrito. Lavorava accanto a un signore coi baffi, e ogni tanto muovevano le mani tutti e due, svelti. Ho pensato: con quel rumore, sennò come fai.
 
-Alla pausa si è seduto su una cassa, proprio sotto il vetro, di spalle, e ha tirato fuori il telefono. Guardava la nostra chat. Dieci messaggi con la spunta blu, due con la spunta grigia. L'ultimo era quello di quella notte. È rimasto a guardarlo per tutta la pausa.
+Alla pausa si è seduto su una cassa, proprio sotto il vetro, di spalle, e ha tirato fuori il telefono. Guardava la nostra chat. I vocali non li ha più: sono bruciati con il telefono di allora. Gli restano le spunte. Dieci blu, due grigie. L'ultima è quella di quella notte. È rimasto a guardarla per tutta la pausa.
 
-Ho bussato. Tre colpi: sono qui.
+«Se non mi senti, bussa», diceva alla radio. Ho bussato. Tre colpi: sono qui.
 
 Le presse coprivano tutto. Ho bussato più forte. Sono qui. Sono qui. Sono qui.
 
@@ -74,7 +76,7 @@ Bonaventura mi ha fatto sedere in cucina. «Io ti credo», ha detto. «Però a m
 
 Ci voleva una trappola. L'idea l'ha portata Luce.
 
-Non ci parlavamo dalla notte dei Corvi. È arrivata con lo skate sotto il braccio e si è seduta. «Sono ancora arrabbiata», ha detto. «Però le cose brutte su di me me le hai dette in faccia. Gli altri le hanno sapute da un altoparlante.»
+Non ci parlavamo dalla notte dei Corvi. È arrivata con lo skate sotto il braccio e si è seduta. «Sono ancora arrabbiata», ha detto. «Però a me le cose brutte le hai dette in faccia. Agli altri le ha dette un altoparlante.»
 
 Poi mi ha detto che a Volta non credeva nemmeno lei. Luce legge le labbra. Una domenica sera l'aveva visto dal salone, chiuso nell'Acquario da solo, che parlava dentro un registratore. «Ne capisco una su tre», ha detto. «Quella era *Zeri*.»
 
@@ -128,25 +130,29 @@ Ada mi ha fatto chiedere scusa a tutti e trentadue, uno per uno. Al ventesimo le
 
 Samira mi ha dato i guantoni e me le ha suonate per tre riprese. Poi ha detto: «Adesso parla.»
 
+A Luce l'ho chiesto a segni, in mezzo al salone, con tutti che ci guardavano. Mi ha corretto una mano. Da lei è quasi un abbraccio.
+
 L'armadietto di Discount era chiuso, con un cartello: TORNO SUBITO. Non tornava da settimane. Non credevo che mi sarebbe mancato uno che mi fa pagare i biscotti.
 
-Per ultima la Corvino. Le ho chiesto scusa per la piazza. «Idiota lo pensavo davvero», ha detto. Poi ha aperto un fascicolo e me l'ha girato. Era quello di Dario. C'era la firma del preside, c'era la punizione, e in mezzo c'era una pagina bianca: quella dove si scrive che cosa ha detto l'alunno.
+Per ultima la Corvino. Le ho chiesto scusa per la piazza. «Idiota lo pensavo davvero», ha detto. «E le cose che avete spostato in casa mia erano quarantadue.» Il messaggio sulla scrivania gliel'aveva mandato il Corvo, il giorno prima. Voleva farle vedere che poteva, e che il prossimo era su sua figlia.
+
+Poi ha aperto un fascicolo e me l'ha girato. Era quello di Dario. C'era la firma del preside, c'era la punizione, e in mezzo c'era una pagina bianca: quella dove si scrive che cosa ha detto l'alunno.
 
 «Nessuno gliel'ha chiesto», ha detto. «C'ero anch'io. Ci penso da tre anni.»
 
 > *In rosso:* In questa pagina non trovo errori.
 
-*Si gioca così.* Davanti a ognuno lampeggia il tasto [BATTUTA:sì]. È l'unico da non premere mai. Se durante il gioco hai usato qualche segreto, ogni scusa fatta bene ti toglie una piuma nera.
+*Si gioca così.* Davanti a ognuno lampeggia il tasto [BATTUTA:sì]. È l'unico da non premere mai. Con Samira sono tre riprese vere, ma puoi solo parare: se tiri un pugno si ricomincia. Ogni segreto che hai usato ti ha lasciato in tasca una piuma nera, e ogni scusa fatta bene te ne toglie una.
 
 ### 6. Mareggiata
 
 Ad aprile il mare è entrato in paese. Il fratello di Samira si chiama Amin, ha nove anni, ed era andato in fondo al molo a legare meglio la barca del padre. Un'onda se l'è portato via.
 
-Ho posato la giacca di Dario su uno scoglio e mi sono buttato. A stare sotto mi avevano insegnato i Tritoni, tenendomi per un piede. L'ho preso. L'ho spinto verso gli scogli e qualcuno l'ha afferrato. Poi toccava a me, e non riuscivo a tornare. Ogni onda, un metro indietro.
+Ho urlato di chiamare il 1530, ho posato la giacca di Dario su uno scoglio e mi sono buttato. Non si fa. L'ho capito alla prima onda. A stare sotto mi avevano insegnato i Tritoni, tenendomi per un piede. L'ho preso. L'ho spinto verso gli scogli e qualcuno l'ha afferrato. Poi toccava a me, e non riuscivo a tornare. Ogni onda, un metro indietro.
 
 Con quel vento non si sentiva niente. Luce era in piedi sul molo e mi diceva a segni: a destra. A destra.
 
-A destra c'era una catena. Attaccato agli scogli Bruno, che non lo sposta nessuno. Poi Ginevra. Poi Ada. Poi Ludovico, che si era tolto la giacca e l'aveva piegata. Ettore gridava quando arrivava l'onda: quelle le vede benissimo, arrivano di lato. E in fondo, la più lontana da terra, con l'acqua alla gola e la mano aperta, c'era Samira.
+A destra c'era una catena. Attaccato agli scogli Bruno, che non lo sposta nessuno. Poi Ginevra. Poi Ada. Poi Ludovico, che si era tolto la giacca e l'aveva piegata. Ettore gridava quando arrivava l'onda: quelle le vede benissimo, arrivano di lato. E in fondo, la più lontana da terra, con una cima legata in vita, l'acqua alla gola e la mano aperta, c'era Samira.
 
 Samira non sa nuotare.
 
@@ -154,7 +160,7 @@ Nessuno mi ha detto «ti perdono». Mi hanno tirato su e basta.
 
 La giacca era rimasta sullo scoglio. Il cane ci viveva attaccato, a quella giacca: pensavo che volesse bene a lei, mica a me. L'ha lasciata lì ed è venuto a leccarmi la faccia.
 
-*Si gioca così.* All'andata nuoti contro il fiato e la corrente. Per tornare non basta nuotare: devi afferrare le mani, una per una, e sono quelle delle persone a cui hai chiesto scusa. Se con qualcuno non l'hai fatto, la catena è più corta.
+*Si gioca così.* Prima corri al molo con l'Ape di Samira, nel paese allagato, con le barche in mezzo alla strada. Poi nuoti contro il fiato e la corrente. Per tornare devi afferrare le mani, una per una. Se hai tradito qualcuno e non gli hai chiesto scusa, manca la sua, e la catena è più corta.
 
 ### 7. Mani
 
@@ -186,7 +192,7 @@ Per tre anni avevo avuto quel messaggio in tasca e non l'avevo voluto aprire. Ad
 
 La nave ha fischiato. Mia madre mi ha tenuto stretto per i due minuti che restavano.
 
-*Si gioca così.* Hai quindici minuti veri, quelli della nave. Il video non ha sottotitoli: i segni che hai imparato li capisci da solo, gli altri te li traduce Luce, con un attimo di ritardo.
+*Si gioca così.* Hai quindici minuti veri, quelli della nave. Il video non ha sottotitoli, ma puoi rimandarlo indietro: ogni volta capisci un segno in più, da solo o chiedendo a Luce. I minuti che avanzano sono per tua madre.
 
 ### 8. Le chiavi di Nunzia
 
@@ -194,7 +200,7 @@ Discount è venuto una sera in soffitta, con le mani in tasca.
 
 «Il telefono l'ho preso io», ha detto. «Il Corvo mi ha scritto: o il telefono, o racconto a tutti di chi sei figlio.»
 
-«E di chi sei figlio?»
+«E di chi sei figlio?» Lo sapevo da Natale, ma doveva dirlo lui.
 
 Non ha risposto. Dalle scale è arrivato il rumore di un mazzo di chiavi.
 
@@ -204,7 +210,7 @@ Il resto me l'ha raccontato lei.
 
 *Si gioca così.* Torni indietro alla notte dei Corvi e la rigiochi nei panni di Nunzia. Finché spingi il carrello nessuno ti vede: ti passano davanti e parlano come se fossi un muro.
 
-Quella notte lei puliva. Ha visto Vanni Ferri spaccare la radio e piangere. Ha visto un ragazzo infilare un telefono nella cassetta dell'idrante, in fondo al corridoio. Il ragazzo era suo figlio. Ha aspettato che se ne andasse e l'ha scambiato con uno degli oggetti smarriti. Poi si è messa dietro il carrello, che è come nascondersi dietro niente, e ha visto chi veniva a prenderlo.
+Quella notte lei puliva. Ha visto Vanni Ferri spaccare la radio e piangere. Ha visto un ragazzo infilare un telefono nella cassetta dell'idrante, in fondo al corridoio. Il ragazzo era suo figlio. Ha aspettato che se ne andasse e ha scambiato il telefono con uno degli oggetti smarriti. Poi si è messa dietro il carrello, dove non la guarda mai nessuno, e ha visto chi veniva a prenderlo.
 
 Volta.
 
@@ -214,7 +220,7 @@ C'erano ventisei lettere. Tutte per me. Tutte aperte.
 
 Sotto c'era l'elenco dei guasti, scritto da lei e da Anselmo. In fondo, una firma: «Ricevuto. Cor. Vo.» La data era di una settimana prima dell'incendio.
 
-Quella notte ha richiuso il cassetto. Questa sera l'ha riaperto, e si è portata via tutto.
+Quella notte ha richiuso il cassetto. Prima di salire da me l'ha riaperto, e si è portata via tutto.
 
 «Perché non me l'ha detto subito?», le ho chiesto.
 
@@ -223,13 +229,15 @@ Quella notte ha richiuso il cassetto. Questa sera l'ha riaperto, e si è portata
 Discount ha tirato fuori uno scontrino e me l'ha dato senza guardarmi. C'era scritto: «Amico. Fuori listino.»
 
 > **La prima lettera, 20 settembre**
-> «Caro Tac, al telefono non riesco, allora scrivo. Qui c'è un rumore che non ti immagini e si sta benissimo. Il signore accanto a me mi insegna una cosa, poi ti faccio vedere. Una raccomandazione sola. Se uno con l'ufficio di vetro ti offre la cioccolata, tu ringrazia e non raccontargli niente. Con me ha fatto così. Dario. P.S. La giacca ti sta larga, vero? Lo sapevo.»
+>
+> «Caro Tac, al telefono non riesco e nella nostra chat nemmeno: l'ultima cosa, lì, è quella notte. Allora scrivo. Qui c'è un rumore che non ti immagini e si sta benissimo. Il signore accanto a me mi insegna una cosa, poi ti faccio vedere. Una raccomandazione sola. Se uno con l'ufficio di vetro ti offre la cioccolata, tu ringrazia e non raccontargli niente. Io gli ho raccontato tutto, gli ho dato pure la password del Piccione, e guarda com'è finita. Dario. P.S. La giacca ti sta larga, vero? Lo sapevo.»
 
 Le ho lette tutte, fino alla mattina. Poi ho guardato il telefono, lì sul tavolo. Adesso non avevo più scuse. Avevo solo paura.
 
 «La radio si riapre», ho detto. «Però stavolta con i nostri nomi.»
 
 > **Cosa sblocchi**
+>
 > - Mezzi: l'Ape di Samira, la barca del Molo.
 > - Armi: dentiera a molla, rete da pesca, moka fumogena.
 > - Lezioni: briscola (bluff), radio con Anselmo (ascolti la Ronda).

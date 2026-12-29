@@ -8,9 +8,9 @@ Si può uscire con cinque ragazze. Nessuna è un premio: ognuna ha la sua storia
 
 **Il regalo giusto non è quello che costa di più.** Ognuna ha il suo. Se sbagli non si offende: ti prende in giro per una settimana.
 
-**Tu fai metà strada.** Ti avvicini e ti fermi. L'altra metà la decide lei. Se fa un passo indietro, è no, e il giorno dopo si parla come prima. C'è un proverbio che dice che chi tace acconsente. Qui no.
+**Tu fai metà strada.** Ti avvicini e ti fermi. L'altra metà la decide lei. Se fa un passo indietro, è no, e il giorno dopo si parla come prima. Se non risponde, non è un sì.
 
-**I baci ci sono, anche quelli lunghi.** La camera, sul più bello, si gira e guarda il mare. Hanno tutti sedici o diciassette anni, quindi il gioco si ferma ai baci.
+**I baci ci sono, anche quelli lunghi.** La telecamera, per educazione, si gira e guarda il mare. Quando torna, state già litigando su chi ha cominciato. Hanno tutti sedici o diciassette anni, quindi il gioco si ferma ai baci.
 
 **Il giorno dopo un bacio** Tac è talmente contento che non riesce a combinare guai: per tutta la mattina la Condotta non scende.
 
@@ -23,7 +23,7 @@ Si può uscire con cinque ragazze. Nessuna è un premio: ognuna ha la sua storia
 Se le porti i fiori: «E dove li metto, sullo skate?»
 
 1. **L'alba.** Giù in skateboard dalla Collina, prima che si svegli il paese. Vince lei.
-2. **La festa silenziosa.** Tu non sai ballare. Lei ti tiene la mano sulla cassa e ti batte il tempo sulla spalla.
+2. **La festa silenziosa.** Tu non sai ballare. Lei ti fa stringere le cuffie in mano, che tremano, e ti batte il tempo sulla spalla.
 3. **Il cinema all'aperto.** L'unico film con i sottotitoli è bruttissimo. Lo guardate tutto.
 
 Ti dice: «Quando devi dirmi una cosa importante, guardami.»
@@ -46,11 +46,11 @@ Ti dice: «È la prima cosa bella che mi succede e non lo sa nessuno.»
 
 Se le porti un profumo te ne chiede la formula.
 
-1. **Il cabinato.** Si gioca in due, spalla contro spalla. Ti scrive in chat anche se è seduta accanto a te.
-2. **Il bar.** Un bar vero, con la gente dentro. Resiste undici minuti. Per lei è un record.
+1. **Il videogioco a gettoni.** Si gioca in due, spalla contro spalla. Ti scrive in chat anche se è seduta accanto a te.
+2. **Il bar.** Un bar vero, con la gente dentro. Resiste nove minuti. Per lei è un record.
 3. **I droni sul mare.** Di notte, con le luci accese. Disegnano una cosa e poi fa finta che sia un errore.
 
-Ti dice, a voce: «Ciao.» È la terza sera, e vale tutto.
+Ti dice, a voce: «Ciao.» È la terza sera, e vale più di un discorso.
 
 ### Samira
 

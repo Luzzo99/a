@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" role="img" aria-label="Una vespa parcheggiata su un tetto con un'antenna radio montata sul portapacchi"><defs><pattern id="quad" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#d9e3fa" stroke-width="1.5"/></pattern></defs><rect width="800" height="420" fill="#fbfcff"/><rect width="800" height="420" fill="url(#quad)"/>
+ <circle cx="628" cy="112" r="74" fill="#c3d3f9"/>
+ <path d="M0 300C200 288 500 288 800 300V420H0Z" fill="#7f9fee"/>
+ <g fill="#5b7fe6"><path d="M0 420V262L46 232L92 262V420ZM110 420V286L150 260L190 286V420ZM560 420V270L606 238L652 270V420ZM690 420V250L744 214L800 250V420Z"/></g>
+ <g fill="#fbfcff" opacity=".85"><path d="M28 282h14v18H28zM56 282h14v18H56zM140 306h14v18h-14zM588 292h14v18h-14zM614 292h14v18h-14zM722 276h14v18h-14zM752 276h14v18h-14z"/></g>
+ <path d="M0 420V390L180 330H620L800 386V420Z" fill="#1d3fc4"/><path d="M180 330H620L634 344H164Z" fill="#8fabf5"/>
+ <path d="M210 420L250 344M330 420L350 344M460 420L450 344M580 420L548 344" stroke="#141f56" stroke-width="3" opacity=".35"/>
+ <g transform="translate(262 132)">
+  <path d="M34 104V-52M14 -8H54M20 -30H48" stroke="#141f56" stroke-width="6" fill="none"/><circle cx="34" cy="-56" r="8" fill="#d81e34"/><path d="M48 -70A20 20 0 0 1 48 -42M20 -70A20 20 0 0 0 20 -42" stroke="#d81e34" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M62 -84A40 40 0 0 1 62 -28M6 -84A40 40 0 0 0 6 -28" stroke="#d81e34" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M76 -98A60 60 0 0 1 76 -14M-8 -98A60 60 0 0 0 -8 -14" stroke="#d81e34" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <circle cx="62" cy="170" r="30" fill="#141f56"/><circle cx="62" cy="170" r="12" fill="#c3d3f9"/><circle cx="236" cy="170" r="30" fill="#141f56"/><circle cx="236" cy="170" r="12" fill="#c3d3f9"/>
+  <path d="M10 118C14 96 34 86 66 86H128C140 86 146 96 146 108L150 150H176C196 150 206 132 210 108L216 60L232 58L230 112C250 116 268 136 270 158C250 142 226 142 208 158C200 170 188 176 172 176H100C98 154 82 138 60 138C40 138 26 150 20 166C8 152 6 134 10 118Z" fill="#d81e34"/>
+  <path d="M12 118C16 98 36 88 66 88H88C60 92 40 104 32 126C26 138 22 150 20 164C8 150 8 132 12 118Z" fill="#fff" opacity=".28"/>
+  <path d="M22 86C22 74 34 70 50 70H124C138 70 146 78 144 88Z" fill="#141f56"/><path d="M206 60H238L232 34C228 24 214 24 210 34Z" fill="#d81e34"/><circle cx="238" cy="44" r="11" fill="#fbfcff" stroke="#141f56" stroke-width="4"/><path d="M212 34L190 22M212 34L200 18" stroke="#141f56" stroke-width="6" stroke-linecap="round"/><path d="M12 92H58V104H12Z" fill="#141f56"/></g></svg>
