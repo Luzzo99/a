@@ -146,7 +146,9 @@ class Installazione:
         """motore: i GB che servono ancora per installarlo."""
         modelli = catalogo.da_scaricare(catalogo.mancanti(self.scelti)) / 1e9
         # Riparando niente margine: i modelli rovinati c'erano gia', e a quel punto il motore e' smontato.
-        serve = modelli + motore + (MARGINE_GB if modelli and not self.a_fondo else 0)
+        resto = modelli + (MARGINE_GB if modelli and not self.a_fondo else 0)
+        # Un motore gia' montato si sostituisce: il suo spazio serve solo per un momento, prima dei modelli.
+        serve = max(motore, resto) if python_pronto() else motore + resto
         libero = sistema.disco_libero_gb(BASE)
         if libero < serve and not PROVA:
             raise Problema(f"Sul disco servono circa {serve:.0f} GB liberi e ce ne sono {libero:.0f}. Libera spazio "
@@ -198,7 +200,7 @@ class Installazione:
                     p.unlink()
             raise
         self._copia_runtime()
-        scrivi_json(SEGNO, _segno() | {"montato": versione_componenti()})  # occupa gia' il suo posto, anche se la prova non riesce
+        scrivi_json(SEGNO, _segno() | {"montato": versione_componenti()})  # ha gia' il suo posto, anche se la prova non riesce
         self._fase("Provo la scheda video")
         try:
             self._comando([sys.executable, "-c", (
@@ -347,10 +349,10 @@ class Installazione:
 
 
 def motore_gb(da_capo=False):
-    """Lo spazio che serve ancora per il motore: quello che e' gia' montato o in «temp» non si conta un'altra volta."""
-    if python_pronto() and not da_capo:
+    """Lo spazio che serve ancora per il motore: quello che e' gia' in «temp» non si conta un'altra volta."""
+    if (python_pronto() or _segno().get("montato") == versione_componenti()) and not da_capo:
         return 0
-    presi = 5e9 if _segno().get("montato") == versione_componenti() and not da_capo else 0
+    presi = 0
     for cartella, _, nomi in os.walk(MOTORE / "temp"):
         for n in nomi:
             with suppress(OSError):  # se si sta installando i file vanno e vengono

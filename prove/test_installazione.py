@@ -81,6 +81,10 @@ class Prove(unittest.TestCase):
         installazione.SEGNO.write_text("{}")
         self.assertRaisesRegex(Problema, "servono circa 8 GB", self.i.ripara)
         self.assertTrue(installazione.SEGNO.exists())
+        self.i.scelti = ["immagini", "video"]  # mentre i modelli arrivano: il motore nuovo prende il posto del vecchio
+        with mock.patch.object(sistema, "disco_libero_gb", lambda p: 42):  # 26 di modelli e 15 di margine
+            self.i._controlla_disco(installazione.motore_gb(da_capo=True))
+        self.i.scelti = []
         presi = comune.MOTORE / "temp/torch.whl"  # i 2 GB gia' scaricati non si chiedono un'altra volta
         presi.parent.mkdir(exist_ok=True)
         with open(presi, "wb") as f:
@@ -154,7 +158,7 @@ class Prove(unittest.TestCase):
         self.assertRaises(Problema, self.i._installa_python)
         self.finto(installazione, "WINDOWS", True)
         self.assertFalse(installazione.COPIA.exists() or installazione.python_pronto())
-        self.assertEqual(installazione.motore_gb(), 3)  # il resto e' gia' al suo posto: «Riprova» non chiede altri 8 GB
+        self.assertEqual(installazione.motore_gb(), 0)  # e' gia' al suo posto: «Riprova» non chiede altri 8 GB
         self.assertEqual(installazione.motore_gb(da_capo=True), 8)
 
     def test_il_motore_non_si_accende_a_meta_installazione(self):

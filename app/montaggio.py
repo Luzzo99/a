@@ -34,6 +34,11 @@ def _x264(crf, preset="medium"):
     return ["-c:v", "libx264", "-preset", preset, "-crf", str(crf), *_COLORI, "-movflags", "+faststart"]
 
 
+# Un tratto in 4K ancora da unire all'originale: quasi senza perdite. Senza fotogrammi «all'indietro» (bf 0) i tratti si
+# attaccano uno dietro l'altro con i tempi esatti.
+_TRATTO = [*_x264(8, "veryfast"), "-bf", "0"]
+
+
 def cartella_lavoro():
     c = LAVORO / uuid.uuid4().hex[:8]
     c.mkdir(parents=True)
@@ -259,24 +264,31 @@ async def taglia_per_4k(video, fps, cartella, annullato=lambda: False):
     return pezzi, totale
 
 
-def _utile(w, h, grande):
-    """Quanti pixel dell'originale finiscono davvero nel risultato."""
-    k = max(grande[0] / w, grande[1] / h)
-    return round(grande[0] / k / 2) * 2, round(grande[1] / k / 2) * 2
+def _utile(w, h):
+    """La parte dell'originale che finisce nel risultato, e quante volte e' piu' grande di quella che legge il motore."""
+    (piccola, _), (gw, gh) = misure_4k(w, h)
+    k = max(gw / w, gh / h)
+    a, b = round(gw / k / 2) * 2, round(gh / k / 2) * 2
+    return a, b, a / piccola
 
 
-def piu_ricco(w, h):
-    """L'originale ha piu' particolari di quelli che il motore riesce a leggere?"""
-    piccola, grande = misure_4k(w, h)
-    return _utile(w, h, grande)[0] > piccola[0] * 1.1
-
-
-def _col_vero(w, h, grande, pixel):
-    """Filtri: dal motore si prende solo il dettaglio finissimo che all'originale manca, tutto il resto e' l'originale."""
-    (a, b), (gw, gh) = _utile(w, h, grande), grande
-    return (f"[1:v:0]FPS{_riempi(gw, gh)},format={pixel}[vero];[0:v:0]FPS{_riempi(gw, gh)},format={pixel},split[m1][m2];"
-            f"[m2]scale={a}:{b}:flags=bicubic,scale={gw}:{gh}:flags=lanczos[basso];"
-            "[vero][basso]blend=all_mode=grainextract[manca];[m1][manca]blend=all_mode=grainmerge")
+def _con_originale(w, h, pixel, tempi=""):
+    """Filtri: uniscono il 4K del motore, che e' il primo ingresso, all'originale, che e' il secondo."""
+    (gw, gh), (a, b, volte) = misure_4k(w, h)[1], _utile(w, h)
+    if volte > 1.6:
+        # Le riprese vere da 1080p in su hanno molto piu' di quello che il motore legge: resta tutto, e dal motore si
+        # prende solo il dettaglio finissimo che manca.
+        return (f"[1:v:0]{tempi}{_riempi(gw, gh)},format={pixel}[vero];"
+                f"[0:v:0]{tempi}{_riempi(gw, gh)},format={pixel},split[m1][m2];"
+                f"[m2]scale={a}:{b}:flags=bicubic,scale={gw}:{gh}:flags=lanczos[basso];"
+                "[vero][basso]blend=all_mode=grainextract[manca];[m1][manca]blend=all_mode=grainmerge")
+    # Per il resto i particolari li mette il motore: sommarli a quelli morbidi dell'originale farebbe un doppio bordo.
+    # Dell'originale restano i colori, zona per zona, cosi' tra un pezzo e l'altro la tinta non cambia.
+    pochi = f"scale={gw // 128 * 2}:{gh // 128 * 2}:flags=area+accurate_rnd+full_chroma_int"
+    return (f"[0:v:0]{tempi}{_riempi(gw, gh)},format={pixel},split[m1][m2];[m2]{pochi}[suoi];"
+            f"[1:v:0]{tempi}{_riempi(gw // 4, gh // 4)},format={pixel},{pochi}[veri];"
+            f"[veri][suoi]blend=all_mode=grainextract,scale={gw}:{gh}:flags=bicubic+accurate_rnd[cambio];"
+            "[m1][cambio]blend=all_mode=grainmerge")
 
 
 async def ricuci_4k(grandi, inizi, totale, fps, originale, dest, cartella, annullato=lambda: False):
@@ -297,31 +309,18 @@ async def ricuci_4k(grandi, inizi, totale, fps, originale, dest, cartella, annul
             ingressi, filtro = ["-i", grandi[0]], f"[0:v:0]{pronto},"
         tratto = cartella / f"tratto{i:03d}.mp4"
         await comando([FFMPEG, "-y", *ingressi, "-filter_complex", f"{filtro}trim=end_frame={lungo},{_A_709}[v]",
-                       "-map", "[v]", *_tratto(d), tratto], annullato)
+                       "-map", "[v]", *_TRATTO, tratto], annullato)
         tratti.append(tratto)
     await _attacca(tratti, d, fps, originale, dest, cartella, annullato)
 
 
-def _tratto(d):
-    """Come si salva un tratto in 4K: definitivo, oppure quasi senza perdite se va ancora unito all'originale.
-
-    bf 0: senza fotogrammi «all'indietro» i tratti si attaccano uno dietro l'altro con i tempi esatti.
-    """
-    return [*(_x264(8, "veryfast") if piu_ricco(d["w"], d["h"]) else _x264(17, "fast")), "-bf", "0"]
-
-
 async def _attacca(tratti, d, fps, originale, dest, cartella, annullato):
-    """Mette in fila i tratti gia' in 4K, con l'audio dell'originale e i suoi particolari veri se ne aveva di piu'."""
+    """Mette in fila i tratti gia' in 4K e li unisce all'originale, da cui prende anche l'audio."""
     elenco = cartella / "tratti.txt"
     elenco.write_text("".join(f"file '{t.name}'\n" for t in tratti), encoding="utf8")
-    if piu_ricco(d["w"], d["h"]):
-        filtro = _col_vero(d["w"], d["h"], misure_4k(d["w"], d["h"])[1], "yuv420p").replace(
-            "FPS", f"fps={fps},setpts=N/{fps}/TB,settb=1/{fps},")
-        video = ["-filter_complex", f"{filtro},{_A_709}[v]", "-map", "[v]", *_x264(17, "fast")]
-    else:
-        video = ["-map", "0:v:0", "-c:v", "copy", "-movflags", "+faststart"]
-    await comando([FFMPEG, "-y", "-f", "concat", "-safe", "0", "-i", elenco, "-i", originale, *video, "-map", "1:a:0?",
-                   *_AUDIO, dest], annullato)
+    filtro = _con_originale(d["w"], d["h"], "yuv420p10le", f"fps={fps},setpts=N/{fps}/TB,settb=1/{fps},{_A_709},")
+    await comando([FFMPEG, "-y", "-f", "concat", "-safe", "0", "-i", elenco, "-i", originale, "-filter_complex",
+                   f"{filtro},{_A_709}[v]", "-map", "[v]", *_x264(17, "fast"), "-map", "1:a:0?", *_AUDIO, dest], annullato)
 
 
 def _scheda_vulkan(cartella):
@@ -351,8 +350,8 @@ async def ingrandisci_classico(origine, dest, fps, disegno, avanza, annullato=la
         with Image.open(origine) as im:
             d["w"], d["h"] = im.size
     piccola, grande = misure_4k(d["w"], d["h"])
-    # Se l'originale e' piu' grande si parte dalla misura piccola: x4 fa gia' il 4K, di piu' sarebbe tempo buttato.
-    entra = _riempi(*piccola) if piu_ricco(d["w"], d["h"]) else "null"
+    # Se l'originale e' piu' grande si parte dalla misura piccola: x4 fa gia' il 4K. Una foto media invece puo' partire intera.
+    entra = _riempi(*piccola) if _utile(d["w"], d["h"])[2] > (1.1 if fps else 1.6) else "null"
     modello = "realesr-animevideov3" if disegno and fps else "realesrgan-x4plus-anime" if disegno else "realesrgan-x4plus"
     totale = d.get("fotogrammi", 1) if fps is None else max(1, round(d["fotogrammi"] / d["fps"] * fps))
     tratti, fatti = [], 0
@@ -376,7 +375,7 @@ async def ingrandisci_classico(origine, dest, fps, disegno, avanza, annullato=la
             break
         tratti.append(cartella / f"tratto{len(tratti):03d}.mp4")
         await comando([FFMPEG, "-y", "-framerate", str(fps), "-i", grandi / "%05d.jpg", "-vf", f"{_riempi(*grande)},{_A_709}",
-                       *_tratto(d), tratti[-1]], annullato)
+                       *_TRATTO, tratti[-1]], annullato)
         fatti += quanti
         if quanti < BLOCCO:
             break
@@ -386,13 +385,12 @@ async def ingrandisci_classico(origine, dest, fps, disegno, avanza, annullato=la
 
 
 async def finisci_foto_4k(ingrandita, originale, dest, annullato=lambda: False):
-    """L'immagine ingrandita alla misura giusta, con i particolari veri dell'originale se ne aveva di piu'."""
+    """L'immagine ingrandita alla misura giusta e unita all'originale."""
     with Image.open(originale) as im:
         w, h = im.size
-    grande = misure_4k(w, h)[1]
-    filtro = (_col_vero(w, h, grande, "gbrp").replace("FPS", "") if piu_ricco(w, h) else f"[0:v:0]{_riempi(*grande)}")
-    await comando([FFMPEG, "-y", "-i", ingrandita, "-i", originale, "-filter_complex", f"{filtro},format=rgb24[v]", "-map",
-                   "[v]", "-frames:v", "1", "-update", "1", dest], annullato)
+    await comando([FFMPEG, "-y", "-i", ingrandita, "-i", originale, "-filter_complex",
+                   f"{_con_originale(w, h, 'gbrp10le')},format=rgb24[v]", "-map", "[v]", "-frames:v", "1", "-update", "1", dest],
+                  annullato)
 
 
 async def video_da_foto(foto, dest, annullato=lambda: False):

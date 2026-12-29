@@ -160,7 +160,7 @@ class Prove(unittest.TestCase):
         with mock.patch.object(mo, "misure_4k", lambda w, h: misure):
             for n, w in ((20, 96), (31, 96), (32, 96), (60, 96), (97, 96), (161, 96), (250, 96), (97, 640)):
                 v = barre(f"k{n}.mp4", n, w, w * 9 // 16, audio=True)
-                self.assertEqual(mo.piu_ricco(w, w * 9 // 16), w == 640)  # l'ultimo passa anche dai particolari veri
+                self.assertEqual(mo._utile(w, w * 9 // 16)[2] > 1.6, w == 640)  # l'ultimo tiene i particolari dell'originale
                 c = mo.cartella_lavoro()
                 pezzi, totale = va(mo.taglia_per_4k(v, 30, c))
                 self.assertEqual(totale, n)
@@ -184,6 +184,22 @@ class Prove(unittest.TestCase):
             scarto = lambda x: sum(ImageStat.Stat(ImageChops.difference(im, x.convert("RGB").resize(
                 (640, 360), Image.LANCZOS))).mean) / 3
             self.assertLess(scarto(f) * 2.5, scarto(i))
+
+    def test_dal_motore_i_particolari_dall_originale_i_colori(self):
+        """Con un originale morbido niente doppi bordi: il disegno e' quello del motore, la tinta quella dell'originale."""
+        w, h = 1280, 720
+        with mock.patch.object(mo, "misure_4k", lambda *_: ((320, 180), (w, h))):
+            Image.linear_gradient("L").point(lambda v: 60 + v // 2).resize((426, 240)).convert("RGB").save(D / "morbida.png")
+            nitida = Image.new("RGB", (w, h), (140, 90, 90))
+            for x in range(0, w, 8):
+                nitida.paste((180, 130, 130), (x, 0, x + 4, h))
+            nitida.save(D / "nitida.png")
+            va(mo.finisci_foto_4k(D / "nitida.png", D / "morbida.png", D / "finita.png"))
+        with Image.open(D / "finita.png") as f, Image.open(D / "morbida.png") as o:
+            tinte = [x.convert("RGB").resize((8, 6), Image.BOX) for x in (f, o)]
+            self.assertLess(max(ImageStat.Stat(ImageChops.difference(*tinte)).mean), 3)
+            riga = [f.getpixel((x, 360))[0] for x in range(640, 672)]
+            self.assertEqual({round((a - b) / 10) for a, b in zip(riga, riga[4:])}, {-4, 4})
 
     def test_ultimo_fotogramma_e_copertina(self):
         v = barre("x.mp4", 50)
