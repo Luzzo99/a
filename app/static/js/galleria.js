@@ -201,7 +201,7 @@ export function apri(l) {
     : h('img', {class: 'grande', src: '/file/' + l.file, alt: l.idea}));
   if (cambiato) ferma(v);
   sulPosto(v, () => v.replaceChildren(
-    h('div', {class: 'alto'}, h('div', {}, passa(-1), passa(1)), h('div', {},
+    h('div', {class: 'alto'}, h('div', {}, passa(-1) || h('i', {stile: {width: '44px'}}), passa(1)), h('div', {},
       h('button', {class: 'tondo', 'aria-label': l.cuore ? 'Togli dai preferiti' : 'Metti nei preferiti', 'aria-pressed': String(!!l.cuore), stile: l.cuore ? {color: 'var(--corallo)', fill: 'currentColor'} : {},
         onclick: azione(async () => { await chiedi(l, 'cuore'); aggiorna(); })}, icona('cuore')),
       h('button', {class: 'tondo', 'data-chiudi': '', 'aria-label': 'Chiudi'}, icona('chiudi')))),
@@ -223,7 +223,10 @@ export function apri(l) {
           await chiedi(l, 'elimina');
           aggiorna();
         }))))));
-  if (!v.open) v.showModal();
+  if (!v.open) {
+    v.showModal();
+    if (!document.activeElement.matches(':focus-visible')) document.activeElement.blur(); // con il mouse lo spazio premerebbe una freccia
+  }
   if (cambiato) v.scrollTop = 0;
 }
 
@@ -245,7 +248,12 @@ export function prepara() {
     e.target.replaceChildren();
   });
   document.addEventListener('keydown', e => {
-    if (!aperto || $('#foglio').open || !['ArrowLeft', 'ArrowRight'].includes(e.key) || e.target.closest('textarea,input,video')) return;
+    if (!aperto || $('#foglio').open || ![' ', 'ArrowLeft', 'ArrowRight'].includes(e.key) || e.target.closest('textarea,input,video')) return;
+    if (e.key === ' ') {
+      const film = $('#visore video');
+      if (film && !e.target.closest('button,a')) { e.preventDefault(); if (!e.repeat) film.paused ? film.play() : film.pause(); }
+      return;
+    }
     const f = vicine(aperto), n = f[f.findIndex(x => x.id === aperto.id) + (e.key === 'ArrowLeft' ? -1 : 1)];
     if (n) apri(n);
   });

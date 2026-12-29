@@ -99,7 +99,7 @@ export function avviso(testo, male = false) {
 /** Esegue un'azione legata a un bottone: lo blocca finche' non finisce e mostra gli eventuali errori. */
 export function azione(f) {
   return async evento => {
-    const b = evento?.currentTarget, qui = b && document.activeElement === b;
+    const b = evento?.currentTarget, qui = b?.matches(':focus-visible'); // con il mouse no, come in sulPosto
     if (b?.disabled) return;
     if (b) b.disabled = true;
     try {
@@ -130,12 +130,16 @@ export function conferma(titolo, testo, si, f) {
     h('button', {class: 'secondo', onclick: azione(async () => { await f(); chiudi(); })}, si)));
 }
 
-/** Con un doppio clic il secondo cade su quello che il primo ha appena aperto o scoperto: non deve fare niente. */
-let fogli = 0;
+/** Un doppio clic vale uno: il secondo cade su quello che il primo ha appena aperto, chiuso o spostato. Si guardano ora e posto,
+    perche' sull'iPhone ogni tocco dice detail 1. Le frecce e il video del dettaglio invece si possono toccare in fretta. */
+let clic;
+const svelto = e => e.target.closest('video[controls],[aria-label^="Più "]');
 document.addEventListener('click', e => {
-  const ora = document.querySelectorAll('dialog[open]').length;
-  if (e.detail < 2) fogli = ora;
-  else if (ora !== fogli) { e.preventDefault(); e.stopImmediatePropagation(); }
+  if (!e.detail || e.target.matches('input')) return; // la tastiera, e il clic che un'etichetta passa alla sua casella
+  const doppio = clic && e.timeStamp - clic.timeStamp < 500 && Math.hypot(e.clientX - clic.clientX, e.clientY - clic.clientY) < 24
+    && !(svelto(e) && svelto(clic));
+  clic = e;
+  if (doppio) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 
 /** Toccare fuori chiude il foglio, ma non se dentro c'e' qualcosa di scritto: si perderebbe. */

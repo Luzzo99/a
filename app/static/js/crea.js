@@ -9,6 +9,8 @@ const VUOTO = {
 export const m = {...VUOTO, ...memoria.leggi('modulo', {})};
 if (!Array.isArray(m.scene)) m.scene = [];
 let copione = memoria.leggi('copione', null); // il lavoro che sta dividendo l'idea in scene
+let scritto = 0; // quando si e' scritto l'ultima volta
+document.addEventListener('input', () => (scritto = Date.now()));
 let arrivano = 0; // foto ancora in viaggio verso il PC: partire adesso vorrebbe dire creare senza
 let stimato = {}; // quanto ci vorra': {chiesto: la richiesta, secondi}
 
@@ -275,12 +277,16 @@ export function controllaCopione() {
     if (t && t.textContent !== attesaCopione()) t.lastChild.textContent = attesaCopione();
     return;
   }
-  if (document.querySelector('dialog[open]')) return; // si aspetta: nel foglio aperto puo' esserci qualcosa di scritto
-  memoria.scrivi('copione', copione = null);
   const nuove = l?.stato === 'fatto' && {scene: l.scene.map(idea => ({idea}))}, scritte = m.scene.some(s => s.idea?.trim());
+  // si aspetta: nel foglio aperto puo' esserci qualcosa di scritto, e a chi sta scrivendo la domanda si aprirebbe sotto le dita
+  if (document.querySelector('dialog[open]') || nuove && scritte && Date.now() - scritto < 3000) return;
+  memoria.scrivi('copione', copione = null);
   if (nuove && !scritte) cambia(nuove);
   else disegna();
-  if (nuove && scritte) conferma('Le scene nuove sono pronte', 'Le metto al posto di quelle che ci sono adesso?', 'Sostituisci', () => cambia(nuove));
+  if (nuove && scritte) {
+    conferma('Le scene nuove sono pronte', 'Le metto al posto di quelle che ci sono adesso?', 'Sostituisci', () => cambia(nuove));
+    document.activeElement.blur(); // si apre da sola: a chi riprende a scrivere il primo spazio premerebbe la X e le scene andrebbero perse
+  }
   if (l?.stato === 'errore') avviso(l.errore, true);
   if (l) api(`lavori/${l.id}/elimina`, {}).catch(() => {});
 }

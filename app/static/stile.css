@@ -58,8 +58,8 @@ body[data-vista=crea] #crea,body[data-vista=galleria] #galleria,body[data-vista=
 .gruppo{display:flex;flex-wrap:wrap;gap:10px}
 
 /* crea */
-.modi{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:18px;background:var(--prugna)}
-.modi button{min-height:44px;font-weight:600;font-size:15px;color:var(--nebbia);border-radius:14px}
+.modi{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:18px;background:var(--prugna)}
+.modi button{flex:1 1 20%;min-width:max-content;padding:0 2px;min-height:44px;font-weight:600;font-size:15px;color:var(--nebbia);border-radius:14px}
 .modi [aria-pressed=true]{background:var(--prugna2);color:var(--carta)}
 .modulo{display:grid;gap:22px;margin-top:20px}
 .domanda{display:grid;gap:10px}

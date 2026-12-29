@@ -4,7 +4,7 @@ import * as crea from './crea.js';
 import * as galleria from './galleria.js';
 import * as impostazioni from './impostazioni.js';
 
-let vista = 'crea', spento = false, timer, chiesto = false, installato = null, mancate = 0;
+let vista = 'crea', spento = false, timer, chiesto = false, installato, mancate = 0;
 
 function vai(dove) {
   vista = dove;
@@ -47,8 +47,10 @@ async function aggiorna() {
       if (!$('.benvenuto')) $('#crea').replaceChildren(impostazioni.benvenuto());
     } else if (pronti !== prima || !$('#crea .modulo')) crea.disegna();
     if (s.lavori || pronti !== prima) galleria.disegna();
-    if (installato !== s.installazione.attiva && installato !== null && vista === 'impostazioni') impostazioni.leggiPc(true).then(() => impostazioni.disegna());
-    installato = s.installazione.attiva;
+    // l'installazione e' cominciata, finita o cambiata, magari da un altro telefono; oppure la rete era caduta mentre la pagina si apriva
+    const adesso = `${s.installazione.attiva} ${s.installazione.scelti}`;
+    if (vista === 'impostazioni' && (!impostazioni.pcLetto() || adesso !== installato)) impostazioni.leggiPc(true).then(() => impostazioni.disegna()).catch(() => {});
+    installato = adesso;
     crea.controllaCopione();
     crea.aggiornaBottone();
     galleria.battito();

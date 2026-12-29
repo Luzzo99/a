@@ -2,14 +2,15 @@
 import {$, h, icona, api, avviso, azione, conferma, sulPosto, durata, gb, tutto, PERSO} from './base.js';
 import {levetta} from './crea.js';
 
-let pc = null, scelti = null;
+let pc = null, scelti = null, chiesti = ''; // chiesti: l'elenco del programma da cui parte la scelta fatta qui
 const nuovi = new Set(); // spuntati qui e non ancora chiesti al programma
 const aggiorna = () => document.dispatchEvent(new Event('aggiorna'));
 
 export async function leggiPc(ora = false) {
   pc = await api('computer' + (ora ? '?ora' : ''));
-  if (!scelti) scelti = new Set(pc.pacchetti.filter(p => p.serve || p.installato || (!tutto.installazione.scelti?.length && p.consigliato && !p.no)).map(p => p.id));
-  tutto.installazione.scelti?.forEach(id => scelti.add(id)); // puo' averli chiesti un altro telefono o computer
+  const suoi = tutto.installazione.scelti || [];
+  if (String(suoi) !== chiesti) [scelti, chiesti] = [null, String(suoi)]; // l'ha cambiato un altro telefono o computer: si riparte da quello
+  if (!scelti) scelti = new Set(pc.pacchetti.filter(p => p.serve || p.installato || suoi.includes(p.id) || nuovi.has(p.id) || !suoi.length && p.consigliato && !p.no).map(p => p.id));
   return pc;
 }
 
