@@ -1,6 +1,8 @@
+import type { Locale } from '@jarvis/types';
 import { pause, type Runtime, type Session, type Values } from '../runtime.ts';
 import { resample, type Recording } from '../wav.ts';
 import { BANDS, featuresOf, RATE } from './features.ts';
+import { sentenceIn } from './sentences.ts';
 
 /** What the ears are made of: three models, and the pieces of words that they know. */
 export const EAR_FILES = {
@@ -12,6 +14,11 @@ export const EAR_FILES = {
 } as const;
 type Model = 'encoder' | 'decoder' | 'joiner';
 
+/** Somebody who speaks, and the language they use with JARVIS. */
+export interface Speech extends Recording {
+  language: Locale;
+}
+
 /** Longer sounds are cut, where nobody speaks: more than this at once would be understood badly. */
 const LONGEST_SECONDS = 20;
 const SHORTEST_SECONDS = 12;
@@ -19,6 +26,17 @@ const SHORTEST_SECONDS = 12;
 const MOST_PIECES = 10;
 /** After this many moments who has asked can say that it is not needed any more. */
 const BREATH = 16;
+/** So many samples become one moment. */
+const MOMENT = 1_280;
+/** What lasts less is heard as an answer to JARVIS. */
+const BRIEF_SECONDS = 2.25;
+/** The silence before the sentence of JARVIS and after it, in seconds. */
+const BEFORE_SENTENCE = 0.1;
+const AFTER_SENTENCE = 0.3;
+/** The noise of a quiet room, compared with a voice: nobody has ever heard a perfect silence. */
+const HISS = 0.02;
+/** What is heard from here on is of the person: a word is written when it ends, or a little earlier. */
+const EARLIER = 0.05;
 /** The memory of what has been said until now: two layers of numbers. */
 const MEMORY = [2, 1, 640] as const;
 
@@ -43,11 +61,15 @@ function levels(sound: Float32Array): Float32Array {
   });
 }
 
-/** As loud as it has to be: the microphones of some phones are very quiet. Empty if there is nothing. */
-export function audible(sound: Float32Array): Float32Array {
+function loudnessOf(sound: Float32Array): number {
   const sorted = levels(sound).sort();
   // A blow on the table does not count.
-  const loud = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
+  return sorted[Math.floor(sorted.length * 0.95)] ?? 0;
+}
+
+/** As loud as it has to be: the microphones of some phones are very quiet. Empty if there is nothing. */
+export function audible(sound: Float32Array): Float32Array {
+  const loud = loudnessOf(sound);
   if (loud < NOTHING) return new Float32Array(0);
   const gain = Math.min(MOST_GAIN, LOUDNESS / loud);
   return gain > 1 ? sound.map((value) => value * gain) : sound;
@@ -75,10 +97,32 @@ export function cut(sound: Float32Array): Float32Array[] {
 }
 
 /**
+ * The same sound after a sentence of JARVIS, as if it were an answer to it, and where it begins. A word
+ * alone could be of any language, and a noise could be a word: after somebody who speaks the model
+ * knows both the language and what a voice is.
+ */
+function answering(sound: Float32Array, language: Locale): [all: Float32Array, begins: number] {
+  const sentence = sentenceIn(language);
+  const loud = loudnessOf(sound);
+  const gain = loud / loudnessOf(sentence);
+  const start = Math.round(BEFORE_SENTENCE * RATE);
+  const begins = start + sentence.length + Math.round(AFTER_SENTENCE * RATE);
+  const all = new Float32Array(begins + sound.length);
+  let seed = 7;
+  for (let index = 0; index < begins; index += 1) {
+    seed = (seed * 48_271) % 2_147_483_647;
+    const hiss = HISS * ((seed / 2_147_483_647) * 2 - 1);
+    all[index] = loud * hiss + gain * (sentence[index - start] ?? 0);
+  }
+  all.set(sound, begins);
+  return [all, begins];
+}
+
+/**
  * What the languages of JARVIS are written with. The model knows many more of them: a word alone, like
  * "stop", could be of any, and would be written with the letters of Moscow.
  */
-const OURS = /^[ -ÿ▁€‘-”–—…]*$/;
+const OURS = /^[ -ÿŒœ▁€‘-”–—…]*$/;
 
 /** The place of the highest number, from `from` to `to`. */
 function highest(values: Float32Array, from: number, to: number): number {
@@ -126,11 +170,17 @@ export class EarEngine {
   }
 
   /** What is said in a recording: nothing, if nobody speaks. In between it looks at `signal`. */
-  async hear(recording: Recording, signal?: AbortSignal): Promise<string> {
-    const said: string[] = [];
-    for (const part of cut(audible(resample(recording, RATE)))) {
-      if (part.length > 0) said.push(await this.understand(part, signal));
+  async hear({ language, ...recording }: Speech, signal?: AbortSignal): Promise<string> {
+    const sound = audible(resample(recording, RATE));
+    if (sound.length === 0) return '';
+    if (sound.length <= BRIEF_SECONDS * RATE) {
+      const text = await this.understand(...answering(sound, language), signal);
+      // The sentence of JARVIS ends when somebody else speaks: its full stop comes with their first word.
+      return text.replace(/^[.,;:!?…]+ *(.?)/u, (_, letter: string) => letter.toUpperCase());
     }
+    // What is longer says by itself which language it is, and it may be another one.
+    const said: string[] = [];
+    for (const part of cut(sound)) said.push(await this.understand(part, 0, signal));
     return said.filter(Boolean).join(' ');
   }
 
@@ -147,12 +197,18 @@ export class EarEngine {
     });
   }
 
-  private async understand(sound: Float32Array, signal?: AbortSignal): Promise<string> {
+  /** The words of a sound, from the point where the person begins to speak. */
+  private async understand(
+    sound: Float32Array,
+    begins: number,
+    signal?: AbortSignal,
+  ): Promise<string> {
     const next = async () => {
       await pause();
       signal?.throwIfAborted();
     };
     await next();
+    const first = Math.floor((begins - EARLIER * RATE) / MOMENT);
     const { data, moments, whole: heard } = featuresOf(sound);
     const [encoded, lengths] = (await this.run(
       'encoder',
@@ -200,15 +256,15 @@ export class EarEngine {
         { encoder_outputs: floats(moment, [1, width, 1]), decoder_outputs: expected },
         'outputs',
       )) as [Values];
-      const all = scores.data as Float32Array;
-      for (const index of this.foreign) all[index] = -Infinity;
-      const piece = highest(all, 0, nothing + 1);
+      const choices = scores.data as Float32Array;
+      for (const index of this.foreign) choices[index] = -Infinity;
+      const piece = highest(choices, 0, nothing + 1);
       // After the pieces, how many moments each choice jumps over.
-      let jump = highest(all, nothing + 1, all.length) - nothing - 1;
+      let jump = highest(choices, nothing + 1, choices.length) - nothing - 1;
       if (piece !== nothing) {
         const word = this.pieces[piece] as string;
         // Some are about the sound, and are not to be read.
-        if (!/^<.*>$/.test(word)) text += word;
+        if (at >= first && !/^<.*>$/.test(word)) text += word;
         [expected, ...memory] = await after(piece, memory);
         here += 1;
       }

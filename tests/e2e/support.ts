@@ -150,7 +150,14 @@ export class App {
       if (text.includes('ResizeObserver loop')) return;
       if (message.type() === 'error') report(text);
     });
-    await page.goto(origin + path);
+    const awaited = new Set<string>();
+    page.on('request', (request) => awaited.add(request.url()));
+    page.on('requestfinished', (request) => awaited.delete(request.url()));
+    page.on('requestfailed', (request) => awaited.delete(request.url()));
+    await page.goto(origin + path).catch((cause: unknown) => {
+      const what = [...awaited].join('\n') || 'nothing any more';
+      throw new Error(`${path} has not been opened. It was waiting for ${what}`, { cause });
+    });
     return page;
   }
 

@@ -141,7 +141,7 @@ sostengono in [TESTING.md](TESTING.md).
 | Dove                        | Stato         | Note                                                                                                     |
 | --------------------------- | ------------- | -------------------------------------------------------------------------------------------------------- |
 | Browser con motore Chrome   | Completata    | 144 prove su 144                                                                                         |
-| Browser con motore Safari   | Completata    | 130 prove; 12 chiedono cose che quella versione non ha, come microfono vero e notifiche                  |
+| Browser con motore Safari   | Completata    | 132 prove; 12 chiedono cose che quella versione non ha, come microfono vero e notifiche                  |
 | Android                     | Da verificare | 8 prove su 8 con Android 14 emulato; manca un telefono vero                                              |
 | iPhone                      | In corso      | Si costruisce e si apre su un iPhone simulato; il file per un iPhone vero è pronto, da firmare           |
 | Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero                                                 |

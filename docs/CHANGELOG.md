@@ -133,6 +133,7 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - Chi parlava sopra a «Sono qui, signore» risultava aver interrotto la risposta di prima.
 - Su un computer, dicendo «basta» mentre JARVIS parlava, si spegneva anche il microfono.
 - Con l'ascolto privato una risposta fatta con le parole di JARVIS veniva presa per la sua eco e ignorata.
+- L'ascolto privato scriveva «See» per «sì» e «Okay» per il rumore di un piatto.
 - «Invia» e «Fatto» potevano partire senza le ultime parole dettate.
 - Il microfono della dettatura restava aperto passando a un'altra pagina, e per un momento anche dopo averlo spento.
 - Con JARVIS su un computer lento, chi dettava a lungo perdeva ciò che aveva detto dopo le prime frasi.

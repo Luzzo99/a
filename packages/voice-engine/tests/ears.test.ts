@@ -1,3 +1,4 @@
+import type { Locale } from '@jarvis/types';
 import * as ort from 'onnxruntime-web';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { audible, cut, EAR_FILES, EarEngine } from '../src/ears/engine.ts';
@@ -60,6 +61,66 @@ describe('what the ears look at', () => {
   });
 });
 
+const NOTHING = '<blk>';
+/** What each moment says: pieces, one after the other, and how many moments to jump over with each. */
+type Script = Record<number, readonly (readonly [piece: string, jump: number])[]>;
+const at = (moment: number, pieces: string): Script => ({
+  [moment]: pieces.split(' ').map((piece) => [piece, 0]),
+});
+
+/** Ears that hear what is written in a script. The sentence of JARVIS takes the first fourteen moments. */
+async function scripted(pieces: readonly string[], script: Script) {
+  const all = [...pieces, NOTHING];
+  const asked: Record<string, Record<string, Values>> = {};
+  const targets: number[] = [];
+  const looked: number[] = [];
+  const floats = (values: number[], dims: number[]) => ({ data: Float32Array.from(values), dims });
+  const moments = Array.from({ length: 20 }, (_, moment) => moment);
+  const answers = {
+    encoder: () => ({
+      // The first row is the number of the moment.
+      outputs: floats([...moments, ...moments.map(() => 9)], [1, 2, moments.length]),
+      encoded_lengths: { data: BigInt64Array.of(BigInt(moments.length)), dims: [1] },
+    }),
+    decoder: (inputs: Record<string, Values>) => {
+      const piece = (inputs.targets?.data as Int32Array)[0] as number;
+      const before = (inputs['states.1']?.data as Float32Array)[0] as number;
+      targets.push(piece, before);
+      const memory = floats([before + 1, ...Array<number>(1_279).fill(0)], [2, 1, 640]);
+      return { outputs: floats([before], [1, 1, 1]), states: memory, '162': memory };
+    },
+    joiner: (inputs: Record<string, Values>) => {
+      const moment = (inputs.encoder_outputs?.data as Float32Array)[0] as number;
+      const again = looked.filter((other) => other === moment).length;
+      looked.push(moment);
+      const [piece, jump] = script[moment]?.[again] ?? [NOTHING, 1];
+      const scores = [...all, 0, 1, 2, 3].map((choice) => (choice === piece ? 1 : 0));
+      scores[all.length + jump] = 1;
+      return { outputs: floats(scores, [1, scores.length, 1]) };
+    },
+  };
+  const names = Object.keys(answers) as (keyof typeof answers)[];
+  const small: Runtime = {
+    open() {
+      const name = names.shift() as keyof typeof answers;
+      return Promise.resolve({
+        run(inputs) {
+          asked[name] = inputs;
+          return Promise.resolve(answers[name](inputs));
+        },
+        close: () => Promise.resolve(),
+      });
+    },
+  };
+  const known = new TextEncoder().encode(all.map((piece, index) => `${piece} ${index}\n`).join(''));
+  return {
+    ears: await EarEngine.open(small, () => Promise.resolve(known)),
+    asked,
+    targets,
+    looked,
+  };
+}
+
 describe('hearing', () => {
   it('writes what is said, one word after the other', async () => {
     const ears = await EarEngine.open(runtime, read);
@@ -82,7 +143,8 @@ describe('hearing', () => {
   it('does not write anything when nobody speaks', async () => {
     const ears = await EarEngine.open(runtime, read);
     expect(await ears.hear(recordingOf([]))).toBe('');
-    expect(await ears.hear({ sound: new Float32Array(0), rate: RATE })).toBe('');
+    const nothing = { sound: new Float32Array(0), rate: RATE, language: 'it' } as const;
+    expect(await ears.hear(nothing)).toBe('');
     await ears.close();
   });
 
@@ -103,74 +165,55 @@ describe('hearing', () => {
   });
 
   it('goes on from what it remembers, and jumps over what it has understood', async () => {
-    const asked: Record<string, Record<string, Values>> = {};
-    const targets: number[] = [];
-    const looked: number[] = [];
-    let opened = 0;
-    /** What each moment of the sound says: a piece and how many moments to jump. Two of them are nothing. */
-    const moments = [
-      [0, 0],
-      [2, 0],
-      [1, 3],
-      [2, 1],
-      [2, 1],
-      [0, 1],
-    ] as const;
-    /** The second time that the first moment is asked, there is another piece. */
-    let first = 0;
-    const small: Runtime = {
-      open() {
-        const name = (['encoder', 'decoder', 'joiner'] as const)[opened] as string;
-        opened += 1;
-        const floats = (values: number[], dims: number[]) => ({
-          data: Float32Array.from(values),
-          dims,
-        });
-        return Promise.resolve({
-          run(inputs) {
-            asked[name] = inputs;
-            if (name === 'encoder') {
-              return Promise.resolve({
-                // The first row is the number of the moment.
-                outputs: floats([0, 1, 2, 3, 4, 5, 9, 9, 9, 9, 9, 9], [1, 2, 6]),
-                encoded_lengths: { data: BigInt64Array.of(6n), dims: [1] },
-              });
-            }
-            if (name === 'decoder') {
-              const piece = (inputs.targets?.data as Int32Array)[0] as number;
-              const before = (inputs['states.1']?.data as Float32Array)[0] as number;
-              targets.push(piece, before);
-              const memory = floats([before + 1, ...Array<number>(1_279).fill(0)], [2, 1, 640]);
-              return Promise.resolve({
-                outputs: floats([before], [1, 1, 1]),
-                states: memory,
-                '162': memory,
-              });
-            }
-            const moment = (inputs.encoder_outputs?.data as Float32Array)[0] as number;
-            looked.push(moment);
-            const [piece, jump] =
-              moment === 0 && (first += 1) > 1 ? [2, 0] : (moments[moment] as readonly number[]);
-            const scores = [0, 0, 0, 0, 0, 0, 0];
-            scores[piece as number] = 1;
-            scores[3 + (jump as number)] = 1;
-            return Promise.resolve({ outputs: floats(scores, [1, 7, 1]) });
-          },
-          close: () => Promise.resolve(),
-        });
-      },
-    };
-    const known = new TextEncoder().encode('▁uno 0\n▁due 1\n<blk> 2\n');
-    const ears = await EarEngine.open(small, () => Promise.resolve(known));
+    const { ears, asked, targets, looked } = await scripted(['▁uno', '▁due'], {
+      0: [['▁due', 3]],
+      14: [
+        ['▁uno', 0],
+        [NOTHING, 0],
+      ],
+      16: [['▁due', 3]],
+      19: [['▁uno', 1]],
+    });
     expect(await ears.hear(recordingOf(['ciao']))).toBe('uno due uno');
-    // The first moment is asked again, because it had something; those with nothing go on by one at least.
-    expect(looked).toEqual([0, 0, 1, 2, 5]);
-    // It begins from nothing, and each piece comes with the memory of those before.
-    expect(targets).toEqual([2, 0, 0, 1, 1, 2, 0, 3]);
-    // A hundred times a second, for a second and a tenth.
-    expect(asked.encoder?.audio_signal?.dims).toEqual([1, 128, 111]);
-    expect(asked.encoder?.length?.data).toEqual(BigInt64Array.of(110n));
+    // A moment that had something is asked again; those with nothing go on by one at least.
+    expect(looked).toEqual([0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 14, 15, 16, 19]);
+    // It begins from nothing, and each piece comes with the memory of those before, also of the sentence.
+    expect(targets).toEqual([2, 0, 1, 1, 0, 2, 1, 3, 0, 4]);
+    // A hundred times a second: the sentence of JARVIS, with its silences, and a second and a tenth.
+    expect(asked.encoder?.audio_signal?.dims).toEqual([1, 128, 233]);
+    expect(asked.encoder?.length?.data).toEqual(BigInt64Array.of(232n));
     expect(asked.joiner?.encoder_outputs?.dims).toEqual([1, 2, 1]);
+  });
+
+  it('hears an answer to JARVIS, who speaks the language of the person', async () => {
+    const hear = async (script: Script, language: Locale = 'it', after = 0.3) => {
+      const { ears, asked } = await scripted(['▁sì', '▁domani', '.', ','], script);
+      const text = await ears.hear({ ...recordingOf(['ciao'], { after }), language });
+      return [text, Number(asked.encoder?.length?.data[0])];
+    };
+    // The full stop of the sentence is written when the next one begins.
+    expect(await hear({ ...at(5, '▁domani'), ...at(14, '. ▁sì .') })).toEqual(['Sì.', 232]);
+    expect(await hear(at(15, ', ▁domani .'))).toEqual(['Domani.', 232]);
+    // A noise, and nobody who speaks.
+    expect(await hear(at(16, '.'))).toEqual(['', 232]);
+    // Another sentence, which is shorter.
+    expect(await hear(at(12, '▁sì'))).toEqual(['', 232]);
+    expect(await hear(at(12, '▁sì'), 'en')).toEqual(['sì', 208]);
+    // What is longer is heard as it is: who speaks may be using another language.
+    expect(await hear(at(0, '▁domani'), 'it', 1.5)).toEqual(['domani', 230]);
+  });
+
+  it('writes with all the letters of the languages it understands, and with no others', async () => {
+    const write = async (...rows: string[]) => {
+      const pieces = rows.flatMap((row) => row.split(' '));
+      // In the same moment it does not write more than ten.
+      const script = Object.assign({}, ...rows.map((row, index) => at(14 + index, row))) as Script;
+      const { ears } = await scripted(['-', ...pieces], script);
+      return ears.hear(recordingOf(['ciao']));
+    };
+    const ours = ['à è é ì ò ù â ê î ô', 'û ë ï ü ö ä ß ç ñ á', 'í ó ú ã õ æ ø å œ Œ'] as const;
+    expect(await write(...ours)).toBe(ours.join('').replaceAll(' ', ''));
+    expect(await write('s č ž ш ω p')).toBe('s----p');
   });
 
   it('gives its weights to the model that needs them', async () => {

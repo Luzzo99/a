@@ -67,9 +67,9 @@ describe('the attention of who listens', () => {
     const { attention } = follow(
       together(room(6), say(['domani', 'ciao']), room(6), say(['jarvis']), room(6)),
     );
-    const said = attention.said;
-    expect(said?.sound.length).toBeLessThan(seconds(3.5));
-    expect(await ears.hear(said as NonNullable<typeof said>)).toBe('domani ciao jarvis');
+    const said = attention.said as NonNullable<typeof attention.said>;
+    expect(said.sound.length).toBeLessThan(seconds(3.5));
+    expect(await ears.hear({ ...said, language: 'it' })).toBe('domani ciao jarvis');
     await ears.close();
   });
 

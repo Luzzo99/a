@@ -419,7 +419,7 @@ funziona ([difetto 225298](https://bugs.webkit.org/show_bug.cgi?id=225298)), e d
 [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) di NVIDIA: riconosce da solo la lingua e
 scrive anche la punteggiatura. Ne conosce venticinque, ma JARVIS gli lascia usare soltanto le lettere dell'italiano e delle
 lingue che ne condividono l'alfabeto (inglese, francese, tedesco, spagnolo, portoghese, olandese, danese, svedese,
-finlandese, estone): una parola detta da sola potrebbe essere di chiunque, e «stop» arriverebbe scritto in cirillico.
+finlandese): altrimenti «stop», detto da solo, potrebbe arrivare scritto in cirillico.
 
 - **Arriva quando la persona lo chiede,** come la voce, da Altro → Voce e personalità: 488 MB, in `DATA_DIR/ears`. Di un
   archivio così grande non si tiene mai in memoria più di un pezzo (`voice-engine/src/prepare`).
@@ -435,9 +435,13 @@ finlandese, estone): una parola detta da sola potrebbe essere di chiunque, e «s
   annulla la richiesta di prima. Se il computer è veloce si dà un'occhiata anche mentre la persona parla, e le parole
   compaiono. Dopo dodici secondi si taglia a una pausa, dopo ventiquattro nel punto più silenzioso: una parte tagliata non
   si annulla più, altrimenti un computer lento ricomincerebbe sempre da capo.
+- **Una parola si capisce come una risposta** (`voice-engine/src/ears/sentences.ts`). Da un «sì» detto da solo il modello
+  non riconosce la lingua, e il rumore di un piatto gli sembra una parola. Ciò che dura meno di due secondi e un quarto lo
+  sente perciò dopo una frase di JARVIS, «Va bene, signore.» o «Very well, sir.», secondo la lingua di chi parla: sa così
+  in che lingua aspettarsi la risposta e com'è fatta una voce. Si scrive solo ciò che viene dopo. Una frase più lunga si
+  riconosce da sola, e può essere in un'altra lingua. [Quanto cambia](TESTING.md#lascolto-privato).
 - **Un rumore non è un turno.** Se nella registrazione non ci sono parole, JARVIS torna ad ascoltare e non dice nulla. Un
-  rumore che non finisce mai non tiene aperte le orecchie né la dettatura. Uno breve, come un piatto che sbatte, a volte
-  diventa invece una parola: [quanto spesso](TESTING.md#lascolto-privato).
+  rumore che non finisce mai non tiene aperte le orecchie né la dettatura.
 - **Turni, «basta», eco e parlargli sopra** restano quelli descritti prima: cambia solo chi scrive le parole.
 - **Microfono.** Nel browser lo legge un AudioWorklet (`public/microphone.js`), nell'app installata Expo: 16.000 valori
   al secondo, un canale. La prima volta serve un tocco sul nucleo; poi, aperta la conversazione, JARVIS ascolta da solo.

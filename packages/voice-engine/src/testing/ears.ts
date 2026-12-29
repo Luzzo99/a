@@ -1,7 +1,6 @@
-import { EAR_FILES } from '../ears/engine.ts';
+import { EAR_FILES, type Speech } from '../ears/engine.ts';
 import { BANDS, bandOf, RATE } from '../ears/features.ts';
 import { bytesOf, FLOAT, INT32, INT64 } from '../prepare/onnx-file.ts';
-import type { Recording } from '../wav.ts';
 import { model, place } from './onnx.ts';
 
 /**
@@ -39,12 +38,17 @@ const TOGETHER = 8;
 const LOOKS = 3 * TOGETHER;
 const MEMORY = [2, 1, 640];
 
-/** How loud each chord is, compared with the rest of the recording. Its numbers are in another file. */
+/**
+ * How loud each chord is, compared with the rest of the recording and with the other notes of the same
+ * moment: a noise has them all. Its numbers are in another file.
+ */
 function encoder(): [model: Uint8Array, weights: Uint8Array] {
   const chords = new Float32Array(WIDTH * BANDS * LOOKS);
   PIECES.forEach(({ of, loud }, index) => {
+    const row = index * BANDS * LOOKS;
+    chords.fill(-loud / (BANDS * LOOKS), row, row + BANDS * LOOKS);
     for (const note of chord(of)) {
-      const start = (index * BANDS + bandOf(note)) * LOOKS;
+      const start = row + bandOf(note) * LOOKS;
       chords.fill(loud / (NOTES * LOOKS), start, start + LOOKS);
     }
   });
@@ -180,7 +184,7 @@ const NOISE = 0.17;
 export function recordingOf(
   words: readonly Word[],
   { rate = RATE, loud = 0.3, before = 0.3, after = 0.3 } = {},
-): Recording {
+): Speech {
   const long = (seconds: number) => Math.round(seconds * rate);
   const each = WORD_SECONDS + REST_SECONDS;
   let seed = 7;
@@ -200,5 +204,5 @@ export function recordingOf(
       sound[start + at] = (sound[start + at] as number) + (loud / NOTES) * edge * value;
     }
   });
-  return { sound, rate };
+  return { sound, rate, language: 'it' };
 }

@@ -15,9 +15,9 @@ import {
   SOURCE,
   type ModelList,
 } from '@jarvis/voice-engine';
+import type { Speech } from '@jarvis/voice-engine/ears';
 import type { Say } from '@jarvis/voice-engine/engine';
 import { Remote } from '@jarvis/voice-engine/remote';
-import type { Recording } from '@jarvis/voice-engine/wav';
 import type { Config } from '../core/config';
 import { FOR_BIG_FILES, move, remove } from '../core/files';
 import type { ModelTask } from './model-worker';
@@ -324,4 +324,4 @@ export function modelsFor(
 export const voiceIn = (folder: string, options?: ModelFolderOptions): VoiceHome =>
   new ModelFolder<Say, Uint8Array>('voice', folder, options);
 export const earsIn = (folder: string, options?: ModelFolderOptions): EarsHome =>
-  new ModelFolder<Recording, string>('ears', folder, options);
+  new ModelFolder<Speech, string>('ears', folder, options);

@@ -1,8 +1,8 @@
 import { AppError, type Logger } from '@jarvis/shared';
 import type { Locale, OwnModel as Status } from '@jarvis/types';
+import type { Speech } from '@jarvis/voice-engine/ears';
 import type { Say } from '@jarvis/voice-engine/engine';
 import type { Remote } from '@jarvis/voice-engine/remote';
-import type { Recording } from '@jarvis/voice-engine/wav';
 import { say } from '../core/language';
 
 /** Where a model is kept, and where it works: a computer and a page do it differently. */
@@ -214,6 +214,6 @@ export class OwnModel<Asked, Answer> {
 export type VoiceHome = ModelHome<Say, Uint8Array>;
 /** Reads aloud. */
 export type NaturalVoice = OwnModel<Say, Uint8Array>;
-export type EarsHome = ModelHome<Recording, string>;
+export type EarsHome = ModelHome<Speech, string>;
 /** Understand what is said. */
-export type OwnEars = OwnModel<Recording, string>;
+export type OwnEars = OwnModel<Speech, string>;

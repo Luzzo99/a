@@ -5,10 +5,11 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Speech } from '@jarvis/voice-engine/ears';
 import type { Say } from '@jarvis/voice-engine/engine';
 import { Remote, serve, type Port } from '@jarvis/voice-engine/remote';
 import { earFiles, HUM_PACE, humFiles, recordingOf } from '@jarvis/voice-engine/testing';
-import { wav, type Recording } from '@jarvis/voice-engine/wav';
+import { wav } from '@jarvis/voice-engine/wav';
 import type { ModelHome } from '../../src/voice/own-model';
 
 function archiveOf(files: ReadonlyMap<string, Uint8Array>): Buffer {
@@ -168,12 +169,12 @@ export class FakeVoiceHome extends FakeHome<Say, Uint8Array> {
   }
 }
 
-export class FakeEarsHome extends FakeHome<Recording, string> {
+export class FakeEarsHome extends FakeHome<Speech, string> {
   constructor(
     here = false,
     /** What is understood of each recording, one after the other. */
-    public understood: (recording: Recording) => string | Promise<string> = () => 'Ciao',
+    public understood: (speech: Speech) => string | Promise<string> = () => 'Ciao',
   ) {
-    super(here, 2_000, (recording) => this.understood(recording));
+    super(here, 2_000, (speech) => this.understood(speech));
   }
 }

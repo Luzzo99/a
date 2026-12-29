@@ -469,7 +469,7 @@ export class VoiceService {
     const { ears } = this.options;
     const isWav = isWavFile(file.data);
     // What stays here costs nothing, and nobody else hears it.
-    if (ears?.state === 'ready' && isWav) return this.understand(ears, file.data, signal);
+    if (ears?.state === 'ready' && isWav) return this.understand(ears, file.data, user, signal);
     if (ears?.state === 'ready' && !this.options.speech) {
       throw new AppError('unsupported_media_type', "L'ascolto privato capisce solo i file WAV");
     }
@@ -495,7 +495,12 @@ export class VoiceService {
     });
   }
 
-  private async understand(ears: OwnEars, file: Uint8Array, signal: AbortSignal): Promise<string> {
+  private async understand(
+    ears: OwnEars,
+    file: Uint8Array,
+    { locale }: UserRow,
+    signal: AbortSignal,
+  ): Promise<string> {
     if (this.recordings >= MOST_RECORDINGS) {
       throw new AppError('rate_limited', "L'ascolto privato ha già molto da capire", {
         retryable: true,
@@ -510,7 +515,7 @@ export class VoiceService {
           `L'ascolto privato capisce registrazioni fino a ${LONGEST_RECORDING} secondi`,
         );
       }
-      return await ears.ask(recording, signal);
+      return await ears.ask({ ...recording, language: locale }, signal);
     } finally {
       this.recordings -= 1;
     }

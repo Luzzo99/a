@@ -138,6 +138,17 @@ describe('private listening', () => {
   });
 });
 
+it('is told which language each person speaks', async () => {
+  const home = new FakeEarsHome(true, ({ language }) => (language === 'it' ? 'Sì.' : 'Yes.'));
+  const server = await Harness.start({ overrides: { earsHome: home } });
+  const [anna, john] = [await server.signUp(), await server.signUp({ locale: 'en' })];
+  expect(await hear(anna, wavOf(['ciao']))).toBe('Sì.');
+  expect(await hear(john, wavOf(['ciao']))).toBe('Yes.');
+  await john.api.call(API.updateMe, { body: { locale: 'it' } });
+  expect(await hear(john, wavOf(['ciao']))).toBe('Sì.');
+  await server.close();
+});
+
 it('is not said to have stopped when it is thrown away while it listens', async () => {
   const home = new FakeEarsHome(true, () => new Promise(() => undefined));
   const server = await Harness.start({ overrides: { earsHome: home } });

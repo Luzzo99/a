@@ -9,12 +9,11 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parentPort, workerData, type MessagePort } from 'node:worker_threads';
 import type { OwnModelName } from '@jarvis/types';
-import { EarEngine } from '@jarvis/voice-engine/ears';
+import { EarEngine, type Speech } from '@jarvis/voice-engine/ears';
 import { VoiceEngine, type Say } from '@jarvis/voice-engine/engine';
 import { onnxRuntime } from '@jarvis/voice-engine/onnx';
 import { prepareEars, prepareVoice } from '@jarvis/voice-engine/prepare';
 import { serve, type Port, type Reply, type Request } from '@jarvis/voice-engine/remote';
-import type { Recording } from '@jarvis/voice-engine/wav';
 import * as ort from 'onnxruntime-web';
 
 export type ModelTask =
@@ -51,7 +50,7 @@ function work({ model, folder, threads }: ModelTask & { type: 'work' }): void {
       return engine.say.bind(engine);
     });
   } else {
-    serve<Recording, string>(port(), async () => {
+    serve<Speech, string>(port(), async () => {
       const engine = await EarEngine.open(onnxRuntime(ort), read);
       return engine.hear.bind(engine);
     });
