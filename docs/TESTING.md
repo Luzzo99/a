@@ -144,6 +144,10 @@ sentono più nulla dopo che la pagina ha parlato. Controlla turni, interruzioni,
 `aloud.test.ts` controlla le chat scritte: che la risposta si senta mentre arriva, e che cosa la fa tacere. Poi fa scattare
 un promemoria: si deve sentire dopo il primo tocco, o quando la risposta in corso è finita.
 
+**La pagina di claude.ai.** `page.test.ts` la usa in un browser che conserva i dati sul disco, come quello di una persona.
+Con i dati in memoria, come nelle altre prove, tutto torna più in fretta e in un altro ordine: così era sfuggito che in
+Chrome la pagina, chiusa, non si riapriva più.
+
 **Finestre e nomi della pagina.** `page.test.ts` apre JARVIS in due finestre: continua l'ultima, l'altra si riprende il
 posto con un tocco, e chi lo ha perso non può cambiare i dati, neanche quando una delle due è bloccata nel mezzo di una
 scrittura. Poi imita claude.ai quando all'indirizzo si aggiunge `#parla`: si apre la conversazione a voce, e ciò che si

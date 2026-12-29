@@ -134,6 +134,8 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 
 ### Corretto
 
+- La pagina di claude.ai non si riapriva in Chrome su un computer: diceva di non riuscirci e proponeva di ricominciare da
+  capo. I dati non erano persi.
 - Le icone dell'app erano fuori centro.
 - Durante una chiamata alcuni agenti non riuscivano a conservare una correzione.
 - Chi parlava sopra a «Sono qui, signore» risultava aver interrotto la risposta di prima.

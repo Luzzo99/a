@@ -202,7 +202,8 @@ export class BrowserStore implements Store {
       table.put(this.owner, OWNER);
       const paths = table.getAllKeys();
       const files = table.getAll() as IDBRequest<KeptFile[]>;
-      finish();
+      // Not before: Chrome says that all is over while the largest files are still coming from the disk.
+      files.addEventListener('success', () => finish());
       return () => {
         const found = new Map(
           paths.result.map((path, index) => [path as string, files.result[index]!]),

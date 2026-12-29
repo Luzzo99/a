@@ -1,9 +1,13 @@
 import { existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   chromium,
   webkit,
   type Browser,
+  type BrowserContext,
   type BrowserContextOptions,
   type Locator,
   type Page,
@@ -43,19 +47,28 @@ export const EXTERNAL_AI: HarnessOptions = {
 export const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 export const DESKTOP = { viewport: { width: 1280, height: 800 } };
 
-/** `channel` chooses which version of Chromium. */
+const CHROMIUM = {
+  args: [
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+    '--use-fake-device-for-media-stream',
+    '--use-fake-ui-for-media-stream',
+  ],
+};
+
+/** `channel` chooses which version of Chromium. What the pages keep stays in memory. */
 export const launchBrowser = (channel?: string): Promise<Browser> =>
-  SAFARI
-    ? webkit.launch()
-    : chromium.launch({
-        ...(channel ? { channel } : {}),
-        args: [
-          '--use-angle=swiftshader',
-          '--enable-unsafe-swiftshader',
-          '--use-fake-device-for-media-stream',
-          '--use-fake-ui-for-media-stream',
-        ],
-      });
+  SAFARI ? webkit.launch() : chromium.launch({ ...(channel ? { channel } : {}), ...CHROMIUM });
+
+/** The browser of a person: what the pages keep goes on the disk, which is slower, and comes back in another order. */
+export async function launchOwnBrowser(options: BrowserContextOptions): Promise<BrowserContext> {
+  const profile = await mkdtemp(join(tmpdir(), 'jarvis-profile-'));
+  const context = SAFARI
+    ? await webkit.launchPersistentContext(profile, options)
+    : await chromium.launchPersistentContext(profile, { ...CHROMIUM, ...options });
+  context.once('close', () => void rm(profile, { recursive: true, force: true }));
+  return context;
+}
 
 /** The compiled app, in a real browser, with a real server behind it. Only the AI is simulated. */
 export class App {

@@ -200,11 +200,14 @@ onIphone('says which step to do again, with the number it has in the page', asyn
       await change({ problem: problem as keyof typeof advice });
       await screen.findByText(first);
       const numbers = [numberOf(first), numberOf(last)];
-      const said = await screen.findByText(/^Ci siamo quasi/);
-      const text = String(said.props.children);
-      expect(text).toContain(words.replaceAll('*', () => numbers.shift()!));
-      // Whoever does not see it finds out too.
-      expect(announce).toHaveBeenLastCalledWith(text);
+      const expected = words.replaceAll('*', () => numbers.shift()!);
+      // The steps of two advices may be the same: what is said is what changes.
+      await waitFor(() => {
+        const text = String(screen.getByText(/^Ci siamo quasi/).props.children);
+        expect(text).toContain(expected);
+        // Whoever does not see it finds out too.
+        expect(announce).toHaveBeenLastCalledWith(text);
+      });
     }
   };
   await follows();

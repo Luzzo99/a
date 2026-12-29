@@ -137,8 +137,8 @@ describe('the voice in the chat', () => {
     await see(page, 'Oggi a Genova c’è il sole.').waitFor();
     await press(page, 'Ascolta');
     await expect.poll(() => speech.spoken.at(-1)?.text).toBe('Oggi a Genova c’è il sole.');
-    // The button comes back when the reading is over.
-    await page.getByRole('button', { name: 'Ascolta', exact: true }).waitFor();
+    // The button comes back when the reading is over, or when the browser never says that it is.
+    await page.getByRole('button', { name: 'Ascolta', exact: true }).waitFor({ timeout: 25_000 });
   });
 
   it('reads the answers by itself, or leaves them to the screen reader', async () => {

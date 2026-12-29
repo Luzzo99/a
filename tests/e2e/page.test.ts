@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { humFiles } from '@jarvis/voice-engine/testing';
-import type { Browser, BrowserContext, Page } from 'playwright';
+import type { BrowserContext, Page } from 'playwright';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { docx, pdf, png, xlsx } from '../../apps/backend/tests/support/files';
 import { humSeconds } from '../../apps/backend/tests/support/voice';
@@ -11,7 +11,7 @@ import { RUNTIME } from '../../apps/page/src/server/voice-list';
 import { FakeClaude, PageHost } from '../support/claude-page';
 import { photoOfPhone } from '../support/photo';
 import { followRecordings, giveEars, giveVoice } from '../support/voice';
-import { confirm, launchBrowser, PHONE, pick, press, SAFARI, see, type, write } from './support';
+import { confirm, launchOwnBrowser, PHONE, pick, press, SAFARI, see, type, write } from './support';
 
 /** The page that somebody tries on claude.ai: app, server and database are all inside it. */
 
@@ -20,18 +20,17 @@ vi.setConfig({ testTimeout: 90_000 });
 
 const PICTURES = fileURLToPath(new URL('../failures', import.meta.url));
 let host: PageHost;
-let browser: Browser;
 let context: BrowserContext;
 let claude: FakeClaude;
 let problems: string[];
 
 beforeAll(async () => {
-  [host, browser] = await Promise.all([PageHost.start(), launchBrowser()]);
+  host = await PageHost.start();
 });
 beforeEach(async () => {
   claude = new FakeClaude();
   problems = [];
-  context = await browser.newContext({ ...PHONE, locale: 'it-IT', timezoneId: 'Europe/Rome' });
+  context = await launchOwnBrowser({ ...PHONE, locale: 'it-IT', timezoneId: 'Europe/Rome' });
   context.on('weberror', (error) => problems.push(error.error().stack ?? error.error().message));
   context.on('console', (message) => {
     const text = message.text();
@@ -54,10 +53,7 @@ afterEach(async ({ task }) => {
   host.voice = voiceFiles('none', []);
   expect(problems).toEqual([]);
 });
-afterAll(async () => {
-  await browser.close();
-  await host.close();
-});
+afterAll(() => host.close());
 
 /** What happens to a page before it opens, and the name after the address. */
 interface Opening {
