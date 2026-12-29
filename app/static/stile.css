@@ -127,8 +127,8 @@ dialog::backdrop{background:#0b060ecc}
 .foglio{width:100%;max-width:none;margin:auto 0 0;max-height:88dvh;border-radius:26px 26px 0 0;background:var(--prugna);overflow:hidden}
 .foglio[open]{display:flex;flex-direction:column;animation:sale .26s cubic-bezier(.2,.8,.3,1)}
 @keyframes sale{from{translate:0 40px;opacity:0}}
-.foglio>header{display:flex;align-items:center;justify-content:space-between;padding:16px var(--lato) 12px;gap:12px}
-.foglio .corpo{overflow-y:auto;overscroll-behavior:contain;padding:2px var(--lato) calc(24px + env(safe-area-inset-bottom));display:grid;gap:16px}
+.foglio>header{display:flex;align-items:center;justify-content:space-between;padding:16px var(--lato) 7px;gap:12px}
+.foglio .corpo{overflow-y:auto;overscroll-behavior:contain;padding:7px var(--lato) calc(24px + env(safe-area-inset-bottom));display:grid;gap:16px}
 .foglio textarea,.foglio .segmenti button{background:var(--prugna2)}
 .foglio .segmenti [aria-pressed=true]{background:var(--linea)}
 .passi{margin:0;padding-left:22px;display:grid;gap:10px}
