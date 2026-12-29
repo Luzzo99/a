@@ -365,6 +365,46 @@ class Coda(unittest.IsolatedAsyncioTestCase):
                 await coda._testi(l)
         self.assertNotIn("testi", l)
 
+    async def test_memoria_finita_mentre_scrive_i_testi(self):
+        """«Riprova» deve poterli scrivere; ma un PC che non ce la fa mai va avanti con le parole di chi ha scritto l'idea."""
+        inglese = "Wide shot. A small white sailboat crosses a calm sea at sunset, and the warm light shines on the water."
+        for quanti, esiti in ((1, [inglese]), (2, [None, inglese]), (9, [None, "una barca a vela"])):
+            m = MotoreFinto(*[motore.PocaMemoria("poca") for _ in range(quanti)])
+
+            async def esegui(grafo, *resto, m=m):
+                if m.guasti:
+                    raise m.guasti.pop(0)
+                return {n: {"text": [inglese]} for n, x in grafo.items() if x["class_type"] == "PreviewAny"}
+            m.esegui, m.pronto = esegui, mock.AsyncMock()
+            coda = lavori.Lavori(m)
+            coda.avanzamento = mock.MagicMock()
+            l = coda.nuovo("foto", idea="una barca a vela", formato="orizzontale")
+            coda.attivo = l
+            with mock.patch.object(lavori, "PROVA", False):
+                for atteso in esiti:
+                    if atteso is None:
+                        with self.assertRaises(motore.PocaMemoria):
+                            await coda._testi(l)
+                        self.assertNotIn("testi", l)
+                    else:
+                        await coda._testi(l)
+            self.assertEqual(l["testi"], {"foto": esiti[-1]})
+            self.assertEqual(("nota" in l, "senza_testi" in l), (quanti == 9,) * 2, "si dice solo se e' successo")
+
+    async def test_il_tempo_conta_anche_il_tentativo_non_riuscito(self):
+        """Se si rifa' solo l'ultimo passaggio, il video non deve sembrare veloce come quello."""
+        m, ora = MotoreFinto(None, motore.PocaMemoria("poca", "dec")), [0]
+        vero = m.esegui
+
+        async def esegui(*args):
+            ora[0] += 100
+            return await vero(*args)
+        m.esegui = esegui
+        coda = lavori.Lavori(m)
+        with mock.patch.object(lavori, "orologio", lambda: ora[0]):
+            await self.svolgi(coda, self.video(coda))
+        self.assertEqual([v for k, v in json.loads(lavori.TEMPI.read_text()).items() if k.startswith("video:")], [200])
+
     async def test_chiuso_mentre_si_annulla(self):
         """Chi ha annullato e poi chiude il programma non deve ritrovarsi il lavoro che riparte da solo."""
         for salvo, resta in ((False, None), ("suono", ("in coda", "", False)), ("quattrok", ("in coda", "auto", False))):

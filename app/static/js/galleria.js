@@ -8,6 +8,7 @@ const FORMA = {orizzontale: 16 / 9, verticale: 9 / 16, quadrato: 1};
 const CARICATO = 'Video caricato';
 let filtro = 'tutto', scelti = null, aperto = null; // scelti = elenco di id mentre si uniscono i video
 let arriva = ''; // a che punto e' il video che si sta caricando
+let visti; // i lavori che c'erano gia'
 
 export const video = l => l.file?.endsWith('.mp4');
 const finite = () => tutto.lavori.filter(l => l.stato === 'fatto' && l.file);
@@ -15,12 +16,7 @@ const finite = () => tutto.lavori.filter(l => l.stato === 'fatto' && l.file);
 const mostrate = () => finite().filter(l => scelti ? video(l) : filtro === 'tutto' || (filtro === 'video' ? video(l) : filtro === 'foto' ? !video(l) : l.cuore));
 const vicine = l => { const f = mostrate(); return f.some(x => x.id === l.id) ? f : finite(); };
 const forma = l => l.misura ? l.misura[0] / l.misura[1] : FORMA[l.formato] || 1;
-// quello che sta per nascere si deve vedere: un filtro rimasto acceso lo nasconderebbe
-const mostraTutto = () => { filtro = 'tutto'; scelti = null; };
-async function chiedi(l, cosa, d = {}) {
-  await api(`lavori/${l.id}/${cosa}`, d);
-  if (['4k', 'suono', 'allunga', 'rifai'].includes(cosa)) mostraTutto();
-}
+const chiedi = (l, cosa, d = {}) => api(`lavori/${l.id}/${cosa}`, d);
 const aggiorna = () => document.dispatchEvent(new Event('aggiorna'));
 
 // ------------------------------------------------------------ in corso
@@ -84,7 +80,7 @@ function opera(l) {
   if (video(l) && !scelti && matchMedia('(hover:hover)').matches) {
     let v;
     b.addEventListener('pointerenter', () => { v = h('video', {src: '/file/' + l.file, muted: true, loop: true, autoplay: true, playsInline: true}); b.insertBefore(v, b.children[1]); });
-    b.addEventListener('pointerleave', () => v?.remove());
+    b.addEventListener('pointerleave', () => { ferma(b); v?.remove(); }); // senza «ferma» il file resta aperto e Windows non lo elimina
   }
   return b;
 }
@@ -96,7 +92,7 @@ function spunta(id) {
 
 const unisci = dissolvenza => azione(async () => {
   await api('crea', {tipo: 'unisci', pezzi: scelti, dissolvenza});
-  mostraTutto();
+  scelti = null;
   avviso('Unisco i video');
   aggiorna();
 });
@@ -109,7 +105,6 @@ function caricaVideo() {
     if (f.size > 700 * 2 ** 20) return avviso('Il video è troppo grande: al massimo 700 MB. Accorcialo dall’app Foto e riprova.', true);
     const dice = testo => { arriva = testo; const s = $('#carica-video'); if (s) s.textContent = arriva; };
     arriva = 'Lo sto caricando';
-    mostraTutto();
     disegna();
     try {
       await carica('carica?video=1', f, q => dice(`Lo sto caricando: ${Math.round(q * 100)}%. Tieni acceso lo schermo`));
@@ -124,6 +119,10 @@ function caricaVideo() {
 }
 
 export function disegna() {
+  // quello che nasce si deve vedere: un filtro rimasto acceso lo nasconderebbe
+  const vivi = tutto.lavori.filter(l => l.stato !== 'errore' && l.tipo !== 'copione').map(l => l.id);
+  if (visti && vivi.some(id => !visti.includes(id))) filtro = 'tutto';
+  visti = vivi;
   const corso = tutto.lavori.filter(l => l.stato === 'in corso' && l.tipo !== 'copione');
   const fila = [...tutto.lavori].reverse().filter(l => ['in coda', 'arrivo', 'errore'].includes(l.stato) && l.tipo !== 'copione');
   const opere = mostrate();
@@ -237,7 +236,7 @@ function ferma(v) {
 }
 
 export function prepara() {
-  document.addEventListener('creato', () => { mostraTutto(); disegna(); });
+  document.addEventListener('creato', () => (scelti = null));
   $('#visore').addEventListener('close', e => {
     if (e.target !== e.currentTarget) return;
     ferma(e.target);

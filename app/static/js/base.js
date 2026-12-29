@@ -65,7 +65,9 @@ export function carica(indirizzo, file, avanza) {
 /** Ridisegna un pezzo di pagina lasciando chi usa la tastiera o VoiceOver sullo stesso comando, non in cima alla pagina. */
 export function sulPosto(dove, ridisegna) {
   const tasti = () => [...dove.querySelectorAll('button,input,textarea')], nome = e => e.id || e.getAttribute('aria-label') || e.textContent;
-  const io = document.activeElement, prima = tasti(), posto = prima.indexOf(io), punto = posto < 0 ? null : io.selectionStart;
+  const io = document.activeElement, prima = tasti();
+  // con il mouse no: la barra spaziatrice, invece di scorrere la pagina, premerebbe il comando rimasto li'
+  const posto = io.matches(':focus-visible') ? prima.indexOf(io) : -1, punto = posto < 0 ? null : io.selectionStart;
   const quale = prima.filter(e => nome(e) === nome(io)).indexOf(io);
   ridisegna();
   if (posto < 0 || dove.contains(document.activeElement)) return;
@@ -73,6 +75,8 @@ export function sulPosto(dove, ridisegna) {
   ora?.focus({preventScroll: true});
   if (punto != null && ora?.matches('textarea')) ora.setSelectionRange(punto, punto);
 }
+// Invio tenuto premuto vale una volta sola: con il comando che resta sotto le dita toglierebbe una scena dopo l'altra.
+document.addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter' && e.target.closest('button')) e.preventDefault(); });
 
 let sparisce;
 const a = $('#avviso'), fuori = () => document.body.append(a);
@@ -121,12 +125,16 @@ export function conferma(titolo, testo, si, f) {
     h('button', {class: 'secondo', onclick: azione(async () => { await f(); chiudi(); })}, si)));
 }
 
+/** Con un doppio clic il secondo cade su quello che il primo ha appena aperto o scoperto: non deve fare niente. */
+let fogli = 0;
+document.addEventListener('click', e => {
+  const ora = document.querySelectorAll('dialog[open]').length;
+  if (e.detail < 2) fogli = ora;
+  else if (ora !== fogli) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+
 /** Toccare fuori chiude il foglio, ma non se dentro c'e' qualcosa di scritto: si perderebbe. */
 export function chiudiToccandoFuori(d) {
-  // con un doppio clic il secondo cade su quello che si e' appena aperto: non deve ne' scegliere un tasto ne' chiudere
-  let da = -1000;
-  new MutationObserver(() => { if (d.open) da = performance.now(); }).observe(d, {attributeFilter: ['open']});
-  d.addEventListener('click', e => { if (e.detail > 1 && performance.now() - da < 600) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   d.addEventListener('click', e => { if (e.target === d && ![...d.querySelectorAll('textarea')].some(t => t.value.trim())) d.close(); });
   d.addEventListener('click', e => { if (e.target.closest('[data-chiudi]')) d.close(); });
 }

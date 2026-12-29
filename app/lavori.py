@@ -29,6 +29,7 @@ VIDEO_SECONDI = 60      # i video caricati piu' lunghi vengono accorciati: il 4K
 PRUDENZA = ([], ["--disable-pinned-memory"],
             ["--disable-pinned-memory", "--disable-fast-disk", "--disable-comfy-compiler"],
             ["--disable-pinned-memory", "--disable-fast-disk", "--disable-comfy-compiler", "--disable-dynamic-vram"])
+_INTERNI = {"seme", "tentativi", "testi", "senza_testi", "clip", "prima", "rifinito", "grezzo"}  # la pagina non li riceve
 # Quanto pesa ogni passaggio finche' non si conoscono i tempi veri di questo PC.
 _PESI = {"testi": 1, "scena": 2, "foto": 2, "ritocco": 2, "video": 8, "4k": 4, "suono": 1, "unisci": 0.5}
 # A che punto e' un passaggio quando il motore lavora su un certo nodo: (inizio, fine).
@@ -73,12 +74,13 @@ class Avanzamento:
         return uno * quanti if uno else None
 
     @contextlib.contextmanager
-    def passo(self, chiave, etichetta, quanti=1):
+    def passo(self, chiave, etichetta, quanti=1, da=None):
+        """da: quando e' cominciato davvero, se si riprende un passaggio fatto a meta'."""
         if self.fatti < len(self.passi):
             self.passi[self.fatti] = (chiave, quanti)  # quello vero puo' essere diverso da quello previsto
         else:
             self.passi.append((chiave, quanti))
-        self.etichetta, self.inizio = etichetta, orologio()
+        self.etichetta, self.inizio = etichetta, orologio() if da is None else da
         self.quota, self.base, self.fetta = 0, 0, 1
         yield
         durata = (orologio() - self.inizio) / quanti
@@ -205,7 +207,7 @@ class Lavori:
         self.sveglia.set()
 
     def pubblico(self, l):
-        r = {k: v for k, v in l.items() if k not in ("seme", "tentativi", "testi", "clip", "prima", "rifinito", "grezzo")}
+        r = {k: v for k, v in l.items() if k not in _INTERNI}
         if l is self.attivo and self.avanzamento:
             r["avanzamento"], r["restano"] = self.avanzamento.misura()
             r["passo"] = self.avanzamento.etichetta
@@ -497,7 +499,12 @@ class Lavori:
                 rifiutati = set()
                 grafo = flussi.scrivi({n: (r.istruzioni, r.domanda, r.massimo * 3) for n, r in da_fare.items()},
                                       seme + giro, temperatura)
-                uscite = await self._motore(grafo, None)
+                try:
+                    uscite = await self._motore(grafo, None)
+                except m.PocaMemoria:  # adesso il motore riparte pulito: una seconda occasione, poi ci si ferma
+                    if giro:
+                        raise
+                    continue
                 for n, r in list(da_fare.items()):
                     testo, perche = frasi.controlla(r.idea, m.testo_prodotto(uscite, n), r.minimo, r.massimo, r.fedele,
                                                     r.camera)
@@ -510,6 +517,8 @@ class Lavori:
                         if perche == "rifiuto" and not n.startswith("suono"):  # un suono mancato non ferma il video
                             rifiutati.add(n)
                         registra(f"testo «{n}» scartato: {perche}")
+        except (m.PocaMemoria, m.Caduto):
+            raise
         except Problema as e:
             registra(f"testi non scritti: {e}")
         if rifiutati:  # ha detto di no anche la seconda volta
@@ -543,7 +552,19 @@ class Lavori:
             with self.avanzamento.passo("testi", "Scrivo le scene" if l["tipo"] == "storia" else "Leggo la richiesta"
                                         if l["tipo"] == "ritocco" else "Scrivo la scena", len(mancano)):
                 await self.motore.pronto(self._annullato)  # se non parte ci si ferma qui: l'idea non prende il posto dei testi
-                scritti = await self._scrivi({n: self._richiesta(l, n) for n in mancano}, l["seme"])
+                try:
+                    scritti = await self._scrivi({n: self._richiesta(l, n) for n in mancano}, l["seme"])
+                    l.pop("senza_testi", None)
+                except (m.PocaMemoria, m.Caduto) as e:
+                    # Con l'idea al posto dei testi «Riprova» non li scriverebbe piu', quindi la prima volta ci si ferma. La
+                    # seconda si va avanti lo stesso: un PC che non ce la fa mai altrimenti non creerebbe niente.
+                    if not l.get("senza_testi"):
+                        l["senza_testi"] = True
+                        raise
+                    scritti = {}
+                    registra(f"testi non scritti: {e}")
+                    self._nota(l, "Ho usato le tue parole così come sono, perché la memoria non è bastata per arricchirle. "
+                                  "Per riprovarci chiudi gli altri programmi e tocca «Rifai diverso».")
         for n in mancano:
             if n[-1].isdigit():
                 s = l["scene"][int(n[4:])]
@@ -591,7 +612,7 @@ class Lavori:
         i = partenza = min(self._gradino(nome), len(misure) - 1)
         # L'ultimo passaggio a riquadri piccoli vuole meno memoria e piu' tempo.
         gia = piccoli = bool(ricordo(f"riquadri_{nome}", 0))
-        pronta = fine = None
+        pronta = fine = da = None
         while True:
             w, h = flussi.misura_come(nome, misure[i], forma) if forma else misure[i]
             if pronta != (w, h):  # con un file nuovo il motore rifarebbe tutto, anche i passaggi gia' riusciti
@@ -601,14 +622,14 @@ class Lavori:
                 else:
                     foto = prepara_foto(trova_file(immagine), (w, h), "inizio.png", intera=bool(segue))
                 fine = prepara_foto(trova_file(finale), (w, h), "fine.png") if finale else None
-                pronta = w, h
+                pronta, da = (w, h), orologio()
             if PROVA:
                 totale, fps = flussi.risultato(nome, l.get("secondi", "5"))
                 grafo = flussi.finto("video", (w, h), totale, l["seme"], fps, nome == "sonoro")
             else:
                 grafo = flussi.video(nome, testo, (w, h), n, l["seme"], foto, fine, speciale, piccoli)
             try:
-                with self.avanzamento.passo(f"video:{nome}:{w}x{h}:{n}", "Do movimento"):
+                with self.avanzamento.passo(f"video:{nome}:{w}x{h}:{n}", "Do movimento", da=da):
                     fatto = await self._motore(grafo, tieni=not piccoli)
             except m.PocaMemoria as e:
                 if e.nodo != "dec" or piccoli:  # nell'ultimo passaggio bastano riquadri piu' piccoli: la misura resta quella

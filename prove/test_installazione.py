@@ -52,13 +52,19 @@ class Prove(unittest.TestCase):
             giri.append(self.i.a_fondo)
             while len(giri) == 1 and not self.i.alt.is_set():
                 time.sleep(0.01)
+            time.sleep(0.3)
         self.finto(self.i, "_gira", gira)
         self.finto(installazione, "raggiungibile", lambda url: True)
+        self.finto(sistema, "disco_libero_gb", lambda p: 100)
         self.i.avvia()
         installazione.SEGNO.write_text("{}")
         copia = installazione.COPIA / "archivio"
         copia.mkdir(parents=True)
-        self.i.ripara()
+        due = [threading.Thread(target=self.i.ripara) for _ in range(2)]  # chiesto insieme dal PC e dall'iPhone
+        for t in due:
+            t.start()
+        for t in due:
+            t.join(5)
         self.i.thread.join(5)
         self.assertEqual(giri, [False, True])
         self.assertFalse(installazione.SEGNO.exists() or copia.exists())
@@ -68,6 +74,22 @@ class Prove(unittest.TestCase):
         installazione.SEGNO.write_text("{}")
         self.assertRaisesRegex(Problema, "serve internet", self.i.ripara)
         self.assertTrue(installazione.SEGNO.exists())
+
+    def test_ripara_senza_spazio_non_smonta_niente(self):
+        self.finto(installazione, "raggiungibile", lambda url: True)
+        self.finto(sistema, "disco_libero_gb", lambda p: 6)
+        installazione.SEGNO.write_text("{}")
+        self.assertRaisesRegex(Problema, "servono circa 8 GB", self.i.ripara)
+        self.assertTrue(installazione.SEGNO.exists())
+
+    def test_la_fila_aspetta_il_motore(self):
+        """Aperta una versione nuova con dei lavori in fila, non devono finire tutti in errore mentre si installa."""
+        coda = mock.Mock(ciclo=mock.AsyncMock())
+        self.finto(server, "coda", coda)
+        self.finto(installazione, "motore_pronto", mock.Mock(side_effect=[False, False, True]))
+        with mock.patch.object(server.asyncio, "sleep", mock.AsyncMock()) as dorme:
+            asyncio.run(server._ciclo())
+        self.assertEqual((dorme.await_count, coda.ciclo.await_count), (2, 1))
 
     def test_ripara_con_il_driver_vecchio_non_smonta_niente(self):
         for nome, valore in (("WINDOWS", True), ("CPU", False), ("raggiungibile", lambda url: True)):
@@ -137,9 +159,12 @@ class Prove(unittest.TestCase):
         self.finto(server.socket, "socket", Presa)
         self.finto(server, "_risponde", lambda porta: False)
         self.finto(server.time, "sleep", attese.append)
-        for libera in (server.PORTE[2], 51234):
+        for libera in (server.PORTE[2], server.RISERVA[0], 51234):
             self.assertEqual(server.apri_porta()[1], libera)
         self.assertEqual(attese, [])
+        permesso = (comune.APP / "permetti_rete.ps1").read_text()
+        for fascia in (server.PORTE, server.RISERVA):  # l'iPhone deve poter entrare da tutte e due
+            self.assertIn(f"'{fascia[0]}-{fascia[-1]}'", permesso)
 
     def test_il_motore_di_prima_sparisce_con_calma(self):
         """Dopo un guasto di memoria si riaccende subito, ma Windows tiene occupato il registro ancora per un attimo."""

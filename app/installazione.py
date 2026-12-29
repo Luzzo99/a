@@ -62,6 +62,7 @@ class Installazione:
         self.stato = {"fase": "", "fatti": 0, "totale": 0, "velocita": 0, "avviso": "", "errore": ""}
         self.finita = lambda: None  # chiamata quando qualcosa di nuovo e' pronto
         self.a_fondo = False        # dopo «Controlla e ripara» non ci si fida di niente
+        self.riparando = threading.Lock()
 
     def attiva(self):
         return self.thread is not None and self.thread.is_alive()
@@ -146,8 +147,12 @@ class Installazione:
                 raise Problema(sistema.SENZA_SCHEDA)
             if sistema.driver_vecchio(s):
                 raise Problema(sistema.DRIVER_VECCHIO)
+        self._controlla_disco(0 if python_pronto() else catalogo.COMPONENTI_GB)
+
+    def _controlla_disco(self, motore):
+        """motore: i GB che servono per installarlo (0 se c'e' gia')."""
         modelli = self.da_scaricare(self.scelti) / 1e9
-        serve = modelli + (0 if python_pronto() else catalogo.COMPONENTI_GB) + (MARGINE_GB if modelli else 0)
+        serve = modelli + motore + (MARGINE_GB if modelli else 0)
         libero = sistema.disco_libero_gb(BASE)
         if libero < serve and not PROVA:
             raise Problema(f"Sul disco servono circa {serve:.0f} GB liberi e ce ne sono {libero:.0f}. Libera spazio "
@@ -288,20 +293,26 @@ class Installazione:
 
     def ripara(self):
         """Ricontrolla tutto: quello che manca o e' rovinato viene scaricato di nuovo."""
-        # Il motore si smonta e si scarica di nuovo: senza scheda, driver o internet il programma resterebbe fermo.
+        # Il motore si smonta e si scarica di nuovo: senza scheda, driver, internet o spazio il programma resterebbe fermo.
         s = sistema.scheda()
         if WINDOWS and not CPU and (not s or sistema.driver_vecchio(s)):
             raise Problema(sistema.DRIVER_VECCHIO if s else sistema.SENZA_SCHEDA)
         if not raggiungibile(catalogo.RUOTE[0][0]):
             raise Problema("Per riparare serve internet: controlla la connessione e riprova.")
-        self.pausa()
-        if self.attiva():  # si ricomincia da capo solo quando quella in corso si e' fermata
-            self.thread.join()
-        SEGNO.unlink(missing_ok=True)
-        for f in (MOTORE / "temp").glob("*"):
-            f.unlink() if f.is_file() else shutil.rmtree(f, ignore_errors=True)
-        self.a_fondo = True
-        self.avvia()
+        self._controlla_disco(catalogo.COMPONENTI_GB)
+        if not self.riparando.acquire(blocking=False):  # chiesto due volte insieme, dal PC e dall'iPhone
+            return
+        try:
+            self.pausa()
+            if self.attiva():  # si ricomincia da capo solo quando quella in corso si e' fermata
+                self.thread.join()
+            SEGNO.unlink(missing_ok=True)
+            for f in (MOTORE / "temp").glob("*"):
+                f.unlink() if f.is_file() else shutil.rmtree(f, ignore_errors=True)
+            self.a_fondo = True
+            self.avvia()
+        finally:
+            self.riparando.release()
 
     def _ricontrolla(self):
         """Rilegge ogni modello: un file puo' avere la misura giusta e il contenuto sbagliato."""

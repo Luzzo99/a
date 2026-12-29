@@ -100,8 +100,7 @@ function posto(titolo, foto, prendi, grande = false) {
     arrivano++;
     aggiornaBottone();
     try {
-      const r = await api('carica', file.files[0]).finally(() => arrivano--);
-      prendi(r);
+      prendi(await api('carica', file.files[0]).finally(() => arrivano--));
     } catch (e) {
       casella.classList.remove('attesa');
       aggiornaBottone();
@@ -114,7 +113,7 @@ function posto(titolo, foto, prendi, grande = false) {
 function posti() {
   if (m.modo === 'ritocco') {
     const altre = m.altre.map((f, i) => posto(`${i + 2}ª foto`, f, () => cambia({altre: m.altre.filter((_, n) => n !== i)})));
-    return h('div', {class: 'posti'}, posto(m.foto ? '1ª foto' : 'Scegli la foto da modificare', m.foto, r => cambia(r ? {foto: r.foto, formato: r.formato, intera: true} : {foto: null}), !m.foto),
+    return h('div', {class: 'posti'}, posto(m.foto ? '1ª foto' : 'Scegli la foto da modificare', m.foto, r => cambia({foto: r?.foto || null, intera: true}), !m.foto),
       m.foto && altre, m.foto && m.altre.length < 2 && posto("Aggiungi un'altra foto", null, r => cambia({altre: [...m.altre, r.foto]})));
   }
   if (m.modo === 'video') {
@@ -229,7 +228,7 @@ function statoBottone() {
     return {testo: inArrivo ? 'Si sta ancora scaricando' : `Serve il pacchetto «${{immagini: 'Immagini', video: 'Video', ritocco: 'Modifica foto'}[pacco]}»`,
       sotto: inArrivo ? 'Appena è pronto si accende da solo' : 'Si aggiunge da Impostazioni', no: true};
   }
-  if (arrivano) return {testo: 'Aspetto la foto…', sotto: '', no: true};
+  if (arrivano && ['video', 'ritocco'].includes(m.modo)) return {testo: 'Aspetto la foto…', sotto: '', no: true};
   const testo = {video: 'Crea il video', foto: m.quante === '1' ? "Crea l'immagine" : `Crea ${m.quante} immagini`, ritocco: 'Modifica la foto', storia: 'Crea la storia'}[m.modo];
   const manca = m.modo === 'ritocco' ? !m.foto || m.idea.trim().length < 3
     : m.modo === 'storia' ? m.scene.filter(s => s.idea?.trim().length > 2).length < 2 : m.idea.trim().length < 3 && !(m.modo === 'video' && m.foto);
@@ -259,13 +258,11 @@ const invia = azione(async evento => {
   }
 });
 
-const dividi = () => m.scene.some(s => s.idea?.trim())
-  ? conferma('Riscrivo le scene?', 'Quelle che ci sono adesso vengono sostituite.', 'Riscrivi', dividiOra) : dividiOra();
-const dividiOra = async () => {
+const dividi = azione(async () => {
   const [l] = await api('crea', {tipo: 'copione', idea: m.idea, quante: m.quante_scene});
   memoria.scrivi('copione', copione = l.id);
   disegna();
-};
+});
 
 const attesaCopione = () => tutto.lavori.find(x => x.id === copione)?.stato === 'in coda' && tutto.attivo
   ? 'La divido appena finisce il lavoro in corso' : 'Sto dividendo la storia…';
@@ -278,9 +275,12 @@ export function controllaCopione() {
     if (t && t.textContent !== attesaCopione()) t.lastChild.textContent = attesaCopione();
     return;
   }
+  if (document.querySelector('dialog[open]')) return; // si aspetta: nel foglio aperto puo' esserci qualcosa di scritto
   memoria.scrivi('copione', copione = null);
-  if (l?.stato === 'fatto') cambia({scene: l.scene.map(idea => ({idea}))});
+  const nuove = l?.stato === 'fatto' && {scene: l.scene.map(idea => ({idea}))}, scritte = m.scene.some(s => s.idea?.trim());
+  if (nuove && !scritte) cambia(nuove);
   else disegna();
+  if (nuove && scritte) conferma('Le scene nuove sono pronte', 'Le metto al posto di quelle che ci sono adesso?', 'Sostituisci', () => cambia(nuove));
   if (l?.stato === 'errore') avviso(l.errore, true);
   if (l) api(`lavori/${l.id}/elimina`, {}).catch(() => {});
 }
@@ -309,7 +309,7 @@ export function disegna() {
       m.modo === 'video' && posti(),
       storia && h('div', {class: 'righe'},
         segmenti('Quante scene', {2: '2', 3: '3', 4: '4', 5: '5', 6: '6'}, m.quante_scene, v => cambia({quante_scene: v})),
-        h('button', {id: 'dividi', class: 'secondo', disabled: !!copione || !tutto.pronti.immagini, onclick: azione(dividi)}, icona('crea'),
+        h('button', {id: 'dividi', class: 'secondo', disabled: !!copione || !tutto.pronti.immagini, onclick: dividi}, icona('crea'),
           copione ? attesaCopione() : m.scene.length ? 'Dividi di nuovo' : 'Dividi in scene'),
         m.scene.length ? null : h('p', {class: 'nota'}, "Il PC propone le scene e tu le correggi. Se preferisci, scrivile tu una per una.")),
       storia && scene(),

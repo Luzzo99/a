@@ -20,7 +20,8 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 button,input,textarea,select{font:inherit;color:inherit;border:0;border-radius:14px;background:none;padding:0;margin:0}
 button,label,summary{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:disabled{cursor:default}
-:focus-visible,label:has(:focus-visible){outline:3px solid var(--corallo);outline-offset:2px}
+:focus-visible{outline:3px solid var(--corallo);outline-offset:2px}
+label:has(:focus-visible){outline:3px solid var(--corallo);outline-offset:2px}
 .nota{color:var(--nebbia);font-size:15px}
 .errore{color:var(--rosso)}
 .solo-voce{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

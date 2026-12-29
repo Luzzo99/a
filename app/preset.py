@@ -245,9 +245,9 @@ IDEE = [
              "umbrellas, steam, pink and blue reflections.",
      "moto": "The person walks forward calmly, rain splashes in the puddles, the lights flicker and steam rises."},
     {"id": "bibita", "titolo": "Bibita ghiacciata", "formato": "verticale", "camera": "avvicina", "effetto": "",
-     "stile": "spot", "idea": "Una lattina rossa tra cubetti di ghiaccio e arance",
-     "foto": "Close-up. An unlabeled red drink can covered with cold drops stands among ice cubes and orange "
-             "slices, bright blue background, sunny light.",
+     "stile": "spot", "idea": "Una lattina argentata tra cubetti di ghiaccio e arance",
+     "foto": "Close-up. A plain shiny silver aluminum can with a smooth blank surface, covered with cold water drops, "
+             "stands among ice cubes and orange slices, bright blue background, sunny light.",
      "moto": "Ice cubes fall and bounce around the can, cold drops run down the metal, juice splashes in slow "
              "motion."},
     {"id": "castello", "titolo": "Il drago si sveglia", "formato": "orizzontale", "camera": "allontana",

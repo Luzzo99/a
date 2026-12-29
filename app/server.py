@@ -45,6 +45,7 @@ PORTA = MOTORE / "porta.json"  # dove risponde il programma aperto adesso
 STATICO = APP / "static"
 VERSIONE = (APP / "versione.txt").read_text().strip()
 PORTE = range(int(os.environ.get("STUDIO_PORTA", 7860)), int(os.environ.get("STUDIO_PORTA", 7860)) + 10)
+RISERVA = range(17860, 17870)
 RIAVVIA, CHIUDI = 42, 0
 FOTO_MASSIMA, VIDEO_MASSIMO = 60 * 2**20, 700 * 2**20
 VIDEO_CARICATO = "Video caricato"  # l'idea dei video che non abbiamo creato noi
@@ -332,8 +333,12 @@ async def azione(req):
             ricorda(f"misura_{l.get('motore', 'veloce')}", 0, 0)
         if "metodo semplice" in l.get("nota", ""):
             ricorda("quattrok_no", 0, 0)
+        via = {"scena"}
+        if l.get("senza_testi"):  # erano le parole cosi' come sono: si prova di nuovo ad arricchirle
+            via.add("testi")
+            copia.pop("testi", None)
         if l["tipo"] == "storia":
-            copia["scene"] = [{k: v for k, v in s.items() if k != "scena"} for s in l["scene"]]
+            copia["scene"] = [{k: v for k, v in s.items() if k not in via} for s in l["scene"]]
         return web.json_response([coda.pubblico(coda.aggiungi(coda.nuovo(l["tipo"], **copia)))])
     if l["stato"] != "fatto" or not l.get("file") or not trova_file(l["file"]).exists():
         raise Problema("Il file non c'è: aspetta che sia pronto.")
@@ -683,7 +688,9 @@ def apri_porta():
     Niente SO_EXCLUSIVEADDRUSE: dopo un riavvio Windows terrebbe la porta occupata finche' non scadono i
     collegamenti di prima. Per questo si controlla anche dopo averla presa: qualcuno potrebbe usarla solo su 127.0.0.1.
     """
-    for porta in (*PORTE, 0):  # 0 = una qualunque libera: Windows a volte le mette da parte tutte (Hyper-V, WSL, Docker)
+    # Windows a volte mette da parte cento porte di fila (Hyper-V, WSL, Docker): allora si usa un'altra fascia, sempre la
+    # stessa e gia' compresa in permetti_rete.ps1. 0 = una qualunque libera: l'iPhone non entra, ma il PC funziona.
+    for porta in (*PORTE, *RISERVA, 0):
         for _ in range(20):  # appena chiuso il programma di prima puo' restare occupata per qualche secondo
             s = socket.socket()
             if not WINDOWS:
@@ -729,7 +736,7 @@ async def principale():
     motore.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None, connect=5), trust_env=False)
     coda = Lavori(motore)
     sistema.alla_chiusura(coda.metti_da_parte)
-    giro = asyncio.create_task(coda.ciclo())
+    giro = asyncio.create_task(_ciclo())
     corridore = web.AppRunner(crea_app(porta), access_log=None, shutdown_timeout=1)
     await corridore.setup()
     await web.SockSite(corridore, s).start()
@@ -760,6 +767,13 @@ async def principale():
         await asyncio.to_thread(motore.chiudi)
         await motore.sess.close()
         await corridore.cleanup()
+
+
+async def _ciclo():
+    """La fila parte solo quando il motore c'e': dopo un aggiornamento i lavori rimasti finirebbero tutti in errore."""
+    while not (PROVA or installazione.motore_pronto()):
+        await asyncio.sleep(2)
+    await coda.ciclo()
 
 
 async def _accendi():
