@@ -2,16 +2,25 @@
 import {$, h, icona, api, avviso, azione, conferma, sulPosto, durata, gb, tutto, PERSO} from './base.js';
 import {levetta} from './crea.js';
 
-let pc = null, scelti = null, chiesti = ''; // chiesti: l'elenco del programma da cui parte la scelta fatta qui
+let pc = null, scelti = null, visto = null; // visto: l'elenco del programma com'era l'ultima volta
 const nuovi = new Set(); // spuntati qui e non ancora chiesti al programma
+const elenco = () => tutto.installazione.scelti || [];
 const aggiorna = () => document.dispatchEvent(new Event('aggiorna'));
 
 export async function leggiPc(ora = false) {
   pc = await api('computer' + (ora ? '?ora' : ''));
-  const suoi = tutto.installazione.scelti || [];
-  if (String(suoi) !== chiesti) [scelti, chiesti] = [null, String(suoi)]; // l'ha cambiato un altro telefono o computer: si riparte da quello
-  if (!scelti) scelti = new Set(pc.pacchetti.filter(p => p.serve || p.installato || suoi.includes(p.id) || nuovi.has(p.id) || !suoi.length && p.consigliato && !p.no).map(p => p.id));
+  if (visto === null && !elenco().length) pc.pacchetti.filter(p => p.consigliato && !p.no).forEach(p => nuovi.add(p.id));
+  visto ??= String(elenco());
+  allinea();
+  scelti = new Set([...pc.pacchetti.filter(p => p.serve || p.installato).map(p => p.id), ...elenco(), ...nuovi]);
   return pc;
+}
+
+/** L'installazione e' partita o cambiata, magari da un altro telefono o computer: quello che si era spuntato qui non vale piu'. */
+function allinea() {
+  if (visto === null || !tutto.installazione.attiva && visto === String(elenco())) return;
+  nuovi.clear();
+  visto = String(elenco());
 }
 
 // ------------------------------------------------------------ controllo del PC
@@ -47,13 +56,14 @@ function pacco(p, ridisegna) {
   };
   const togli = async () => {
     tutto.installazione = await api('installa/togli', {pacchetto: p.id});
+    visto = String(elenco()); // cambiato da qui: le altre spunte restano
     await leggiPc(true);
     lascia();
     aggiorna();
   };
   const tocca = () => {
     if (scelti.has(p.id)) {
-      if (!tutto.installazione.scelti?.includes(p.id)) return lascia();
+      if (!elenco().includes(p.id)) return lascia();
       // gia' chiesto ma non ancora arrivato: va detto al programma, se no lo cerca di nuovo a ogni accensione
       return conferma(`Rinuncio a «${p.nome}»?`, 'La parte già scaricata si cancella e libera spazio. Puoi riprenderlo quando vuoi.', 'Rinuncia',
         togli);
@@ -79,7 +89,7 @@ const installa = azione(async () => {
 
 /** «Riprendi» e «Riprova»: quello che c'era gia', piu' quello che si e' spuntato durante la pausa. */
 const riprendi = azione(async () => {
-  await api('installa/avvia', nuovi.size ? {pacchetti: [...tutto.installazione.scelti, ...nuovi]} : {});
+  await api('installa/avvia', nuovi.size ? {pacchetti: [...elenco(), ...nuovi]} : {});
   nuovi.clear();
   aggiorna();
 });
@@ -121,6 +131,7 @@ export function perso() {
 
 export function scarico() {
   const s = tutto.installazione, dove = $('#scarico');
+  allinea();
   dove.hidden = !(s.attiva || s.errore || s.da_riprendere);
   const tipo = dove.hidden ? '' : s.attiva ? 'attiva' : s.errore ? 'errore' : 'pausa';
   if (dove.dataset.tipo !== tipo) { // il tasto non si rifa' ogni secondo: si perderebbero i tocchi e il segno di chi usa la tastiera
@@ -176,7 +187,7 @@ export async function disegna(rileggi = false) {
   if (!pc) dove.replaceChildren(h('p', {class: 'nota'}, 'Un momento…'));
   if (!pc || rileggi === true) [tutto.opzioni] = await Promise.all([api('opzioni'), leggiPc()]);
   const o = tutto.opzioni, sezione = (titolo, ...x) => h('section', {class: 'sezione'}, h('h2', {}, titolo), x);
-  const attesa = !tutto.installazione.completo && !tutto.installazione.scelti?.length && !tutto.lavori.length; // c'e' la pagina di benvenuto
+  const attesa = document.body.classList.contains('nuovo'); // i pacchetti sono gia' nella pagina di benvenuto
   sulPosto(dove, () => dove.replaceChildren(...[
     sezione(o.dal_pc ? 'Usalo dall’iPhone' : 'iPhone', telefono()),
     !attesa && sezione('Pacchetti', h('p', {class: 'nota'}, `Sul disco occupano ${gb(pc.modelli_gb)}.` + (tutto.installazione.attiva ? ' Per cambiare la scelta metti prima in pausa.' : '')), h('div', {class: 'pacchi'}, pc.pacchetti.map(p => pacco(p, () => disegna()))), bottoneInstalla(false)),
