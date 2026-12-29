@@ -4,6 +4,8 @@
 
 La storia di un videogioco in sei capitoli. Un ragazzo di sedici anni, un collegio sul mare, sette bande, un'app che racconta i segreti di tutti e una telefonata ogni domenica a qualcuno che non parla mai.
 
+**[Leggila sul telefono](https://claude.ai/artifact/ThiVytmd7dm3voovb8sF1C)** (la pagina è privata: la apre solo chi l'ha creata, finché non la condivide)
+
 ## Da leggere in ordine
 
 1. [Inizio](storia/00-inizio.md)
