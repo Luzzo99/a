@@ -14,7 +14,7 @@ function vai(dove) {
     qui ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   }
   window.scrollTo({top: 0});
-  if (dove === 'impostazioni') impostazioni.disegna().catch(e => avviso(e.message, true));
+  if (dove === 'impostazioni' && !spento) impostazioni.disegna(true).catch(e => avviso(e.message, true));
 }
 
 const nuovoPc = () => !tutto.pronti.immagini && !tutto.installazione.scelti?.length && !tutto.lavori.length;
@@ -31,12 +31,15 @@ function spia() {
 
 async function aggiorna() {
   clearTimeout(timer);
-  if (spento) return;
   try {
     const s = await api('stato?v=' + tutto.v);
+    // il programma e' ripartito, magari aggiornato: anche la pagina deve essere quella nuova
+    if (tutto.avvio && tutto.avvio !== s.avvio) return location.reload();
+    tutto.avvio = s.avvio;
+    if (spento) return (timer = setTimeout(aggiorna, 4000));
     const pronti = JSON.stringify(s.pronti), prima = JSON.stringify(tutto.pronti);
     Object.assign(tutto, {attivo: s.attivo, pronti: s.pronti, installazione: s.installazione, accende: s.si_accende, v: s.v});
-    if (s.lavori) Object.assign(tutto, {lavori: s.lavori, tempi: s.tempi || {}});
+    if (s.lavori) tutto.lavori = s.lavori;
     if (!tutto.opzioni || pronti !== prima) tutto.opzioni = await api('opzioni');
     document.body.classList.toggle('nuovo', nuovoPc());
     if (nuovoPc()) {
@@ -56,15 +59,16 @@ async function aggiorna() {
         () => api('imposta?da_solo=1', {domanda_spento: 'no'}));
       $('#foglio').addEventListener('close', () => api('imposta', {domanda_spento: 'no'}).catch(() => {}), {once: true});
     }
-    $('#avviso').classList.contains('fisso') && $('#avviso').classList.remove('fisso', 'si');
   } catch (e) {
     $('#spia').dataset.c = '';
-    $('#spia').textContent = 'Non raggiungo il PC';
+    if (!spento) $('#spia').textContent = entra.open ? 'Serve il PIN' : 'Non raggiungo il PC';
     if (!(e.message || '').startsWith('Non raggiungo') && !(e.message || '').startsWith('Scrivi il PIN')) console.error(e);
   }
-  const attivo = tutto.attivo || tutto.installazione.attiva || tutto.accende || tutto.lavori.some(l => l.stato === 'in coda');
+  const attivo = tutto.attivo || tutto.installazione.attiva || tutto.accende || tutto.lavori.some(l => ['in coda', 'arrivo'].includes(l.stato));
   timer = setTimeout(aggiorna, document.hidden ? 15000 : attivo ? 1000 : 4000);
 }
+
+const entra = $('#entra');
 
 for (const b of document.querySelectorAll('.barra button')) b.addEventListener('click', () => vai(b.dataset.vai));
 for (const d of document.querySelectorAll('#foglio,#visore')) chiudiToccandoFuori(d);
@@ -74,11 +78,11 @@ document.addEventListener('creato', () => { vai('galleria'); aggiorna(); });
 document.addEventListener('vai', e => vai(e.detail));
 document.addEventListener('spento', () => {
   spento = true;
-  document.querySelector('main').replaceChildren(h('div', {class: 'vuoto'}, h('h2', {}, 'Programma spento'), h('p', {class: 'nota'}, 'Per riaccenderlo apri Studio Video dal PC, poi ricarica questa pagina.')));
+  $('.barra').hidden = true;
+  document.querySelector('main').replaceChildren(h('div', {class: 'vuoto'}, h('h2', {}, 'Programma spento'), h('p', {class: 'nota'}, 'Per riaccenderlo apri Studio Video dal PC: questa pagina torna da sola.')));
   spia();
 });
 
-const entra = $('#entra');
 entra.addEventListener('cancel', e => e.preventDefault());
 document.addEventListener('serve-pin', () => { if (!entra.open) entra.showModal(); });
 $('form', entra).addEventListener('submit', async e => {

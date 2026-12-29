@@ -142,7 +142,10 @@ async def prove(base):
         ok("foto", f["stato"] == "fatto" and f["misura"] == [720, 1280] and f["formato"] == "verticale", f)
         ok("nome leggibile", f["file"].startswith("un-faro-sul-mare-"), f["file"])
         v = await c.aspetta(v["id"])
-        ok("video", v["stato"] == "fatto" and v["misura"] == [832, 480] and v["fps"] == 30 and v["durata_video"] == 5.37, v)
+        ok("video", v["stato"] == "fatto" and v["misura"] == [1280, 704] and v["fps"] == 24 and v["durata_video"] == 5.04, v)
+        s1, s2 = [(await c.post("/api/stima", {"tipo": "video", "idea": "una prova", "secondi": x}))[1]["secondi"] for x in "35"]
+        ok("stima dei tempi", isinstance(s1, int) and isinstance(s2, int) and s1 <= s2, (s1, s2))
+        ok("stima di una richiesta a meta'", (await c.post("/api/stima", {"tipo": "storia"}))[0] == 400)
         ok("la variante annullata resta annullata", (await c.aspetta(quattro[3]["id"]))["stato"] == "annullato")
         stato, h, corpo = await c.get("/file/" + v["file"], headers={"Range": "bytes=0-99"})
         ok("video a pezzi (serve all'iPhone)", stato == 206 and len(corpo) == 100 and h["Content-Type"] == "video/mp4", (stato, dict(h)))
@@ -157,34 +160,45 @@ async def prove(base):
         ok("file che non e' una foto", (await c.carica(b"ciao"))[0] == 400)
         rit = await c.aspetta((await c.crea(tipo="ritocco", idea="metti un cappello", foto=su["foto"], altre=[f["file"]]))[0]["id"])
         ok("modifica foto", rit["stato"] == "fatto" and rit["misura"][0] % 16 == 0 and rit["misura"][0] < rit["misura"][1], rit)
-        da_foto = (await c.crea(tipo="video", idea="", foto=su["foto"], foto_fine=f["file"], formato="verticale", secondi="3",
+        da_foto = (await c.crea(tipo="video", idea="", foto=su["foto"], formato="verticale", secondi="3",
                                 suono="mare", quattrok=True))[0]
         cop = (await c.crea(tipo="copione", idea="un drago difende il tesoro", quante="3"))[0]
         da_foto = await c.aspetta(da_foto["id"])
         ok("video da foto con suono e 4K", da_foto["stato"] == "fatto" and da_foto["misura"] == [2160, 3840] and
-           da_foto["audio"] and da_foto["durata_video"] == 3.23, da_foto)
+           da_foto["audio"] and da_foto["durata_video"] == 3.04 and da_foto["in4k"], da_foto)
+        intero = (await c.crea(tipo="video", idea="si gira", foto=su["foto"], formato="orizzontale", intera=True, secondi="3"))[0]
+        ok("il formato e' quello della foto", intero["formato"] == "verticale", intero)
+        intero = await c.aspetta(intero["id"])
+        ok("video con la forma della foto", intero["stato"] == "fatto" and intero["misura"] == [832, 1088], intero)
         cop = await c.aspetta(cop["id"])
         ok("copione", len(cop.get("scene", [])) == 3, cop)
         sto = (await c.crea(tipo="storia", idea="il drago", scene=[{"idea": x, "camera": "avvicina"} for x in cop["scene"]],
                             secondi="3", stesso=True, dissolvenza=True))[0]
         sto = await c.aspetta(sto["id"])
-        ok("storia", sto["stato"] == "fatto" and abs(sto["durata_video"] - (97 * 3 - 24) / 30) < 0.05, sto)
+        ok("storia", sto["stato"] == "fatto" and abs(sto["durata_video"] - (73 * 3 / 24 - 0.8)) < 0.1, sto)
         ok("clip di passaggio cancellate", not list((base / "creazioni" / "altro").glob("*-clip.mp4")))
         lun = (await c.post(f"/api/lavori/{v['id']}/allunga", {"secondi": "3", "camera": "destra"}))[1][0]
         suo = (await c.post(f"/api/lavori/{v['id']}/suono", {"suono": "musica_epica"}))[1][0]
         k4 = (await c.post(f"/api/lavori/{f['id']}/4k"))[1][0]
         uni = (await c.crea(tipo="unisci", pezzi=[v["id"], sto["id"]], dissolvenza=True))[0]
         lun = await c.aspetta(lun["id"])
-        ok("allunga", lun["stato"] == "fatto" and lun["durata_video"] == round((161 + 96) / 30, 2), lun)
+        ok("allunga", lun["stato"] == "fatto" and lun["durata_video"] == round((121 + 73 - 9) / 24, 2), lun)
         suo = await c.aspetta(suo["id"])
-        ok("suono", suo["stato"] == "fatto" and suo["audio"] and suo["durata_video"] == 5.37, suo)
+        ok("suono", suo["stato"] == "fatto" and suo["audio"] and suo["durata_video"] == 5.04, suo)
         k4 = await c.aspetta(k4["id"])
         ok("foto in 4K", k4["stato"] == "fatto" and k4["misura"] == [2160, 3840], k4)
         ok("4K due volte", (await c.post(f"/api/lavori/{k4['id']}/4k"))[0] == 400)
         uni = await c.aspetta(uni["id"])
-        ok("unisci", uni["stato"] == "fatto" and abs(uni["durata_video"] - (5.37 + sto["durata_video"] - 0.4)) < 0.08, uni)
+        ok("unisci", uni["stato"] == "fatto" and abs(uni["durata_video"] - (5.04 + sto["durata_video"] - 0.4)) < 0.1, uni)
         stato, imp = await c.carica((base / "creazioni" / suo["file"]).read_bytes(), video=True)
-        ok("video caricato dal telefono", stato == 200 and imp["tipo"] == "importato" and imp["audio"], imp)
+        ok("video ricevuto subito", stato == 200 and imp["tipo"] == "importato" and imp["stato"] in ("arrivo", "fatto"), imp)
+        imp = await c.aspetta(imp["id"])
+        ok("video caricato dal telefono", imp["stato"] == "fatto" and imp["audio"] and imp["durata_video"] == 5.04, imp)
+        ok("suoni automatici di un video sconosciuto", (await c.post(f"/api/lavori/{imp['id']}/suono", {"suono": "auto"}))[0] == 400)
+        stato, rotto = await c.carica(b"non sono un video", video=True)
+        rotto = await c.aspetta(rotto["id"])
+        ok("video rovinato", rotto["stato"] == "errore" and rotto["errore"], rotto)
+        ok("un video rovinato non si riprova", (await c.post(f"/api/lavori/{rotto['id']}/riprova"))[0] == 400)
         ok("cuore", (await c.post(f"/api/lavori/{v['id']}/cuore"))[0] == 200)
         nuovo = (await c.post(f"/api/lavori/{f['id']}/rifai"))[1][0]
         ok("rifai", (await c.aspetta(nuovo["id"]))["stato"] == "fatto")
@@ -202,6 +216,7 @@ async def prove(base):
             if st["attivo"] and st["attivo"]["id"] == a["id"]:
                 break
             await asyncio.sleep(0.1)
+        ok("la pagina sa quando il programma riparte", isinstance(st["avvio"], int))
         await c.post(f"/api/lavori/{a['id']}/annulla")
         ok("annulla in corsa", (await c.aspetta(a["id"], 40))["stato"] == "annullato")
         b = (await c.crea(tipo="storia", idea="tre barche", scene=[{"idea": "una barca"}, {"idea": "due barche"}, {"idea": "tre barche"}],
@@ -222,7 +237,7 @@ async def dopo_il_riavvio(id_):
         await c.get("/?k=" + accesso["chiave"])
         l = await c.aspetta(id_)
         ok("dopo uno spegnimento di colpo la storia riprende e finisce", l["stato"] == "fatto" and
-           abs(l["durata_video"] - 97 * 3 / 30) < 0.05, l)
+           abs(l["durata_video"] - 73 * 3 / 24) < 0.05, l)
         r = subprocess.run([sys.executable, str(base / "app" / "server.py")], cwd=base, capture_output=True, text=True, timeout=60,
                            env=dict(os.environ, STUDIO_PORTA=str(PORTA), BROWSER="true"))
         ok("aperto due volte: usa quello gia' acceso", r.returncode == 0 and "già aperto" in r.stdout, r.stdout + r.stderr)

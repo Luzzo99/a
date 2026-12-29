@@ -6,7 +6,6 @@ import re
 import shutil
 import subprocess
 import uuid
-from pathlib import Path
 
 import imageio_ffmpeg
 from PIL import Image
@@ -18,13 +17,17 @@ FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 # Le etichette dei colori fanno vedere lo stesso video uguale su iPhone, PC e televisore.
 _COLORI = ["-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
            "-color_range", "tv"]
-_A_709 = "scale=out_color_matrix=bt709:out_range=tv"
+_ETICHETTE = "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv"
+_A_709 = f"scale=out_color_matrix=bt709:out_range=tv,{_ETICHETTE}"
 # I video dell'iPhone spesso sono HDR: senza questo passaggio diventerebbero grigi e slavati.
-_DA_HDR = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:param=0.6:desat=0,"
+# agamma=0: la luce si converte tutta insieme e non colore per colore, altrimenti la pelle diventa arancione.
+_DA_HDR = ("zscale=t=linear:npl=203:agamma=0,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:param=0.6:desat=0,"
            "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
 _AUDIO = ["-c:a", "aac", "-b:a", "192k"]
-PEZZO = 31      # fotogrammi per volta nel 4K: di piu' non entra in 6 GB
+_SENZA_PERDITE = ["-c:v", "libx264", "-preset", "veryfast", "-qp", "0", *_COLORI]
+PEZZO = 31       # fotogrammi per volta nel 4K: di piu' non entra in 6 GB
 SOVRAPPOSTI = 4  # fotogrammi in comune tra un pezzo e l'altro, sfumati per non vedere la giunta
+BLOCCO = 60      # fotogrammi per volta nel 4K semplice: tutti insieme riempirebbero il disco
 
 
 def _x264(crf, preset="medium"):
@@ -45,6 +48,8 @@ async def comando(args, annullato=lambda: False, controlla=None, limite=None):
     """Lancia un programma esterno e aspetta; si ferma se l'utente annulla o se passa il tempo limite."""
     LAVORO.mkdir(parents=True, exist_ok=True)
     diario = LAVORO / f"comando-{uuid.uuid4().hex[:8]}.log"
+    if args[0] == FFMPEG:  # niente scheda del file di partenza: un video dell'iPhone ci tiene scritto anche il luogo
+        args = [FFMPEG, "-hide_banner", "-v", "warning", *args[1:]]
     inizio = asyncio.get_running_loop().time()
     with open(diario, "wb") as log:
         proc = subprocess.Popen([str(a) for a in args], stdout=log, stderr=subprocess.STDOUT,
@@ -89,7 +94,13 @@ def leggi(percorso):
     if giro and round(abs(float(giro[1]))) % 180 == 90:
         w, h = h, w
     return {"w": w, "h": h, "fps": fps, "fotogrammi": n, "secondi": round(n / fps, 2), "audio": "Audio:" in entrata,
-            "hdr": bool(re.search(r"arib-std-b67|smpte2084", entrata))}
+            "hdr": bool(re.search(r"arib-std-b67|smpte2084", entrata)),
+            "etichette": bool(re.search(r"Video:.*(bt709|bt470|smpte170m|smpte240m|bt2020|fcc|gbr)", entrata))}
+
+
+def velocita(dati):
+    """I fotogrammi al secondo del risultato: se i pezzi vanno tutti a 24 (o a 25, o al doppio) si resta li', altrimenti 30."""
+    return next((v for v in (24, 25) if all(min(abs(d["fps"] - v), abs(d["fps"] - 2 * v)) < 0.4 for d in dati)), 30)
 
 
 def formato_di(w, h):
@@ -105,10 +116,17 @@ async def importa(origine, dest, secondi, annullato=lambda: False):
     """Un video caricato diventa un MP4 che si apre dappertutto, al massimo in 4K."""
     d = await asyncio.to_thread(leggi, origine)
     k = min(1, 3840 / max(d["w"], d["h"]))
+    fps = min((24, 25, 30, 50, 60), key=lambda v: abs(v - d["fps"]))
+    # I video HD senza etichette sono fatti con i colori dell'HD: lasciati indovinare a ffmpeg si sposterebbero.
+    prima = _ETICHETTE + "," if not d["etichette"] and min(d["w"], d["h"]) >= 720 else ""
     colori = _DA_HDR if d["hdr"] else _A_709
+    # start_time=0 e first_pts=0: immagini e audio partono insieme, anche se nel file uno comincia dopo.
     await comando([FFMPEG, "-y", "-i", origine, "-map", "0:v:0", "-map", "0:a:0?", "-t", secondi, "-vf",
-                   f"scale={round(d['w'] * k / 2) * 2}:{round(d['h'] * k / 2) * 2}:flags=lanczos,setsar=1,{colori}",
+                   f"{prima}fps={fps}:start_time=0,scale={round(d['w'] * k / 2) * 2}:{round(d['h'] * k / 2) * 2}:"
+                   f"flags=lanczos,setsar=1,{colori}",
+                   *(["-af", "aresample=48000:async=1:first_pts=0"] if d["audio"] else []),
                    *_x264(15, "fast"), *_AUDIO, dest], annullato)
+    return d
 
 
 async def copertina(video, dest, annullato=lambda: False):
@@ -118,28 +136,49 @@ async def copertina(video, dest, annullato=lambda: False):
 
 
 async def ultimo_fotogramma(video, dest, annullato=lambda: False):
-    await comando([FFMPEG, "-y", "-sseof", "-0.6", "-i", video, "-map", "0:v:0", "-update", "1", dest], annullato)
+    # Si conta dall'inizio: dalla fine non andrebbe bene quando l'audio dura piu' delle immagini.
+    da = max(0, (await asyncio.to_thread(leggi, video))["secondi"] - 0.6)
+    await comando([FFMPEG, "-y", "-ss", f"{da:.3f}", "-i", video, "-map", "0:v:0", "-update", "1", dest], annullato)
+
+
+async def coda(video, dest, misura, fps, quanti, annullato=lambda: False):
+    """Gli ultimi fotogrammi di un video: da li' il motore capisce come si stava muovendo e continua."""
+    d = await asyncio.to_thread(leggi, video)
+    da = max(0, (d["fotogrammi"] / d["fps"]) - quanti / fps - 1)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    # Si conta all'indietro: cosi' l'ultimo e' davvero l'ultimo anche quando la velocita' cambia.
+    await comando([FFMPEG, "-y", "-ss", f"{da:.3f}", "-i", video, "-map", "0:v:0", "-vf",
+                   f"scale={misura[0]}:{misura[1]}:flags=lanczos,setsar=1,reverse,setpts=PTS-STARTPTS,fps={fps},"
+                   f"tpad=stop_mode=clone:stop={quanti},trim=end_frame={quanti},reverse,setpts=N/{fps}/TB,{_A_709}",
+                   "-r", fps, *_SENZA_PERDITE, dest], annullato)
+
+
+async def raddrizza(video, dest, forma, annullato=lambda: False):
+    """Il motore lavora a multipli di 32: il pezzo nuovo torna alle proporzioni esatte del video a cui si attacca."""
+    d = await asyncio.to_thread(leggi, video)
+    alto = round(d["w"] * forma[1] / forma[0] / 2) * 2
+    if alto == d["h"]:
+        return video
+    await comando([FFMPEG, "-y", "-i", video, "-map", "0:v:0", "-map", "0:a:0?", "-vf",
+                   f"scale={d['w']}:{alto}:flags=lanczos,setsar=1,{_A_709}", *_SENZA_PERDITE, "-c:a", "copy", dest], annullato)
+    return dest
 
 
 # Nei filtri il tempo si conta in fotogrammi interi (settb=1/fps): con i microsecondi un fotogramma usciva doppio.
-async def unisci(pezzi, dest, misura, fps, annullato=lambda: False, togli_primo=False, dissolvenza=0.0):
-    """Attacca piu' video. togli_primo: il primo fotogramma ripete l'ultimo del pezzo prima.
-
-    dissolvenza: secondi di sfumatura tra una scena e l'altra (0 = taglio netto).
-    """
+async def unisci(pezzi, dest, misura, fps, annullato=lambda: False, dissolvenza=0.0):
+    """Attacca piu' video. dissolvenza: secondi in cui uno sfuma nell'altro (0 = taglio netto)."""
     w, h = misura
     dati = [await asyncio.to_thread(leggi, p) for p in pezzi]
     con_audio = any(d["audio"] for d in dati)
     ingressi, filtri = [], []
     for i, (p, d) in enumerate(zip(pezzi, dati)):
         ingressi += ["-i", p]
-        taglia = "trim=start_frame=1," if togli_primo and i else ""
-        filtri.append(f"[{i}:v:0]{_riempi(w, h)},fps={fps},{taglia}setpts=PTS-STARTPTS,format=yuv420p,settb=1/{fps}[v{i}]")
+        # Una forma quasi uguale si adatta senza tagliare: altrimenti nella giunta l'immagine farebbe un piccolo salto.
+        adatta = (f"scale={w}:{h}:flags=lanczos,setsar=1" if abs(d["w"] / d["h"] * h / w - 1) < 0.03 else _riempi(w, h))
+        filtri.append(f"[{i}:v:0]{adatta},fps={fps},setpts=PTS-STARTPTS,format=yuv420p,settb=1/{fps}[v{i}]")
         if con_audio:
-            durata = d["fotogrammi"] / d["fps"] - (1 / fps if taglia else 0)
-            d["utili"] = durata
-            sorgente = (f"[{i}:a:0]atrim=start={1 / fps if taglia else 0:.5f},asetpts=PTS-STARTPTS," if d["audio"] else
-                        "anullsrc=r=48000:cl=stereo,")
+            durata = d["fotogrammi"] / d["fps"]
+            sorgente = f"[{i}:a:0]asetpts=PTS-STARTPTS," if d["audio"] else "anullsrc=r=48000:cl=stereo,"
             filtri.append(f"{sorgente}aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
                           f"apad,atrim=0:{durata:.5f}[a{i}]")
     n = len(pezzi)
@@ -177,8 +216,19 @@ async def metti_audio(video, audio, dest, annullato=lambda: False, volume=1.0):
 
 # ---------------------------------------------------------------- 4K
 
-def misura_piccola(formato):
-    return {"orizzontale": (960, 540), "verticale": (540, 960), "quadrato": (540, 540)}[formato]
+def misure_4k(w, h):
+    """(misura da dare al motore, misura finale). La forma resta quella dell'originale, la fatica e' sempre la stessa."""
+    for grande in ((3840, 2160), (2160, 3840)):
+        if abs(w / h * grande[1] / grande[0] - 1) < 0.03:
+            break
+    else:
+        k = min((3840 * 2160 / (w * h)) ** 0.5, 3840 / max(w, h))
+        grande = (round(w * k / 16) * 16, round(h * k / 16) * 16)
+    return (grande[0] // 4, grande[1] // 4), grande
+
+
+def in_4k(w, h):
+    return max(w, h) >= 3840 or w * h >= 8_000_000
 
 
 def tagli(fotogrammi):
@@ -189,40 +239,89 @@ def tagli(fotogrammi):
     return [round(i * (fotogrammi - PEZZO) / (k - 1)) for i in range(k)]
 
 
-async def taglia_per_4k(video, formato, fps, cartella, annullato=lambda: False):
+async def taglia_per_4k(video, fps, cartella, annullato=lambda: False):
     """Prepara i pezzi piccoli da ridisegnare. Restituisce [(file, primo fotogramma)] e il totale."""
-    w, h = misura_piccola(formato)
+    d = await asyncio.to_thread(leggi, video)
+    w, h = misure_4k(d["w"], d["h"])[0]
     intero = cartella / "intero.mp4"
     await comando([FFMPEG, "-y", "-i", video, "-map", "0:v:0", "-vf",
-                   f"fps={fps},{_riempi(w, h)},tpad=stop_mode=clone:stop={PEZZO},{_A_709}",
-                   "-c:v", "libx264", "-preset", "veryfast", "-qp", "0", *_COLORI, intero], annullato)
+                   f"fps={fps},{_riempi(w, h)},tpad=stop_mode=clone:stop={PEZZO},{_A_709}", *_SENZA_PERDITE, intero],
+                  annullato)
     totale = (await asyncio.to_thread(leggi, intero))["fotogrammi"] - PEZZO
     pezzi = []
     for i, inizio in enumerate(tagli(totale)):
         p = cartella / f"pezzo{i:03d}.mp4"
         await comando([FFMPEG, "-y", "-i", intero, "-vf",
-                       f"trim=start_frame={inizio}:end_frame={inizio + PEZZO},setpts=PTS-STARTPTS",
-                       "-c:v", "libx264", "-preset", "veryfast", "-qp", "0", *_COLORI, p], annullato)
+                       f"trim=start_frame={inizio}:end_frame={inizio + PEZZO},setpts=PTS-STARTPTS", *_SENZA_PERDITE, p],
+                      annullato)
         pezzi.append((p, inizio))
     intero.unlink()
     return pezzi, totale
 
 
-async def ricuci_4k(grandi, inizi, totale, misura, fps, originale, dest, annullato=lambda: False):
-    """Unisce i pezzi in 4K sfumando le giunte e rimette l'audio dell'originale."""
-    w, h = misura
-    ingressi, filtri = [], []
-    for i, p in enumerate(grandi):
-        ingressi += ["-i", p]
-        filtri.append(f"[{i}:v:0]fps={fps},{_riempi(w, h)},format=yuv420p,setpts=PTS-STARTPTS,settb=1/{fps}[v{i}]")
-    passo = "[v0]"
-    for i in range(1, len(grandi)):
-        comuni = inizi[i - 1] + PEZZO - inizi[i]
-        filtri.append(f"{passo}[v{i}]xfade=transition=fade:duration={comuni / fps:.6f}:offset={inizi[i] / fps:.6f}[x{i}]")
-        passo = f"[x{i}]"
-    filtri.append(f"{passo}trim=end_frame={totale},{_A_709}[v]")
-    await comando([FFMPEG, "-y", *ingressi, "-i", originale, "-filter_complex", ";".join(filtri), "-map", "[v]",
-                   "-map", f"{len(grandi)}:a:0?", *_AUDIO, *_x264(17, "fast"), dest], annullato)
+def _utile(w, h, grande):
+    """Quanti pixel dell'originale finiscono davvero nel risultato."""
+    k = max(grande[0] / w, grande[1] / h)
+    return round(grande[0] / k / 2) * 2, round(grande[1] / k / 2) * 2
+
+
+def piu_ricco(w, h):
+    """L'originale ha piu' particolari di quelli che il motore riesce a leggere?"""
+    piccola, grande = misure_4k(w, h)
+    return _utile(w, h, grande)[0] > piccola[0] * 1.1
+
+
+def _col_vero(w, h, grande, pixel):
+    """Filtri: dal motore si prende solo il dettaglio finissimo che all'originale manca, tutto il resto e' l'originale."""
+    (a, b), (gw, gh) = _utile(w, h, grande), grande
+    return (f"[1:v:0]FPS{_riempi(gw, gh)},format={pixel}[vero];[0:v:0]FPS{_riempi(gw, gh)},format={pixel},split[m1][m2];"
+            f"[m2]scale={a}:{b}:flags=bicubic,scale={gw}:{gh}:flags=lanczos[basso];"
+            "[vero][basso]blend=all_mode=grainextract[manca];[m1][manca]blend=all_mode=grainmerge")
+
+
+async def ricuci_4k(grandi, inizi, totale, fps, originale, dest, cartella, annullato=lambda: False):
+    """Unisce i pezzi in 4K sfumando le giunte. Se ne aprono solo due per volta: tutti insieme non starebbero in memoria."""
+    d = await asyncio.to_thread(leggi, originale)
+    misura = misure_4k(d["w"], d["h"])[1]
+    pronto = f"fps={fps},{_riempi(*misura)},format=yuv420p,setpts=PTS-STARTPTS,settb=1/{fps}"
+    tratti = []
+    for i, inizio in enumerate(inizi):
+        lungo = (inizi[i + 1] if i + 1 < len(inizi) else totale) - inizio
+        if i:
+            dopo = inizio - inizi[i - 1]  # dove comincia la parte in comune, dentro il pezzo di prima
+            sfuma = min(PEZZO - dopo, lungo)
+            ingressi = ["-i", grandi[i - 1], "-i", grandi[i]]
+            filtro = (f"[0:v:0]{pronto},trim=start_frame={dopo}:end_frame={dopo + sfuma},setpts=PTS-STARTPTS[a];"
+                      f"[1:v:0]{pronto}[b];[a][b]xfade=transition=fade:duration={sfuma / fps:.6f}:offset=0,")
+        else:
+            ingressi, filtro = ["-i", grandi[0]], f"[0:v:0]{pronto},"
+        tratto = cartella / f"tratto{i:03d}.mp4"
+        await comando([FFMPEG, "-y", *ingressi, "-filter_complex", f"{filtro}trim=end_frame={lungo},{_A_709}[v]",
+                       "-map", "[v]", *_tratto(d), tratto], annullato)
+        tratti.append(tratto)
+    await _attacca(tratti, d, fps, originale, dest, cartella, annullato)
+
+
+def _tratto(d):
+    """Come si salva un tratto in 4K: definitivo, oppure quasi senza perdite se va ancora unito all'originale.
+
+    bf 0: senza fotogrammi «all'indietro» i tratti si attaccano uno dietro l'altro con i tempi esatti.
+    """
+    return [*(_x264(8, "veryfast") if piu_ricco(d["w"], d["h"]) else _x264(17, "fast")), "-bf", "0"]
+
+
+async def _attacca(tratti, d, fps, originale, dest, cartella, annullato):
+    """Mette in fila i tratti gia' in 4K, con l'audio dell'originale e i suoi particolari veri se ne aveva di piu'."""
+    elenco = cartella / "tratti.txt"
+    elenco.write_text("".join(f"file '{t.name}'\n" for t in tratti), encoding="utf8")
+    if piu_ricco(d["w"], d["h"]):
+        filtro = _col_vero(d["w"], d["h"], misure_4k(d["w"], d["h"])[1], "yuv420p").replace(
+            "FPS", f"fps={fps},setpts=N/{fps}/TB,settb=1/{fps},")
+        video = ["-filter_complex", f"{filtro},{_A_709}[v]", "-map", "[v]", *_x264(17, "fast")]
+    else:
+        video = ["-map", "0:v:0", "-c:v", "copy", "-movflags", "+faststart"]
+    await comando([FFMPEG, "-y", "-f", "concat", "-safe", "0", "-i", elenco, "-i", originale, *video, "-map", "1:a:0?",
+                   *_AUDIO, dest], annullato)
 
 
 def _scheda_vulkan(cartella):
@@ -242,52 +341,63 @@ def _scheda_vulkan(cartella):
     return next((i for i, nome in schede.items() if "nvidia" in nome.lower()), "auto")
 
 
-async def ingrandisci_classico(origine, dest, misura, fps, disegno, avanza, annullato=lambda: False):
+async def ingrandisci_classico(origine, dest, fps, disegno, avanza, annullato=lambda: False):
     """Real-ESRGAN: un fotogramma alla volta. Funziona su qualunque scheda. fps=None per le foto."""
     cartella = cartella_lavoro()
     piccoli, grandi = cartella / "piccoli", cartella / "grandi"
-    piccoli.mkdir()
-    grandi.mkdir()
     scheda = await asyncio.to_thread(_scheda_vulkan, cartella)
-    w, h = misura
+    d = {"w": 0, "h": 0} if fps is None else await asyncio.to_thread(leggi, origine)
     if fps is None:
-        shutil.copy(origine, piccoli / "00001.png")
-    else:
-        await comando([FFMPEG, "-y", "-i", origine, "-map", "0:v:0", "-vf", f"fps={fps}", piccoli / "%05d.png"], annullato)
-    totale = len(os.listdir(piccoli))
-    est = "png" if fps is None else "jpg"
+        with Image.open(origine) as im:
+            d["w"], d["h"] = im.size
+    piccola, grande = misure_4k(d["w"], d["h"])
+    # Se l'originale e' piu' grande si parte dalla misura piccola: x4 fa gia' il 4K, di piu' sarebbe tempo buttato.
+    entra = _riempi(*piccola) if piu_ricco(d["w"], d["h"]) else "null"
     modello = "realesr-animevideov3" if disegno and fps else "realesrgan-x4plus-anime" if disegno else "realesrgan-x4plus"
-    await comando([ESRGAN, "-i", piccoli, "-o", grandi, "-s", "4", "-n", modello, "-m", INGRANDITORE / "models",
-                   "-g", scheda, "-f", est, "-j", "1:1:2"], annullato,
-                  lambda: avanza(len(os.listdir(grandi)) / totale * 0.95))
-    if len(os.listdir(grandi)) != totale:
-        raise Problema("Il passaggio in 4K si è fermato a metà. Libera spazio sul disco e riprova.")
-    if fps is None:
-        await comando([FFMPEG, "-y", "-i", grandi / "00001.png", "-vf", _riempi(w, h), "-update", "1", dest], annullato)
-    else:
-        await comando([FFMPEG, "-y", "-framerate", str(fps), "-i", grandi / "%05d.jpg", "-i", origine, "-vf",
-                       f"{_riempi(w, h)},{_A_709}", "-map", "0:v:0", "-map", "1:a:0?", *_AUDIO, *_x264(17, "fast"), dest],
-                      annullato)
+    totale = d.get("fotogrammi", 1) if fps is None else max(1, round(d["fotogrammi"] / d["fps"] * fps))
+    tratti, fatti = [], 0
+    while True:
+        for c in (piccoli, grandi):
+            shutil.rmtree(c, ignore_errors=True)
+            c.mkdir()
+        scelti = f"fps={fps},trim=start_frame={fatti}:end_frame={fatti + BLOCCO}," if fps else ""
+        await comando([FFMPEG, "-y", "-i", origine, "-map", "0:v:0", "-vf", scelti + entra, "-fps_mode", "passthrough",
+                       piccoli / "%05d.png"], annullato)
+        quanti = len(os.listdir(piccoli))
+        if not quanti:
+            break
+        await comando([ESRGAN, "-i", piccoli, "-o", grandi, "-s", "4", "-n", modello, "-m", INGRANDITORE / "models",
+                       "-g", scheda, "-f", "jpg" if fps else "png", "-j", "1:1:2"], annullato,
+                      lambda: avanza(min(0.95, (fatti + len(os.listdir(grandi))) / totale * 0.95)))
+        if len(os.listdir(grandi)) != quanti:
+            raise Problema("Il passaggio in 4K si è fermato a metà. Libera spazio sul disco e riprova.")
+        if fps is None:
+            await finisci_foto_4k(grandi / "00001.png", origine, dest, annullato)
+            break
+        tratti.append(cartella / f"tratto{len(tratti):03d}.mp4")
+        await comando([FFMPEG, "-y", "-framerate", str(fps), "-i", grandi / "%05d.jpg", "-vf", f"{_riempi(*grande)},{_A_709}",
+                       *_tratto(d), tratti[-1]], annullato)
+        fatti += quanti
+        if quanti < BLOCCO:
+            break
+    if fps:
+        await _attacca(tratti, d, fps, origine, dest, cartella, annullato)
     shutil.rmtree(cartella, ignore_errors=True)
 
 
-async def adatta_foto_4k(origine, dest, misura, annullato=lambda: False):
-    await comando([FFMPEG, "-y", "-i", origine, "-vf", _riempi(*misura), "-frames:v", "1", "-update", "1", dest], annullato)
+async def finisci_foto_4k(ingrandita, originale, dest, annullato=lambda: False):
+    """L'immagine ingrandita alla misura giusta, con i particolari veri dell'originale se ne aveva di piu'."""
+    with Image.open(originale) as im:
+        w, h = im.size
+    grande = misure_4k(w, h)[1]
+    filtro = (_col_vero(w, h, grande, "gbrp").replace("FPS", "") if piu_ricco(w, h) else f"[0:v:0]{_riempi(*grande)}")
+    await comando([FFMPEG, "-y", "-i", ingrandita, "-i", originale, "-filter_complex", f"{filtro},format=rgb24[v]", "-map",
+                   "[v]", "-frames:v", "1", "-update", "1", dest], annullato)
 
 
-async def video_da_foto(foto, dest, misura, annullato=lambda: False):
+async def video_da_foto(foto, dest, annullato=lambda: False):
     """Un video fermo di PEZZO fotogrammi: cosi' anche le foto possono usare il motore del 4K."""
-    w, h = misura
+    with Image.open(foto) as im:
+        misura = misure_4k(*im.size)[0]
     await comando([FFMPEG, "-y", "-loop", "1", "-framerate", "30", "-i", foto, "-frames:v", str(PEZZO), "-vf",
-                   f"{_riempi(w, h)},{_A_709}", "-c:v", "libx264", "-preset", "veryfast", "-qp", "0", *_COLORI, dest], annullato)
-
-
-def nome_libero(cartella: Path, base, est):
-    """Un nome leggibile che non sovrascrive nulla."""
-    base = re.sub(r"[^\w]+", "-", base.lower(), flags=re.A).strip("-")[:40] or "studio"
-    n = cartella / f"{base}{est}"
-    i = 2
-    while n.exists():
-        n = cartella / f"{base}-{i}{est}"
-        i += 1
-    return n
+                   f"{_riempi(*misura)},{_A_709}", *_SENZA_PERDITE, dest], annullato)

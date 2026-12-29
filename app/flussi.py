@@ -1,26 +1,34 @@
 """Ricette per il motore, nel formato API di ComfyUI. Qui si costruiscono soltanto: le esegue motore.py."""
+from collections import namedtuple
+
 from catalogo import EFFETTI_EXTRA, FILE
 
-FPS = 16          # fotogrammi al secondo creati dai motori Wan
-FPS_FLUIDO = 30   # dopo aver aggiunto i fotogrammi intermedi: lo standard di telefoni e social
-FPS_SONORO = 24
-DURATE = {"3": 49, "5": 81}  # il motore vuole 4n+1 fotogrammi
-DURATE_SONORO = {"3": 73, "5": 121}  # qui 8n+1
+# fps: fotogrammi al secondo del video finito. raddoppia: il motore ne crea la meta' e quelli in mezzo si aggiungono dopo.
+# fotogrammi: quanti ne crea per ogni durata. multiplo: larghezza e altezza devono essere divisibili per questo.
+# coda: quanti fotogrammi guarda di un video da allungare. Con piu' di uno il movimento continua invece di ripartire.
+Motore = namedtuple("Motore", "fps raddoppia fotogrammi multiplo coda")
+MOTORI = {
+    "veloce": Motore(24, False, {"3": 73, "5": 121}, 32, 9),
+    "massima": Motore(30, True, {"3": 49, "5": 81}, 16, 1),
+    "sonoro": Motore(24, False, {"3": 73, "5": 121}, 64, 1),
+}
+DURATE = ("3", "5")
 
 MISURE_FOTO = {"orizzontale": (1280, 720), "verticale": (720, 1280), "quadrato": (1024, 1024)}
-MISURE_SCENA = {"orizzontale": (1248, 720), "verticale": (720, 1248), "quadrato": (960, 960)}  # stesse forme dei video
-MISURE_4K = {"orizzontale": (3840, 2160), "verticale": (2160, 3840), "quadrato": (2160, 2160)}
+MISURE_SCENA = {"orizzontale": (1280, 704), "verticale": (704, 1280), "quadrato": (960, 960)}  # stesse forme dei video
 _VERTICALE = lambda misure: [(h, w) for w, h in misure]
 
 # Dalla misura migliore alla piu' leggera: se la memoria non basta si scende di un gradino.
-_VELOCE = [(832, 480), (640, 368), (512, 288)]
+_VELOCE = [(1280, 704), (960, 544), (832, 480)]
 _MASSIMA = [(832, 480), (640, 368), (480, 272)]
 _SONORO = [(1280, 704), (1024, 576), (768, 448)]
 MISURE_VIDEO = {
-    "veloce": {"orizzontale": _VELOCE, "verticale": _VERTICALE(_VELOCE), "quadrato": [(640, 640), (480, 480), (384, 384)]},
+    "veloce": {"orizzontale": _VELOCE, "verticale": _VERTICALE(_VELOCE), "quadrato": [(960, 960), (736, 736), (640, 640)]},
     "massima": {"orizzontale": _MASSIMA, "verticale": _VERTICALE(_MASSIMA), "quadrato": [(640, 640), (480, 480), (368, 368)]},
     "sonoro": {"orizzontale": _SONORO, "verticale": _VERTICALE(_SONORO), "quadrato": [(896, 896), (768, 768), (576, 576)]},
 }
+# L'immagine si decodifica a riquadri: (lato, bordo in comune). La seconda coppia vuole meno memoria e piu' tempo.
+RIQUADRI = {"veloce": ((384, 64), (256, 64)), "massima": ((512, 128), (256, 64)), "sonoro": ((512, 64), (256, 64))}
 
 
 def N(classe, **ingressi):
@@ -60,17 +68,39 @@ def _salva_foto(immagini):
     return {"salva": N("SaveImage", images=immagini, filename_prefix="studio")}
 
 
-def _fluido(g, immagini, fluido):
-    """Aggiunge un fotogramma intermedio tra uno e l'altro; restituisce immagini e velocita'."""
-    if not fluido:
-        return immagini, FPS
+def _raddoppia(g, immagini):
+    """Aggiunge un fotogramma intermedio tra uno e l'altro: il movimento diventa fluido."""
     g["rife"] = N("FrameInterpolationModelLoader", model_name=_nome("rife"))
     g["inter"] = N("FrameInterpolate", interp_model=["rife", 0], images=immagini, multiplier=2)
-    return ["inter", 0], FPS_FLUIDO
+    return ["inter", 0]
 
 
-def fotogrammi_finali(fotogrammi, fluido=True):
-    return (fotogrammi - 1) * 2 + 1 if fluido else fotogrammi
+def fotogrammi(motore, secondi):
+    """Quanti ne crea il motore per questa durata."""
+    return MOTORI[motore].fotogrammi[str(secondi)]
+
+
+def risultato(motore, secondi):
+    """(fotogrammi, velocita') del video finito."""
+    m, n = MOTORI[motore], fotogrammi(motore, secondi)
+    return (n - 1) * 2 + 1 if m.raddoppia else n, m.fps
+
+
+def misura_come(motore, misura, forma):
+    """Una misura pesante quanto quella data, ma con le proporzioni di «forma»."""
+    (w, h), m = forma, MOTORI[motore].multiplo
+    k = (misura[0] * misura[1] / (w * h)) ** 0.5
+    return max(1, round(w * k / m)) * m, max(1, round(h * k / m)) * m
+
+
+def video(motore, prompt, misura, n, seme, immagine, finale=None, speciale=None, piccoli=False):
+    """piccoli: riquadri piccoli per l'ultimo passaggio, quando la memoria e' poca."""
+    riquadri = RIQUADRI[motore][piccoli]
+    if motore == "sonoro":
+        return video_sonoro(prompt, misura, n, seme, immagine, riquadri)
+    if motore == "massima":
+        return video_massimo(prompt, misura, n, seme, immagine, finale, speciale, riquadri)
+    return video_veloce(prompt, misura, n, seme, immagine, riquadri)
 
 
 # ---------------------------------------------------------------- testi
@@ -136,48 +166,43 @@ def ritocco(prompt, misura, seme, immagini):
 
 # ---------------------------------------------------------------- video
 
-def _decodifica(campione, piastrella):
+def _decodifica(campione, riquadri):
     # temporal_size enorme = nessun taglio nel tempo: altrimenti si vede uno scatto a meta' video
-    return N("VAEDecodeTiled", samples=campione, vae=["vae", 0], tile_size=piastrella, overlap=piastrella // 4,
+    return N("VAEDecodeTiled", samples=campione, vae=["vae", 0], tile_size=riquadri[0], overlap=riquadri[1],
              temporal_size=4096, temporal_overlap=8)
 
 
-def _testo_wan(prompt):
+def _testo_wan(prompt, vae):
     return {
         "clip": _clip("umt5", "wan"),
         "pos": N("CLIPTextEncode", clip=["clip", 0], text=prompt),
         "neg": N("ConditioningZeroOut", conditioning=["pos", 0]),
-        "vae": _vae("wvae"),
+        "vae": _vae(vae),
     }
 
 
-def video_veloce(prompt, misura, fotogrammi, seme, immagine, finale=None, fluido=True, piastrella=512):
-    """Motore leggero: 4 passaggi, parte sempre da un'immagine."""
+def video_veloce(prompt, misura, fotogrammi, seme, immagine, riquadri):
+    """Il motore di tutti i giorni: 4 passaggi. Parte da un'immagine o dagli ultimi fotogrammi di un video (mp4)."""
     w, h = misura
-    g = _testo_wan(prompt) | {
-        "foto": N("LoadImage", image=immagine),
-        "cv": N("CLIPVisionLoader", clip_name=_nome("clipv")),
-        "cve": N("CLIPVisionEncode", clip_vision=["cv", 0], image=["foto", 0], crop="none"),
-        "base": N("WanFunInpaintToVideo", positive=["pos", 0], negative=["neg", 0], vae=["vae", 0], width=w, height=h,
-                  length=fotogrammi, batch_size=1, clip_vision_output=["cve", 0], start_image=["foto", 0]),
-        "unet": _unet("wan13"),
-        "lora": _lora(["unet", 0], _nome("rcm")),
+    g = _testo_wan(prompt, "wvae22") | ({
+        "coda": N("LoadVideo", file=immagine), "foto": N("GetVideoComponents", video=["coda", 0]),
+    } if immagine.endswith(".mp4") else {"foto": N("LoadImage", image=immagine)}) | {
+        "base": N("Wan22ImageToVideoLatent", vae=["vae", 0], width=w, height=h, length=fotogrammi, batch_size=1,
+                  start_image=["foto", 0]),
+        "unet": _unet("wan5"),
+        "lora": _lora(["unet", 0], _nome("turbo")),
         "shift": N("ModelSamplingSD3", model=["lora", 0], shift=5.0),
-        "ks": N("KSampler", model=["shift", 0], positive=["base", 0], negative=["base", 1], latent_image=["base", 2],
+        "ks": N("KSampler", model=["shift", 0], positive=["pos", 0], negative=["neg", 0], latent_image=["base", 0],
                 seed=seme, steps=4, cfg=1.0, sampler_name="lcm", scheduler="simple", denoise=1.0),
-        "dec": _decodifica(["ks", 0], piastrella),
+        "dec": _decodifica(["ks", 0], riquadri),
     }
-    if finale:
-        g["fine"] = N("LoadImage", image=finale)
-        g["base"]["inputs"]["end_image"] = ["fine", 0]
-    immagini, fps = _fluido(g, ["dec", 0], fluido)
-    return g | _salva_video(immagini, fps)
+    return g | _salva_video(["dec", 0], MOTORI["veloce"].fps)
 
 
-def video_massimo(prompt, misura, fotogrammi, seme, immagine, finale=None, fluido=True, piastrella=512, speciale=None):
+def video_massimo(prompt, misura, fotogrammi, seme, immagine, finale, speciale, riquadri):
     """Motore grande in due meta': la prima decide il movimento, la seconda rifinisce."""
     w, h = misura
-    g = _testo_wan(prompt) | {
+    g = _testo_wan(prompt, "wvae") | {
         "foto": N("LoadImage", image=immagine),
         "base": N("WanFirstLastFrameToVideo" if finale else "WanImageToVideo", positive=["pos", 0],
                   negative=["neg", 0], vae=["vae", 0], width=w, height=h, length=fotogrammi, batch_size=1,
@@ -199,9 +224,8 @@ def video_massimo(prompt, misura, fotogrammi, seme, immagine, finale=None, fluid
                  start_at_step=0, end_at_step=2, return_with_leftover_noise="enable", **comuni)
     g["ks2"] = N("KSamplerAdvanced", model=["shiftl", 0], add_noise="disable", noise_seed=0, latent_image=["ks1", 0],
                  start_at_step=2, end_at_step=4, return_with_leftover_noise="disable", **comuni)
-    g["dec"] = _decodifica(["ks2", 0], piastrella)
-    immagini, fps = _fluido(g, ["dec", 0], fluido)
-    return g | _salva_video(immagini, fps)
+    g["dec"] = _decodifica(["ks2", 0], riquadri)
+    return g | _salva_video(_raddoppia(g, ["dec", 0]), MOTORI["massima"].fps)
 
 
 def parola_speciale(id_):
@@ -209,31 +233,28 @@ def parola_speciale(id_):
     return EFFETTI_EXTRA[id_][0] if id_ in EFFETTI_EXTRA else ""
 
 
-def video_sonoro(prompt, misura, fotogrammi, seme, immagine=None, piastrella=512):
+def video_sonoro(prompt, misura, fotogrammi, seme, immagine, riquadri):
     """Motore con l'audio: prima a meta' misura, poi raddoppia e rifinisce."""
-    w, h = misura
+    (w, h), fps = misura, MOTORI["sonoro"].fps
     g = {
         "clip": N("DualCLIPLoader", clip_name1=_nome("gemma"), clip_name2=_nome("ltxt"), type="ltxv", device="default"),
         "pos": N("CLIPTextEncode", clip=["clip", 0], text=prompt),
         "neg": N("ConditioningZeroOut", conditioning=["pos", 0]),
-        "cond": N("LTXVConditioning", positive=["pos", 0], negative=["neg", 0], frame_rate=float(FPS_SONORO)),
+        "cond": N("LTXVConditioning", positive=["pos", 0], negative=["neg", 0], frame_rate=float(fps)),
         "unet": _unet("ltx"),
         "vae": _vae("ltxv"),
         "avae": _vae("ltxa"),
         "ups": N("LatentUpscaleModelLoader", model_name=_nome("ltxu")),
         "camp": N("KSamplerSelect", sampler_name="euler"),
         "lat": N("EmptyLTXVLatentVideo", width=w // 2, height=h // 2, length=fotogrammi, batch_size=1),
-        "alat": N("LTXVEmptyLatentAudio", frames_number=fotogrammi, frame_rate=FPS_SONORO, batch_size=1,
+        "alat": N("LTXVEmptyLatentAudio", frames_number=fotogrammi, frame_rate=fps, batch_size=1,
                   audio_vae=["avae", 0]),
         "sig1": N("ManualSigmas", sigmas="1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0"),
         "sig2": N("ManualSigmas", sigmas="0.909375, 0.725, 0.421875, 0.0"),
     }
-    video = ["lat", 0]
-    if immagine:
-        g["foto"] = N("LoadImage", image=immagine)
-        g["prep"] = N("LTXVPreprocess", image=["foto", 0], img_compression=18)
-        g["ini1"] = N("LTXVImgToVideoInplace", vae=["vae", 0], image=["prep", 0], latent=video, strength=0.7, bypass=False)
-        video = ["ini1", 0]
+    g["foto"] = N("LoadImage", image=immagine)
+    g["prep"] = N("LTXVPreprocess", image=["foto", 0], img_compression=18)
+    g["ini1"] = N("LTXVImgToVideoInplace", vae=["vae", 0], image=["prep", 0], latent=["lat", 0], strength=0.7, bypass=False)
 
     def giro(n, cond, video, audio, sigma, seme):
         g[f"av{n}"] = N("LTXVConcatAVLatent", video_latent=video, audio_latent=audio)
@@ -243,18 +264,15 @@ def video_sonoro(prompt, misura, fotogrammi, seme, immagine=None, piastrella=512
                         sigmas=[sigma, 0], latent_image=[f"av{n}", 0])
         g[f"sep{n}"] = N("LTXVSeparateAVLatent", av_latent=[f"ks{n}", 0])
 
-    giro(1, "cond", video, ["alat", 0], "sig1", seme)
+    giro(1, "cond", ["ini1", 0], ["alat", 0], "sig1", seme)
     g["ritaglia"] = N("LTXVCropGuides", positive=["cond", 0], negative=["cond", 1], latent=["sep1", 0])
     g["raddoppia"] = N("LTXVLatentUpsampler", samples=["sep1", 0], upscale_model=["ups", 0], vae=["vae", 0])
-    video = ["raddoppia", 0]
-    if immagine:
-        g["ini2"] = N("LTXVImgToVideoInplace", vae=["vae", 0], image=["prep", 0], latent=video, strength=1.0, bypass=False)
-        video = ["ini2", 0]
-    giro(2, "ritaglia", video, ["sep1", 1], "sig2", seme + 1)
-    g["dec"] = N("VAEDecodeTiled", samples=["sep2", 0], vae=["vae", 0], tile_size=piastrella, overlap=64,
-                 temporal_size=4096, temporal_overlap=4)
+    g["ini2"] = N("LTXVImgToVideoInplace", vae=["vae", 0], image=["prep", 0], latent=["raddoppia", 0], strength=1.0,
+                  bypass=False)
+    giro(2, "ritaglia", ["ini2", 0], ["sep1", 1], "sig2", seme + 1)
+    g["dec"] = _decodifica(["sep2", 0], riquadri)
     g["adec"] = N("LTXVAudioVAEDecode", samples=["sep2", 1], audio_vae=["avae", 0])
-    return g | _salva_video(["dec", 0], FPS_SONORO, ["adec", 0])
+    return g | _salva_video(["dec", 0], fps, ["adec", 0])
 
 
 def ingrandisci(video, seme):
@@ -293,7 +311,7 @@ def suono(prompt, secondi, seme, musica=False):
 
 # ---------------------------------------------------------------- prove automatiche
 
-def finto(genere, misura=(64, 64), fotogrammi=1, seme=0, fps=FPS_FLUIDO, audio=False):
+def finto(genere, misura=(64, 64), fotogrammi=1, seme=0, fps=30, audio=False):
     """Stesso percorso delle ricette vere, ma senza modelli: serve ai collaudi."""
     w, h = misura
     g = {"img": N("EmptyImage", width=w, height=h, batch_size=fotogrammi, color=seme % 0xFFFFFF)}

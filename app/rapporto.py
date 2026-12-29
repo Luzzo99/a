@@ -12,7 +12,7 @@ import sistema
 from comune import BASE, IMPOSTAZIONI, MOTORE, REGISTRO, leggi_json
 
 _DIARI = ((REGISTRO, 150), (MOTORE / "installazione.log", 60), (MOTORE / "motore.log", 120),
-          (MOTORE / "motore-precedente.log", 60), (MOTORE / "avvio.log", 40))
+          (MOTORE / "motore-precedente.log", 60))
 
 
 def anonimo(testo):
@@ -21,6 +21,8 @@ def anonimo(testo):
                         (os.path.expanduser("~"), "<utente>"), (socket.gethostname(), "<pc>"), (_utente(), "<utente>")):
         if len(vero) > 2:
             testo = re.sub(re.escape(vero), finto, testo, flags=re.I)
+    # I nomi dei file cominciano con le prime parole dell'idea.
+    testo = re.sub(r"(?i)((?:creazioni|altro|file)[\\/]+)[\w-]+(?=\.(?:png|jpe?g|mp4|mov))", r"\1<file>", testo)
     testo = re.sub(r"(?i)([a-z]:[\\/]+users[\\/]+)[^\\/\s\"']+", r"\1<utente>", testo)
     testo = re.sub(r"\b(?!127\.0\.0\.1\b)(?:\d{1,3}\.){3}\d{1,3}(?=[:/\s,)\]]|$)", "<indirizzo>", testo)
     return re.sub(r"(?i)\b((?:pin|k|chiave)\s*[=:]\s*)[\w-]{4,}", r"\1<nascosto>", testo)

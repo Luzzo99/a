@@ -1,5 +1,5 @@
 // Impostazioni, primo avvio e avanzamento dell'installazione.
-import {$, h, icona, api, avviso, azione, conferma, durata, gb, tutto} from './base.js';
+import {$, h, icona, api, avviso, azione, conferma, sulPosto, durata, gb, tutto} from './base.js';
 import {levetta} from './crea.js';
 
 let pc = null, scelti = null;
@@ -14,18 +14,21 @@ export async function leggiPc(ora = false) {
 // ------------------------------------------------------------ controllo del PC
 
 function controlli() {
-  const r = (esito, titolo, testo) => h('li', {class: esito}, icona(esito === '' ? 'spunta' : 'attento'), h('span', {}, titolo, testo && h('small', {}, testo)));
+  const r = (esito, titolo, ...testo) => h('li', {class: esito}, icona(esito === '' ? 'spunta' : 'attento'), h('span', {}, titolo, testo.map(t => typeof t === 'string' ? h('small', {}, t) : t)));
+  const driver = () => [h('small', {}, 'Il driver è il programma che fa funzionare la scheda video. Nella pagina di NVIDIA scegli la tua scheda, scarica il file, aprilo e vai sempre avanti. Alla fine riavvia il PC, apri Studio Video e tocca «Ricontrolla».'),
+    h('button', {class: 'secondo', onclick: azione(async () => { await api('driver', {}); avviso('La pagina si apre sul PC'); })}, 'Apri la pagina del driver sul PC')];
   const s = pc.scheda, serve = daScaricare() + (pc.componenti_gb || 0);
   return h('ul', {class: 'controlli'},
     s ? r(s.gb < 5.5 ? 'avvisa' : '', `${s.nome}, ${gb(s.gb)}`, s.gb < 5.5 ? 'Ha meno di 6 GB: funziona, ma più lenta e con video più piccoli.' : 'La scheda video va bene.')
-      : r('male', 'Non trovo la scheda NVIDIA', 'Installa il driver dal sito NVIDIA, riavvia il PC e tocca «Ricontrolla».'),
-    s && (pc.driver_vecchio ? r('male', 'Il driver NVIDIA è vecchio', `Hai il ${s.driver}: serve il 580 o uno più recente. Aggiornalo con l'app NVIDIA e riavvia.`) : r('', 'Driver NVIDIA aggiornato')),
+      : r('male', 'Non trovo la scheda NVIDIA', 'Se è un portatile attacca la corrente e, nel programma della marca (per esempio Armoury Crate, Lenovo Vantage o MSI Center), togli la modalità «Eco» o «solo scheda integrata». Poi tocca «Ricontrolla». Se non basta, installa il driver NVIDIA.', ...driver()),
+    s && (pc.driver_vecchio ? r('male', 'Il driver NVIDIA è vecchio', `Hai il ${s.driver}: serve il 580 o uno più recente.`, ...driver()) : r('', 'Driver NVIDIA aggiornato')),
     pc.ram < 13.5 ? r('avvisa', `${gb(Math.round(pc.ram))} di memoria`, 'È poca: chiudi gli altri programmi mentre crei.') : r('', `${gb(Math.round(pc.ram))} di memoria`),
-    serve ? r(pc.disco < serve + pc.margine_gb ? 'male' : '', `${gb(Math.round(pc.disco))} liberi sul disco`, `Ne servono circa ${Math.ceil(serve + pc.margine_gb)}: ${Math.ceil(serve)} per il programma e un po’ di margine per Windows.`)
+    serve ? r(pc.disco < serve + pc.margine_gb ? 'male' : '', `${gb(Math.round(pc.disco))} liberi sul disco`, `Ne servono circa ${Math.ceil(serve + pc.margine_gb)}: ${Math.ceil(serve)} per il programma e un po’ di margine per Windows.`,
+      pc.disco < serve + pc.margine_gb && 'Libera spazio, poi tocca «Ricontrolla».')
       : r(pc.disco < 10 ? 'avvisa' : '', `${gb(Math.round(pc.disco))} liberi sul disco`),
     pc.ssd === false && r('avvisa', 'Il disco è di quelli lenti', 'Funziona, ma aprire i motori richiede più tempo. Su un SSD va molto meglio.'),
     pc.batteria && r('avvisa', 'Il PC va a batteria', 'Attacca la corrente: a batteria la scheda video rallenta molto.'),
-    pc.blocco_app && r('avvisa', '«Smart App Control» è acceso', 'Windows potrebbe bloccare alcuni file. Se vedi un avviso di Windows, fai una foto e mandamela prima di cambiare qualcosa.'));
+    pc.blocco_app && r('avvisa', 'È acceso il «Controllo intelligente delle app»', 'Windows potrebbe bloccare alcuni file. Se vedi un avviso di Windows, fai una foto e mandala nella chat prima di cambiare qualcosa.'));
 }
 
 const daScaricare = () => pc.pacchetti.filter(p => scelti.has(p.id) && !p.installato).reduce((t, p) => t + Math.min(p.manca, p.gb), 0);
@@ -69,7 +72,7 @@ function bottoneInstalla(primo) {
 // ------------------------------------------------------------ primo avvio
 
 export function benvenuto() {
-  const dove = $('#crea'), ridisegna = () => dove.replaceChildren(benvenuto());
+  const dove = $('#crea'), ridisegna = () => sulPosto(dove, () => dove.replaceChildren(benvenuto()));
   if (!pc) {
     leggiPc().then(ridisegna).catch(e => avviso(e.message, true));
     return h('div', {class: 'benvenuto'}, h('h2', {}, 'Guardo com’è fatto il tuo PC…'));
@@ -79,7 +82,7 @@ export function benvenuto() {
       h('p', {class: 'nota'}, 'Prima devo scaricare i motori. Le immagini si possono usare subito dopo il primo pacchetto, mentre il resto continua ad arrivare.')),
     h('div', {class: 'righe'}, h('h3', {}, 'Il tuo PC'), controlli(), h('p', {}, h('button', {class: 'testo', onclick: azione(async () => { await leggiPc(true); ridisegna(); })}, 'Ricontrolla'))),
     h('div', {class: 'righe'}, h('h3', {}, 'Che cosa vuoi installare'), h('div', {class: 'pacchi'}, pc.pacchetti.map(p => pacco(p, ridisegna))),
-      h('p', {class: 'nota'}, 'Quello che non prendi adesso lo aggiungi quando vuoi. Ti consiglio di provare prima il resto e poi, se il PC regge bene, la «Massima qualità».')),
+      h('p', {class: 'nota'}, 'Quello che non prendi adesso lo aggiungi quando vuoi. Ti consiglio di provare prima il resto e poi, se il PC regge bene, il «Motore grande».')),
     h('div', {class: 'vai'}, bottoneInstalla(true)));
 }
 
@@ -88,19 +91,26 @@ export function benvenuto() {
 export function scarico() {
   const s = tutto.installazione, dove = $('#scarico');
   dove.hidden = !(s.attiva || s.errore || s.da_riprendere);
-  if (dove.hidden) return dove.replaceChildren();
-  if (!s.attiva) {
-    return dove.replaceChildren(h('div', {class: 'riga'}, h('b', {}, s.errore ? 'L’installazione si è fermata' : 'Installazione in pausa'),
-      h('button', {class: 'secondo', onclick: azione(async () => { await api('installa/avvia', {}); aggiorna(); })}, s.errore ? 'Riprova' : 'Riprendi')),
-    h('p', {class: s.errore ? 'errore' : 'nota'}, s.errore || 'Riparte da dove era arrivata.'));
+  const tipo = dove.hidden ? '' : s.attiva ? 'attiva' : s.errore ? 'errore' : 'pausa';
+  if (dove.dataset.tipo !== tipo) { // il tasto non si rifa' ogni secondo: si perderebbero i tocchi e il segno di chi usa la tastiera
+    dove.dataset.tipo = tipo;
+    dove.replaceChildren(...(tipo ? [h('div', {class: 'riga'}, h('b', {role: 'status'}),
+      h('button', {class: 'secondo', onclick: azione(async () => { await api(tipo === 'attiva' ? 'installa/pausa' : 'installa/avvia', {}); aggiorna(); })},
+        tipo === 'attiva' && icona('pausa'), {attiva: 'Pausa', errore: 'Riprova', pausa: 'Riprendi'}[tipo])),
+    h('div', {class: 'avanza', role: 'progressbar', 'aria-label': 'Installazione'}, h('i')),
+    h('p', {class: tipo === 'errore' ? 'errore' : 'nota', role: tipo === 'errore' && 'alert'}), h('p', {class: 'nota'}, 'Le immagini funzionano già: provale mentre aspetti.')] : []));
   }
-  const q = s.totale ? s.fatti / s.totale : null;
-  dove.replaceChildren(h('div', {class: 'riga'}, h('b', {}, s.fase || 'Un momento'),
-    h('button', {class: 'secondo', onclick: azione(async () => { await api('installa/pausa', {}); aggiorna(); })}, icona('pausa'), 'Pausa')),
-  q != null && h('div', {class: 'avanza', role: 'progressbar', 'aria-label': 'Installazione', 'aria-valuenow': Math.round(q * 100), stile: {'--q': `${q * 100}%`}}, h('i')),
-  h('p', {class: 'nota'}, s.avviso || (q != null ? [`${gb(s.fatti / 1e9)} di ${gb(s.totale / 1e9)}`, s.velocita && `${Math.round(s.velocita / 1e5) / 10} MB al secondo`.replace('.', ','), s.restano && `ancora ${durata(s.restano)}`].filter(Boolean).join(' · ')
-    : 'Lascia acceso il PC: puoi usare altro nel frattempo.'),
-  tutto.pronti.immagini && !tutto.pronti.video ? '. Le immagini funzionano già: provale mentre aspetti.' : ''));
+  if (!tipo) return;
+  const scrivi = (e, testo) => { if (e.textContent !== testo) e.textContent = testo; };
+  const [riga, barra, dice, intanto] = dove.children, q = s.attiva && s.totale ? s.fatti / s.totale : null;
+  scrivi($('b', riga), {attiva: s.fase || 'Un momento', errore: 'L’installazione si è fermata', pausa: 'Installazione in pausa'}[tipo]);
+  barra.hidden = q == null;
+  barra.style.setProperty('--q', `${(q || 0) * 100}%`);
+  barra.setAttribute('aria-valuenow', Math.round((q || 0) * 100));
+  scrivi(dice, tipo === 'errore' ? s.errore : tipo === 'pausa' ? 'Riparte da dove era arrivata.' : s.avviso || (q != null
+    ? [`${gb(s.fatti / 1e9)} di ${gb(s.totale / 1e9)}`, s.velocita && `${Math.round(s.velocita / 1e5) / 10} MB al secondo`.replace('.', ','), s.restano && `ancora ${durata(s.restano)}`].filter(Boolean).join(' · ')
+    : 'Lascia acceso il PC: puoi usare altro nel frattempo.'));
+  intanto.hidden = !(s.attiva && tutto.pronti.immagini && !tutto.pronti.video);
 }
 
 // ------------------------------------------------------------ impostazioni
@@ -113,8 +123,9 @@ function telefono() {
     h('div', {class: 'telefono'}, o.dal_pc && h('img', {src: `/api/qr?i=${ip}`, alt: 'Codice QR da inquadrare con l’iPhone', width: 190, height: 190}),
       h('ol', {}, h('li', {}, 'iPhone e PC sulla stessa rete Wi-Fi.'), o.dal_pc && o.windows && h('li', {}, 'Tocca «Permetti all’iPhone» qui sotto e rispondi Sì a Windows. Basta una volta.'),
         o.dal_pc ? h('li', {}, 'Inquadra il codice con la fotocamera.') : h('li', {}, 'Sei già collegato.'),
-        h('li', {}, 'In Safari: Condividi, poi «Aggiungi alla schermata Home». Così diventa un’app.'))),
+        h('li', {}, 'In Safari tocca Condividi, poi «Aggiungi alla schermata Home». Così diventa un’app.'))),
     o.dal_pc && o.windows && h('p', {}, h('button', {class: 'secondo', onclick: azione(async () => { avviso('Guarda se Windows chiede il permesso'); await api('telefono', {}); avviso('Fatto: ora inquadra il codice'); })}, icona('telefono'), 'Permetti all’iPhone')),
+    h('p', {class: 'nota'}, 'Se un giorno l’icona sull’iPhone non si apre più, il PC può aver cambiato indirizzo: inquadra di nuovo il codice.'),
     h('p', {class: 'nota'}, 'Oppure scrivi in Safari ', o.indirizzi.map((x, i) => [i ? ' oppure ' : '', h('span', {class: 'link'}, x)]), ' e poi il PIN'),
     h('p', {class: 'codice'}, o.pin.replace(/(...)(...)/, '$1 $2')));
 }
@@ -128,17 +139,16 @@ const aggiornamenti = azione(async () => {
   });
 });
 
-export async function disegna() {
+/** rileggi: a ogni ingresso, perche' nel frattempo l'installazione puo' essere finita o l'indirizzo del PC cambiato. */
+export async function disegna(rileggi = false) {
   const dove = $('#impostazioni');
-  if (!pc) {
-    dove.replaceChildren(h('p', {class: 'nota'}, 'Un momento…'));
-    await leggiPc();
-  }
+  if (!pc) dove.replaceChildren(h('p', {class: 'nota'}, 'Un momento…'));
+  if (!pc || rileggi === true) [tutto.opzioni] = await Promise.all([api('opzioni'), leggiPc()]);
   const o = tutto.opzioni, sezione = (titolo, ...x) => h('section', {class: 'sezione'}, h('h2', {}, titolo), x);
   const attesa = !tutto.installazione.completo && !tutto.installazione.scelti?.length;
-  dove.replaceChildren(
+  sulPosto(dove, () => dove.replaceChildren(...[
     sezione(o.dal_pc ? 'Usalo dall’iPhone' : 'iPhone', telefono()),
-    !attesa && sezione('Pacchetti', h('p', {class: 'nota'}, `Sul disco occupano ${gb(pc.modelli_gb)}.`), h('div', {class: 'pacchi'}, pc.pacchetti.map(p => pacco(p, disegna))), bottoneInstalla(false)),
+    !attesa && sezione('Pacchetti', h('p', {class: 'nota'}, `Sul disco occupano ${gb(pc.modelli_gb)}.`), h('div', {class: 'pacchi'}, pc.pacchetti.map(p => pacco(p, () => disegna()))), bottoneInstalla(false)),
     sezione('Il tuo PC', controlli(), pc.ora && h('p', {class: 'nota'}, `Scheda video adesso: ${pc.ora.gradi} gradi, al lavoro per il ${pc.ora.lavoro}%.`),
       h('button', {class: 'secondo', onclick: azione(async () => { await leggiPc(true); disegna(); })}, 'Ricontrolla')),
     sezione('Come lavora', levetta('Arricchisci le mie idee', 'Il PC traduce in inglese e aggiunge i dettagli che aiutano il motore. Se lo spegni usa le tue parole così come sono.', o.traduci,
@@ -147,12 +157,13 @@ export async function disegna() {
       azione2(v => api('imposta', {metodo_4k: v ? 'auto' : 'classico'}).then(() => { o.metodo_4k = v ? 'auto' : 'classico'; disegna(); })))),
     sezione('Aiuto', h('p', {class: 'nota'}, 'Se qualcosa non va, scarica il rapporto e mandamelo in chat: contiene solo dati tecnici, senza le tue idee né le tue immagini.'), h('div', {class: 'gruppo'},
       h('a', {class: 'secondo', href: '/api/rapporto?scarica', download: 'rapporto-studio-video.txt'}, icona('scarica'), 'Rapporto per l’assistenza'),
-      h('button', {class: 'secondo', onclick: () => conferma('Controllo e riparo?', 'Ricontrolla i componenti e riscarica quello che manca o è rovinato. Le creazioni non si toccano.', 'Ripara', async () => { await api('installa/ripara', {}); aggiorna(); window.scrollTo({top: 0}); })}, 'Controlla e ripara'),
+      h('button', {class: 'secondo', onclick: () => conferma('Controllo e riparo?', 'Serve internet: scarico di nuovo il motore (circa 2 GB) e ricontrollo tutti i file. Può volerci mezz’ora e intanto non puoi creare. Le creazioni non si toccano.', 'Ripara', async () => { await api('installa/ripara', {}); aggiorna(); window.scrollTo({top: 0}); })}, 'Controlla e ripara'),
       h('button', {class: 'secondo', onclick: aggiornamenti}, 'Cerca aggiornamenti'))),
     sezione('Programma', h('div', {class: 'gruppo'}, o.dal_pc && o.windows && h('button', {class: 'secondo', onclick: azione(() => api('cartella', {}))}, 'Apri la cartella delle creazioni'),
       h('button', {class: 'secondo', onclick: azione(async () => { await api('riavvia', {}); avviso('Riavvio: la pagina torna da sola'); })}, 'Riavvia il programma'),
       h('button', {class: 'secondo', onclick: () => conferma('Spengo il programma?', 'Per riaccenderlo serve aprire Studio Video dal PC.', 'Spegni', async () => { await api('spegni', {}); document.dispatchEvent(new Event('spento')); })}, 'Spegni il programma')),
-    h('p', {class: 'nota'}, `Versione ${o.versione}`)));
+    h('p', {class: 'nota'}, `Versione ${o.versione}`)),
+  ].filter(Boolean)));
 }
 
 const azione2 = f => v => azione(() => f(v))();

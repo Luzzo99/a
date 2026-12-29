@@ -9,6 +9,12 @@ import time
 import urllib.error
 import urllib.request
 
+import truststore
+
+from comune import orologio
+
+# Il controllo di Windows aggiunge da solo i certificati che mancano; quello di Python si fermerebbe.
+SICURO = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 BLOCCO = 1 << 20
 MARGINE_DISCO = 2 * 10**9
 PAZIENZA = 6 * 3600  # secondi senza ricevere nulla prima di arrendersi: regge un router spento di notte
@@ -46,7 +52,28 @@ def _apri(url, inizio):
     testate = {"User-Agent": "studio-video-installer", "Accept-Encoding": "identity"}
     if inizio:
         testate["Range"] = f"bytes={inizio}-"
-    return urllib.request.urlopen(urllib.request.Request(url, headers=testate), timeout=60)
+    return urllib.request.urlopen(urllib.request.Request(url, headers=testate), timeout=60, context=SICURO)
+
+
+def raggiungibile(url):
+    """Internet c'e' e il sito risponde?"""
+    try:
+        _apri(url, 0).close()
+        return True
+    except (OSError, http.client.HTTPException):
+        return False
+
+
+def impronta_di(percorso, ferma=lambda: False, letti=lambda n: None):
+    """L'impronta di un file che e' gia' sul disco."""
+    impronta = hashlib.sha256()
+    with open(percorso, "rb") as f:
+        while pezzo := f.read(BLOCCO * 8):
+            if ferma():
+                raise Fermato
+            impronta.update(pezzo)
+            letti(len(pezzo))
+    return impronta
 
 
 def scarica(url, dest, dimensione=None, sha256=None, progresso=lambda fatti, totale: None,
@@ -55,19 +82,13 @@ def scarica(url, dest, dimensione=None, sha256=None, progresso=lambda fatti, tot
     dest.parent.mkdir(parents=True, exist_ok=True)
     parziale = dest.with_name(dest.name + ".parziale")
     tentativo = guasti = 0
-    ultima_notizia = time.monotonic()
+    ultima_notizia = orologio()
     while True:
         fatti = parziale.stat().st_size if parziale.exists() else 0
         if dimensione and fatti > dimensione:
             parziale.unlink()
             fatti = 0
-        impronta = hashlib.sha256()
-        if fatti:
-            with open(parziale, "rb") as f:
-                while pezzo := f.read(BLOCCO * 8):
-                    if ferma():
-                        raise Fermato
-                    impronta.update(pezzo)
+        impronta = impronta_di(parziale, ferma) if fatti else hashlib.sha256()
         if dimensione and shutil.disk_usage(dest.parent).free < dimensione - fatti + MARGINE_DISCO:
             gb = (dimensione - fatti + MARGINE_DISCO) / 1e9
             raise ErroreScarico(f"Spazio sul disco insufficiente: servono ancora circa {gb:.0f} GB liberi.")
@@ -86,10 +107,12 @@ def scarica(url, dest, dimensione=None, sha256=None, progresso=lambda fatti, tot
                             f.write(pezzo)
                             impronta.update(pezzo)
                             fatti += len(pezzo)
-                            tentativo, ultima_notizia = 0, time.monotonic()
+                            tentativo, ultima_notizia = 0, orologio()
                             progresso(fatti, totale)
                             if ferma():
                                 raise Fermato
+                        f.flush()
+                        os.fsync(f.fileno())  # se manca la corrente adesso, il file non resta pieno di zeri
                 if totale and fatti < totale:
                     raise ConnectionError("connessione chiusa prima della fine")
         except (OSError, http.client.HTTPException) as e:  # comprende URLError, HTTPError e timeout
@@ -105,7 +128,7 @@ def scarica(url, dest, dimensione=None, sha256=None, progresso=lambda fatti, tot
                 raise ErroreScarico("Il collegamento non risulta sicuro: controlla che data e ora del PC siano "
                                     "giuste, oppure che l'antivirus non blocchi i download.") from e
             tentativo += 1
-            if time.monotonic() - ultima_notizia > PAZIENZA:
+            if orologio() - ultima_notizia > PAZIENZA:
                 raise ErroreScarico("La connessione manca da troppo tempo. Controlla internet e riprova: "
                                     "si riparte da dove eri arrivato.") from e
             pausa = _pausa(e, tentativo)

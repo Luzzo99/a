@@ -6,16 +6,18 @@ import urllib.request
 import zipfile
 
 from comune import BASE, MOTORE, Problema, registra
+from scarico import SICURO
 
 DEPOSITO = "luzzo99/a"
 RAMI = ("claude/eager-johnson-0l9cfj", "HEAD")  # se il primo non c'e' piu' si usa quello principale
-NOSTRI = ("app", "AVVIA.bat", "README.md")  # tutto il resto non si tocca
+NOSTRI = ("app", "AVVIA.bat", "README.md", "ISTRUZIONI.txt")  # tutto il resto non si tocca
 DOVE = {"AVVIA.bat": "strumenti/AVVIA.nuovo"}  # AVVIA e' in uso: lo scambia lui stesso alla ripartenza
 MASSIMO = 60 * 2**20
 
 
 def _prendi(url, massimo):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "StudioVideo"}), timeout=30) as r:
+    richiesta = urllib.request.Request(url, headers={"User-Agent": "StudioVideo"})
+    with urllib.request.urlopen(richiesta, timeout=30, context=SICURO) as r:
         dati = r.read(massimo + 1)
     if len(dati) > massimo:
         raise Problema("L'aggiornamento è troppo grande: qualcosa non va.")

@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,11 +15,12 @@ import catalogo
 import sistema
 from comune import APP, BASE, COMFY, CPU, ESRGAN, INGRANDITORE, MODELLI, MOTORE, PROVA, STRUMENTI, WINDOWS, Problema, \
     leggi_json, registra, scrivi_json
-from scarico import ErroreScarico, Fermato, scarica
+from scarico import ErroreScarico, Fermato, impronta_di, raggiungibile, scarica
 
 SEGNO = MOTORE / "componenti.json"  # dice quali versioni sono gia' installate
 SCELTE = MOTORE / "pacchetti.json"
 ESRGAN_BYTE, ESRGAN_SHA = 45474481, "abc02804e17982a3be33675e4d471e91ea374e65b70167abc09e31acb412802d"
+COPIA = MOTORE / "temp" / "uv"  # dove uv prepara i pezzi del motore: sta sullo stesso disco, cosi' non occupano il doppio
 MARGINE_GB = 15  # spazio da lasciare libero: Windows ne ha bisogno per la memoria virtuale
 
 
@@ -59,6 +61,7 @@ class Installazione:
         self.scelti = leggi_json(SCELTE, [])
         self.stato = {"fase": "", "fatti": 0, "totale": 0, "velocita": 0, "avviso": "", "errore": ""}
         self.finita = lambda: None  # chiamata quando qualcosa di nuovo e' pronto
+        self.a_fondo = False        # dopo «Controlla e ripara» non ci si fida di niente
 
     def attiva(self):
         return self.thread is not None and self.thread.is_alive()
@@ -97,6 +100,8 @@ class Installazione:
 
     def _gira(self):
         try:
+            if self.a_fondo:
+                self._ricontrolla()
             self._controlla_pc()
             if not python_pronto():
                 self._installa_python()
@@ -107,6 +112,7 @@ class Installazione:
             self.finita()
             self._scarica_modelli()
             self.stato.update(fase="", avviso="")
+            self.a_fondo = False
             registra("installazione completa: " + ", ".join(self.scelti))
         except Fermato:
             self.stato.update(fase="", avviso="")
@@ -137,15 +143,15 @@ class Installazione:
         if WINDOWS and not CPU:
             s = sistema.scheda()
             if not s and not sistema.cuda_del_driver():
-                raise Problema("Non trovo la scheda NVIDIA. Installa il driver dal sito NVIDIA, riavvia il PC e riprova.")
+                raise Problema(sistema.SENZA_SCHEDA)
             if sistema.driver_vecchio(s):
-                raise Problema("Il driver della scheda NVIDIA è vecchio: serve il 580 o uno più recente. Aggiornalo con "
-                               "l'app NVIDIA, riavvia il PC e riprova.")
-        serve = self.da_scaricare(self.scelti) / 1e9 + (0 if python_pronto() else catalogo.COMPONENTI_GB) + MARGINE_GB
+                raise Problema(sistema.DRIVER_VECCHIO)
+        modelli = self.da_scaricare(self.scelti) / 1e9
+        serve = modelli + (0 if python_pronto() else catalogo.COMPONENTI_GB) + (MARGINE_GB if modelli else 0)
         libero = sistema.disco_libero_gb(BASE)
-        if libero < serve and not PROVA and self.da_scaricare(self.scelti):
+        if libero < serve and not PROVA:
             raise Problema(f"Sul disco servono circa {serve:.0f} GB liberi e ce ne sono {libero:.0f}. Libera spazio "
-                           "oppure scegli meno pacchetti, poi riprova.")
+                           + ("oppure scegli meno pacchetti, poi riprova." if modelli else "e riprova."))
 
     def _comando(self, args, errore):
         """Lancia un comando lungo; il testo finisce nel registro."""
@@ -163,9 +169,14 @@ class Installazione:
                     raise Fermato
                 time.sleep(0.3)
         if proc.returncode:
-            raise Problema(errore)
+            suo = (MOTORE / "installazione.log").read_text(encoding="utf8", errors="replace").rsplit("\n> ", 1)[-1]
+            pieno = re.search(r"os error (?:28|112)\b|No space left", suo)
+            raise Problema("Il disco è pieno. Libera spazio e riprova." if pieno else errore)
 
     def _pip(self, *args):
+        if not (STRUMENTI / "uv.exe").exists():  # a volte lo toglie l'antivirus
+            self._comando(sistema.powershell(APP / "prepara.ps1"),
+                          "L'antivirus blocca un componente. Riavvia il PC e tocca «Riprova».")
         self._comando([STRUMENTI / "uv.exe", "pip", "install", "--python", sys.executable, *args],
                       "Un componente non si è installato: spesso è la connessione o l'antivirus. Tocca «Riprova».")
 
@@ -180,19 +191,38 @@ class Installazione:
             ruote.append(p)
             prima += byte
         self._fase("Installo il motore (qualche minuto, è normale)")
-        self._pip("-r", APP / "requisiti-motore.txt", *ruote)
+        try:
+            self._pip("--cache-dir", COPIA, "-r", APP / "requisiti-motore.txt", *ruote, *self._da_rifare())
+        except Problema:
+            for p, (_, _, _, sha) in zip(ruote, catalogo.RUOTE):  # se era rovinato, «Riprova» lo scarica di nuovo
+                if impronta_di(p).hexdigest() != sha:
+                    p.unlink()
+            raise
         self._copia_runtime()
         self._fase("Provo la scheda video")
-        self._comando([sys.executable, "-c", (
-            "import torch, torchvision; assert torch.version.cuda == %r, torch.version.cuda; "
-            "assert torch.cuda.is_available(), 'CUDA non disponibile'; x = torch.ones(1000, 1000, device='cuda'); "
-            "assert float((x @ x)[0, 0]) == 1000; print(torch.cuda.get_device_name(0))") % catalogo.CUDA if not CPU else
-            "import torch, torchvision; print(torch.ones(9, 9) @ torch.ones(9, 9))"],
-            "Il motore è installato ma non riesce a usare la scheda video. Riavvia il PC e tocca «Riprova»; se non "
-            "basta, aggiorna il driver NVIDIA.")
+        try:
+            self._comando([sys.executable, "-c", (
+                "import torch, torchvision; assert torch.version.cuda == %r, torch.version.cuda; "
+                "assert torch.cuda.is_available(), 'CUDA non disponibile'; x = torch.ones(1000, 1000, device='cuda'); "
+                "assert float((x @ x)[0, 0]) == 1000; print(torch.cuda.get_device_name(0))") % catalogo.CUDA if not CPU else
+                "import torch, torchvision; print(torch.ones(9, 9) @ torch.ones(9, 9))"],
+                "Il motore è installato ma non riesce a usare la scheda video. Se è un portatile attacca la corrente, "
+                "riavvia il PC e tocca «Riprova». Se non basta, apri Impostazioni e guarda «Il tuo PC».")
+        finally:  # un pezzo tolto dall'antivirus manca anche nella copia: «Riprova» deve prenderlo di nuovo
+            shutil.rmtree(COPIA, ignore_errors=True)
         for p in ruote:
             p.unlink(missing_ok=True)
         scrivi_json(SEGNO, _segno() | {"python": versione_componenti()})
+
+    @staticmethod
+    def _da_rifare():
+        """Reinstalla tutto il motore, tranne i pezzi che il programma sta usando in questo momento.
+
+        Serve sempre: se l'altra volta ci si e' fermati a meta' copia, uv crede che il pezzo rimasto incompleto sia a posto.
+        """
+        nomi = lambda f: {r.split("==")[0] for r in (APP / f).read_text().split()}
+        rifare = sorted(nomi("requisiti-motore.txt") - nomi("requisiti-base.txt"))
+        return [f"--reinstall-package={n}" for n in (*rifare, "torch", "torchvision")]
 
     @staticmethod
     def _copia_runtime():
@@ -257,13 +287,37 @@ class Installazione:
     # ------------------------------------------------------------ manutenzione
 
     def ripara(self):
-        """Ricontrolla tutto: quello che manca o ha la misura sbagliata viene scaricato di nuovo."""
-        for f in catalogo.FILE.values():
-            p = catalogo.percorso(f)
-            if p.exists() and p.stat().st_size != f.byte:
-                p.unlink()
+        """Ricontrolla tutto: quello che manca o e' rovinato viene scaricato di nuovo."""
+        # Il motore si smonta e si scarica di nuovo: senza scheda, driver o internet il programma resterebbe fermo.
+        s = sistema.scheda()
+        if WINDOWS and not CPU and (not s or sistema.driver_vecchio(s)):
+            raise Problema(sistema.DRIVER_VECCHIO if s else sistema.SENZA_SCHEDA)
+        if not raggiungibile(catalogo.RUOTE[0][0]):
+            raise Problema("Per riparare serve internet: controlla la connessione e riprova.")
+        self.pausa()
+        if self.attiva():  # si ricomincia da capo solo quando quella in corso si e' fermata
+            self.thread.join()
         SEGNO.unlink(missing_ok=True)
+        for f in (MOTORE / "temp").glob("*"):
+            f.unlink() if f.is_file() else shutil.rmtree(f, ignore_errors=True)
+        self.a_fondo = True
         self.avvia()
+
+    def _ricontrolla(self):
+        """Rilegge ogni modello: un file puo' avere la misura giusta e il contenuto sbagliato."""
+        presenti = [f for f in catalogo.FILE.values() if catalogo.percorso(f).exists()]
+        self._fase("Controllo i file (qualche minuto)", 0, sum(f.byte for f in presenti))
+        letti = 0
+
+        def avanza(n):
+            nonlocal letti
+            letti += n
+            self._progresso(letti)
+        for f in presenti:
+            p = catalogo.percorso(f)
+            if p.stat().st_size != f.byte or impronta_di(p, self.alt.is_set, avanza).hexdigest() != f.sha256:
+                registra(f"{f.nome} e' rovinato: si riscarica")
+                p.unlink()
 
     def togli(self, id_):
         """Libera spazio togliendo un pacchetto facoltativo (e quelli che dipendono da lui)."""

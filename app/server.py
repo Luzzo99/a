@@ -15,10 +15,14 @@ import urllib.request
 import uuid
 import webbrowser
 
-import aiohttp
-import segno
-from aiohttp import web
-from PIL import Image, ImageOps
+# Con il ciclo «Selector» di Windows l'invio diretto dei file riusa la stessa memoria: a un telefono lento
+# arriverebbero video con dei pezzi sbagliati. Va detto prima di caricare aiohttp.
+os.environ["AIOHTTP_NOSENDFILE"] = "1"
+
+import aiohttp  # noqa: E402
+import segno  # noqa: E402
+from aiohttp import web  # noqa: E402
+from PIL import Image, ImageCms, ImageOps
 
 import aggiorna
 import catalogo
@@ -29,18 +33,21 @@ import montaggio
 import preset
 import rapporto
 import sistema
-from comune import ALTRO, APP, BASE, CREAZIONI, INGRESSO, MOTORE, PROVA, USCITA, WINDOWS, Problema, impostazione, \
-    leggi_json, registra, scrivi_json
-from lavori import FINITI, TEMPI, Lavori, trova_file
+from comune import ALTRO, APP, BASE, CREAZIONI, INGRESSO, MOTORE, PROVA, USCITA, WINDOWS, Problema, dimentica, \
+    impostazione, leggi_json, registra, ricorda, ricordo, scrivi_json
+from lavori import FINITI, Lavori, misura_foto, trova_file
 from motore import Motore
 
+PAGINA_DRIVER = "https://www.nvidia.com/it-it/drivers/"
+AVVIO = round(time.time() * 1000)  # cambia a ogni apertura: la pagina capisce che deve ricaricarsi
 ACCESSO = MOTORE / "accesso.json"
+PORTA = MOTORE / "porta.json"  # dove risponde il programma aperto adesso
 STATICO = APP / "static"
 VERSIONE = (APP / "versione.txt").read_text().strip()
 PORTE = range(int(os.environ.get("STUDIO_PORTA", 7860)), int(os.environ.get("STUDIO_PORTA", 7860)) + 10)
 RIAVVIA, CHIUDI = 42, 0
 FOTO_MASSIMA, VIDEO_MASSIMO = 60 * 2**20, 700 * 2**20
-VIDEO_SECONDI = 60  # i video caricati piu' lunghi vengono accorciati: il 4K durerebbe ore
+VIDEO_CARICATO = "Video caricato"  # l'idea dei video che non abbiamo creato noi
 
 motore = Motore()
 installa = installazione.Installazione()
@@ -97,6 +104,11 @@ async def guardia(req, handler):
         r = await handler(req)
     except Problema as e:
         return no(str(e))
+    except (web.HTTPException, ConnectionError):  # le risposte normali, e chi se ne va a meta'
+        raise
+    except Exception as e:
+        registra(f"errore interno in {req.path}: {e!r}\n{sistema.traccia()}")
+        return no("Qualcosa non ha funzionato. Riprova.", 500)
     if req.path.startswith("/statico/"):  # dopo un aggiornamento la pagina deve prendere subito i file nuovi
         r.headers["Cache-Control"] = "public, max-age=604800" if req.path.endswith((".jpg", ".woff2")) else "no-cache"
     r.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -110,11 +122,11 @@ def con_cookie(risposta):
 
 
 async def entra(req):
-    ora = time.time()
+    pin, ora = re.sub(r"\D", "", str((await corpo(req)).get("pin", ""))), time.time()
+    # Da qui in poi nessuna attesa: cento richieste insieme devono contare come cento tentativi.
     sbagliati[:] = [t for t in sbagliati if ora - t < 300]
     if len(sbagliati) >= 10:
         return no("Troppi tentativi. Aspetta 5 minuti.", 429)
-    pin = re.sub(r"\D", "", str((await corpo(req)).get("pin", "")))
     if not secrets.compare_digest(pin.encode(), accesso["pin"].encode()):
         sbagliati.append(ora)
         return no("PIN sbagliato.", 403)
@@ -165,12 +177,18 @@ def scelta(d, nome, valide, base):
 
 
 def idea_di(d, obbligatoria=True, nome="idea"):
-    t = re.sub(r"\s+", " ", str(d.get(nome) or "")).strip()[:1500]
+    t = str(d.get(nome) or "").encode("utf8", "ignore").decode()  # mezza faccina (un emoji tagliato) non si puo' salvare
+    t = re.sub(r"\s+", " ", t).strip()[:1500]
     if obbligatoria and len(t) < 3:
         raise Problema("Scrivi prima cosa vuoi vedere.")
     if frasi.vietato(t):
-        raise Problema("Questo programma non crea immagini intime o sessuali. Prova con un'altra idea.")
+        raise Problema(frasi.NO_INTIMO)
     return t
+
+
+def elenco_di(d, nome):
+    v = d.get(nome)
+    return v if isinstance(v, list) else []
 
 
 def file_di(nome):
@@ -221,63 +239,75 @@ def opzioni_video(d):
 
 async def crea(req):
     d = await corpo(req)
-    tipo = scelta(d, "tipo", CREA, "video")
     if sum(l["stato"] not in FINITI for l in coda.elenco) >= 40:
         raise Problema("Ci sono già 40 lavori in fila: aspetta che ne finisca qualcuno.")
-    fatti = await CREA[tipo](d)
-    return web.json_response([coda.pubblico(l) for l in fatti])
+    nuovi = CREA[scelta(d, "tipo", CREA, "video")](d)
+    return web.json_response([coda.pubblico(coda.aggiungi(l)) for l in nuovi])
 
 
-async def _crea_foto(d):
+async def stima(req):
+    """Quanto ci vorra', da scrivere sul tasto prima di premerlo."""
+    d = await corpo(req)
+    tempi = [coda.stima(l) for l in CREA[scelta(d, "tipo", CREA, "video")](d)]
+    return web.json_response({"secondi": None if None in tempi else sum(tempi)})
+
+
+def _crea_foto(d):
     serve("immagini")
     campi = preset_di(d, "stile", "luce") | {"formato": scelta(d, "formato", flussi.MISURE_FOTO, "orizzontale"),
                                               "idea": idea_di(d), "pronta": str(d.get("pronta") or "")[:20]}
-    return [coda.aggiungi("foto", **campi) for _ in range(int(scelta(d, "quante", ("1", "2", "4"), "1")))]
+    return [coda.nuovo("foto", **campi) for _ in range(int(scelta(d, "quante", ("1", "2", "4"), "1")))]
 
 
-async def _crea_ritocco(d):
+def _crea_ritocco(d):
     serve("ritocco")
     foto = file_di(d.get("foto"))
     if not foto:
         raise Problema("Scegli prima la foto da modificare.")
-    altre = [file_di(a) for a in (d.get("altre") or [])[:2] if a]
-    return [coda.aggiungi("ritocco", idea=idea_di(d), foto=foto, altre=altre)]
+    altre = [file_di(a) for a in elenco_di(d, "altre")[:2] if a]
+    return [coda.nuovo("ritocco", idea=idea_di(d), foto=foto, altre=altre)]
 
 
-async def _crea_video(d):
+def _crea_video(d):
     foto = file_di(d.get("foto"))
     campi = opzioni_video(d) | preset_di(d, "stile", "luce", "camera", "effetto")
     if not foto:
         serve("immagini")
     idea = idea_di(d, obbligatoria=not foto) or "Il soggetto si muove in modo naturale"
-    return [coda.aggiungi("video", idea=idea, foto=foto, foto_fine=file_di(d.get("foto_fine")) if foto else None,
-                          pronta=str(d.get("pronta") or "")[:20], **campi)]
+    fine = file_di(d.get("foto_fine")) if foto and campi["motore"] == "massima" else None  # gli altri non la sanno usare
+    intera = bool(foto and d.get("intera"))  # il video prende la forma della foto invece di tagliarla
+    if intera:
+        campi["formato"] = montaggio.formato_di(*misura_foto(foto))
+    return [coda.nuovo("video", idea=idea, foto=foto, foto_fine=fine, intera=intera,
+                       pronta=str(d.get("pronta") or "")[:20], **campi)]
 
 
-async def _crea_storia(d):
+def _crea_storia(d):
     serve("immagini")
     campi = opzioni_video(d) | preset_di(d, "stile", "luce")
-    scene = [{"idea": idea_di(s), **preset_di(s, "camera", "effetto")} for s in (d.get("scene") or [])[:8]
+    scene = [{"idea": idea_di(s), **preset_di(s, "camera", "effetto")} for s in elenco_di(d, "scene")[:8]
              if isinstance(s, dict) and str(s.get("idea") or "").strip()]
     if len(scene) < 2:
         raise Problema("Scrivi almeno due scene.")
     if d.get("stesso"):
         serve("ritocco")
-    return [coda.aggiungi("storia", idea=idea_di(d, False) or scene[0]["idea"], scene=scene, stesso=bool(d.get("stesso")),
-                          dissolvenza=bool(d.get("dissolvenza")), foto=file_di(d.get("foto")), **campi)]
+    return [coda.nuovo("storia", idea=idea_di(d, False) or scene[0]["idea"], scene=scene, stesso=bool(d.get("stesso")),
+                       dissolvenza=bool(d.get("dissolvenza")), foto=file_di(d.get("foto")), **campi)]
 
 
-async def _crea_copione(d):
+def _crea_copione(d):
     serve("immagini")
-    return [coda.aggiungi("copione", idea=idea_di(d), quante=int(scelta(d, "quante", list("23456"), "4")))]
+    return [coda.nuovo("copione", idea=idea_di(d), quante=int(scelta(d, "quante", list("23456"), "4")))]
 
 
-async def _crea_unisci(d):
-    pezzi = [coda.trova(str(i)) for i in (d.get("pezzi") or [])[:12]]
+def _crea_unisci(d):
+    pezzi = [coda.trova(str(i)) for i in elenco_di(d, "pezzi")]
+    if len(pezzi) > 12:
+        raise Problema("Al massimo 12 video per volta: unisci i primi 12, poi aggiungi gli altri.")
     if len(pezzi) < 2 or any(not p or p["stato"] != "fatto" or not str(p.get("file")).endswith(".mp4") for p in pezzi):
         raise Problema("Scegli almeno due video finiti.")
-    return [coda.aggiungi("unisci", idea=pezzi[0]["idea"], pezzi=[p["file"] for p in pezzi],
-                          dissolvenza=bool(d.get("dissolvenza")))]
+    return [coda.nuovo("unisci", idea=pezzi[0]["idea"], pezzi=[p["file"] for p in pezzi],
+                       dissolvenza=bool(d.get("dissolvenza")))]
 
 
 CREA = {"foto": _crea_foto, "ritocco": _crea_ritocco, "video": _crea_video, "storia": _crea_storia,
@@ -287,48 +317,74 @@ CREA = {"foto": _crea_foto, "ritocco": _crea_ritocco, "video": _crea_video, "sto
 async def azione(req):
     l, cosa = lavoro_di(req), req.match_info["azione"]
     d = await corpo(req)
-    if cosa == "annulla":
-        coda.annulla(l)
-        return web.json_response({"ok": True})
-    if cosa == "cuore":
-        l["cuore"] = not l.get("cuore")
-        coda.salva()
-        return web.json_response({"ok": True})
-    if cosa == "elimina":
-        if l["stato"] not in FINITI:
-            raise Problema("Prima annullalo.")
-        if coda.in_uso(l):
-            raise Problema("Un altro lavoro lo sta usando: aspetta che finisca.")
-        coda.elimina(l)
+    if cosa in ("annulla", "cuore", "elimina", "riprova"):
+        await _gestisci(l, cosa)
         return web.json_response({"ok": True})
     copia = {k: v for k, v in l.items() if k in (
-        "idea", "stile", "luce", "formato", "camera", "effetto", "motore", "secondi", "foto", "foto_fine", "altre", "suono",
-        "quattrok", "pronta", "testi", "stesso", "dissolvenza", "pezzi", "origine_file", "origine", "quante")}
+        "idea", "prima", "testo_suono", "stile", "luce", "formato", "camera", "effetto", "motore", "secondi", "foto",
+        "foto_fine", "altre", "suono", "quattrok", "pronta", "testi", "stesso", "dissolvenza", "pezzi", "origine_file",
+        "origine", "quante", "intera")}
     if cosa == "rifai":
         if l["stato"] not in FINITI or l["tipo"] == "importato":
             raise Problema("Aspetta che sia finito.")
+        _ci_sono_ancora(l)
+        if "poca memoria" in l.get("nota", ""):  # la nota diceva di chiudere i programmi e rifarlo: si riprova al massimo
+            ricorda(f"misura_{l.get('motore', 'veloce')}", 0, 0)
+        if "metodo semplice" in l.get("nota", ""):
+            ricorda("quattrok_no", 0, 0)
         if l["tipo"] == "storia":
             copia["scene"] = [{k: v for k, v in s.items() if k != "scena"} for s in l["scene"]]
-        return web.json_response([coda.pubblico(coda.aggiungi(l["tipo"], **copia))])
+        return web.json_response([coda.pubblico(coda.aggiungi(coda.nuovo(l["tipo"], **copia)))])
     if l["stato"] != "fatto" or not l.get("file") or not trova_file(l["file"]).exists():
         raise Problema("Il file non c'è: aspetta che sia pronto.")
     video = l["file"].endswith(".mp4")
-    base = {k: copia[k] for k in ("idea", "stile", "formato") if k in copia} | {"origine_file": l["file"], "origine": l["id"]}
+    base = {k: copia[k] for k in ("idea", "prima", "stile", "formato") if k in copia} | {
+        "origine_file": l["file"], "origine": l["id"]}
     if cosa == "4k":
-        if max(l.get("misura") or [0]) >= 2160 and min(l["misura"]) >= 2160:
+        if montaggio.in_4k(*l["misura"]):
             raise Problema("È già in 4K.")
-        nuovo = coda.aggiungi("4k", **base)
+        nuovo = coda.nuovo("4k", **base)
     elif not video:
         raise Problema("Questo si può fare solo con i video.")
     elif cosa == "suono":
         serve("suoni")
-        testo = idea_di(d, False, "testo")
-        nuovo = coda.aggiungi("suono", **base | ({"idea": testo} if testo else {}), suono=suono_di(d) or "auto")
+        testo, suono = idea_di(d, False, "testo"), suono_di(d) or "auto"
+        if suono == "auto" and not testo and l["idea"] == VIDEO_CARICATO:
+            raise Problema("Di un video caricato non so che cosa si vede: scrivi tu che suono vuoi.")
+        nuovo = coda.nuovo("suono", **base, testo_suono=testo, suono=suono)
     else:  # allunga
         campi = opzioni_video({**l, "suono": "", "quattrok": False, **d, "formato": l["formato"]})
-        nuovo = coda.aggiungi("allunga", **base | {"idea": idea_di(d, False) or l["idea"]} | campi |
-                              preset_di(d, "camera", "effetto"))
-    return web.json_response([coda.pubblico(nuovo)])
+        idea = idea_di(d, False)
+        conosciuta = l["idea"] if l["idea"] != VIDEO_CARICATO else ""
+        if idea and conosciuta:  # la frase nuova da sola non dice piu' che cosa si vede
+            base["prima"] = f"{l.get('prima', '')} {conosciuta}.".strip()[-600:]
+        nuovo = coda.nuovo("allunga", **base | campi | preset_di(d, "camera", "effetto") | {
+            "idea": idea or conosciuta or "Il soggetto continua a muoversi in modo naturale"})
+    return web.json_response([coda.pubblico(coda.aggiungi(nuovo))])
+
+
+async def _gestisci(l, cosa):
+    if cosa == "annulla":
+        coda.annulla(l)
+    elif cosa == "cuore":
+        l["cuore"] = not l.get("cuore")
+        coda.salva()
+    elif cosa == "riprova":
+        if l["stato"] != "errore" or l["tipo"] == "importato":
+            raise Problema("Questo non si può riprovare.")
+        _ci_sono_ancora(l)
+        coda.riprova(l)
+    else:
+        if l["stato"] not in FINITI:
+            raise Problema("Prima annullalo.")
+        if coda.in_uso(l):
+            raise Problema("Un altro lavoro lo sta usando: aspetta che finisca.")
+        await coda.elimina(l)
+
+
+def _ci_sono_ancora(l):
+    if not all(trova_file(f).exists() for f in coda.sorgenti(l)):
+        raise Problema("Il file di partenza è stato eliminato: non posso rifarlo.")
 
 
 async def carica(req):
@@ -343,7 +399,7 @@ async def carica(req):
 
     def salva():
         with Image.open(io.BytesIO(dati)) as im:
-            im = ImageOps.exif_transpose(im).convert("RGB")
+            im = _colori_normali(ImageOps.exif_transpose(im)).convert("RGB")
             im.thumbnail((2560, 2560), Image.LANCZOS)
             nome = f"foto-{uuid.uuid4().hex[:12]}.png"
             im.save(ALTRO / nome)
@@ -354,32 +410,34 @@ async def carica(req):
         return no("Questa foto non si apre. Usa una foto JPG o PNG.")
 
 
-async def _carica_video(req):
-    cartella = MOTORE / "temp"
-    cartella.mkdir(parents=True, exist_ok=True)
-    grezzo = cartella / f"caricato-{uuid.uuid4().hex[:8]}"
+def _colori_normali(im):
+    """Le foto dell'iPhone usano colori piu' ampi: lette cosi' come sono, i motori le vedrebbero sbiadite."""
+    profilo = im.info.get("icc_profile")
+    if not profilo:
+        return im
     try:
-        presi = 0
+        return ImageCms.profileToProfile(im, ImageCms.ImageCmsProfile(io.BytesIO(profilo)), ImageCms.createProfile("sRGB"),
+                                         outputMode="RGB")
+    except (ImageCms.PyCMSError, OSError, ValueError):
+        return im
+
+
+async def _carica_video(req):
+    """Si risponde appena il file e' arrivato: la preparazione va avanti anche se il telefono si blocca."""
+    if (req.content_length or 0) > VIDEO_MASSIMO:
+        raise Problema("Il video è troppo grande: al massimo 700 MB.")
+    grezzo, presi = ALTRO / f"caricato-{uuid.uuid4().hex[:12]}.video", 0
+    try:
         with open(grezzo, "wb") as f:
             async for pezzo in req.content.iter_chunked(2**20):
                 presi += len(pezzo)
                 if presi > VIDEO_MASSIMO:
                     raise Problema("Il video è troppo grande: al massimo 700 MB.")
                 f.write(pezzo)
-        id_ = uuid.uuid4().hex[:12]
-        nome = f"video-{id_[:5]}.mp4"
-        await montaggio.importa(grezzo, CREAZIONI / nome, VIDEO_SECONDI)
-        dati = await asyncio.to_thread(montaggio.leggi, CREAZIONI / nome)
-        await montaggio.copertina(CREAZIONI / nome, ALTRO / f"{id_}.jpg")
-    finally:
+    except BaseException:
         grezzo.unlink(missing_ok=True)
-    l = {"id": id_, "tipo": "importato", "stato": "fatto", "creato": round(time.time()), "idea": "Video caricato",
-         "file": nome, "miniatura": f"{id_}.jpg", "misura": [dati["w"], dati["h"]], "fps": dati["fps"],
-         "durata_video": dati["secondi"], "audio": dati["audio"], "formato": montaggio.formato_di(dati["w"], dati["h"]),
-         "seme": 0}
-    coda.elenco.append(l)
-    coda.salva()
-    return web.json_response(coda.pubblico(l))
+        raise
+    return web.json_response(coda.pubblico(coda.ricevi(grezzo)))
 
 
 # ---------------------------------------------------------------- stato, file
@@ -391,11 +449,10 @@ def pronti():
 async def stato(req):
     """Chiesto ogni secondo dalla pagina: l'elenco dei lavori viaggia solo quando e' cambiato."""
     r = {"v": coda.versione, "installazione": installa.pubblico(), "pronti": pronti(), "si_accende": motore.si_accende,
-         "attivo": coda.pubblico(coda.attivo) if coda.attivo else None, "versione": VERSIONE,
+         "attivo": coda.pubblico(coda.attivo) if coda.attivo else None, "avvio": AVVIO,
          "domanda_spento": bool(impostazione("domanda_spento") == "si")}
     if req.query.get("v") != str(coda.versione):
         r["lavori"] = [coda.pubblico(l) for l in reversed(coda.elenco)]
-        r["tempi"] = leggi_json(TEMPI, {})
     return web.json_response(r)
 
 
@@ -458,8 +515,11 @@ async def installa_ora(req):
     elif cosa == "ripara":
         if coda.attivo:
             raise Problema("Aspetta che finisca il lavoro in corso.")
-        await asyncio.to_thread(motore.chiudi)
         await asyncio.to_thread(installa.ripara)
+        sistema.non_dormire(True, "installazione")
+        await asyncio.to_thread(motore.chiudi)  # dopo: da adesso non puo' piu' riaccendersi finche' non e' tutto pronto
+        dimentica()
+        coda.dimentica()
     elif cosa == "togli":
         id_ = scelta(d, "pacchetto", [p["id"] for p in catalogo.PACCHETTI if not p.get("serve")], "")
         if coda.attivo or installa.attiva():
@@ -476,8 +536,10 @@ async def imposta(req):
         if v not in valide.get(k, ()):
             raise Problema("Richiesta non valida.")
         impostazione(k, v)
+    if d.get("metodo_4k") == "auto":  # chi lo riaccende vuole riprovarci davvero
+        ricorda("quattrok_no", 0, 0)
     if d.get("domanda_spento") and req.query.get("da_solo"):  # il PC si e' spento da solo: si riparte prudenti
-        impostazione("prudenza", max(2, int(impostazione("prudenza") or 0)))
+        ricorda("prudenza", max(2, ricordo("prudenza", 0)), 30)
         uscita["codice"] = RIAVVIA
         asyncio.get_running_loop().call_later(0.5, _ferma)
     return web.json_response({"ok": True})
@@ -489,10 +551,11 @@ async def telefono(req):
         raise Problema("Questo tasto va premuto sul PC.")
     if WINDOWS:
         script = APP / "permetti_rete.ps1"
-        dentro = f"-NoProfile -ExecutionPolicy Bypass -File \"{script}\""
+        dentro = f"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"".replace("'", "''")
         comando = ["powershell", "-NoProfile", "-Command",
-                   f"$p = Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '{dentro}'; "
-                   "exit $p.ExitCode"]
+                   # Senza «Stop» un «No» alla domanda di Windows passerebbe per un sì.
+                   "try { $p = Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop "
+                   f"-ArgumentList '{dentro}'; exit $p.ExitCode }} catch {{ [Console]::Error.WriteLine($_); exit 1 }}"]
         r = await asyncio.to_thread(subprocess.run, comando, capture_output=True, timeout=300,
                                     creationflags=sistema.SENZA_FINESTRA)
         if r.returncode:
@@ -516,6 +579,12 @@ async def fai_rapporto(req):
     testo = await asyncio.to_thread(rapporto.scrivi, coda.elenco, installa.pubblico(), VERSIONE)
     return web.Response(text=testo, headers={
         "Content-Disposition": 'attachment; filename="rapporto-studio-video.txt"'} if "scarica" in req.query else {})
+
+
+async def driver(req):
+    """Apre sul PC la pagina da cui si scarica il driver: si puo' chiedere anche dal telefono."""
+    await asyncio.to_thread(webbrowser.open, PAGINA_DRIVER)
+    return web.json_response({"ok": True})
 
 
 async def cartella(req):
@@ -559,48 +628,90 @@ def crea_app(porta):
     app.add_routes([
         web.get("/", pagina), web.static("/statico", STATICO), web.get("/api/ciao", ciao), web.post("/api/entra", entra),
         web.get("/api/stato", stato), web.get("/api/opzioni", opzioni), web.get("/api/computer", computer),
-        web.post("/api/crea", crea), web.post("/api/carica", carica),
-        web.post("/api/lavori/{id}/{azione:4k|allunga|suono|rifai|annulla|elimina|cuore}", azione),
+        web.post("/api/crea", crea), web.post("/api/stima", stima), web.post("/api/carica", carica),
+        web.post("/api/lavori/{id}/{azione:4k|allunga|suono|rifai|riprova|annulla|elimina|cuore}", azione),
         web.post("/api/installa/{cosa:avvia|pausa|ripara|togli}", installa_ora), web.post("/api/imposta", imposta),
         web.post("/api/telefono", telefono), web.get("/api/qr", qr), web.get("/api/rapporto", fai_rapporto),
-        web.post("/api/cartella", cartella), web.get("/api/aggiorna", novita), web.post("/api/aggiorna", fai_aggiornamento),
+        web.post("/api/driver", driver), web.post("/api/cartella", cartella),
+        web.get("/api/aggiorna", novita), web.post("/api/aggiorna", fai_aggiornamento),
         web.post("/api/{come:spegni|riavvia}", spegni), web.get("/anteprima/{n}", anteprima), web.get("/file/{nome}", file)])
     return app
 
 
+def prendi_posto():
+    """Un solo programma per cartella: due insieme si rovinerebbero i file a vicenda. None = c'e' gia'."""
+    MOTORE.mkdir(parents=True, exist_ok=True)
+    f = open(MOTORE / "aperto.lock", "a+b")
+    try:
+        if WINDOWS:
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return f
+    except OSError:
+        f.close()
+        return None
+
+
 def gia_aperto():
-    """Se il programma e' gia' acceso restituisce la porta, cosi' si apre solo la pagina."""
-    for porta in PORTE:
-        try:
-            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
-                    f"http://127.0.0.1:{porta}/api/ciao", timeout=1.5) as r:
-                d = json.loads(r.read())
-            if d.get("app") == "studio-video" and d.get("cartella") == str(BASE):
-                return porta
-        except (OSError, ValueError):
-            pass
-    return None
+    """La porta del programma gia' acceso su questa cartella, se risponde."""
+    porta = leggi_json(PORTA, 0)
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
+                f"http://127.0.0.1:{porta}/api/ciao", timeout=5) as r:
+            d = json.loads(r.read())
+        return porta if d.get("app") == "studio-video" and d.get("cartella") == str(BASE) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _risponde(porta):
+    """Un altro programma sta gia' usando questa porta? Chi c'e' risponde subito."""
+    try:
+        socket.create_connection(("127.0.0.1", porta), 0.4).close()
+        return True
+    except OSError:
+        return False
 
 
 def apri_porta():
-    for porta in PORTE:
-        s = socket.socket()
-        if not WINDOWS:
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        elif hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        try:
-            s.bind(("0.0.0.0", porta))
-            return s, porta
-        except OSError:
+    """Sempre la stessa porta, se si puo': l'icona sull'iPhone e la pagina aperta puntano li'.
+
+    Niente SO_EXCLUSIVEADDRUSE: dopo un riavvio Windows terrebbe la porta occupata finche' non scadono i
+    collegamenti di prima. Per questo si controlla anche dopo averla presa: qualcuno potrebbe usarla solo su 127.0.0.1.
+    """
+    for porta in (*PORTE, 0):  # 0 = una qualunque libera: Windows a volte le mette da parte tutte (Hyper-V, WSL, Docker)
+        for _ in range(20):  # appena chiuso il programma di prima puo' restare occupata per qualche secondo
+            s = socket.socket()
+            if not WINDOWS:
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            presa = False
+            try:
+                s.bind(("0.0.0.0", porta))
+                presa = True
+            except OSError as e:
+                if getattr(e, "winerror", 0) == 10013:  # messa da parte: aspettare non serve
+                    s.close()
+                    break
+            if porta and _risponde(porta):  # la usa qualcun altro: si passa alla prossima
+                s.close()
+                break
+            if presa:
+                porta = s.getsockname()[1]
+                scrivi_json(PORTA, porta)
+                return s, porta
             s.close()
+            time.sleep(1)
     raise SystemExit("Non trovo una porta libera. Riavvia il PC e riprova.")
 
 
 def _spento_male():
     """Il PC si e' riacceso mentre un lavoro era a meta': forse il driver lo ha fatto spegnere."""
     a_meta = [l for l in leggi_json(ALTRO / "archivio.json", []) if l["stato"] == "in corso"]
-    if a_meta and sistema.acceso_da() > a_meta[-1]["creato"]:
+    if a_meta and sistema.acceso_da() > a_meta[-1].get("partito", a_meta[-1]["creato"]):
         impostazione("domanda_spento", "si")
 
 
@@ -617,13 +728,14 @@ async def principale():
     _spento_male()
     motore.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None, connect=5), trust_env=False)
     coda = Lavori(motore)
+    sistema.alla_chiusura(coda.metti_da_parte)
     giro = asyncio.create_task(coda.ciclo())
-    corridore = web.AppRunner(crea_app(porta), access_log=None)
+    corridore = web.AppRunner(crea_app(porta), access_log=None, shutdown_timeout=1)
     await corridore.setup()
     await web.SockSite(corridore, s).start()
     loop = asyncio.get_running_loop()
-    installa.finita = lambda: loop.call_soon_threadsafe(
-        lambda: sistema.non_dormire(installa.attiva(), "installazione"))
+    installa.finita = lambda: loop.call_soon_threadsafe(  # un attimo dopo: chi avvisa non ha ancora finito
+        lambda: loop.call_later(1, lambda: sistema.non_dormire(installa.attiva(), "installazione")))
     if installazione.motore_pronto() and installazione.pronto_per("immagini"):
         app_accesa["accensione"] = asyncio.create_task(_accendi())  # si tiene il riferimento finche' non finisce
     if installa.da_riprendere():
@@ -641,8 +753,10 @@ async def principale():
         await _fine.wait()
     finally:
         installa.pausa()
-        giro.cancel()
-        await asyncio.gather(giro, return_exceptions=True)
+        fermi = [giro, *coda.in_arrivo.values()]
+        for t in fermi:
+            t.cancel()
+        await asyncio.gather(*fermi, return_exceptions=True)
         await asyncio.to_thread(motore.chiudi)
         await motore.sess.close()
         await corridore.cleanup()
@@ -655,14 +769,29 @@ async def _accendi():
         registra(f"il motore non si e' acceso all'avvio: {e!r}")
 
 
+def _apri_o_aspetta():
+    """Il posto di questa cartella. Se il programma e' gia' aperto mostra la pagina e finisce qui."""
+    if posto := prendi_posto():
+        return posto
+    print("  Il programma è già aperto, oppure si sta chiudendo: un attimo...", flush=True)
+    for _ in range(60):
+        if porta := gia_aperto():
+            print("  È già aperto: apro la pagina.", flush=True)
+            webbrowser.open(f"http://127.0.0.1:{porta}/?k={leggi_json(ACCESSO, {}).get('chiave', '')}")
+            sys.exit(0)
+        time.sleep(1)
+        if posto := prendi_posto():
+            return posto
+    raise SystemExit("  Il programma è aperto ma non risponde: riavvia il PC e riprova.")
+
+
 if __name__ == "__main__":
     sistema.niente_pausa_con_clic()
-    if porta := gia_aperto():
-        print("Il programma è già aperto: apro la pagina.")
-        webbrowser.open(f"http://127.0.0.1:{porta}/?k={leggi_json(ACCESSO, {}).get('chiave', '')}")
-        sys.exit(0)
+    posto = _apri_o_aspetta()  # resta preso finche' il programma e' acceso
     try:
-        asyncio.run(principale())
+        # Il ciclo predefinito di Windows chiude la porta per sempre se un telefono se ne va mentre si collega,
+        # e serve al massimo due video per volta: questo no.
+        asyncio.run(principale(), loop_factory=asyncio.SelectorEventLoop)
     except KeyboardInterrupt:
         pass
     sys.exit(uscita["codice"])

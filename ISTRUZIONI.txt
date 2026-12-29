@@ -1,0 +1,33 @@
+﻿STUDIO VIDEO - come si comincia
+================================
+
+PRIMA DI TUTTO (sul PC)
+1. Tasto destro sul file ZIP che hai scaricato, "Proprietà". Se in basso c'è
+   "Annulla blocco", metti la spunta e premi OK.
+2. Tasto destro sul file ZIP, "Estrai tutto".
+3. Apri la cartella che si è creata e fai doppio clic su AVVIA.
+   Se Windows chiede conferma: "Ulteriori informazioni", poi "Esegui comunque".
+4. Si apre una finestra nera: lasciala aperta e non cliccarci dentro.
+   Dopo un paio di minuti si apre la pagina nel browser.
+   Se Windows chiede il permesso per la rete: "Consenti accesso".
+5. La pagina controlla il PC. Se è tutto a posto premi "Scarica e installa".
+   Sono circa 40 GB da scaricare e servono 60 GB liberi sul disco.
+   Puoi mettere in pausa e riprendere quando vuoi.
+
+Le volte dopo si apre con l'icona "Studio Video" sul Desktop.
+
+DALL'IPHONE
+1. PC e iPhone sulla stessa rete Wi-Fi.
+2. Sul PC, nella pagina: "Impostazioni", poi "Permetti all'iPhone", poi "Sì".
+3. Inquadra il codice con la fotocamera dell'iPhone.
+4. In Safari: Condividi, "Aggiungi alla schermata Home".
+
+COMINCIA COSÌ
+Appena sono pronte le immagini, prova "Immagine" con un'idea già pronta.
+Poi "Video", 3 secondi, senza 4K. Il 4K fallo dopo, solo sui video belli.
+
+SE QUALCOSA NON VA
+"Impostazioni", "Controlla e ripara". Se non basta, "Rapporto per
+l'assistenza": manda quel file nella chat, contiene solo dati tecnici.
+
+Dove sono i video: C:\StudioVideo\creazioni

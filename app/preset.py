@@ -56,8 +56,8 @@ CAMERA = [
     ("dietro", "Segue da dietro", "Alle spalle del soggetto",
      "Tracking shot, the camera follows closely behind the subject as it moves forward.", 2),
     ("fianco", "Segue di fianco", "Corre accanto al soggetto",
-     "Side tracking shot, the camera moves alongside the subject at the same speed, with the background rushing "
-     "past in motion blur.", 2),
+     "Side tracking shot, the camera moves alongside the subject at the same speed, with the background sliding "
+     "past.", 2),
     ("congelato", "Tempo fermo", "Tutto si blocca, la camera gira",
      "Bullet time shot: the subject and all flying particles freeze in mid-air while the camera sweeps around "
      "them in a smooth arc.", 0),
@@ -84,8 +84,8 @@ EFFETTI = [
      "Bright orange flames ignite at the base of the object and spread upward until it burns intensely, with "
      "sparks and smoke rising and firelight flickering on the surroundings.", 2),
     ("fulmini", "Fulmini", "Scariche blu e bagliori",
-     "Blue electric arcs crackle around the subject, lightning strikes down from the dark sky, the eyes glow and "
-     "the ground lights up with each flash.", 1),
+     "Blue electric arcs crackle around the subject, bolts of lightning strike down next to it and everything "
+     "around lights up with each flash.", 1),
     ("metallo", "Diventa metallo", "Cromo lucido",
      "Liquid chrome spreads across the surface of the subject from bottom to top until it becomes a shiny "
      "polished metal statue with sharp reflections.", 1),
@@ -140,6 +140,26 @@ EFFETTI = [
      "wind makes it swirl.", 2),
 ]
 
+# Da dove deve partire la camera: serve all'immagine iniziale, perche' il video comincia esattamente da quella.
+VISTE = {
+    "zoomindietro": "tight close-up of the subject",
+    "arco": "the subject seen from the side",
+    "grugiu": "high view looking down on the subject from far above",
+    "frustata": "wide view with the subject at the far right edge of the frame",
+    "alto": "view from ground level at the base of the subject",
+    "eroico": "low angle view from the ground, looking up at the subject",
+    "piombo": "overhead view, looking straight down on the subject",
+    "drone": "aerial view from high above the place",
+    "fpv": "wide view from low above the ground, with the place stretching ahead",
+    "dietro": "the subject seen from behind",
+    "fianco": "the subject seen from the side",
+    # effetti
+    "fulmini": "dark stormy light around the subject",
+    "monta": "exploded view, all the parts of the object floating separately in the air",
+    "neon": "at night in heavy rain, wet street with neon signs",
+    "notte": "late afternoon with a clear golden sky",
+}
+
 STILI = [
     # id, nome, inglese per l'immagine, inglese breve per il movimento
     ("naturale", "Naturale", "Realistic professional photograph, natural colors, sharp detail", ""),
@@ -149,17 +169,17 @@ STILI = [
      "reflections", "Premium commercial footage."),
     ("neon", "Neon", "Cyberpunk night photograph, neon lights, wet reflective surfaces, blue and magenta glow",
      "Neon-lit night footage."),
-    ("fantasy", "Fantasy", "Epic fantasy matte painting, dramatic sky, volumetric light, rich detail",
+    ("fantasy", "Fantasy", "Epic fantasy matte painting, volumetric light, rich detail",
      "Epic fantasy movie footage."),
-    ("cartone", "Cartone 3D", "3D animated movie style, soft lighting, rounded shapes, colorful, expressive "
-     "characters", "3D animated movie style."),
+    ("cartone", "Cartone 3D", "3D animated movie style, soft lighting, rounded shapes, bright colors",
+     "3D animated movie style."),
     ("anime", "Anime", "Anime style illustration, clean line art, detailed painted background, vivid colors",
      "Anime style animation."),
     ("fumetto", "Fumetto", "Comic book illustration, bold ink lines, halftone shading, strong flat colors",
      "Comic book style animation."),
     ("acquerello", "Acquerello", "Watercolor painting on textured paper, soft edges, delicate washes of color",
      "Watercolor style animation."),
-    ("plastilina", "Plastilina", "Stop-motion clay animation, handmade plasticine figures, miniature set, soft "
+    ("plastilina", "Plastilina", "Stop-motion clay animation, handmade plasticine look, miniature set, soft "
      "studio light", "Stop-motion clay animation."),
     ("settanta", "Anni '70", "Vintage 1970s film photograph, faded warm colors, visible grain, slight vignette",
      "Vintage 1970s film footage."),
@@ -174,7 +194,7 @@ LUCI = [
     ("notte", "Notte blu", "night time, moonlight, soft cool blue lighting"),
     ("studio", "Studio", "artificial studio lighting, large softbox from above, soft shadows"),
     ("fuoco", "Lume di fuoco", "night time, firelight, warm side lighting, flickering shadows"),
-    ("nebbia", "Nebbia", "dawn time, overcast lighting, thin mist, pale cool colors"),
+    ("nebbia", "Nebbia", "foggy dawn, thick low fog around the subject, the distance disappears in the fog, pale cool colors"),
     ("tempesta", "Temporale", "stormy weather, dark clouds, flashes of lightning, wet surfaces"),
 ]
 
@@ -189,22 +209,30 @@ IDEE = [
              "city lights flicker below."},
     {"id": "showroom", "titolo": "Auto nello showroom", "formato": "orizzontale", "camera": "arco", "effetto": "",
      "stile": "spot", "idea": "Un'auto sportiva nera in uno showroom, le luci si accendono una dopo l'altra",
-     "foto": "A sleek unbranded black sports car stands in a dark minimalist showroom, polished wet-look floor "
-             "with mirror reflections, long white LED strips on the ceiling, thin mist near the floor.",
+     "foto": "Side view. A sleek unbranded black sports car stands in a dark minimalist showroom, polished wet-look "
+             "floor with mirror reflections, long unlit LED strips on the ceiling, only a faint light along the edge "
+             "of the car, thin mist near the floor.",
+     "ferma": "Side view. A sleek unbranded black sports car stands in a minimalist showroom, polished wet-look floor with "
+              "mirror reflections, long glowing LED strips on the ceiling reflected along the car body, thin mist near the floor.",
      "moto": "The LED strips switch on one after another and their reflections slide along the car body, thin mist "
              "drifts over the floor."},
     {"id": "citta", "titolo": "La città si accende", "formato": "orizzontale", "camera": "ferma",
      "effetto": "notte", "stile": "naturale", "idea": "La città passa dal tramonto alla notte in pochi secondi",
      "foto": "Extreme wide shot at sunset. A modern city skyline seen from a high terrace, a river with bridges, "
              "golden sky with scattered clouds.",
+     "ferma": "Extreme wide shot at dusk. A modern city skyline seen from a high terrace, a river with bridges, deep blue sky with "
+              "a last orange glow, thousands of lit windows and streetlights, car light trails on the bridges.",
      "moto": "The sky turns deep blue and thousands of windows and streetlights switch on, car light trails flow "
              "over the bridges."},
     {"id": "occhio", "titolo": "L'occhio del drago", "formato": "orizzontale", "camera": "ferma", "effetto": "",
      "stile": "fantasy", "idea": "L'occhio dorato di un drago si apre, scintille nell'aria",
-     "foto": "Extreme close-up. The golden eye of a dragon with a vertical pupil, dark red scales around it, small "
-             "embers in the air, firelight from the side, macro detail.",
-     "moto": "The dragon opens its eye wide, the pupil narrows to a thin slit, embers drift past and firelight "
-             "flickers on the scales."},
+     "foto": "Extreme close-up. The heavy scaly eyelid of a dragon almost closed, only a thin line of golden eye "
+             "between the lids, dark red scales around it, small embers in the air, firelight from the side, macro "
+             "detail.",
+     "ferma": "Extreme close-up. The wide open golden eye of a dragon with a thin vertical pupil, dark red scales around it, small "
+              "embers in the air, firelight from the side, macro detail.",
+     "moto": "The dragon opens its eyelid wide and reveals a golden eye, the vertical pupil narrows to a thin slit, "
+             "embers drift past and firelight flickers on the scales."},
     {"id": "profumo", "titolo": "Profumo da spot", "formato": "verticale", "camera": "avvicina",
      "effetto": "vetrina", "stile": "spot", "idea": "Una bottiglia di profumo ambrata gira tra polvere dorata",
      "foto": "An elegant unlabeled glass perfume bottle with amber liquid on black glossy stone, water drops, dark "
@@ -226,6 +254,8 @@ IDEE = [
      "effetto": "", "stile": "fantasy", "idea": "Un drago di pietra si sveglia attorno a un castello",
      "foto": "Wide shot at dawn. A giant stone-grey dragon sleeps curled around a ruined castle tower on a misty "
              "mountain, cool colors.",
+     "ferma": "Wide shot at dawn. A giant stone-grey dragon curled around a ruined castle tower lifts its head with open eyes and "
+              "spreads its wings, dust falls from its back, misty mountain, cool colors.",
      "moto": "The dragon slowly wakes up, lifts its head, spreads its wings and dust falls from its back, mist rolls "
              "down the mountain."},
     {"id": "galleria", "titolo": "Corsa in galleria", "formato": "orizzontale", "camera": "fianco", "effetto": "",
@@ -236,14 +266,16 @@ IDEE = [
              "tires."},
     {"id": "volpe", "titolo": "Volpe nella neve", "formato": "orizzontale", "camera": "fianco", "effetto": "neve",
      "stile": "naturale", "idea": "Una volpe rossa cammina nel bosco innevato",
-     "foto": "Medium wide shot. A fluffy red fox walks across deep fresh snow in a quiet pine forest, soft winter "
+     "foto": "Medium wide side view. A fluffy red fox walks across deep fresh snow in a quiet pine forest, soft winter "
              "daylight, cool blue shadows and warm orange fur.",
      "moto": "The fox walks forward lifting its paws high at every step, small puffs of snow rise around its legs, "
              "its tail sways gently."},
     {"id": "robot", "titolo": "Robot in officina", "formato": "orizzontale", "camera": "eroico",
      "effetto": "fulmini", "stile": "cinema", "idea": "Un robot gigante si accende in officina",
-     "foto": "Low angle shot. A giant humanoid robot under construction stands in a large industrial workshop, steel "
-             "platforms, hanging cables, welding sparks, hard cool light.",
+     "foto": "Low angle shot. A giant humanoid robot under construction stands in a large industrial workshop, its "
+             "head lowered and its eyes dark and switched off, steel platforms, hanging cables, hard cool light.",
+     "ferma": "Low angle shot. A giant humanoid robot stands in a large industrial workshop with its head raised, glowing blue eyes "
+              "and a clenched fist, sparks falling around it, steel platforms, hanging cables, hard cool light.",
      "moto": "The robot's eyes light up blue, it slowly raises its head and clenches its fist, sparks fall around "
              "it."},
     {"id": "isola", "titolo": "Isola volante", "formato": "quadrato", "camera": "giro", "effetto": "",
@@ -293,6 +325,11 @@ def esiste(genere, id_):
                                 "suono": _SUONI, "idea": _IDEE}[genere]
 
 
+def vista_en(camera, effetto):
+    """L'inquadratura con cui deve cominciare un video, se camera o effetto ne vogliono una precisa."""
+    return ", ".join(VISTE[x] for x in (camera, effetto) if x in VISTE)
+
+
 def camera_en(id_):
     return _CAMERA[id_][3] if id_ else ""
 
@@ -324,8 +361,8 @@ def idea_pronta(id_):
 def per_app():
     """Quello che serve all'interfaccia (l'inglese resta qui)."""
     return {
-        "camera": [{"id": c[0], "nome": c[1], "info": c[2], "esito": c[4]} for c in CAMERA],
-        "effetti": [{"id": e[0], "nome": e[1], "info": e[2], "esito": e[4]} for e in EFFETTI],
+        "camera": [{"id": c[0], "nome": c[1], "info": c[2], "esito": c[4], "vista": c[0] in VISTE} for c in CAMERA],
+        "effetti": [{"id": e[0], "nome": e[1], "info": e[2], "esito": e[4], "vista": e[0] in VISTE} for e in EFFETTI],
         "stili": [{"id": s[0], "nome": s[1]} for s in STILI],
         "luci": [{"id": x[0], "nome": x[1]} for x in LUCI],
         "suoni": [{"id": s[0], "nome": s[1]} for s in SUONI],

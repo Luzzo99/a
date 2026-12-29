@@ -18,9 +18,9 @@ p{margin:0;text-wrap:pretty}
 img,video,svg{display:block;max-width:100%}
 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 button,input,textarea,select{font:inherit;color:inherit;border:0;border-radius:14px;background:none;padding:0;margin:0}
-button,label[for],summary{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,label,summary{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:disabled{cursor:default}
-:focus-visible{outline:3px solid var(--corallo);outline-offset:2px}
+:focus-visible,label:has(:focus-visible){outline:3px solid var(--corallo);outline-offset:2px}
 .nota{color:var(--nebbia);font-size:15px}
 .errore{color:var(--rosso)}
 .solo-voce{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -46,7 +46,7 @@ body[data-vista=crea] #crea,body[data-vista=galleria] #galleria,body[data-vista=
 
 /* bottoni */
 .primo{min-height:56px;width:100%;padding:8px 22px;border-radius:18px;background:var(--corallo);color:var(--su-corallo);font:700 19px/1.15 var(--titoli)}
-.primo small{display:block;font:500 13.5px/1.3 -apple-system,"Segoe UI",sans-serif;opacity:.85}
+.primo small{pointer-events:none;display:block;font:500 13.5px/1.3 -apple-system,"Segoe UI",sans-serif;opacity:.85}
 .primo:disabled{background:var(--prugna2);color:var(--nebbia)}
 .secondo{min-height:46px;padding:8px 18px;border-radius:14px;background:var(--prugna2);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:inherit}
 .secondo svg{width:20px;height:20px}
@@ -93,12 +93,16 @@ textarea::placeholder{color:#97829a}
 .scelta small{display:block;color:var(--nebbia);font-size:13px}
 .scelta b{font-weight:600;display:block;line-height:1.15;overflow-wrap:break-word}
 .scelta.attiva b{color:var(--corallo)}
+@media(max-width:384px){.scelta{gap:8px}.scelta .quadro{width:44px;height:44px}}
+@media(max-width:350px){.modi button{font-size:13.5px}.scelta{gap:7px}.scelta b{font-size:13.5px}.scelta .quadro{width:34px;height:34px}}
 
 .righe{display:grid;gap:18px}
 .forme,.segmenti{display:flex;gap:8px}
 .forme button,.segmenti button{flex:1;min-height:52px;border-radius:14px;background:var(--prugna);padding:6px 8px;font-size:15px;line-height:1.15;color:var(--nebbia);display:grid;place-content:center;justify-items:center;gap:6px;border:2px solid transparent}
 .forme i{display:block;border:2px solid currentColor;border-radius:4px;height:20px}
 .forme button{min-height:66px}
+.forme img{height:24px;width:auto;max-width:44px;object-fit:cover;border-radius:4px}
+@media(max-width:480px){.forme:has(img) button{font-size:min(13px,3.6vw);padding:6px 3px}}
 .forme [aria-pressed=true],.segmenti [aria-pressed=true]{border-color:var(--corallo);color:var(--carta);background:var(--prugna2)}
 .segmenti small{font-size:12.5px;color:var(--nebbia)}
 .levetta{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;text-align:left;width:100%}
@@ -124,6 +128,9 @@ dialog::backdrop{background:#0b060ecc}
 @keyframes sale{from{translate:0 40px;opacity:0}}
 .foglio>header{display:flex;align-items:center;justify-content:space-between;padding:16px var(--lato) 12px;gap:12px}
 .foglio .corpo{overflow-y:auto;overscroll-behavior:contain;padding:2px var(--lato) calc(24px + env(safe-area-inset-bottom));display:grid;gap:16px}
+.foglio textarea,.foglio .segmenti button{background:var(--prugna2)}
+.foglio .segmenti [aria-pressed=true]{background:var(--linea)}
+.passi{margin:0;padding-left:22px;display:grid;gap:10px}
 .griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:14px 10px}
 .tessera{text-align:left;display:grid;gap:7px;align-content:start;font-weight:600;font-size:15px;line-height:1.15;border-radius:16px}
 .tessera .quadro{aspect-ratio:1;border-radius:16px;overflow:hidden;background:var(--prugna2);display:grid;place-items:center;color:var(--nebbia);perspective:260px;position:relative}
@@ -203,6 +210,7 @@ dialog::backdrop{background:#0b060ecc}
 .visore .grande{width:100%;max-height:62dvh;object-fit:contain;background:#0b060e}
 .visore .sotto{padding:18px var(--lato) calc(30px + env(safe-area-inset-bottom));display:grid;gap:18px;max-width:900px;margin:auto}
 .visore .idea-testo{font:600 20px/1.25 var(--titoli)}
+.avvertenza{background:var(--prugna);border-radius:14px;padding:12px 14px;color:var(--ocra);font-size:15px}
 .azioni{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px}
 .azioni>*{min-height:78px;border-radius:18px;background:var(--prugna);display:grid;place-content:center;justify-items:center;gap:7px;font-size:14px;font-weight:600;line-height:1.1;text-align:center;color:inherit;text-decoration:none;padding:8px}
 .azioni .forte{background:var(--corallo);color:var(--su-corallo)}
@@ -223,6 +231,7 @@ dialog::backdrop{background:#0b060ecc}
 .controlli .avvisa svg{color:var(--ocra)}
 .controlli .male svg{color:var(--rosso)}
 .controlli small{display:block;color:var(--nebbia);font-size:14.5px}
+.controlli .secondo{margin-top:10px}
 .pacchi{display:grid;gap:10px;width:100%}
 .pacco{display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;text-align:left;width:100%;background:var(--prugna);border-radius:18px;padding:14px 16px;border:2px solid transparent}
 .pacco b{font:700 18px/1.15 var(--titoli)}

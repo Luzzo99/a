@@ -24,6 +24,12 @@ if WINDOWS:
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
 
+DRIVER_VECCHIO = ("Il driver della scheda NVIDIA è vecchio. Apri Impostazioni, scendi a «Il tuo PC» e tocca "
+                  "«Apri la pagina del driver sul PC».")
+SENZA_SCHEDA = ("Non trovo la scheda NVIDIA. Se è un portatile attacca la corrente e riprova. "
+                "Se non basta, apri Impostazioni e guarda «Il tuo PC».")
+
+
 def traccia():
     return traceback.format_exc()
 
@@ -206,6 +212,24 @@ def niente_pausa_con_clic():
     h, modo = w.HANDLE(k32.GetStdHandle(w.DWORD(-10 & 0xFFFFFFFF))), w.DWORD()
     if k32.GetConsoleMode(h, ctypes.byref(modo)):
         k32.SetConsoleMode(h, (modo.value & ~0x0040) | 0x0080)  # -QUICK_EDIT +EXTENDED_FLAGS
+
+
+_gestore = None
+
+
+def alla_chiusura(funzione):
+    """Chiudere la finestra nera e' il modo normale di spegnere: prima di sparire si ha qualche secondo per salvare."""
+    global _gestore
+    if not WINDOWS:
+        return
+
+    def gestore(evento):
+        if evento in (2, 5, 6):  # finestra chiusa, uscita dall'utente, spegnimento
+            funzione()
+        return False  # il resto lo fa Windows
+
+    _gestore = ctypes.WINFUNCTYPE(w.BOOL, w.DWORD)(gestore)
+    k32.SetConsoleCtrlHandler(_gestore, True)
 
 
 _sveglio = set()

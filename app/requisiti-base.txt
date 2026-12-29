@@ -10,5 +10,6 @@ pillow==13.0.0
 propcache==0.5.4
 psutil==7.2.2
 segno==1.6.6
+truststore==0.10.5
 typing-extensions==4.16.0
 yarl==1.25.1

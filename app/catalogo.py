@@ -27,8 +27,8 @@ def _f(cartella, deposito, versione, percorso, byte, sha256, nome=None):
 
 
 _Z = ("Comfy-Org/z_image_turbo", "6fc90a3b1b653e935a0d175e260736de25b84df5")
-_W21 = ("Comfy-Org/Wan_2.1_ComfyUI_repackaged", "ddc3310a3aea914622253a6ef0f14b114ef62f3d")
-_W22 = ("Comfy-Org/Wan_2.2_ComfyUI_Repackaged", "5df3a4a3ed0628002308022198249dbbbd045d09")
+_W21 = ("Comfy-Org/Wan-2.1", "ddc3310a3aea914622253a6ef0f14b114ef62f3d")
+_W22 = ("Comfy-Org/Wan-2.2", "5df3a4a3ed0628002308022198249dbbbd045d09")
 _KIJAI = ("Kijai/WanVideo_comfy", "8260d429d19fd7a72304cad059160b95d843913f")
 _LTX = ("Kijai/LTX2.3_comfy", "6d980fde0d330f2fed6ff8dfdfddb06d88a004e5")
 _SA3 = ("Comfy-Org/stable-audio-3", "75aad8836271cb5a5123fb58304fae5d3bb4b0f9")
@@ -42,20 +42,16 @@ FILE = {
                5631994051, "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15"),
     "zvae": _f("vae", *_Z, "split_files/vae/ae.safetensors",
                335304388, "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38"),
-    # video veloce
-    "wan13": _f("diffusion_models", *_W21, "split_files/diffusion_models/wan2.1_fun_inp_1.3B_bf16.safetensors",
-                3128957992, "8495d2b1673ffb18abb548a64ff3b0e4bd367734f653096f7a8a3ad46954d511"),
-    "rcm": _f("loras", *_KIJAI, "LoRAs/rCM/Wan_2_1_T2V_1_3B_480p_rCM_lora_average_rank_64_bf16.safetensors",
-              186946252, "1b6693d3bf6fd6cb0f504736f06c0b233122427b71b53ad38f01c921437ae8e9"),
+    # video
+    "wan5": _f("diffusion_models", "Kijai/WanVideo_comfy_fp8_scaled", "033a4e487f60220b3d6e469599a6aebc46e13cee",
+               "TI2V/Wan2_2-TI2V-5B_fp8_e4m3fn_scaled_KJ.safetensors",
+               5277255650, "a83f54a2450d5471e5721e59ab556afa2d8793e30280713e3796b254c5286b48"),
+    "turbo": _f("loras", *_KIJAI, "LoRAs/Wan22-Turbo/Wan22_TI2V_5B_Turbo_lora_rank_64_fp16.safetensors",
+                332348584, "0ace5244e3d1256f884662c261b017249796cf5b95f05d5ed93cc02a478967b8"),
     "umt5": _f("text_encoders", *_W21, "split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
                6735906897, "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68"),
-    "wvae": _f("vae", *_W21, "split_files/vae/wan_2.1_vae.safetensors",
-               253815318, "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b"),
-    "clipv": _f("clip_vision", *_W21, "split_files/clip_vision/clip_vision_h.safetensors",
-                1264219396, "64a7ef761bfccbadbaa3da77366aac4185a6c58fa5de5f589b42a65bcc21f161"),
-    "rife": _f("frame_interpolation", "Comfy-Org/frame_interpolation", "aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc",
-               "frame_interpolation/rife_v4.26.safetensors",
-               22674688, "151874592c877740e5db11522f4514df569eeafb0a0fcb2696f16e9e8d317c94"),
+    "wvae22": _f("vae", *_W22, "split_files/vae/wan2.2_vae.safetensors",
+                 1409400960, "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156"),
     # modifica delle foto
     "klein": _f("diffusion_models", "black-forest-labs/FLUX.2-klein-4b-fp8",
                 "5b4408e59397a4a37ccb46afe426d8ed86379441", "flux-2-klein-4b-fp8.safetensors",
@@ -75,7 +71,7 @@ FILE = {
                  2270384940, "da85866b11b01d0694d990785f6abbd79c8064df1b0e6f8aea52935e0ef84b64"),
     "t5g": _f("text_encoders", *_SA3, "text_encoders/t5gemma_b_b_ul2.safetensors",
               1187264003, "1e1eba25be8872edb0d3c6335c6658fd6388e7b14b60da6e454e404cfcd8150e"),
-    # massima qualita'
+    # motore grande
     "wan22h": _f("diffusion_models", *_W22,
                  "split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
                  14294742832, "6122e79d55e0f235698d11d657f3b196c5273c830da00b2b013c5a048d5e6a42"),
@@ -86,6 +82,11 @@ FILE = {
                 1226977424, "d176c808d6fc461999b68e321efcb7501b20b8c3797523ed0df14f7d1deff11e"),
     "lucel": _f("loras", *_W22, "split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
                 1226977424, "024f21de095bc8fad9809ded3e9e49a2e170dcf27075da8145ba7d60d8aab7f9"),
+    "wvae": _f("vae", *_W21, "split_files/vae/wan_2.1_vae.safetensors",
+               253815318, "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b"),
+    "rife": _f("frame_interpolation", "Comfy-Org/frame_interpolation", "aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc",
+               "frame_interpolation/rife_v4.26.safetensors",
+               22674688, "151874592c877740e5db11522f4514df569eeafb0a0fcb2696f16e9e8d317c94"),
     # video con audio
     "ltx": _f("diffusion_models", *_LTX,
               "diffusion_models/ltx-2.3-22b-distilled-1.1_transformer_only_int8_convrot.safetensors",
@@ -149,23 +150,24 @@ for _id, (_, _dep, _ver, _pre, _byte, _alto, _basso) in EFFETTI_EXTRA.items():
 PACCHETTI = [
     {"id": "immagini", "nome": "Immagini", "serve": True, "file": ["zimage", "qwen", "zvae"],
      "info": "Crea immagini da un'idea e scrive i testi per i video."},
-    {"id": "video", "nome": "Video", "serve": True, "file": ["wan13", "rcm", "umt5", "wvae", "clipv", "rife"],
-     "info": "Dà vita alle immagini e alle tue foto."},
+    {"id": "video", "nome": "Video", "serve": True, "file": ["wan5", "turbo", "umt5", "wvae22"],
+     "info": "Dà vita alle immagini e alle tue foto. Solo per uso personale, non per lavoro: lo chiede la licenza."},
     {"id": "ritocco", "nome": "Modifica foto", "consigliato": True, "file": ["klein", "kvae"],
      "info": "Cambia una foto con le parole e tiene lo stesso personaggio nelle storie."},
     {"id": "quattrok", "nome": "4K con dettagli nuovi", "consigliato": True, "ram": 13.5, "file": ["relay", "rvae"],
      "info": "Senza questo il 4K si fa lo stesso, ma con meno dettaglio."},
     {"id": "suoni", "nome": "Suoni e musica", "file": ["sfx", "t5g", "musica"],
      "info": "Aggiunge rumori d'ambiente o una musica ai video."},
-    {"id": "massima", "nome": "Massima qualità", "ram": 13.5, "ssd": True,
-     "file": ["wan22h", "wan22l", "luceh", "lucel", "umt5", "wvae"],
-     "info": "Un motore dieci volte più grande: movimenti e volti migliori, ma è molto più lento."},
+    {"id": "massima", "nome": "Motore grande", "ram": 13.5, "ssd": True,
+     "file": ["wan22h", "wan22l", "luceh", "lucel", "umt5", "wvae", "rife"],
+     "info": "Capisce meglio i movimenti difficili e può partire da una foto e arrivare a un'altra. È molto più lento e "
+             "crea video meno definiti: li ingrandisce il 4K."},
     {"id": "effetti", "nome": "Effetti speciali", "ram": 13.5, "ssd": True, "vuole": "massima",
      "file": [f"fx_{e}_{c}" for e in EFFETTI_EXTRA for c in ("high", "low")],
-     "info": "Esplosioni, fuoco, polvere, fulmini… riescono molto meglio. Lavora insieme a «Massima qualità»."},
+     "info": "Esplosioni, fuoco, polvere, fulmini… riescono molto meglio. Funziona con il «Motore grande»."},
     {"id": "sonoro", "nome": "Video già con l'audio", "ram": 28, "ssd": True,
      "file": ["ltx", "gemma", "ltxt", "ltxv", "ltxa", "ltxu"],
-     "info": "Crea immagini, voci e rumori insieme. È sperimentale e vuole un PC con 32 GB di memoria."},
+     "info": "Crea immagini e rumori insieme. È sperimentale e vuole un PC con 32 GB di memoria."},
 ]
 PER_ID = {p["id"]: p for p in PACCHETTI}
 

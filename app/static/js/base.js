@@ -45,21 +45,52 @@ export async function api(indirizzo, corpo) {
   return testo;
 }
 
+/** Come fetch, ma dice quanto e' gia' partito: per i video grandi ci vogliono minuti. */
+export function carica(indirizzo, file, avanza) {
+  return new Promise((va, male) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/' + indirizzo);
+    x.upload.addEventListener('progress', e => e.lengthComputable && avanza(e.loaded / e.total));
+    x.addEventListener('load', () => {
+      let r = null;
+      try { r = JSON.parse(x.responseText); } catch { /* sotto diventa un errore */ }
+      if (x.status === 401) document.dispatchEvent(new Event('serve-pin'));
+      x.status === 200 && r ? va(r) : male(new Errore(r?.errore || 'Qualcosa non ha funzionato. Riprova.'));
+    });
+    for (const e of ['error', 'abort', 'timeout']) x.addEventListener(e, () => male(new Errore('Il caricamento si è interrotto. Tieni acceso lo schermo e riprova.')));
+    x.send(file);
+  });
+}
+
+/** Ridisegna un pezzo di pagina lasciando chi usa la tastiera o VoiceOver sullo stesso comando, non in cima alla pagina. */
+export function sulPosto(dove, ridisegna) {
+  const tasti = () => [...dove.querySelectorAll('button,input,textarea')], nome = e => e.id || e.getAttribute('aria-label') || e.textContent;
+  const io = document.activeElement, prima = tasti(), posto = prima.indexOf(io), punto = posto < 0 ? null : io.selectionStart;
+  const quale = prima.filter(e => nome(e) === nome(io)).indexOf(io);
+  ridisegna();
+  if (posto < 0 || dove.contains(document.activeElement)) return;
+  const ora = tasti().filter(e => nome(e) === nome(io))[quale] || tasti()[posto];
+  ora?.focus({preventScroll: true});
+  if (punto != null && ora?.matches('textarea')) ora.setSelectionRange(punto, punto);
+}
+
 let sparisce;
+const a = $('#avviso'), fuori = () => document.body.append(a);
 export function avviso(testo, male = false) {
-  const a = $('#avviso');
-  // un foglio aperto copre tutto il resto: l'avviso si sposta li' dentro per restare visibile
-  (document.querySelector('dialog[open]') || document.body).append(a);
+  // un foglio aperto copre tutto il resto: l'avviso si sposta li' dentro, e ne esce quando si chiude
+  const d = document.querySelector('dialog[open]');
+  (d || document.body).append(a);
+  d?.addEventListener('close', fuori, {once: true});
   a.textContent = testo;
   a.className = 'avviso si' + (male ? ' male' : '');
   clearTimeout(sparisce);
-  sparisce = setTimeout(() => (a.className = 'avviso'), male ? 5000 : 2600);
+  sparisce = setTimeout(() => (a.className = 'avviso'), male ? 6000 : 3200);
 }
 
 /** Esegue un'azione legata a un bottone: lo blocca finche' non finisce e mostra gli eventuali errori. */
 export function azione(f) {
   return async evento => {
-    const b = evento?.currentTarget;
+    const b = evento?.currentTarget, qui = b && document.activeElement === b;
     if (b?.disabled) return;
     if (b) b.disabled = true;
     try {
@@ -69,6 +100,7 @@ export function azione(f) {
       avviso(e instanceof Errore ? e.message : 'Qualcosa non ha funzionato. Riprova.', true);
     } finally {
       if (b) b.disabled = false;
+      if (qui && document.activeElement === document.body) b.focus({preventScroll: true}); // un tasto spento perde la tastiera
     }
   };
 }
@@ -89,8 +121,13 @@ export function conferma(titolo, testo, si, f) {
     h('button', {class: 'secondo', onclick: azione(async () => { await f(); chiudi(); })}, si)));
 }
 
+/** Toccare fuori chiude il foglio, ma non se dentro c'e' qualcosa di scritto: si perderebbe. */
 export function chiudiToccandoFuori(d) {
-  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  // con un doppio clic il secondo cade su quello che si e' appena aperto: non deve ne' scegliere un tasto ne' chiudere
+  let da = -1000;
+  new MutationObserver(() => { if (d.open) da = performance.now(); }).observe(d, {attributeFilter: ['open']});
+  d.addEventListener('click', e => { if (e.detail > 1 && performance.now() - da < 600) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  d.addEventListener('click', e => { if (e.target === d && ![...d.querySelectorAll('textarea')].some(t => t.value.trim())) d.close(); });
   d.addEventListener('click', e => { if (e.target.closest('[data-chiudi]')) d.close(); });
 }
 
@@ -107,7 +144,8 @@ export const gb = n => `${String(Math.round(n * 10) / 10).replace('.', ',')}\u00
 export const secondi = s => `${String(Math.round(s * 10) / 10).replace('.', ',')}\u00a0s`;
 
 /** Quello che sappiamo: scelte possibili, lavori, stato dell'installazione. */
-export const tutto = {opzioni: null, lavori: [], attivo: null, pronti: {}, installazione: {}, tempi: {}, v: 0};
+export const tutto = {opzioni: null, lavori: [], attivo: null, pronti: {}, installazione: {}, avvio: 0, v: 0};
+export const sulTelefono = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 export const memoria = {
   leggi(chiave, base) {
@@ -120,4 +158,17 @@ export const memoria = {
 
 export function immagine(nome, alt = '') {
   return h('img', {src: `/statico/img/${nome}.jpg`, alt, loading: 'lazy', decoding: 'async', onerror: e => (e.target.hidden = true)});
+}
+
+/** I riquadri di testo crescono con quello che si scrive anche nei browser che non lo fanno da soli. */
+if (!CSS.supports('field-sizing', 'content')) {
+  const cresci = t => {
+    if (!t.offsetParent) return;
+    t.style.height = 'auto';
+    t.style.height = `${t.scrollHeight}px`;
+  };
+  const tutti = () => document.querySelectorAll('textarea').forEach(cresci);
+  document.addEventListener('input', e => e.target.matches('textarea') && cresci(e.target));
+  new MutationObserver(tutti).observe(document.body, {childList: true, subtree: true});
+  addEventListener('resize', tutti);
 }

@@ -11,16 +11,28 @@ import uuid
 
 import aiohttp
 
+import installazione
 import sistema
-from comune import COMFY, CPU, INGRESSO, MODELLI, MOTORE, USCITA, Annullato, Problema, registra
+from comune import COMFY, CPU, INGRESSO, MODELLI, MOTORE, USCITA, Annullato, Problema, orologio, registra
 
-MEMORIA = re.compile(r"out of memory|OutOfMemory|Allocation on device|not enough memory|paging file|"
-                     r"file di paging|DefaultCPUAllocator|os error 1455", re.I)
+MEMORIA = re.compile(r"out of memory|OutOfMemory|Allocation on device|not enough memory|paging file|MemoryError|"
+                     r"file di paging|DefaultCPUAllocator|os error 1455|VRAM (?:grow|reservation) failed", re.I)
+DISCO = re.compile(r"No space left|ENOSPC|not enough space|Errno 28\b|os error 112|spazio su disco insufficiente", re.I)
+SPENTA = re.compile(r"No CUDA GPUs are available|Found no NVIDIA driver|CUDA (?:driver initialization failed|unknown error)",
+                    re.I)
 SILENZIO = 1800  # secondi senza nessuna notizia prima di considerare il motore bloccato
+BREVE = aiohttp.ClientTimeout(total=30)
+
+
+PIENO = "Il disco è pieno. Libera spazio e tocca «Riprova»."
 
 
 class PocaMemoria(Problema):
-    """La scheda (o il PC) non ha retto: chi chiama puo' riprovare piu' in piccolo."""
+    """La scheda (o il PC) non ha retto: chi chiama puo' riprovare piu' in piccolo. nodo = il passaggio in cui e' finita."""
+
+    def __init__(self, messaggio, nodo=None):
+        super().__init__(messaggio)
+        self.nodo = nodo
 
 
 class Caduto(Problema):
@@ -70,8 +82,13 @@ class Motore:
                "--models-directory", str(MODELLI), "--input-directory", str(INGRESSO),
                "--output-directory", str(USCITA), *self.opzioni]
         registro = MOTORE / "motore.log"
-        if registro.exists():
-            registro.replace(MOTORE / "motore-precedente.log")
+        for _ in range(100):  # il motore di prima ci mette un po' a sparire, e fino ad allora Windows non lo lascia spostare
+            try:
+                if registro.exists():
+                    registro.replace(MOTORE / "motore-precedente.log")
+                break
+            except PermissionError:
+                time.sleep(0.1)
         self.log = open(registro, "w", encoding="utf8", errors="replace")
         self.proc = subprocess.Popen(cmd, cwd=COMFY, stdout=self.log, stderr=subprocess.STDOUT,
                                      stdin=subprocess.DEVNULL, env=sistema.ambiente_motore(),
@@ -90,6 +107,8 @@ class Motore:
 
     async def _accendi(self, annullato):
         if not self.acceso():
+            if not installazione.motore_pronto():  # acceso adesso terrebbe occupati proprio i file da installare
+                raise Problema("Il motore si sta ancora installando: aspetta che finisca, poi riprova.")
             await asyncio.to_thread(self.avvia)
         self.si_accende = True
         try:
@@ -99,10 +118,10 @@ class Motore:
                 if not self.acceso():
                     raise self._perche_caduto(partenza=True)
                 try:
-                    async with self.sess.get(self.url + "/system_stats") as r:
+                    async with self.sess.get(self.url + "/system_stats", timeout=BREVE) as r:
                         if r.status == 200:
                             return await r.json()
-                except aiohttp.ClientError:
+                except (aiohttp.ClientError, asyncio.TimeoutError):
                     pass
                 await asyncio.sleep(0.5)
         finally:
@@ -110,8 +129,12 @@ class Motore:
         raise Problema("Il motore ci mette troppo a partire. Riavvia il PC e riprova.")
 
     async def esegui(self, grafo, avanza=lambda nodo, quota: None, anteprima=lambda jpeg: None,
-                     annullato=lambda: False):
-        """Esegue una ricetta e restituisce quello che hanno prodotto i nodi finali, per nome di nodo."""
+                     annullato=lambda: False, tieni=False):
+        """Esegue una ricetta e restituisce quello che hanno prodotto i nodi finali, per nome di nodo.
+
+        tieni: se la memoria finisce solo nell'ultimo passaggio («dec») il motore resta acceso. I conti gia' fatti sono
+        ancora li': ripetendo la ricetta con riquadri piu' piccoli rifa' soltanto quel passaggio.
+        """
         await self.pronto(annullato)
         cid = uuid.uuid4().hex
         if "salva" in grafo:  # nome sempre nuovo: altrimenti una ricetta ripetuta indica un file gia' spostato
@@ -119,14 +142,15 @@ class Motore:
         try:
             async with self.sess.ws_connect(f"{self.url[:-4]}/ws?clientId={cid}", max_msg_size=0,
                                             heartbeat=None) as ws:
-                return await self._segui(ws, cid, grafo, avanza, anteprima, annullato)
+                return await self._segui(ws, cid, grafo, avanza, anteprima, annullato, tieni)
         except (aiohttp.ClientError, ConnectionError) as e:
             await asyncio.sleep(1)
             if not self.acceso():
                 raise self._perche_caduto() from e
+            await asyncio.to_thread(self.chiudi)  # potrebbe lavorare ancora a vuoto: meglio ripartire puliti
             raise Problema("Ho perso il contatto con il motore. Riprova.") from e
 
-    async def _segui(self, ws, cid, grafo, avanza, anteprima, annullato):
+    async def _segui(self, ws, cid, grafo, avanza, anteprima, annullato, tieni):
         async with self.sess.post(self.url + "/prompt", json={"prompt": grafo, "client_id": cid}) as r:
             risposta = await r.json()
             if r.status != 200:
@@ -134,7 +158,7 @@ class Motore:
                 raise Problema("Il motore ha rifiutato la richiesta. Forse manca un modello: "
                                "controlla in Impostazioni.")
         pid = risposta["prompt_id"]
-        ultima = time.monotonic()
+        ultima = orologio()
         while True:
             if annullato():
                 await self.ferma(pid)
@@ -147,12 +171,12 @@ class Motore:
                 m = await ws.receive(timeout=1)
             except asyncio.TimeoutError:
                 finito = True  # nessuna notizia: si controlla nella storia
-                if time.monotonic() - ultima > SILENZIO:
+                if orologio() - ultima > SILENZIO:
                     registra("il motore e' bloccato: lo chiudo")
                     await asyncio.to_thread(self.chiudi)
-                    raise Caduto("Il motore si è bloccato.")
+                    raise Caduto("Il motore si è bloccato. Riavvia il PC e tocca «Riprova».")
             else:
-                ultima = time.monotonic()
+                ultima = orologio()
                 if m.type == aiohttp.WSMsgType.BINARY:
                     if (jpeg := immagine_da_messaggio(m.data)) is not None:
                         anteprima(jpeg)
@@ -169,10 +193,21 @@ class Motore:
                     finito = dati.get("prompt_id", pid) == pid
             if not finito:
                 continue
-            async with self.sess.get(f"{self.url}/history/{pid}") as r:
-                storia = (await r.json()).get(pid)
-            if storia:
+            try:
+                async with self.sess.get(f"{self.url}/history/{pid}", timeout=BREVE) as r:
+                    storia = (await r.json()).get(pid)
+            except asyncio.TimeoutError:  # e' molto occupato: si richiede al prossimo giro
+                continue
+            if not storia:
+                continue
+            try:
                 return self._esito(storia)
+            except Problema as e:  # dopo un errore la scheda puo' restare in uno stato strano: si riparte da un motore pulito
+                if tieni and isinstance(e, PocaMemoria) and e.nodo == "dec":
+                    await self.libera(tutto=False)
+                else:
+                    await asyncio.to_thread(self.chiudi)
+                raise
 
     def _esito(self, storia):
         stato = storia.get("status") or {}
@@ -185,7 +220,10 @@ class Motore:
                     registra(f"errore del motore nel nodo {dati.get('node_id')} ({dati.get('node_type')}): {testo}\n"
                              + "".join(dati.get("traceback") or [])[-3000:])
                     if MEMORIA.search(testo):
-                        raise PocaMemoria("La memoria della scheda non è bastata.")
+                        raise PocaMemoria("La memoria non è bastata. Chiudi i giochi e gli altri programmi, poi tocca «Riprova».",
+                                          dati.get("node_id"))
+                    if DISCO.search(testo):
+                        raise Problema(PIENO)
             raise Problema("Il motore ha dato un errore. Riprova; se succede ancora, apri Impostazioni e "
                            "tocca «Rapporto per l'assistenza».")
         return storia.get("outputs") or {}
@@ -198,42 +236,51 @@ class Motore:
             pass
         registra("il motore si e' chiuso da solo; ultime righe:\n" + coda[-2500:])
         if MEMORIA.search(coda):
-            return PocaMemoria("La memoria del PC non è bastata.")
+            return PocaMemoria("La memoria del PC non è bastata. Chiudi i giochi e gli altri programmi, poi tocca «Riprova».")
+        if DISCO.search(coda):
+            return Problema(PIENO)
+        if "driver on your system is too old" in coda:  # a volte Windows Update ne rimette uno vecchio
+            return Problema(sistema.DRIVER_VECCHIO)
+        if SPENTA.search(coda):  # su un portatile a batteria la scheda NVIDIA puo' essere spenta: il motore non e' rotto
+            return Problema(sistema.SENZA_SCHEDA)
         if partenza:
             return Problema("Il motore non parte. Apri Impostazioni e tocca «Controlla e ripara»; se non basta, usa "
                             "«Rapporto per l'assistenza».")
-        return Caduto("Il motore si è chiuso da solo.")
+        return Caduto("Il motore si è chiuso da solo. Riavvia il PC e tocca «Riprova».")
 
     async def ferma(self, pid):
         for percorso, corpo in (("/queue", {"delete": [pid]}), ("/interrupt", {"prompt_id": pid})):
             try:
-                async with self.sess.post(self.url + percorso, json=corpo):
+                async with self.sess.post(self.url + percorso, json=corpo, timeout=BREVE):
                     pass
-            except aiohttp.ClientError:
+            except (aiohttp.ClientError, asyncio.TimeoutError):
                 pass
 
     async def _aspetta_fermo(self, pid):
         """Il motore si ferma solo tra un passaggio e l'altro: se ci mette troppo lo si chiude e basta."""
-        for _ in range(60):
+        fine = orologio() + 30
+        while orologio() < fine:
             try:
-                async with self.sess.get(self.url + "/queue") as r:
+                async with self.sess.get(self.url + "/queue", timeout=BREVE) as r:
                     if not (await r.json()).get("queue_running"):
                         return
             except aiohttp.ClientError:
                 return
+            except asyncio.TimeoutError:
+                continue
             await asyncio.sleep(0.5)
         registra("il motore non si ferma: lo chiudo")
         await asyncio.to_thread(self.chiudi)
 
-    async def libera(self):
-        """Svuota la memoria della scheda: serve prima di usarla con un altro programma."""
+    async def libera(self, tutto=True):
+        """Svuota la memoria della scheda: serve prima di usarla con un altro programma. tutto: anche i conti gia' fatti."""
         if not self.acceso():
             return
         try:
-            async with self.sess.post(self.url + "/free", json={"unload_models": True, "free_memory": True}):
+            async with self.sess.post(self.url + "/free", json={"unload_models": True, "free_memory": tutto}, timeout=BREVE):
                 pass
             await asyncio.sleep(2)
-        except aiohttp.ClientError:
+        except (aiohttp.ClientError, asyncio.TimeoutError):
             pass
 
     def chiudi(self):
