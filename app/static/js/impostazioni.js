@@ -23,6 +23,12 @@ function allinea() {
   visto = String(elenco());
 }
 
+/** Manda al programma una scelta fatta qui: la risposta dice gia' l'elenco nuovo, e le altre spunte restano. */
+async function manda(cosa, d) {
+  tutto.installazione = await api('installa/' + cosa, d);
+  visto = String(elenco());
+}
+
 // ------------------------------------------------------------ controllo del PC
 
 function controlli() {
@@ -55,8 +61,7 @@ function pacco(p, ridisegna) {
     ridisegna();
   };
   const togli = async () => {
-    tutto.installazione = await api('installa/togli', {pacchetto: p.id});
-    visto = String(elenco()); // cambiato da qui: le altre spunte restano
+    await manda('togli', {pacchetto: p.id});
     await leggiPc(true);
     lascia();
     aggiorna();
@@ -80,7 +85,7 @@ function pacco(p, ridisegna) {
 }
 
 const installa = azione(async () => {
-  await api('installa/avvia', {pacchetti: [...scelti]});
+  await manda('avvia', {pacchetti: [...scelti]});
   nuovi.clear();
   avviso('Comincio a scaricare');
   aggiorna();
@@ -89,7 +94,7 @@ const installa = azione(async () => {
 
 /** «Riprendi» e «Riprova»: quello che c'era gia', piu' quello che si e' spuntato durante la pausa. */
 const riprendi = azione(async () => {
-  await api('installa/avvia', nuovi.size ? {pacchetti: [...elenco(), ...nuovi]} : {});
+  await manda('avvia', nuovi.size ? {pacchetti: [...elenco(), ...nuovi]} : {});
   nuovi.clear();
   aggiorna();
 });
@@ -106,7 +111,7 @@ function bottoneInstalla(primo) {
 export function benvenuto() {
   const dove = $('#crea'), ridisegna = () => sulPosto(dove, () => dove.replaceChildren(benvenuto()));
   if (!pc) {
-    leggiPc().then(ridisegna).catch(e => avviso(e.message, true));
+    leggiPc().then(ridisegna).catch(e => { avviso(e.message, true); $('.benvenuto')?.remove(); }); // tolta: al prossimo giro si riprova
     return h('div', {class: 'benvenuto'}, h('h2', {}, 'Guardo com’è fatto il tuo PC…'));
   }
   return h('div', {class: 'benvenuto'},
@@ -209,4 +214,3 @@ export async function disegna(rileggi = false) {
 }
 
 const azione2 = f => v => azione(() => f(v))();
-export const pcLetto = () => pc;

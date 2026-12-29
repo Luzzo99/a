@@ -5,6 +5,7 @@ import * as galleria from './galleria.js';
 import * as impostazioni from './impostazioni.js';
 
 let vista = 'crea', spento = false, timer, chiesto = false, installato, mancate = 0;
+let mancata = false; // Impostazioni non si e' aperta: la rete era caduta proprio allora
 
 function vai(dove) {
   vista = dove;
@@ -14,7 +15,8 @@ function vai(dove) {
     qui ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   }
   window.scrollTo({top: 0});
-  if (dove === 'impostazioni' && !spento) impostazioni.disegna(true).catch(e => avviso(e.message, true));
+  mancata = false;
+  if (dove === 'impostazioni' && !spento) impostazioni.disegna(true).catch(e => { mancata = true; avviso(e.message, true); });
 }
 
 const nuovoPc = () => !tutto.pronti.immagini && !tutto.installazione.scelti?.length && !tutto.lavori.length;
@@ -39,17 +41,19 @@ async function aggiorna() {
     tutto.avvio = s.avvio;
     if (spento) return (timer = setTimeout(aggiorna, 4000));
     const pronti = JSON.stringify(s.pronti), prima = JSON.stringify(tutto.pronti);
+    if (!tutto.opzioni || pronti !== prima) tutto.opzioni = await api('opzioni'); // prima di segnare «v»: se non arriva, al prossimo giro si riprende da capo
     Object.assign(tutto, {attivo: s.attivo, pronti: s.pronti, installazione: s.installazione, accende: s.si_accende, v: s.v});
     if (s.lavori) tutto.lavori = s.lavori;
-    if (!tutto.opzioni || pronti !== prima) tutto.opzioni = await api('opzioni');
     document.body.classList.toggle('nuovo', nuovoPc());
     if (nuovoPc()) {
       if (!$('.benvenuto')) $('#crea').replaceChildren(impostazioni.benvenuto());
     } else if (pronti !== prima || !$('#crea .modulo')) crea.disegna();
     if (s.lavori || pronti !== prima) galleria.disegna();
-    // l'installazione e' cominciata, finita o cambiata, magari da un altro telefono; oppure la rete era caduta mentre la pagina si apriva
-    const adesso = `${s.installazione.attiva} ${s.installazione.scelti}`;
-    if (vista === 'impostazioni' && (!impostazioni.pcLetto() || adesso !== installato)) impostazioni.leggiPc(true).then(() => impostazioni.disegna()).catch(() => {});
+    const adesso = `${s.installazione.attiva} ${s.installazione.scelti}`; // cominciata, finita o cambiata, magari da un altro telefono
+    if (vista === 'impostazioni' && (mancata || installato && installato !== adesso)) {
+      mancata = false;
+      impostazioni.leggiPc(true).then(() => impostazioni.disegna()).catch(() => (mancata = true));
+    }
     installato = adesso;
     crea.controllaCopione();
     crea.aggiornaBottone();
