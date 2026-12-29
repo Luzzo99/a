@@ -4,6 +4,17 @@
 >
 > Questa pagina racconta tutto. Se non hai finito il [capitolo 6](15-maturita.md), torna indietro: ti rovini il pezzo migliore.
 
+### La storia in due minuti
+
+Per quando la devi raccontare a qualcuno.
+
+1. **Appello.** Tac arriva al collegio, si fa due amici, Luce e Discount, e batte la prima banda. In soffitta trova la radio bruciata di suo fratello Dario, che dopo un incendio non parla più. In quella scuola ci è venuto apposta.
+2. **Ricreazione.** Riaccende la radio di nascosto e conquista altre tre bande. Cerca chi comanda il Corvo, l'app dei segreti, e scopre che il padrone risulta Dario.
+3. **Assenti.** Natale, la neve, sei ragazzi rimasti a scuola che diventano una famiglia. Tac si fida di Volta, l'educatore gentile, e si convince che il Corvo sia la vicepreside.
+4. **Interrogazione.** La accusa davanti a tutto il paese, e sbaglia. Il Corvo fa sentire a tutti le sue telefonate: i segreti degli amici li aveva raccontati lui, a Dario. Resta solo e viene sospeso.
+5. **Sospensione.** Dorme sul divano dell'agente che lo inseguiva. Capisce che è stato Volta. Chiede scusa a tutti, uno per uno, e quando il mare se lo porta via sono loro a tirarlo fuori.
+6. **Maturità.** Occupano la scuola per salvarla. Invece di farsi rubare i segreti, ognuno dice il suo al microfono. Tac ascolta finalmente l'ultimo messaggio di Dario, davanti a tutti, e la verità esce. La domenica dopo, il telefono squilla.
+
 ### La notte dell'incendio
 
 Tre anni prima, novembre.

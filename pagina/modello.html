@@ -102,14 +102,14 @@ th,td{text-align:start;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1
   const leggi = () => { try { return JSON.parse(localStorage.getItem(CHIAVE)); } catch { return null; } };
   const scrivi = v => { try { localStorage.setItem(CHIAVE, JSON.stringify(v)); } catch { } };
   const pezzi = a => [...a.querySelector('.testo').children];
-  let vista = null, ultimo = 0, attesa = 0;
+  let vista = null, corrente = null, ritorno = 0, ultimo = 0, attesa = 0;
 
   const centra = () => { const a = menu.querySelector('[aria-current]'); if (a) menu.scrollLeft = a.offsetLeft - (menu.clientWidth - a.offsetWidth) / 2; };
   // mostra una pagina: dall'inizio, da una missione (#cap4-2), dal pezzo numero i, oppure all'altezza y
   const mostra = (id, { i, y } = {}) => {
     const el = id ? document.getElementById(id) : viste[0], v = el && el.closest('article');
     if (!v) return;
-    vista = v;
+    vista = v; corrente = id;
     viste.forEach(a => a.classList.toggle('vista', a === v));
     cop.hidden = v !== viste[0]; document.body.dataset.view = v.id; document.body.classList.remove('giu');
     menu.querySelectorAll('a').forEach(a => a.getAttribute('href') === '#' + v.id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
@@ -133,10 +133,12 @@ th,td{text-align:start;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
     const id = a.getAttribute('href').slice(1);
-    try { history.replaceState({ y: scrollY }, ''); history.pushState(null, '', '#' + id); } catch { }
+    try { history.replaceState({ y: scrollY }, ''); location.hash = id; } catch { }
     mostra(id, { i: +a.dataset.i || 0 });
   });
-  addEventListener('popstate', e => mostra(qui(), { y: e.state && e.state.y }));
+  // "indietro" riporta alla pagina di prima, alla stessa altezza
+  addEventListener('popstate', e => { ritorno = e.state && e.state.y; });
+  addEventListener('hashchange', () => { if (qui() !== corrente) mostra(qui(), { y: ritorno }); });
   addEventListener('scroll', () => {
     const y = Math.max(0, scrollY), d = y - ultimo;
     if (y < 80 || d < -12) document.body.classList.remove('giu'); else if (d > 12) document.body.classList.add('giu');

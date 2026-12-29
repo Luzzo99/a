@@ -130,7 +130,7 @@ Ada mi ha fatto chiedere scusa a tutti e trentadue, uno per uno. Al ventesimo le
 
 Samira mi ha dato i guantoni e me le ha suonate per tre riprese. Poi ha detto: «Adesso parla.»
 
-A Luce l'ho chiesto a segni, in mezzo al salone, con tutti che ci guardavano. Mi ha corretto una mano. Da lei è quasi un abbraccio.
+A Luce ho chiesto scusa a segni, in mezzo al salone, con tutti che ci guardavano. Mi ha corretto una mano. Da lei è quasi un abbraccio.
 
 L'armadietto di Discount era chiuso, con un cartello: TORNO SUBITO. Non tornava da settimane. Non credevo che mi sarebbe mancato uno che mi fa pagare i biscotti.
 
