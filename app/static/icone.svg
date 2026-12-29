@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<symbol id="crea" viewBox="0 0 24 24"><path d="M12 3.5l2 5.3a2 2 0 0 0 1.2 1.2l5.3 2-5.3 2a2 2 0 0 0-1.2 1.2l-2 5.3-2-5.3A2 2 0 0 0 8.800 14L3.500 12l5.300-2A2 2 0 0 0 10 8.800z"/></symbol>
+<symbol id="galleria" viewBox="0 0 24 24"><rect x="3.500" y="4" width="9" height="7.500" rx="1.800"/><rect x="15" y="4" width="5.500" height="7.500" rx="1.800"/><rect x="3.500" y="14" width="5.500" height="6" rx="1.800"/><rect x="11.500" y="14" width="9" height="6" rx="1.800"/></symbol>
+<symbol id="impostazioni" viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/></symbol>
+<symbol id="chiudi" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="piu" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="scarica" viewBox="0 0 24 24"><path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/></symbol>
+<symbol id="cuore" viewBox="0 0 24 24"><path d="M12 20s-7.500-4.600-7.500-10.100A4.200 4.200 0 0 1 12 7.300a4.200 4.200 0 0 1 7.500 2.600C19.500 15.400 12 20 12 20z"/></symbol>
+<symbol id="cestino" viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l.8 12h8.400L17 7M10.500 11v4.500M13.500 11v4.500"/></symbol>
+<symbol id="rifai" viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300M19.500 3.500v4h-4"/></symbol>
+<symbol id="nota" viewBox="0 0 24 24"><path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/></symbol>
+<symbol id="allunga" viewBox="0 0 24 24"><path d="M4 5v14M8 12h11M15 8l4 4-4 4"/></symbol>
+<symbol id="quattrok" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-6.500 6.500M10 20H4v-6M4 20l6.500-6.500"/></symbol>
+<symbol id="penna" viewBox="0 0 24 24"><path d="M5 19l1-4L16.500 4.500l3 3L9 18z M14 7l3 3"/></symbol>
+<symbol id="anima" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M10.500 9.200v5.600l4.500-2.800z"/></symbol>
+<symbol id="foto" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.500"/><path d="M4.500 17l5-4 3 2.300 3.500-3.300 4 4"/></symbol>
+<symbol id="unisci" viewBox="0 0 24 24"><rect x="3" y="7" width="7.500" height="10" rx="2"/><rect x="13.500" y="7" width="7.500" height="10" rx="2"/><path d="M12 4v16" stroke-dasharray="2 3"/></symbol>
+<symbol id="spunta" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+<symbol id="attento" viewBox="0 0 24 24"><path d="M12 4l9 15.500H3zM12 10v4M12 16.800v.2"/></symbol>
+<symbol id="pausa" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+<symbol id="telefono" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 17.800h2"/></symbol>
+<symbol id="su" viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></symbol>
+<symbol id="giu" viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></symbol>
+<symbol id="avanti" viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></symbol>
+<symbol id="indietro" viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></symbol>
+</svg>

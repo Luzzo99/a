@@ -1,0 +1,98 @@
+// Avvio della pagina e aggiornamento continuo.
+import {$, h, api, avviso, conferma, chiudiToccandoFuori, tutto} from './base.js';
+import * as crea from './crea.js';
+import * as galleria from './galleria.js';
+import * as impostazioni from './impostazioni.js';
+
+let vista = 'crea', spento = false, timer, chiesto = false, installato = null;
+
+function vai(dove) {
+  vista = dove;
+  document.body.dataset.vista = dove;
+  for (const b of document.querySelectorAll('.barra button')) {
+    const qui = b.dataset.vai === dove || (dove === 'galleria' && b.dataset.vai === 'crea' && matchMedia('(min-width:1040px)').matches);
+    qui ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  }
+  window.scrollTo({top: 0});
+  if (dove === 'impostazioni') impostazioni.disegna().catch(e => avviso(e.message, true));
+}
+
+const nuovoPc = () => !tutto.pronti.immagini && !tutto.installazione.scelti?.length && !tutto.lavori.length;
+
+function spia() {
+  const s = $('#spia'), i = tutto.installazione, n = tutto.lavori.filter(l => ['in coda', 'in corso'].includes(l.stato)).length;
+  const [c, testo] = spento ? ['', 'Spento'] : tutto.attivo ? ['lavora', tutto.attivo.passo || 'Sto creando'] : i.attiva ? ['attesa', 'Scarico'] : tutto.accende ? ['attesa', 'Si accende']
+    : tutto.pronti.immagini ? ['pronto', 'Pronto'] : ['', 'Da installare'];
+  s.dataset.c = c;
+  if (s.textContent !== testo) s.textContent = testo;
+  $('#contatore').hidden = !n;
+  $('#contatore').textContent = n;
+}
+
+async function aggiorna() {
+  clearTimeout(timer);
+  if (spento) return;
+  try {
+    const s = await api('stato?v=' + tutto.v);
+    const pronti = JSON.stringify(s.pronti), prima = JSON.stringify(tutto.pronti);
+    Object.assign(tutto, {attivo: s.attivo, pronti: s.pronti, installazione: s.installazione, accende: s.si_accende, v: s.v});
+    if (s.lavori) Object.assign(tutto, {lavori: s.lavori, tempi: s.tempi || {}});
+    if (!tutto.opzioni || pronti !== prima) tutto.opzioni = await api('opzioni');
+    document.body.classList.toggle('nuovo', nuovoPc());
+    if (nuovoPc()) {
+      if (!$('.benvenuto')) $('#crea').replaceChildren(impostazioni.benvenuto());
+    } else if (pronti !== prima || !$('#crea .modulo')) crea.disegna();
+    if (s.lavori || pronti !== prima) galleria.disegna();
+    if (installato !== s.installazione.attiva && installato !== null && vista === 'impostazioni') impostazioni.leggiPc(true).then(() => impostazioni.disegna());
+    installato = s.installazione.attiva;
+    crea.controllaCopione();
+    crea.aggiornaBottone();
+    galleria.battito();
+    impostazioni.scarico();
+    spia();
+    if (s.domanda_spento && !chiesto) {
+      chiesto = true;
+      conferma('Il PC si è spento da solo?', 'Stavo creando un video quando il PC si è chiuso. Se è successo da solo, uso un modo più prudente. Se lo hai spento tu, tocca No.', 'Sì, da solo',
+        () => api('imposta?da_solo=1', {domanda_spento: 'no'}));
+      $('#foglio').addEventListener('close', () => api('imposta', {domanda_spento: 'no'}).catch(() => {}), {once: true});
+    }
+    $('#avviso').classList.contains('fisso') && $('#avviso').classList.remove('fisso', 'si');
+  } catch (e) {
+    $('#spia').dataset.c = '';
+    $('#spia').textContent = 'Non raggiungo il PC';
+    if (!(e.message || '').startsWith('Non raggiungo') && !(e.message || '').startsWith('Scrivi il PIN')) console.error(e);
+  }
+  const attivo = tutto.attivo || tutto.installazione.attiva || tutto.accende || tutto.lavori.some(l => l.stato === 'in coda');
+  timer = setTimeout(aggiorna, document.hidden ? 15000 : attivo ? 1000 : 4000);
+}
+
+for (const b of document.querySelectorAll('.barra button')) b.addEventListener('click', () => vai(b.dataset.vai));
+for (const d of document.querySelectorAll('#foglio,#visore')) chiudiToccandoFuori(d);
+document.addEventListener('visibilitychange', () => document.hidden || aggiorna());
+document.addEventListener('aggiorna', aggiorna);
+document.addEventListener('creato', () => { vai('galleria'); aggiorna(); });
+document.addEventListener('vai', e => vai(e.detail));
+document.addEventListener('spento', () => {
+  spento = true;
+  document.querySelector('main').replaceChildren(h('div', {class: 'vuoto'}, h('h2', {}, 'Programma spento'), h('p', {class: 'nota'}, 'Per riaccenderlo apri Studio Video dal PC, poi ricarica questa pagina.')));
+  spia();
+});
+
+const entra = $('#entra');
+entra.addEventListener('cancel', e => e.preventDefault());
+document.addEventListener('serve-pin', () => { if (!entra.open) entra.showModal(); });
+$('form', entra).addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    await api('entra', {pin: $('#pin').value});
+    entra.close();
+    aggiorna();
+  } catch (x) {
+    $('#pin-errore').textContent = x.message;
+    $('#pin').select();
+  }
+});
+
+galleria.prepara();
+vai('crea');
+aggiorna();

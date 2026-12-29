@@ -12,7 +12,7 @@ from pathlib import Path
 
 import catalogo
 import sistema
-from comune import APP, BASE, COMFY, ESRGAN, INGRANDITORE, MODELLI, MOTORE, PROVA, STRUMENTI, WINDOWS, Problema, \
+from comune import APP, BASE, COMFY, CPU, ESRGAN, INGRANDITORE, MODELLI, MOTORE, PROVA, STRUMENTI, WINDOWS, Problema, \
     leggi_json, registra, scrivi_json
 from scarico import ErroreScarico, Fermato, scarica
 
@@ -134,7 +134,7 @@ class Installazione:
 
     def _controlla_pc(self):
         self._fase("Controllo il computer")
-        if WINDOWS:
+        if WINDOWS and not CPU:
             s = sistema.scheda()
             if not s and not sistema.cuda_del_driver():
                 raise Problema("Non trovo la scheda NVIDIA. Installa il driver dal sito NVIDIA, riavvia il PC e riprova.")
@@ -180,14 +180,14 @@ class Installazione:
             ruote.append(p)
             prima += byte
         self._fase("Installo il motore (qualche minuto, è normale)")
-        self._pip("-r", APP / "requisiti-motore.txt")
-        self._pip(*ruote)
+        self._pip("-r", APP / "requisiti-motore.txt", *ruote)
         self._copia_runtime()
         self._fase("Provo la scheda video")
         self._comando([sys.executable, "-c", (
-            "import torch; assert torch.version.cuda == %r, torch.version.cuda; assert torch.cuda.is_available(); "
-            "x = torch.ones(1000, 1000, device='cuda'); assert float((x @ x)[0, 0]) == 1000; "
-            "print(torch.cuda.get_device_name(0))") % catalogo.CUDA],
+            "import torch, torchvision; assert torch.version.cuda == %r, torch.version.cuda; "
+            "assert torch.cuda.is_available(), 'CUDA non disponibile'; x = torch.ones(1000, 1000, device='cuda'); "
+            "assert float((x @ x)[0, 0]) == 1000; print(torch.cuda.get_device_name(0))") % catalogo.CUDA if not CPU else
+            "import torch, torchvision; print(torch.ones(9, 9) @ torch.ones(9, 9))"],
             "Il motore è installato ma non riesce a usare la scheda video. Riavvia il PC e tocca «Riprova»; se non "
             "basta, aggiorna il driver NVIDIA.")
         for p in ruote:
@@ -287,13 +287,13 @@ class Installazione:
 
 def elenco_pacchetti(pc):
     """I pacchetti con peso, stato e motivo per cui questo PC eventualmente non va bene."""
-    fuori = []
+    fuori, comuni = [], {n for p in catalogo.PACCHETTI if p.get("serve") for n in p["file"]}  # questi ci sono sempre
     for p in catalogo.PACCHETTI:
         nomi = p["file"]
         if p.get("vuole"):
             nomi = [*catalogo.PER_ID[p["vuole"]]["file"], *nomi]
         manca = sum(f.byte for f in {catalogo.FILE[n] for n in nomi} if not catalogo.presente(f))
-        proprio = sum(catalogo.FILE[n].byte for n in p["file"])
+        proprio = sum(catalogo.FILE[n].byte for n in p["file"] if p.get("serve") or n not in comuni)
         fuori.append({k: p.get(k) for k in ("id", "nome", "info", "serve", "consigliato", "vuole")} | {
             "gb": round(proprio / 1e9, 1), "manca": round(manca / 1e9, 1), "installato": catalogo.installato(p["id"]),
             "no": catalogo.adatto(p, pc)})

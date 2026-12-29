@@ -9,7 +9,8 @@ from comune import BASE, MOTORE, Problema, registra
 
 DEPOSITO = "luzzo99/a"
 RAMI = ("claude/eager-johnson-0l9cfj", "HEAD")  # se il primo non c'e' piu' si usa quello principale
-NOSTRI = ("app", "AVVIA.bat", "INSTALLA.bat", "LEGGIMI.txt", "README.md")  # tutto il resto non si tocca
+NOSTRI = ("app", "AVVIA.bat", "README.md")  # tutto il resto non si tocca
+DOVE = {"AVVIA.bat": "strumenti/AVVIA.nuovo"}  # AVVIA e' in uso: lo scambia lui stesso alla ripartenza
 MASSIMO = 60 * 2**20
 
 
@@ -78,11 +79,11 @@ def applica(versione):
             if (BASE / nome).exists():
                 (shutil.copytree if (BASE / nome).is_dir() else shutil.copy2)(BASE / nome, prima / nome)
             fatti.append(nome)
-            _metti(radice / nome, BASE / nome)
+            _metti(radice / nome, BASE / DOVE.get(nome, nome))
     except OSError as e:
         registra(f"aggiornamento annullato: {e!r}")
         for nome in fatti:
-            if (prima / nome).exists():
+            if nome not in DOVE and (prima / nome).exists():
                 _metti(prima / nome, BASE / nome)
         raise Problema("Non riesco a sostituire i file. Riavvia il PC e riprova.") from None
     shutil.rmtree(temp, ignore_errors=True)

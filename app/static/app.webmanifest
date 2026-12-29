@@ -1,0 +1,4 @@
+{"name": "Studio Video", "short_name": "Studio Video", "lang": "it", "start_url": "/", "display": "standalone",
+ "background_color": "#170f1b", "theme_color": "#170f1b",
+ "icons": [{"src": "/statico/icona-180.png", "sizes": "180x180", "type": "image/png"},
+           {"src": "/statico/icona-512.png", "sizes": "512x512", "type": "image/png"}]}

@@ -31,7 +31,7 @@ import rapporto
 import sistema
 from comune import ALTRO, APP, BASE, CREAZIONI, INGRESSO, MOTORE, PROVA, USCITA, WINDOWS, Problema, impostazione, \
     leggi_json, registra, scrivi_json
-from lavori import FINITI, Lavori, trova_file
+from lavori import FINITI, TEMPI, Lavori, trova_file
 from motore import Motore
 
 ACCESSO = MOTORE / "accesso.json"
@@ -97,6 +97,8 @@ async def guardia(req, handler):
         r = await handler(req)
     except Problema as e:
         return no(str(e))
+    if req.path.startswith("/statico/"):  # dopo un aggiornamento la pagina deve prendere subito i file nuovi
+        r.headers["Cache-Control"] = "public, max-age=604800" if req.path.endswith((".jpg", ".woff2")) else "no-cache"
     r.headers.setdefault("X-Content-Type-Options", "nosniff")
     r.headers.setdefault("Referrer-Policy", "no-referrer")
     return r
@@ -399,6 +401,7 @@ async def stato(req):
          "domanda_spento": bool(impostazione("domanda_spento") == "si")}
     if req.query.get("v") != str(coda.versione):
         r["lavori"] = [coda.pubblico(l) for l in reversed(coda.elenco)]
+        r["tempi"] = leggi_json(TEMPI, {})
     return web.json_response(r)
 
 
@@ -492,7 +495,7 @@ async def telefono(req):
         raise Problema("Questo tasto va premuto sul PC.")
     if WINDOWS:
         script = APP / "permetti_rete.ps1"
-        dentro = f"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" {req.app['porta']}"
+        dentro = f"-NoProfile -ExecutionPolicy Bypass -File \"{script}\""
         comando = ["powershell", "-NoProfile", "-Command",
                    f"$p = Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '{dentro}'; "
                    "exit $p.ExitCode"]
@@ -633,7 +636,7 @@ async def principale():
         sistema.non_dormire(True, "installazione")
         installa.avvia()
     indirizzi = sistema.indirizzi_locali()
-    print(f"\n  STUDIO VIDEO è acceso. Lascia aperta questa finestra (puoi ridurla a icona).\n\n"
+    print(f"\n  STUDIO VIDEO acceso. Lascia aperta questa finestra (puoi ridurla a icona).\n\n"
           f"  Sul PC:       http://127.0.0.1:{porta}\n" + "".join(
               f"  Sull'iPhone:  http://{ip}:{porta}   PIN: {accesso['pin']}\n" for ip in indirizzi[:2]) +
           "\n  Per spegnerlo: chiudi questa finestra.\n", flush=True)
