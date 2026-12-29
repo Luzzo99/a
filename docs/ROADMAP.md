@@ -39,6 +39,6 @@ In ordine di utilità. Nessuna di queste funzioni compare nell'app finché non e
 1. Accesso con Apple o Google.
 2. Acquisto del piano pro dagli store.
 3. Altri servizi collegati: Outlook, Microsoft 365, Slack, Notion.
-4. Widget e comandi rapidi per iPhone e Android.
+4. Widget per iPhone e Android, e una frase per Siri già pronta nell'app installata.
 5. Altre lingue oltre a italiano e inglese.
 6. Verifica di sicurezza indipendente, prima di aprire il servizio al pubblico.

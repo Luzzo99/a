@@ -22,6 +22,7 @@ import { userReference } from '../security/crypto';
 import type { UsageService } from '../security/usage-service';
 import { drawnInWords, inWords } from './attachments';
 import { describeCorrection } from './corrections';
+import type { RunRepository } from './run-repository';
 
 const WINDOW_TOKENS = 12_000;
 const MIN_WINDOW_MESSAGES = 4;
@@ -40,6 +41,7 @@ export class ConversationMaintenance {
     private readonly options: {
       db: Database;
       conversations: ConversationRepository;
+      runs: RunRepository;
       memory: MemoryEngine;
       events: UserEvents;
       model: ChatModel;
@@ -67,11 +69,14 @@ export class ConversationMaintenance {
       Math.min(conversation.summarized_seq, conversation.learned_seq),
       BATCH,
     );
-    if (conversation.learned_seq === 0 && !conversation.title_locked) {
+    // Anybody can speak to Siri on a locked phone: what they say must not become what JARVIS knows.
+    const unknown = await this.options.runs.askedWithSiri(conversation.id);
+    // A question like that already is its own title, and there can be a hundred of them a day.
+    if (conversation.learned_seq === 0 && !conversation.title_locked && unknown.size === 0) {
       await this.name(conversation, recent, context);
     }
     await this.summarize(conversation, recent, context);
-    await this.learn(conversation, recent, context);
+    await this.learn(conversation, recent, unknown, context);
   }
 
   private async name(
@@ -134,6 +139,8 @@ export class ConversationMaintenance {
   private async learn(
     conversation: ConversationRow,
     messages: readonly MessageRow[],
+    /** The runs that nobody knows who has asked for. */
+    unknown: ReadonlySet<string>,
     context: { user: UserRow; userRef: string; signal: AbortSignal },
   ): Promise<void> {
     const { db, memory, usage } = this.options;
@@ -147,7 +154,9 @@ export class ConversationMaintenance {
     if (memoryEnabled && !context.user.locked_at) {
       const learned = await memory.learn({
         userId: context.user.id,
-        messages: fresh.flatMap(whatTeaches),
+        messages: fresh
+          .filter(({ run_id }) => run_id === null || !unknown.has(run_id))
+          .flatMap(whatTeaches),
         conversationId: conversation.id,
         projectId: conversation.project_id,
         userRef: context.userRef,

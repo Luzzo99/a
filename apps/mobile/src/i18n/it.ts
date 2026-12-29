@@ -316,10 +316,13 @@ export const it = {
     reasons: {
       sensitive_action: 'Azione sensibile: chiede sempre conferma',
       mode_requires_confirmation: 'La modalità di autonomia scelta richiede conferma',
-      untrusted_context: 'JARVIS ha letto contenuti esterni: controlla che sia ciò che vuoi',
+      untrusted_context:
+        'JARVIS ha letto parole che possono non essere tue: controlla che sia ciò che vuoi',
       unverified_url: 'Indirizzo che non hai fornito tu: controllalo prima di approvare',
       scope_grant_required: 'Serve un permesso che non hai ancora dato',
       user_rule: 'Hai chiesto di confermare sempre questa azione',
+      unrecognized:
+        'Chiesto con Siri, che risponde anche a telefono bloccato: controlla di averlo chiesto tu',
     },
     status: {
       pending: 'In attesa',
@@ -944,6 +947,154 @@ export const it = {
     locked: 'Con l’iPhone bloccato, Siri ti chiede prima di sbloccarlo.',
     older:
       'Se l’iPhone non riconosce l’indirizzo, togli «x-safari-» dall’inizio: è lì per aprire Safari anche se usi un altro browser.',
+    ask: {
+      title: 'Chiedi a JARVIS',
+      row: 'Domanda e risposta a voce, senza aprirlo.',
+      heading: 'Di’ «Ehi Siri, chiedi a JARVIS»',
+      text: 'Fai una domanda a voce e senti la risposta, senza aprire JARVIS. Si prepara una volta sola: tre azioni e un indirizzo da incollare.',
+      before:
+        'Risponde anche con l’iPhone bloccato, a chiunque lo abbia in mano. Per questo, di te dice solo la giornata: agenda, attività, promemoria e casa. Dopo la prova puoi permettergli di più.',
+      does: {
+        manual:
+          'In modalità manuale, ogni modifica, ogni ricerca e i servizi collegati chiedono una conferma nell’app.',
+        assisted:
+          'Aggiunge e sposta anche impegni e attività, e segna note, promemoria e spese. Ogni altra modifica chiede una conferma nell’app.',
+        autonomous:
+          'Aggiunge e sposta anche impegni e attività, segna note, promemoria e spese, e accende una luce. Ogni altra modifica chiede una conferma nell’app.',
+      },
+      elsewhere:
+        'Il comando si prepara sull’iPhone: apri lì questa pagina. Qui puoi leggere i passi mentre li fai.',
+      beside:
+        'Hai un computer vicino? Apri questa pagina anche lì: leggi i passi su uno schermo e li fai sull’altro.',
+      needsHttps:
+        'Siri si collega solo a un indirizzo che comincia con «https», e questo non lo è. Sul PC apri «Gestisci JARVIS» e scegli «Mostra il codice per l’iPhone»: ti dà quello giusto.',
+      create: 'Crea l’indirizzo',
+      copy: 'Copia e apri Comandi Rapidi',
+      goOn: 'Torna a Comandi Rapidi',
+      empty: 'Comincia da un comando vuoto',
+      here: 'Qui in JARVIS',
+      there: 'Nell’app Comandi Rapidi',
+      trial: 'La prova',
+      steps: {
+        create: 'Tocca «Crea l’indirizzo».',
+        copy: 'Tocca «Copia e apri Comandi Rapidi». Se l’iPhone te lo chiede, tocca «Apri». Poi lo stesso pulsante ti riporta dove eri rimasto.',
+        describe: 'Se ti chiede di descrivere il comando, tocca il pulsante con tre righe.',
+        findAsk: 'Tocca «Cerca azioni» e scrivi: richiedi input',
+        ask: 'Tocca «Richiedi input».',
+        prompt: 'Tocca «Richiesta» e scrivi che cosa deve dirti, per esempio: Dimmi, {{name}}',
+        prompt_formal:
+          'Tocca «Richiesta» e scrivi che cosa deve dirti, per esempio: Dica, {{name}}',
+        findSend: 'Tocca di nuovo «Cerca azioni» e scrivi: contenuti',
+        send: 'Tocca «Ottieni contenuti dell’URL».',
+        clear: 'Se nell’azione c’è già «Input fornito», toccalo e scegli «Cancella variabile».',
+        paste: 'Tocca «URL», tieni premuto e scegli «Incolla»: compare l’indirizzo.',
+        more: 'Tocca la freccetta in quell’azione: si aprono altre voci.',
+        method: 'Accanto a «Metodo» tocca «GET» e scegli «POST».',
+        body: 'Accanto a «Corpo della richiesta» tocca «JSON» e scegli «File».',
+        file: 'Accanto a «File» tocca «Scegli variabile», poi «Input fornito».',
+        findSpeak: 'Tocca «Cerca azioni» e scrivi: leggi',
+        speak: 'Tocca «Leggi testo».',
+        name: 'Tocca il nome in alto, poi «Rinomina».',
+        save: 'Scrivi «Chiedi a JARVIS» e conferma con «Fine» o ✓.',
+        run: 'Tocca ▶. Se sei tornato all’elenco dei comandi, tocca «Chiedi a JARVIS».',
+        say: 'Scrivi «Mi senti?» e conferma.',
+        allow: 'A ogni richiesta dell’iPhone scegli «Consenti sempre». JARVIS ti risponde a voce.',
+        lock: 'Ora blocca l’iPhone e di’ «Ehi Siri, chiedi a JARVIS». Quando ti risponde, chiedi: «Chi sei?».',
+      },
+      whole: 'Alla fine deve essere così',
+      wholeAsk: 'Richiedi Testo con Dimmi, {{name}}',
+      wholeAsk_formal: 'Richiedi Testo con Dica, {{name}}',
+      wholeSend: 'Ottieni contenuti di https://…',
+      wholeSendText: 'Metodo: POST. Corpo della richiesta: File. File: Input fornito.',
+      wholeSpeak: 'Leggi ad alta voce Contenuti URL',
+      waiting: 'Aspetto le prime parole dal comando.',
+      problems: {
+        action:
+          'Ci siamo quasi: l’azione deve essere «Ottieni contenuti dell’URL». Togli quella che c’è e «Leggi testo», poi rifai i passi da {{step}} a {{last}}.',
+        address:
+          'Ci siamo quasi: accanto all’indirizzo c’è altro, per esempio «Input fornito». Svuota quel campo, poi rifai il passo {{step}}.',
+        method: 'Ci siamo quasi: il metodo è ancora «GET». Rifai i passi {{step}} e {{last}}.',
+        words: 'Ci siamo quasi: le tue parole non arrivano. Rifai i passi {{step}} e {{last}}.',
+      },
+      works: 'Funziona: JARVIS ti ha sentito.',
+      again: 'Rivedi tutti i passi',
+      powers: 'Che cosa può dire e fare',
+      tellsDay: 'Dice solo la tua giornata: agenda, attività, promemoria e casa.',
+      tellsAll: 'Può dire tutto ciò che sa',
+      tellsAllText:
+        'Anche email, contatti, note, documenti, spese, ricordi, per esempio dove abiti, le altre conversazioni e i file del PC collegato. Siri risponde a chi ha in mano l’iPhone, anche bloccato.',
+      webText:
+        'Da Siri non puoi toccare una conferma: con questo permesso puoi chiedergli anche il meteo e le notizie.',
+      command: 'Il comando',
+      linked: 'Comando collegato',
+      made: 'Indirizzo creato',
+      never: 'Mai usato',
+      renew: 'Crea un altro indirizzo',
+      renewText:
+        'Quello di prima smette subito di funzionare. Poi incolla il nuovo nel comando che hai già.',
+      copyAgain: 'Copia e apri il comando',
+      change: 'Il nuovo indirizzo',
+      renewSteps: {
+        open: 'Tocca «Copia e apri il comando». Se gli hai dato un altro nome, aprilo tu da Comandi Rapidi.',
+        replace:
+          'In «Ottieni contenuti di…» tocca l’indirizzo, cancellalo tutto e incolla quello nuovo.',
+        run: 'Tocca ▶, scrivi «Mi senti?» e conferma. A ogni richiesta dell’iPhone scegli «Consenti sempre».',
+      },
+      redo: 'Rifai il comando da capo',
+      lost: 'L’indirizzo si copia solo da dove lo hai creato. Se non lo hai ancora incollato, creane un altro.',
+      removeText:
+        'Siri non potrà più fare domande a JARVIS. Il comando resta nell’iPhone: se non ti serve, eliminalo da Comandi Rapidi.',
+      removed: 'Comando scollegato',
+      wrong: 'Se qualcosa non va',
+      help: {
+        missing: 'Comandi Rapidi non si apre',
+        missingText: 'È un’app di Apple: se l’hai tolta, si riscarica gratis dall’App Store.',
+        url: 'L’iPhone chiede «un URL valido»',
+        urlText:
+          'Nel campo dell’indirizzo c’è altro, per esempio «Input fornito»: svuotalo e incolla di nuovo l’indirizzo.',
+        privacy: 'Parla di «privacy», o gli hai negato un permesso',
+        privacyText:
+          'Sblocca l’iPhone, avvia il comando con ▶ e scegli «Consenti sempre». Se non te lo chiede più, nei dettagli del comando apri «Privacy» e tocca «Inizializza privacy».',
+        reach: 'Dice che c’è un problema, o non dice niente',
+        reachText:
+          'Controlla che il PC sia acceso e Tailscale attivo sull’iPhone. In auto, con CarPlay senza cavo, Tailscale può non funzionare: prova con il cavo. Se JARVIS ha cambiato indirizzo, creane un altro.',
+        echo: 'Qui dice «Funziona», ma non hai sentito JARVIS',
+        echoText:
+          'Alza il volume. Poi guarda l’ultima azione: deve dire «Leggi ad alta voce Contenuti URL».',
+        name: 'Siri non trova il comando, o fa altro',
+        nameText:
+          'Elimina i comandi di prova rimasti. Se non basta, chiamalo «Domanda a JARVIS» e usa quel nome.',
+        locked: 'Con l’iPhone bloccato non ti ascolta',
+        lockedText:
+          'Controlla in Impostazioni, Siri, che risponda anche a schermo bloccato. Se non basta, al posto di «Richiedi input» usa «Detta testo», e in «File» scegli «Testo dettato».',
+        file: 'In «File» non riesci a mettere «Input fornito»',
+        fileText:
+          'In «Corpo della richiesta» lascia «JSON»: aggiungi un campo di tipo «Testo», e come valore metti «Input fornito».',
+      },
+      facts: {
+        first:
+          'Prima di’ solo «Ehi Siri, chiedi a JARVIS», poi fai la domanda quando ti risponde: tutto in una frase, Siri può non capire.',
+        keyboard:
+          'Se lo avvii con un tocco o con il tasto Azione, si apre la tastiera: da lì, per parlargli, usa «Parla con JARVIS».',
+        voice:
+          'La voce che senti è quella dell’iPhone, non quella di JARVIS. Puoi provare a cambiarla: con la freccetta di «Leggi testo» si aprono «Voce» e «Tono».',
+        later:
+          'Se una risposta chiede tempo, JARVIS te lo dice: richiamalo poco dopo e di’ «allora».',
+        confirm:
+          'Siri non può confermare: ciò che chiede una conferma ti aspetta in JARVIS, in Approvazioni.',
+        reach:
+          'L’iPhone deve raggiungere JARVIS: se vive sul tuo PC, tieni il PC acceso e Tailscale attivo sul telefono.',
+        ends: 'Smette di funzionare se esci da JARVIS sull’iPhone, se lo scolleghi o se cambi la password da un altro dispositivo: poi basta un indirizzo nuovo.',
+        learns:
+          'Le domande restano tra le tue conversazioni, ma JARVIS non ne impara niente, e nell’app non le prende per ordini tuoi: può averle fatte chiunque.',
+        unlocked:
+          'Per farlo rispondere solo quando l’iPhone è sbloccato, nei dettagli del comando spegni «Consenti esecuzione quando bloccato».',
+        share:
+          'Non condividere il comando e non dare l’indirizzo a nessuno: chi lo ha può fare domande al posto tuo. Se usi iCloud, il comando arriva anche sugli altri tuoi dispositivi Apple.',
+        covered:
+          'Coperto o a faccia in giù, l’iPhone può non sentire «Ehi Siri»: si cambia in Impostazioni, Accessibilità, Siri.',
+      },
+    },
   },
   notificationSettings: {
     title: 'Notifiche',
@@ -951,7 +1102,7 @@ export const it = {
     approvals: 'Richieste di approvazione',
     approvalsText: 'Quando JARVIS aspetta una tua decisione.',
     goals: 'Obiettivi',
-    goalsText: 'Quando un obiettivo finisce o si ferma.',
+    goalsText: 'Quando un obiettivo finisce o si ferma, o arriva una risposta chiesta con Siri.',
     reminders: 'Promemoria e impegni',
     remindersText: 'All’ora che hai scelto, compreso il riepilogo della giornata.',
     security: 'Sicurezza',
@@ -1023,6 +1174,7 @@ export const it = {
     durationText: 'Un dispositivo fermo da {{count}} giorni deve accedere di nuovo.',
     days: '{{count}} giorni',
     powers: 'Che cosa può fare JARVIS',
+    siri: 'Comando di Siri',
     exceptions_zero: 'Nessuna eccezione',
     exceptions_one: '{{count}} eccezione',
     exceptions_other: '{{count}} eccezioni',
@@ -1039,6 +1191,7 @@ export const it = {
     close: 'Scollega',
     closeOthers: 'Scollega tutti gli altri',
     closeOthersText: 'Su tutti gli altri dispositivi servirà di nuovo la password.',
+    closesSiri: 'Se il comando di Siri è stato preparato da lì, servirà un indirizzo nuovo.',
     closed_one: '{{count}} dispositivo scollegato',
     closed_other: '{{count}} dispositivi scollegati',
     note: 'Le chiavi di accesso ai servizi collegati restano cifrate sul server e non arrivano mai a questo dispositivo.',
@@ -1287,6 +1440,9 @@ export const it = {
       permission_rule_changed: 'Regola di uno strumento cambiata',
       security_locked: 'JARVIS bloccato',
       security_prompt_injection: 'Testo sospetto in un contenuto esterno',
+      security_siri_changed: 'Cambiato ciò che può dire con Siri',
+      security_siri_linked: 'Creato un indirizzo per Siri',
+      security_siri_unlinked: 'Comando di Siri scollegato',
       security_unlocked: 'JARVIS sbloccato',
       settings_autonomy_changed: 'Autonomia cambiata',
       settings_session_days_changed: 'Durata degli accessi cambiata',

@@ -870,6 +870,8 @@ describe('the name after the address', () => {
     const page = await more('https://claude.ai/artifact/prova');
     await press(page, 'Ehi Siri');
     await see(page, 'x-safari-https://claude.ai/artifact/prova#parla').waitFor();
+    // There is no server that Siri could ask without opening the page.
+    expect(await page.getByText('Domanda e risposta a voce, senza aprirlo.').count()).toBe(0);
   });
 
   it('brings back a window that had left its place to another one', async () => {

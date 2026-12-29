@@ -66,6 +66,10 @@ server registra le sue risposte partendo da quell'elenco e l'app le chiama con l
 (`ApiClient`). Se una delle due parti cambia da sola, il progetto non compila. I dati sono controllati
 due volte: all'arrivo sul server e all'arrivo nell'app.
 
+Fuori dal contratto restano gli indirizzi che non chiama l'app. In `api/routes/public-pages.ts` ci sono la pagina della
+password dimenticata, il ritorno da Google, i webhook, la [porta di Siri](#chiedere-a-jarvis-senza-aprirlo) e ciò che
+guarda chi controlla il server (`/health`, `/metrics`); in `api/computer-files.ts` i file per il PC (`/computer/…`).
+
 Le risposte che si scrivono parola per parola e gli eventi arrivano con SSE (`text/event-stream`), una
 normale risposta `https` che resta aperta. Gli errori hanno sempre la stessa forma: un codice stabile, un
 messaggio in italiano adatto a chi legge e se conviene riprovare.
@@ -310,7 +314,7 @@ soltanto toccando lo schermo.
 - **Chi parla e chi ascolta.** Il messaggio dice di essere stato detto a voce (`spoken`) e quanti caratteri della
   risposta prima si erano sentiti (`heard`). Il server (`orchestrator/spoken.ts`) chiede al modello frasi da
   ascoltare, gli spiega che le parole vengono da un riconoscimento vocale e gli dice dove è stato interrotto.
-- **Dalla risposta alla voce** (`services/voice/script.ts`, `services/speech.ts`). La risposta si taglia in frasi
+- **Dalla risposta alla voce** (`packages/shared/src/script.ts`, `services/speech.ts`). La risposta si taglia in frasi
   appena sono complete, senza tabelle, codice, indirizzi e segni. Alla voce se ne dà una in anticipo, così tra
   l'una e l'altra non c'è pausa. Tabelle e grafici restano sullo schermo.
 - **Turni** (`services/voice/listening.ts`, `hearing.ts`). Una pausa chiude la frase, e quanto deve durare dipende da
@@ -343,6 +347,38 @@ colpetti dietro il telefono o in un'icona della schermata Home. Due limiti non d
 
 Chi installa la versione web su Android o su un computer trova «Parla con JARVIS» nel menu della sua icona
 (`shortcuts` in `manifest.webmanifest`).
+
+### Chiedere a JARVIS senza aprirlo
+
+«Ehi Siri, chiedi a JARVIS» è un altro comando rapido: Siri dice «Dica, signore», ascolta, manda le parole al server e
+legge la risposta. JARVIS resta chiuso. Lo prepara la persona una volta sola, in Altro → Ehi Siri → Chiedi a JARVIS, e
+serve un server che l'iPhone possa raggiungere: nella [pagina](#jarvis-in-una-pagina) non c'è.
+
+| Chi                                        | Che cosa fa                                                                                   |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| L'iPhone                                   | `POST /v1/ask/<chiave>`, con le parole come testo                                             |
+| `api/routes/siri.ts`, `siriDoor`           | Trova le parole comunque siano arrivate, e risponde sempre `200` con una frase da dire        |
+| `security/siri-commands.ts`                | La chiave: una per persona, conservata solo come impronta                                     |
+| `orchestrator/siri-questions.ts`           | Sceglie la conversazione, chiede la risposta come farebbe la chat, aspetta, dice com'è finita |
+| `orchestrator/run-executor.ts`, `tellLate` | Se il telefono non aspetta più, avvisa insieme alla risposta, nella stessa transazione        |
+
+- **Sempre una frase.** Siri legge ad alta voce qualunque cosa riceva, anche un errore scritto per un programma: per
+  questo un limite, un blocco o un guasto sono un `200` con parole di JARVIS.
+- **Il telefono aspetta poco.** Dopo 6,5 secondi, o 8 se sta già scrivendo, JARVIS dice che ci sta lavorando e va avanti
+  da solo. Una notifica la promette soltanto se può arrivare, e di un lavoro lungo sul PC avvisa quando finisce.
+  «Allora», entro dieci minuti, fa dire la risposta senza chiederla di nuovo al modello. La stessa domanda anche, ma solo
+  entro un minuto, perché dopo potrebbe non essere più vera; ciò che ha già fatto, invece, non lo rifà. Un server che
+  riparte sa che nessun telefono lo aspetta più (`leaveAll`), e avvisa di ciò che stava facendo.
+- **Le prime parole sono la prova.** JARVIS le ripete e il comando è pronto. Se manca qualcosa dice lui che cosa, e la
+  pagina con i passi, che intanto aspetta, indica quale rifare.
+- **Chi parla non è riconosciuto.** Siri risponde anche a telefono bloccato: `agent_runs.siri` lo ricorda fino alla fine,
+  anche dopo una conferma, e la politica dei permessi ne tiene conto ([come](SECURITY.md#permessi-e-conferme)). Ciò che
+  ne nasce è segnato in `untrusted_items`: nell'app vale come testo di altri. `siri` dice che il segno viene solo da lì,
+  perché Siri possa rileggere ciò che gli è stato detto.
+- **La conversazione** continua per dieci minuti, se tutto ciò che contiene è venuto da Siri; altrimenti ne comincia
+  un'altra. Ciò che hai scritto o detto nell'app non può uscire da lì ad alta voce.
+- **Una domanda alla volta** sceglie dove andare, nell'ordine in cui arrivano: la stessa mandata due volte si fa una volta,
+  e una diversa non interrompe quella di prima.
 
 ### Risposte a voce nelle chat
 
@@ -468,7 +504,8 @@ li scrive l'app, non li dice lui.
 - **Ricerca:** ogni ricordo si trova per significato (pgvector) e per parole; le due classifiche si
   fondono e contano anche importanza ed età. Entrano nel contesto al massimo 600 token di ricordi.
 - **Che cosa non si salva:** password, codici e carte sono riconosciuti e rifiutati. Salute, religione,
-  politica, orientamento sessuale e questioni giudiziarie si ricordano solo se lo chiedi tu.
+  politica, orientamento sessuale e questioni giudiziarie si ricordano solo se lo chiedi tu. Da ciò che arriva con Siri
+  non si impara nulla, e salvare un ricordo chiede conferma: può averlo detto chiunque.
 
 I documenti usano la stessa ricerca, divisi in parti di 1.200 caratteri.
 
@@ -506,9 +543,9 @@ messaggi tra processi, e si può svuotare senza perdere nulla.
 | Lavoro             | `projects`, `todos`, `goals`, `goal_steps`, `automations`, `automation_runs`, `custom_agents`          |
 | Giornata           | `appointments`, `notes`                                                                                |
 | Computer collegato | `computers`, `computer_tasks`                                                                          |
-| Conoscenza         | `memories`, `documents`, `document_chunks`, `transactions`, `suggestion_dismissals`                    |
+| Conoscenza         | `memories`, `documents`, `document_chunks`, `searches`, `transactions`, `suggestion_dismissals`        |
 | Permessi e servizi | `permission_grants`, `tool_rules`, `integrations`                                                      |
-| Voce e telefoni    | `voice_sessions`, `push_devices`, `notifications`, `device_commands`                                   |
+| Voce e telefoni    | `voice_sessions`, `push_devices`, `notifications`, `device_commands`, `siri_commands`                  |
 | Gestione           | `jobs`, `usage_daily`, `audit_log`, `reports`, `backups`                                               |
 
 Le migrazioni sono file SQL numerati in `apps/backend/src/database/migrations`; il server applica quelle
@@ -527,6 +564,7 @@ produzione è ammesso soltanto con `MAX_ACCOUNTS=1`. Ciò che un vero PostgreSQL
 - **Un processo alla volta.** Il server apre una «porta» che si raggiunge solo dall'interno del computer
   (`packages/shared/src/door.ts`: una named pipe su Windows, un socket altrove). Chi la trova occupata non tocca i
   dati. Le due parti dimostrano di conoscere lo stesso segreto, così nessun altro programma può mettersi in mezzo.
+  Per questo, dopo un'interruzione, un lavoro lasciato a metà riparte subito: nessun altro può averlo in mano.
 - **Comandi di questo computer.** Dalla porta passano `status`, `stop`, `copy`, `code`, `password` e
   `second-factor-off` (`commands.ts`), per chi amministra il computer e per l'installazione.
 - **Una copia al giorno,** fatta mentre JARVIS lavora, con il metodo di PostgreSQL per le copie a caldo. È un archivio
@@ -617,7 +655,8 @@ stessi sorgenti e sostituisce solo ciò che un browser non ha.
 - **Un nome dopo l'indirizzo.** Di un indirizzo di claude.ai alla pagina arriva soltanto il nome dopo `#`: `#parla` apre
   la conversazione a voce, anche se la pagina è già aperta (`src/page/address.ts`). Un nome non può fare altro: né
   scrivere un messaggio né farlo partire. Dove si trova, la pagina non può saperlo: glielo dice chi la costruisce
-  (`JARVIS_PAGE_ADDRESS`), e se non lo sa «Ehi Siri» non compare.
+  (`JARVIS_PAGE_ADDRESS`), e se non lo sa «Ehi Siri» non compare. «Chiedi a JARVIS» non compare mai: dietro la pagina
+  non c'è un server a cui un telefono possa rivolgersi.
 - **La pagina dice due cose all'app** (`services/host.web.ts`): `jarvis:talk`, apri la conversazione a voce, e
   `jarvis:quiet`, smetti di parlare e di ascoltare.
 - **Ciò che manca non si vede.** Con `standalone` server e app rinunciano a voce in tempo reale, notifiche a

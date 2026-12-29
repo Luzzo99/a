@@ -161,6 +161,9 @@ onUserEvent((event) => {
     case 'computer.updated':
       refresh(API.listComputers, API.listComputerTasks, API.listIntegrations, API.listTools);
       break;
+    case 'siri.updated':
+      refresh(API.getSiri, API.getSecurity);
+      break;
     case 'computer.task':
       refresh(API.listComputerTasks, API.getDashboard);
       if (event.task.finishedAt) refresh(API.listActivities);

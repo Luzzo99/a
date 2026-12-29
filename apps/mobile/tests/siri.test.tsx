@@ -1,6 +1,6 @@
 import { API } from '@jarvis/types';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import type * as React from 'react';
 import { Platform } from 'react-native';
@@ -21,6 +21,10 @@ jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   get router() {
     return mockRouter;
+  },
+  Redirect: ({ href }: { href: string }) => {
+    mockRouter.replace(href);
+    return null;
   },
 }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
@@ -57,6 +61,41 @@ describe('«Ehi Siri»', () => {
     if (!isApple) return expect(row).toBeNull();
     await userEvent.press(row!);
     expect(mockRouter.push.mock.calls).toEqual([['/settings/siri']]);
+  });
+
+  it('leads to what is asked without opening the app, where a phone can reach the server', async () => {
+    const first = await show(<Siri />);
+    expect(screen.queryByRole('button', { name: /^Chiedi a JARVIS/ })).toBeNull();
+    await first.unmount();
+    queryClient.clear();
+    server.on(API.getCapabilities, { ...capabilities, siri: true });
+    const second = await show(<Siri />);
+    if (isApple) {
+      await userEvent.press(await screen.findByRole('button', { name: /^Chiedi a JARVIS/ }));
+      expect(mockRouter.push.mock.calls).toEqual([['/settings/siri-ask']]);
+    } else {
+      // An address that opens the app of the phone is of no use to who reads it elsewhere.
+      await waitFor(() => expect(mockRouter.replace.mock.calls).toEqual([['/settings/siri-ask']]));
+    }
+    await second.unmount();
+    queryClient.clear();
+    server.on(API.getCapabilities, capabilities);
+  });
+
+  it('is offered on a computer too, where one reads the steps while doing them', async () => {
+    const browser = jest.replaceProperty(Platform, 'OS', 'web' as never);
+    const first = await show(<More />);
+    await screen.findByRole('button', { name: 'Voce e personalità' });
+    expect(screen.queryByRole('button', { name: 'Ehi Siri' })).toBeNull();
+    await first.unmount();
+    queryClient.clear();
+    server.on(API.getCapabilities, { ...capabilities, siri: true });
+    const second = await show(<More />);
+    await screen.findByRole('button', { name: 'Ehi Siri' });
+    await second.unmount();
+    browser.restore();
+    queryClient.clear();
+    server.on(API.getCapabilities, capabilities);
   });
 
   it('gives the address to paste, and promises only what an app can do', async () => {

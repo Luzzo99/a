@@ -268,8 +268,8 @@ export class AppointmentService {
         const detached = await this.insert(tx, user.id, details, alone);
         // Its words are still those of somebody else, if they were.
         await tx.query(
-          `insert into untrusted_items (item_id, user_id)
-           select $2, user_id from untrusted_items where user_id = $1 and item_id = $3`,
+          `insert into untrusted_items (item_id, user_id, siri)
+           select $2, user_id, siri from untrusted_items where user_id = $1 and item_id = $3`,
           [user.id, detached.id, id],
         );
         return detached;

@@ -11,3 +11,4 @@ export * from './logger';
 export * from './api-client';
 export * from './voices';
 export * from './notices';
+export * from './script';

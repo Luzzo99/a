@@ -490,6 +490,8 @@ export class SuggestionService {
          and m.attachments = '[]' and length(m.content) between 12 and 200
          -- A greeting needs no tool, and nobody wants it every morning.
          and jsonb_array_length(r.activities) > 0
+         -- Its words will be written to JARVIS in the name of the user.
+         and r.siri is null
        group by ${normalized('m.content')}
        having count(distinct (m.created_at at time zone $3)::date) >= $4
        order by days desc, max(m.created_at) desc limit 10`,
@@ -570,6 +572,8 @@ export class SuggestionService {
          array_agg(distinct reason) as reasons
        from approvals a
        where user_id = $1 and created_at > $2 and status in ('approved', 'denied')
+         -- Somebody else may have asked for it, through Siri.
+         and reason <> 'unrecognized'
          and not exists (select 1 from tool_rules r where r.user_id = $1 and r.tool = a.tool)
        group by tool order by count(*) desc, tool`,
       [user.id, ago(60)],

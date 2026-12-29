@@ -289,6 +289,13 @@ describe('what is always done in the same way', () => {
     expect(await suggested()).toEqual([]);
   });
 
+  it('is not what was asked through Siri, by nobody knows whom', async () => {
+    for (const days of [1, 5, 9]) await askWithTool('Che cosa ho da fare oggi?', days);
+    expect(await suggested()).toHaveLength(1);
+    await sql(`update agent_runs set siri = 'waiting' where user_id = $1`);
+    expect(await suggested()).toEqual([]);
+  });
+
   it('is not a greeting, that needs no tool', async () => {
     for (const days of [1, 2, 3, 4]) {
       const { conversationId } = await server.say(user, 'Buongiorno, come va oggi?');
@@ -324,7 +331,8 @@ describe('what is always done in the same way', () => {
       text: 'Mi ha chiesto lo stesso promemoria 3 volte in due mesi.',
       action: { type: 'ask', agentId: 'personal' },
     });
-    await server.container.toolServices.provenance.mark(user.user.id, automation.id);
+    const { provenance } = server.container.toolServices;
+    await provenance.mark(automation.id, { userId: user.user.id, tainted: true });
     expect(await keys()).toEqual(['briefing']);
   });
 
@@ -365,6 +373,9 @@ describe('what is always done in the same way', () => {
       action: { type: 'rule', label: 'Non proporlo più', rule: 'never' },
     });
     await decisions('home_control', 'approved', 1);
+    expect(await suggested()).toEqual([]);
+    // What somebody else has asked for says nothing of what the user wants.
+    await decisions('memory_save', 'denied', 3, { reason: 'unrecognized' });
     expect(await suggested()).toEqual([]);
   });
 });
@@ -515,7 +526,8 @@ describe('a suggestion', () => {
       automation.id,
     );
     expect((await server.use(user, 'suggestion_list', {})).output).not.toContain('<untrusted');
-    await server.container.toolServices.provenance.mark(user.user.id, automation.id);
+    const { provenance } = server.container.toolServices;
+    await provenance.mark(automation.id, { userId: user.user.id, tainted: true });
     expect((await server.use(user, 'suggestion_list', {})).output).toContain('<untrusted_content');
   });
 });

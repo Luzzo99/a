@@ -4,6 +4,7 @@ import { IdSchema, TimestampSchema } from './common';
 import { ComputerTaskSchema } from './computer';
 import { ApprovalSchema, PermissionGrantSchema, ScopeSchema } from './permissions';
 import { VoiceNameSchema } from './settings';
+import { SiriCommandSchema } from './siri';
 import {
   AutomationSchema,
   FinanceSummarySchema,
@@ -219,6 +220,8 @@ export const NotificationKindSchema = z.enum([
   'device_command',
   'computer',
   'security',
+  /** To a question asked through Siri, when it came too late to be said. */
+  'answer',
 ]);
 export type NotificationKind = z.infer<typeof NotificationKindSchema>;
 
@@ -348,6 +351,8 @@ export const SecurityOverviewSchema = z.object({
   /** The names of the connected services, without the computers. */
   services: z.array(z.string()),
   computers: z.number().int(),
+  /** The shortcut with which Siri asks, when there is one. */
+  siri: SiriCommandSchema.pick({ lastUsedAt: true }).nullable().default(null),
 });
 export type SecurityOverview = z.infer<typeof SecurityOverviewSchema>;
 
@@ -434,6 +439,8 @@ export const UserEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('device.command'), command: DeviceCommandSchema }),
   /** A computer was linked, went away or came back. */
   z.object({ type: z.literal('computer.updated') }),
+  /** The shortcut of Siri was made, tried or taken away. */
+  z.object({ type: z.literal('siri.updated') }),
   /** The natural voice has arrived, has been removed, or could not arrive. */
   z.object({ type: z.literal('voice.changed'), model: OwnModelNameSchema }),
   z.object({ type: z.literal('computer.task'), task: ComputerTaskSchema }),
@@ -458,6 +465,8 @@ export const ServerCapabilitiesSchema = z.object({
   /** Whether it understands recordings by itself. They have to be WAV files. Null where it is not offered. */
   ears: z.enum(['absent', 'ready']).nullable().default(null),
   webSearch: z.boolean(),
+  /** Whether a shortcut of the iPhone can ask it something. */
+  siri: z.boolean().default(false),
   /** Whether who answers can look at photos. */
   images: z.boolean().default(false),
   /** False when the server accepts no more accounts. */

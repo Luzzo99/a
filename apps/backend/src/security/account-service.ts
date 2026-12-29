@@ -115,6 +115,11 @@ const SECTIONS: ExportSection[] = [
     columns: 'conversation_id, seconds, created_at, ended_at',
     order: 'created_at, id',
   },
+  {
+    name: 'siri_commands',
+    columns: 'tells_all, created_at, proved_at, last_used_at',
+    order: 'created_at',
+  },
   { name: 'permission_grants', columns: 'scope, granted_at', order: 'scope' },
   { name: 'tool_rules', columns: 'tool, rule', order: 'tool' },
   { name: 'suggestion_dismissals', columns: 'key, created_at', order: 'key' },

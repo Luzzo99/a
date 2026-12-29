@@ -39,6 +39,9 @@ export function inWords({
 export const sourceOf = ({ kind, name }: Attachment): string =>
   `${kind === 'image' ? 'foto' : 'documento'}: ${safeName(name)}`;
 
+/** Nobody knows whose words these are: for the app they are those of somebody else. */
+export const SAID_TO_SIRI = 'domande fatte con Siri';
+
 /** Where the words of a message come from, apart from the user and JARVIS. */
 export function sourcesIn({
   untrusted_sources: sources,

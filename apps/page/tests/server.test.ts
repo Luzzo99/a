@@ -87,7 +87,7 @@ async function open(token: string | null = null) {
     });
     return events.at(-1);
   };
-  return { api, begin, say, close, container };
+  return { api, begin, say, close, container, link };
 }
 
 const outcome = async (request: Promise<unknown>) =>
@@ -108,6 +108,7 @@ describe('the server inside the page', () => {
       webSearch: false,
       images: true,
       passwordReset: false,
+      siri: false,
       integrations: [],
     });
     await begin();
@@ -123,6 +124,15 @@ describe('the server inside the page', () => {
     const agents = (await api.call(API.listAgents)).items.map(({ id }) => id);
     expect(agents).toContain('research');
     expect(agents).not.toContain('smart_home');
+  });
+
+  it('has no address where Siri could bring a question', async () => {
+    const { api, begin, link } = await open();
+    await begin();
+    expect(await outcome(api.call(API.createSiri))).toContain('solo a un server JARVIS');
+    const address = new URL(`https://pagina.example/v1/ask/jvs_${'a'.repeat(43)}`);
+    const answer = await link.fetch(address, { method: 'POST', body: 'Che ore sono?' });
+    expect(answer.status).toBe(404);
   });
 
   it('rings reminders, and starts nothing by itself that asks Claude', async () => {

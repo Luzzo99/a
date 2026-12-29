@@ -1,4 +1,4 @@
-import { siteOf } from '@jarvis/shared';
+import { siteOf } from './sites';
 
 /** Something to say in one breath. */
 export interface Line {
@@ -13,7 +13,7 @@ export interface Line {
  * Longer than this a sentence is said in two times: some browsers stop in the middle of what takes
  * them more than a quarter of a minute.
  */
-export const LONGEST = 220;
+export const LONGEST_LINE = 220;
 
 /** A full stop after these does not end a sentence. */
 const SHORTENED = new Set(
@@ -41,7 +41,7 @@ const TAG = /<\/?[a-z][^<>\n]*>/iy;
 const ENTITY = /&(amp|lt|gt|quot|#39|nbsp);/y;
 /** Drawings, and the signs that change how they look. */
 const PICTURE =
-  /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]+/uy;
+  /(?:[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{E0020}-\u{E007F}]|[\u{FE00}-\u{FE0F}]|\u{200D}|\u{20E3})+/uy;
 /** What stands between two things written on one line. */
 const BETWEEN = /[ \t]*(?:[\u{2190}-\u{21FF}•·|]|[-=]>)[ \t]*/uy;
 const ENTITIES: Record<string, string> = {
@@ -246,7 +246,7 @@ export function nextLine(
   answer: string,
   from: number,
   whole: boolean,
-  longest = LONGEST,
+  longest = LONGEST_LINE,
 ): Line | null {
   let position = from;
   while (position < answer.length) {

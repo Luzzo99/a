@@ -9,13 +9,13 @@ export const securityTools = [
     name: 'security_overview',
     title: { it: "Stato di sicurezza dell'account", en: 'Account security status' },
     description:
-      "Riassume la sicurezza dell'account JARVIS: secondo fattore, accessi sospetti, dispositivi connessi, servizi collegati, permessi concessi, regole sugli strumenti, autonomia, e se JARVIS è bloccato.",
+      "Riassume la sicurezza dell'account JARVIS: secondo fattore, accessi sospetti, dispositivi connessi, comando di Siri, servizi collegati, permessi concessi, regole sugli strumenti, autonomia, e se JARVIS è bloccato.",
     input: z.object({}),
     risk: 'read_internal',
     summarize: (_input, locale) =>
       say(locale, "Controllo la sicurezza dell'account", 'Checking account security'),
     execute: async (_input, { services, userId, locale, timezone }) => {
-      const [sessions, integrations, access, settings, secondFactor, known, failures] =
+      const [sessions, integrations, access, settings, secondFactor, known, failures, siri] =
         await Promise.all([
           services.auth.listSessions(userId, ''),
           services.integrations.list(userId, locale),
@@ -24,6 +24,7 @@ export const securityTools = [
           services.secondFactor.stateOf(userId),
           services.auth.passwordKnown(userId),
           services.auth.failedSignIns(userId),
+          services.siriCommands.get(userId),
         ]);
       return {
         content: {
@@ -47,6 +48,11 @@ export const securityTools = [
             openedOn: formatLocal(new Date(session.createdAt), timezone),
             lastSeen: formatLocal(new Date(session.lastSeenAt), timezone),
           })),
+          // It asks without the app, for whoever holds the iPhone.
+          siriShortcut: siri && {
+            lastUsed: siri.lastUsedAt && formatLocal(new Date(siri.lastUsedAt), timezone),
+            mayTellEverything: siri.tellsAll,
+          },
           connectedServices: integrations
             .filter(({ status }) => status === 'connected' || status === 'error')
             .map(({ name, status, accountLabel, permissions }) => ({
@@ -151,6 +157,7 @@ export const securityTools = [
       "Analizza un indirizzo senza aprirlo e segnala gli indizi tipici delle truffe. L'assenza di indizi non garantisce che il sito sia sicuro.",
     input: z.object({ url: z.string().min(3).max(2_000) }),
     risk: 'read_internal',
+    forAnyone: true,
     summarize: ({ url }, locale) =>
       say(locale, `Analizzo ${url} senza aprirlo`, `Inspecting ${url} without opening it`),
     execute: async ({ url }) => ({ content: inspectUrl(url) }),

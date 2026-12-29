@@ -6,7 +6,7 @@ import type {
 } from '@jarvis/types';
 import type { Metrics } from '../core/metrics';
 import type { Database } from '../database/client';
-import { findUser, getSettings } from '../database/users';
+import { findUser, getSettings, type UserRow } from '../database/users';
 import { hashToken, type SecretBox } from '../security/crypto';
 import type { PushSender } from './push';
 import { readSubscription } from './web-push';
@@ -76,9 +76,33 @@ export class PushService {
     await this.options.db.query('delete from push_devices where session_id = $1', [sessionId]);
   }
 
+  /** Whether its user wants a notification of a kind, and at this time of the day. */
+  private async mayRing(
+    user: Pick<UserRow, 'id' | 'timezone'>,
+    kind: NotificationKind,
+  ): Promise<boolean> {
+    const { db, clock } = this.options;
+    const { notifications: settings } = await getSettings(db, user.id);
+    return (
+      wantsNotice(settings, kind) &&
+      (IGNORES_QUIET_HOURS.has(kind) || !isQuietTime(settings.quietHours, clock(), user.timezone))
+    );
+  }
+
+  /** Whether a notification of a kind would ring somewhere, if it came now. */
+  async reaches(user: Pick<UserRow, 'id' | 'timezone'>, kind: NotificationKind): Promise<boolean> {
+    const { db, senders } = this.options;
+    if (!(await this.mayRing(user, kind))) return false;
+    const { rows } = await db.query<Pick<DeviceRow, 'provider'>>(
+      'select distinct provider from push_devices where user_id = $1',
+      [user.id],
+    );
+    return rows.some(({ provider }) => senders[provider] !== undefined);
+  }
+
   /** Delivers one notification to every phone of its user, unless settings say otherwise. */
   async deliver(notificationId: string): Promise<void> {
-    const { db, box, senders, metrics, logger, clock } = this.options;
+    const { db, box, senders, metrics, logger } = this.options;
     const { rows } = await db.query<{
       user_id: string;
       kind: NotificationKind;
@@ -92,14 +116,7 @@ export class PushService {
     const user = notification && (await findUser(db, notification.user_id));
     if (!notification || !user) return;
 
-    const { notifications: settings } = await getSettings(db, user.id);
-    if (!wantsNotice(settings, notification.kind)) return;
-    if (
-      !IGNORES_QUIET_HOURS.has(notification.kind) &&
-      isQuietTime(settings.quietHours, clock(), user.timezone)
-    ) {
-      return;
-    }
+    if (!(await this.mayRing(user, notification.kind))) return;
 
     const devices = await db.query<DeviceRow>(
       'select id, provider, environment, token from push_devices where user_id = $1',

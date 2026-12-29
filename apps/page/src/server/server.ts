@@ -71,11 +71,6 @@ export async function createServer({
   logger = silentLogger as AppLogger,
 }: ServerParts) {
   await migrate(db, logger, migrations);
-  // What was being done when the page was closed: nobody else can be working on it.
-  await db.query(
-    `update jobs set state = 'queued', locked_by = null, locked_until = null, dedupe_key = null
-     where state = 'running'`,
-  );
   const config: Config = {
     env: 'production',
     version: '0.1.0',
@@ -118,5 +113,6 @@ export async function createServer({
     // Titles and memories are asked right after the message they come from, never later by a timer.
     maintenanceDelayMs: 0,
   });
+  await container.jobs.takeBack();
   return { container, server: new PageServer(container, saved) };
 }

@@ -1,4 +1,5 @@
-import { nextLine, spokenText } from '@/services/voice/script';
+import { describe, expect, it } from 'vitest';
+import { nextLine, spokenText } from '../src';
 
 /** What is said of an answer that arrives a few characters at a time, and when it can be said. */
 function follow(answer: string, step = 7) {

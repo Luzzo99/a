@@ -24,6 +24,7 @@ import type { LockService } from '../security/lock';
 import type { PermissionService } from '../security/permission-service';
 import type { SafeFetcher } from '../security/safe-fetch';
 import type { SecondFactor } from '../security/second-factor';
+import type { SiriCommands } from '../security/siri-commands';
 import type { UsageService } from '../security/usage-service';
 import type { ComputerService } from './computers/computer-service';
 import type { ComputerTasks } from './computers/computer-tasks';
@@ -65,6 +66,7 @@ export interface ToolServices {
   provenance: Provenance;
   auth: AuthService;
   secondFactor: SecondFactor;
+  siriCommands: SiriCommands;
   lock: LockService;
   activities: ActivityService;
   audit: AuditLog;

@@ -9,6 +9,7 @@ const SETTING_OF: Record<
   computer: 'goals',
   reminder: 'reminders',
   security: 'security',
+  answer: 'goals',
   device_command: null,
 };
 

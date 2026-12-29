@@ -126,7 +126,8 @@ le avvertenze, sono in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#lapp-sul-telefono
   reale con OpenAI, altrimenti con il riconoscimento vocale del browser o, se JARVIS è sul tuo computer, con il suo, che
   non manda la voce a nessuno. Legge da solo le risposte, anche nelle chat scritte, con una voce sua, naturale e gratuita,
   che lavora sul posto (o con una delle altre dieci), e ti chiama «signore» finché non scegli altro. Dall'iPhone si apre
-  anche con «Ehi Siri, parla con JARVIS» o con il tasto Azione. Cronologia, ricerca, dettatura.
+  anche con «Ehi Siri, parla con JARVIS» o con il tasto Azione; se sta sul tuo computer o su un server risponde anche a
+  «Ehi Siri, chiedi a JARVIS», senza aprirsi. Cronologia, ricerca, dettatura.
 - **Guardare:** gli mandi una foto o un documento e gli chiedi che cosa c'è dentro.
 - **Cercare sul web** e dire da dove viene ogni risposta: che sito è, se ha letto la pagina, quali indirizzi e prezzi
   sono da verificare. Confronta i prezzi e conserva le ricerche.

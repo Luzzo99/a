@@ -9,15 +9,15 @@ OpenAI o Google.
 | Comando                                       | Che cosa prova                                       | Prove |
 | --------------------------------------------- | ---------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti |       |
-| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   571 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.401 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    | 1.252 |
-| `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato  |    72 |
+| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   587 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.486 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    | 1.255 |
+| `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato  |    73 |
 | `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri    |   153 |
-| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   144 |
+| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   145 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni   |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati  |     3 |
-| `pnpm test:personal`                          | Il server compilato sul computer di una persona sola |    17 |
+| `pnpm test:personal`                          | Il server compilato sul computer di una persona sola |    19 |
 | `pnpm test:windows`                           | L'installazione guidata, su un Windows vero          |    21 |
 | `pnpm --filter @jarvis/tests test:deployment` | L'installazione di produzione vera, con Docker       |    10 |
 | `pnpm --filter @jarvis/tests test:native`     | L'app installata su un telefono Android o iPhone     |     8 |
@@ -34,7 +34,7 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.408 in tutto).
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.493 in tutto).
 - **`test:e2e`** usa la versione web dell'app e quella in una pagina: `pnpm build:page` le costruisce tutt'e due, e
   va ripetuto dopo ogni modifica. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 12
   prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non
@@ -83,7 +83,10 @@ Le schermate dei telefoni si trovano tra gli «Artifacts» dell'esecuzione e nel
 chat e streaming, ripresa dopo un arresto, conferme, obiettivi, automazioni e webhook, memoria, documenti,
 strumenti, Google e Home Assistant simulati, voce, notifiche, consenso, segnalazioni, esportazione e
 cancellazione. `access.test.ts` prova ogni richiesta dell'API con i dati di un'altra persona.
-`openai.test.ts` controlla ciò che viene spedito a OpenAI contro un server che ne imita il formato.
+`openai.test.ts` controlla ciò che viene spedito a OpenAI contro un server che ne imita il formato. `siri.test.ts` fa
+ciò che fa il comando di un iPhone: parole mandate in ogni forma, comandi fatti male, risposte lente, domande ripetute,
+chiavi vecchie. Fa anche ciò che proverebbe chi trova il telefono bloccato: farsi dire altro, cancellare qualcosa
+riscrivendolo, lasciare nell'app un ordine nascosto in un promemoria.
 
 **Client ostili.** `hostile-requests.test.ts` manda a ogni richiesta dell'API valori assurdi (testi enormi,
 caratteri zero, numeri fuori scala, tipi sbagliati, date impossibili) e `hostile-tools.test.ts` fa lo stesso
@@ -97,7 +100,8 @@ che bloccano le espressioni regolari, collegamenti lenti, segreti nei log.
 
 **Il server di una persona** (`tests/personal`). Il programma compilato, con i dati in una cartella che ha spazi e
 accenti: viene ucciso mentre scrive, trova i dati rovinati o spariti, riceve una copia che non è una copia, parte due
-volte. Nulla di ciò che ha detto di aver salvato può mancare. Gira anche su Windows.
+volte. Nulla di ciò che ha detto di aver salvato può mancare. Risponde al comando di Siri senza scriverne nel registro la
+chiave né le domande. Gira anche su Windows.
 
 **Il programma per il PC** (`apps/computer/tests`). Con PowerShell e Git veri e un Claude Code finto che chiede davvero il
 permesso prima di ogni passo: cartelle e collegamenti che portano fuori, file con i segreti, comandi che vogliono un sì,
@@ -127,7 +131,8 @@ negozio. `learning.test.ts` corregge una risposta e controlla che la conversazio
 suggerimenti della Home.
 
 `computers.test.ts` collega un PC simulato con il codice letto nell'app, segue un lavoro mentre scrive, ne annulla le
-modifiche e lo ferma.
+modifiche e lo ferma. `siri.test.ts` prepara il comando di Siri con la stessa pagina aperta sul telefono e sul computer:
+fa le richieste che farebbe l'iPhone, guarda che cosa dicono tutt'e due, e lo scollega dal computer.
 
 `security.test.ts` blocca JARVIS mentre risponde e lo sblocca con la password; attiva il secondo fattore, esce, rientra
 con un codice di recupero e lo spegne. `page.test.ts` lo blocca nella pagina: gli si chiede di scrivere un'attività, e
@@ -236,6 +241,12 @@ Queste parti sono complete e provate con servizi simulati, ma non dal vero. Lo s
 - **«Ehi Siri» su un iPhone.** Le prove aprono l'indirizzo del comando e arrivano alla conversazione. I nomi dei pulsanti
   vengono da guide in italiano, e che `x-safari-` apra Safari lo dice chi lo usa: nessuno ha ancora preparato il comando
   seguendo quella pagina.
+- **«Ehi Siri, chiedi a JARVIS» su un iPhone.** I nomi dei pulsanti vengono dai file italiani di iOS 26, e che funzioni a
+  telefono bloccato da chi lo ha provato con altri server. Restano da
+  [provare](#prima-prova-di-ehi-siri-chiedi-a-jarvis) i passi, quanto aspetta Siri e quale voce legge la risposta. Il 29
+  dicembre 2026, mandando le stesse richieste al server con il vero Claude, la giornata è arrivata in 2 secondi e un
+  impegno è stato segnato in 7. Per il tempo a Milano ne servivano di più: ha detto che ci stava lavorando, e «allora» ha
+  fatto dire la risposta.
 - **L'ascolto privato da un iPhone.** Il microfono di una pagina messa nella schermata Home, quello dell'app installata e
   una stanza vera con un telefono vero non sono stati provati. È probabile che dalla schermata Home l'iPhone chieda il
   permesso ogni volta che si apre JARVIS.
@@ -280,6 +291,29 @@ Il riconoscimento e la voce di sistema esistono solo su un telefono vero.
     Home. Poi accendi un ventilatore, o fai scorrere l'acqua: deve capirti lo stesso, e non rispondere al rumore.
 11. Di' «Ricordami tra un minuto di bere» e lascia JARVIS aperto: deve dirtelo da solo. Rispondi «ricordamelo tra cinque
     minuti», toccando prima il nucleo se non ti sta ascoltando: deve capire che cosa.
+
+### Prima prova di «Ehi Siri, chiedi a JARVIS»
+
+Serve JARVIS sul PC, con l'iPhone che lo raggiunge attraverso Tailscale.
+
+1. Sull'iPhone apri Altro → Ehi Siri → Chiedi a JARVIS e segui i passi come sono scritti. Segna ogni parola che sul
+   telefono è diversa e ogni tocco che manca.
+2. Con ▶ la voce deve ripetere le tue parole, e la pagina deve dire «Funziona». Segna quali permessi chiede l'iPhone.
+3. Blocca l'iPhone e di' «Ehi Siri, chiedi a JARVIS», poi «Chi sei?»: Siri deve dire «Dica, signore», ascoltare senza
+   volere il volto e leggere la risposta fino in fondo. Ripeti cinque volte, e conta quante volte capisce il nome. Poi
+   cambia «Voce» e «Tono» in «Leggi testo»: segna se da Siri si sente la differenza.
+4. Quando ti ascolta di' «prova 5 secondi»: JARVIS risponde «Ho aspettato 5 secondi». Ripeti con 7, 8, 10 e 15. Il primo
+   numero a cui Siri rinuncia è quanto aspetta: `SIRI_PATIENCE` (`container.ts`) deve restare due secondi sotto.
+5. Chiedi una ricerca sul web: deve dire che ci sta lavorando. Poi arriva la notifica, e «allora» fa dire la risposta.
+6. Di' «Segna nell'agenda il dentista domani alle dieci», poi «Ricorda che il cancello è aperto»: il primo lo fa, per il
+   secondo chiede una conferma nell'app.
+7. Blocca JARVIS e chiedi di nuovo: deve dire soltanto che è bloccato.
+8. Spegni Tailscale sul telefono, poi riaccendilo e metti il PC in sospensione: segna che cosa dice Siri nei due casi.
+   In auto prova con CarPlay, prima con il cavo e poi senza: senza,
+   [Tailscale può non funzionare](https://github.com/tailscale/tailscale/issues/10209).
+9. Lascia fermo il telefono per un'ora, senza Wi-Fi, e chiedi: segna quanto passa prima della risposta.
+10. Per sapere se un giorno potrà parlare con la sua voce: in un comando di prova metti «Crea file audio parlato da un
+    testo» e «Fai suonare», e avvialo da Siri con il telefono bloccato. Si sente?
 
 ## Come si scrive una prova
 

@@ -424,6 +424,7 @@ describe('runAgent', () => {
         call: {
           args: {},
           risk: 'read_internal' as const,
+          forAnyone: false,
           urls: [],
           agentId: null,
           summarize: () => 's',
@@ -469,7 +470,7 @@ describe('runAgent', () => {
     };
     options.hooks.onText = (text) => shown.push(text);
     options.hooks.onTextReset = (length) => shown.push(`back to ${length}`);
-    const refusal = 'Non posso aiutarti con questa richiesta.';
+    const refusal = 'A questa richiesta non posso rispondere.';
     await expect(runAgent(options)).resolves.toMatchObject({ text: refusal, finish: 'refusal' });
     expect(shown).toEqual(['Ecco come', 'back to 0', refusal]);
   });

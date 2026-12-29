@@ -18,6 +18,7 @@ const tool = (name: string) =>
     input: z.object({ action: z.enum(['get', 'post']) }),
     risk: 'sensitive',
     riskOf: ({ action }) => (action === 'get' ? 'read_external' : 'sensitive'),
+    forAnyone: ({ action }) => action === 'get',
     summarize: ({ action }) => action,
     execute: async () => ({ content: null }),
   });
@@ -34,10 +35,13 @@ const agent = (id: string, tools: string[]): AgentDefinition => ({
 });
 
 describe('definitions', () => {
-  it('computes the risk of the single call', () => {
-    const prepared = tool('http').prepare('{"action":"get"}');
-    expect(prepared.ok && prepared.call.risk).toBe('read_external');
-    expect(tool('http').risk).toBe('sensitive');
+  it('computes the risk of the single call, and whether anyone can have it done', () => {
+    const [get, post] = ['get', 'post'].map((action) =>
+      tool('http').prepare(JSON.stringify({ action })),
+    );
+    expect(get).toMatchObject({ ok: true, call: { risk: 'read_external', forAnyone: true } });
+    expect(post).toMatchObject({ ok: true, call: { risk: 'sensitive', forAnyone: false } });
+    expect(tool('http')).toMatchObject({ risk: 'sensitive', forAnyone: true });
   });
 
   it('rejects names the providers would refuse', () => {

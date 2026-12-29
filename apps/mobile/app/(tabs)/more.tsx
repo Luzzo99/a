@@ -24,7 +24,7 @@ import {
   UserRound,
   type LucideIcon,
 } from '@/components/icons';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { OperatorSection } from '@/components/operator';
 import { Header, Screen } from '@/components/screen';
 import { Divider, Row, Section } from '@/components/surface';
@@ -90,7 +90,11 @@ export default function More() {
   const standalone = useStandalone();
   const isOffered = (href: Href) => {
     if (href === '/searches') return capabilities?.webSearch;
-    if (href === '/settings/siri') return isApplePhone() && talkAddress() !== null;
+    if (href === '/settings/siri') {
+      // Beside the iPhone, a computer can show the steps of the shortcut.
+      const isReader = Platform.OS === 'web' && capabilities?.siri;
+      return (isApplePhone() || isReader) && talkAddress() !== null;
+    }
     return !(standalone && NOT_STANDALONE.includes(href));
   };
   const askSignOut = async () => {

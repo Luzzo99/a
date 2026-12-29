@@ -3,6 +3,7 @@ import {
   evaluatePolicy,
   scopeDefinition,
   scopesOf,
+  worksForAnyone,
   worksLocked,
   type PolicyDecision,
 } from '@jarvis/permissions';
@@ -23,6 +24,8 @@ export interface AccessSnapshot {
   rules: Map<string, ToolRule>;
   /** Connected services, with what each one accepted when it was connected. */
   providers: Map<IntegrationProvider, ReadonlySet<Scope>>;
+  /** Whoever asks through Siri may hear everything. */
+  tellsAll: boolean;
 }
 
 /** True when the service a tool needs is connected and accepts what the tool does. */
@@ -46,7 +49,8 @@ export class PermissionService {
        union all select 'rule', tool, rule from tool_rules where user_id = $1
        union all select 'provider', provider, coalesce(config ->> 'scopes', '[]')
          from integrations where user_id = $1 and status = 'connected'
-       union all select 'lock', '', '' from users where id = $1 and locked_at is not null`,
+       union all select 'lock', '', '' from users where id = $1 and locked_at is not null
+       union all select 'siri', '', '' from siri_commands where user_id = $1 and tells_all`,
       [userId],
     );
     const snapshot: AccessSnapshot = {
@@ -54,9 +58,11 @@ export class PermissionService {
       scopes: new Map(),
       rules: new Map(),
       providers: new Map(),
+      tellsAll: false,
     };
     for (const { type, name, value } of rows) {
       if (type === 'lock') snapshot.locked = true;
+      if (type === 'siri') snapshot.tellsAll = true;
       if (type === 'scope') snapshot.scopes.set(name as Scope, new Date(Number(value)));
       if (type === 'rule') snapshot.rules.set(name, value as ToolRule);
       if (type === 'provider') {
@@ -70,11 +76,19 @@ export class PermissionService {
   async authorize<Services>(
     userId: string,
     mode: AutonomyMode,
-    { tool, risk, tainted, unverifiedUrl }: AuthorizeInput<Services>,
+    { tool, risk, forAnyone, tainted, unverifiedUrl }: AuthorizeInput<Services>,
+    /** Nobody knows who has asked: it was through Siri. */
+    unrecognized = false,
   ): Promise<PolicyDecision> {
     const access = await this.snapshot(userId);
     return evaluatePolicy(
-      { risk, scopes: tool.scopes, trustedWrite: tool.trustedWrite, brake: tool.brake },
+      {
+        risk,
+        scopes: tool.scopes,
+        trustedWrite: tool.trustedWrite,
+        brake: tool.brake,
+        forAnyone,
+      },
       {
         locked: access.locked,
         mode,
@@ -83,6 +97,8 @@ export class PermissionService {
         rule: access.rules.get(tool.name) ?? null,
         tainted,
         unverifiedUrl,
+        unrecognized,
+        tellsAll: access.tellsAll,
       },
     );
   }
@@ -134,12 +150,18 @@ export class PermissionService {
   }
 
   /** Tools the user can really use now: those of services not connected would only waste context. */
-  usable<Services>(tools: readonly Tool<Services>[], access: AccessSnapshot): Tool<Services>[] {
+  usable<Services>(
+    tools: readonly Tool<Services>[],
+    access: AccessSnapshot,
+    unrecognized = false,
+  ): Tool<Services>[] {
     return tools.filter(
       (tool) =>
         isReachable(tool, access) &&
         access.rules.get(tool.name) !== 'never' &&
-        (!access.locked || worksLocked(tool)),
+        (!access.locked || worksLocked(tool)) &&
+        // Those that change something are left: they ask the user, in the app.
+        (!unrecognized || !tool.risk.startsWith('read_') || worksForAnyone(tool, access.tellsAll)),
     );
   }
 

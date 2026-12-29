@@ -1,4 +1,4 @@
-import { isQuietTime, wantsNotice } from '@jarvis/shared';
+import { isQuietTime, nextLine, wantsNotice } from '@jarvis/shared';
 import { API, type Notification, type NotificationKind } from '@jarvis/types';
 import { AppState } from 'react-native';
 import { isShown } from '@/hooks/use-shown-here';
@@ -16,7 +16,6 @@ import { currentSettings, knowsSettings } from '../settings';
 import { canStartAlone } from '../sound';
 import { canSpeak, speakUp, stopSpeaking, useSpeech } from '../speech';
 import { isFloorFree, isFloorHeld } from './floor';
-import { nextLine } from './script';
 import { useTalk } from './talk';
 
 /** What could not be said within this is not news any more: it stays written. */

@@ -55,6 +55,7 @@ export { default as Landmark } from 'lucide-react-native/icons/landmark';
 export { default as LayoutDashboard } from 'lucide-react-native/icons/layout-dashboard';
 export { default as LayoutGrid } from 'lucide-react-native/icons/layout-grid';
 export { default as LifeBuoy } from 'lucide-react-native/icons/life-buoy';
+export { default as Link2 } from 'lucide-react-native/icons/link-2';
 export { default as ListChecks } from 'lucide-react-native/icons/list-checks';
 export { default as LockKeyhole } from 'lucide-react-native/icons/lock-keyhole';
 export { default as LockKeyholeOpen } from 'lucide-react-native/icons/lock-keyhole-open';

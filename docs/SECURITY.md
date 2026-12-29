@@ -6,23 +6,24 @@ codice e quelle irreversibili le prende la persona.**
 
 ## Minacce e difese
 
-| Che cosa può succedere                                                | Che cosa lo impedisce                                                                                                         |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Un'email o una pagina dà ordini a JARVIS (prompt injection)           | Testo di terzi delimitato e analizzato; dopo averlo letto, ogni azione verso l'esterno chiede conferma                        |
-| Il modello manda dati personali fuori, per esempio dentro un link     | Un indirizzo che il modello ha composto da solo dopo aver letto testi di terzi chiede conferma                                |
-| Un'azione viene eseguita due volte o con dati diversi da quelli visti | La conferma vale per quella azione con quei dati; ogni azione viene prenotata prima di partire e mai ripetuta                 |
-| Qualcuno prova molte password                                         | Limiti per account, per indirizzo e per la coppia dei due; scrypt; stessa risposta e stesso tempo se l'account non esiste     |
-| Qualcuno scopre la password                                           | Con il secondo fattore serve anche un codice del telefono; dopo tre codici sbagliati arriva una notifica                      |
-| Un gettone di accesso viene rubato                                    | Dura 15 minuti; quello di rinnovo cambia a ogni uso e, se ne ricompare uno vecchio, la sessione si chiude                     |
-| JARVIS fa ciò che non vuoi, o lo sta usando qualcun altro             | Un tocco lo blocca: si ferma tutto, e non può più agire finché non riscrivi la password                                       |
-| Il database viene copiato                                             | Credenziali dei servizi cifrate (AES-256-GCM) con una chiave che non sta nel database; password e gettoni solo come impronte  |
-| Il server viene usato per raggiungere la rete interna (SSRF)          | Indirizzi privati e riservati rifiutati al momento del collegamento e a ogni reindirizzamento                                 |
-| Un progetto o una pagina ingannano chi programma sul PC               | Lavora con un account Windows che vede solo le cartelle scelte; cancellare, inviare e pubblicare chiedono conferma            |
-| Il server viene compromesso e dà ordini al PC                         | Le regole stanno in un file del PC che il server non può cambiare; il collegamento si revoca dall'app                         |
-| Un file o un programma fatto apposta blocca il server                 | Documenti e JavaScript girano in thread separati, con memoria e tempo limitati                                                |
-| Qualcuno consuma tutto il credito OpenAI                              | Limite giornaliero di token e di voce per persona, numero massimo di account                                                  |
-| Un messaggio contiene codice per il browser (XSS)                     | HTML e immagini delle risposte non vengono mai interpretati; la versione web esegue solo i propri file (CSP)                  |
-| Una libreria viene compromessa                                        | Versioni bloccate, nessuna versione pubblicata da meno di 24 ore, script di installazione disattivati, controllo a ogni invio |
+| Che cosa può succedere                                                      | Che cosa lo impedisce                                                                                                                                  |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Un'email o una pagina dà ordini a JARVIS (prompt injection)                 | Testo di terzi delimitato e analizzato; dopo averlo letto, ogni azione verso l'esterno chiede conferma                                                 |
+| Il modello manda dati personali fuori, per esempio dentro un link           | Un indirizzo che il modello ha composto da solo dopo aver letto testi di terzi chiede conferma                                                         |
+| Un'azione viene eseguita due volte o con dati diversi da quelli visti       | La conferma vale per quella azione con quei dati; ogni azione viene prenotata prima di partire e mai ripetuta                                          |
+| Qualcuno prova molte password                                               | Limiti per account, per indirizzo e per la coppia dei due; scrypt; stessa risposta e stesso tempo se l'account non esiste                              |
+| Qualcuno scopre la password                                                 | Con il secondo fattore serve anche un codice del telefono; dopo tre codici sbagliati arriva una notifica                                               |
+| Un gettone di accesso viene rubato                                          | Dura 15 minuti; quello di rinnovo cambia a ogni uso e, se ne ricompare uno vecchio, la sessione si chiude                                              |
+| JARVIS fa ciò che non vuoi, o lo sta usando qualcun altro                   | Un tocco lo blocca: si ferma tutto, e non può più agire finché non riscrivi la password                                                                |
+| Qualcuno parla a Siri dal tuo iPhone bloccato, o ha l'indirizzo del comando | Sente solo la tua giornata e può aggiungerci qualcosa, che resta segnato come testo di altri; il resto JARVIS non lo dice, o aspetta un tocco nell'app |
+| Il database viene copiato                                                   | Credenziali dei servizi cifrate (AES-256-GCM) con una chiave che non sta nel database; password e gettoni solo come impronte                           |
+| Il server viene usato per raggiungere la rete interna (SSRF)                | Indirizzi privati e riservati rifiutati al momento del collegamento e a ogni reindirizzamento                                                          |
+| Un progetto o una pagina ingannano chi programma sul PC                     | Lavora con un account Windows che vede solo le cartelle scelte; cancellare, inviare e pubblicare chiedono conferma                                     |
+| Il server viene compromesso e dà ordini al PC                               | Le regole stanno in un file del PC che il server non può cambiare; il collegamento si revoca dall'app                                                  |
+| Un file o un programma fatto apposta blocca il server                       | Documenti e JavaScript girano in thread separati, con memoria e tempo limitati                                                                         |
+| Qualcuno consuma tutto il credito OpenAI                                    | Limite giornaliero di token e di voce per persona, numero massimo di account                                                                           |
+| Un messaggio contiene codice per il browser (XSS)                           | HTML e immagini delle risposte non vengono mai interpretati; la versione web esegue solo i propri file (CSP)                                           |
+| Una libreria viene compromessa                                              | Versioni bloccate, nessuna versione pubblicata da meno di 24 ore, script di installazione disattivati, controllo a ogni invio                          |
 
 ## Accessi
 
@@ -42,6 +43,11 @@ codice e quelle irreversibili le prende la persona.**
 - **Dispositivi:** l'elenco è in Altro → Sicurezza, con la possibilità di disconnetterne uno o tutti gli
   altri. L'effetto è immediato, anche sui collegamenti già aperti. Cambiare o reimpostare la password
   chiude tutte le altre sessioni.
+- **Comando di Siri:** «Chiedi a JARVIS» entra con una chiave di 256 bit che sta nel suo indirizzo. Se ne ha una sola,
+  mostrata una volta e conservata come impronta: crearne un'altra spegne quella di prima. Apre soltanto quella porta, non
+  il resto dell'API. Alla prima parola che arriva ricevi una notifica. Smette di valere quando la scolleghi, quando si
+  chiude la sessione del dispositivo che l'ha creata (anche perché hai cambiato la password da un altro, o l'hai
+  reimpostata), e se resta ferma quanto può restarlo un dispositivo: con lei si spegne «Può dire tutto ciò che sa».
 - **Password dimenticata:** collegamento valido 30 minuti e una volta sola. La risposta è la stessa anche
   se l'indirizzo non è registrato. Il secondo fattore resta attivo: chi legge la tua posta non entra.
 - **Azioni delicate:** cambiare la password, sbloccare JARVIS, attivare il secondo fattore ed eliminare l'account
@@ -67,6 +73,7 @@ funziona anche in chat.
 - Si ferma ciò che è in corso: risposte, obiettivi, lavori sul computer, conferme in attesa.
 - Da quel momento parla e legge ciò che ha già. Non cerca, non scrive, non avvia nulla, nemmeno da un'automazione. A
   togliergli gli strumenti è il codice, a ogni chiamata, qualunque cosa scriva il modello.
+- Con Siri dice soltanto che è bloccato.
 - Promemoria e riepiloghi suonano lo stesso, e tu continui a usare l'app.
 - Per sbloccarlo serve la password. Nessuno strumento può farlo: né JARVIS, né un testo che legge.
 
@@ -97,10 +104,11 @@ select count(*) from push_devices where token like 'v1.k1.%';
 
 **Disconnettere tutti.** Cambiare `JWT_SECRET` annulla i gettoni di accesso in circolazione, ma le app ne
 chiedono subito di nuovi. Le notifiche nei browser si interrompono finché ognuno non riapre JARVIS. Per
-obbligare tutti ad accedere di nuovo:
+obbligare tutti ad accedere di nuovo, e spegnere i comandi di Siri, che entrano con una chiave loro:
 
 ```sql
 update sessions set revoked_at = now() where revoked_at is null;
+update siri_commands set key_hash = null, tells_all = false;
 ```
 
 `pnpm security:secrets` cerca chiavi e password in tutti i file salvati nel repository.
@@ -133,6 +141,27 @@ chiedere; un permesso mai concesso si chiede la prima volta; dopo aver letto tes
 verso l'esterno, quelle che lasciano istruzioni per il futuro (ricordi, automazioni, obiettivi) e gli indirizzi composti
 dal modello. «Non chiedere più» compare solo dove la regola lo rispetterebbe.
 
+**Con «Ehi Siri, chiedi a JARVIS»** nessuno sa chi sta parlando: l'iPhone può essere bloccato, e in mano a un altro. La
+stessa politica lo sa, e decide così:
+
+| Che cosa                                                                                                                                  | Con Siri                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Leggere agenda, attività, automazioni e stato della casa; cercare sul web; fare conti                                                     | come nell'app: lo dicono permessi e modalità               |
+| Aggiungere un impegno, un'attività, una nota, un promemoria, una spesa; spostare un impegno; completare o rimandare un'attività; una luce | come nell'app: lo dicono permessi e modalità               |
+| Fermare ciò che sta facendo, o bloccarlo                                                                                                  | subito, come nell'app: a sbloccarlo è solo la tua password |
+| Dire le note, anche quelle accanto a un impegno, email, contatti, file, documenti, spese, ricordi, altre conversazioni, PC collegato      | mai, finché non accendi «Può dire tutto ciò che sa»        |
+| Tutto il resto che modifica, elimina o invia                                                                                              | chiede sempre conferma, con un tocco nell'app              |
+
+I primi due gruppi sono un elenco (`forAnyone`), che per alcuni strumenti guarda anche che cosa si chiede di cambiare: uno
+strumento nuovo ne resta fuori finché qualcuno non ce lo mette. Una conferma nata così lo dice («Chiesto con Siri…»), se
+non c'è di peggio da dire, e non offre «non chiedere più»; dopo il tuo sì JARVIS va avanti con gli stessi limiti, che
+valgono anche per gli agenti a cui affida una parte del lavoro. Permettergli di dire tutto si può solo nell'app, e resta
+nel registro.
+
+Nell'app, ciò che è stato detto a Siri vale come un testo scritto da altri: il promemoria o la nota che un altro ti ha
+lasciato, e la conversazione stessa, non sono ordini tuoi. Quando JARVIS li rilegge, ricordi, automazioni e azioni verso
+l'esterno chiedono conferma. Da quelle domande non impara nulla, e non ne ricava abitudini.
+
 **JARVIS non cambia i propri permessi.** Se confermi o rifiuti sempre la stessa azione può proporti una regola, ma a
 scriverla è l'app, dopo il tuo sì: nessuno strumento può farlo, e il modello lo sa. La proposta di non chiedere più
 arriva solo per le azioni che chiedono conferma a causa della modalità scelta, mai per quelle sensibili o fermate da
@@ -151,7 +180,7 @@ cancella le sue credenziali; per Google chiede anche a Google di revocare l'acce
    inviare credenziali, inviti al silenzio, testo nascosto) vengono segnalate nel registro e contate nelle
    metriche.
 3. **Ricordati.** Ciò che JARVIS salva partendo da quei testi porta un segno: quando verrà riletto sarà
-   trattato ancora come testo di terzi.
+   trattato ancora come testo di terzi. Lo stesso segno porta ciò che gli si è detto attraverso Siri.
 4. **Seguiti da un agente all'altro.** Un agente che ne consulta un altro gli passa anche il sospetto, e
    ne riceve la risposta come testo di terzi se per scriverla ha letto testi di terzi. Chi è consultato non compie
    azioni che chiedono conferma: non avrebbe a chi chiederla.
@@ -237,26 +266,27 @@ questo da dentro l'account di JARVIS (`tests/windows/install.test.ts`):
 
 ## Limiti
 
-| Che cosa                                   | Limite                                                                          |
-| ------------------------------------------ | ------------------------------------------------------------------------------- |
-| Richieste in generale                      | 240 al minuto per persona (`RATE_LIMIT_PER_MINUTE`)                             |
-| Accesso                                    | 10 ogni 15 minuti per email e indirizzo; 100 per sola email o solo indirizzo    |
-| Codici del secondo fattore                 | 5 ogni 15 minuti e 20 al giorno per account                                     |
-| Password chiesta di nuovo                  | 10 ogni 15 minuti per account                                                   |
-| Nuovi account                              | 10 all'ora per indirizzo; `MAX_ACCOUNTS` in tutto                               |
-| Recupero password                          | 3 all'ora per email, 20 per indirizzo                                           |
-| Messaggi                                   | 30 al minuto, fino a 16.000 caratteri                                           |
-| Obiettivi                                  | 20 all'ora, 5 attivi insieme                                                    |
-| Chiamate                                   | 20 ogni 10 minuti, un'ora ciascuna                                              |
-| Uso giornaliero dell'IA, piano free        | 300.000 token e 10 minuti di voce                                               |
-| Uso giornaliero dell'IA, piano pro         | 5.000.000 token e 2 ore di voce                                                 |
-| Documenti                                  | 10 MB l'uno, 500 per account, 60 caricamenti all'ora e 3 insieme                |
-| Risposte salvate nei documenti             | 60 all'ora                                                                      |
-| Foto                                       | 5 MB l'una, 6 per messaggio, 120 all'ora, 1 GB per account (40 MB nella pagina) |
-| Webhook                                    | 30 al minuto, 64 KB                                                             |
-| Esportazioni, segnalazioni                 | 5 all'ora, 20 all'ora                                                           |
-| Collegamenti in diretta aperti per persona | 50, poi si chiude il più vecchio                                                |
-| Durata di una richiesta                    | 20 secondi per le intestazioni, 180 in tutto                                    |
+| Che cosa                                   | Limite                                                                           |
+| ------------------------------------------ | -------------------------------------------------------------------------------- |
+| Richieste in generale                      | 240 al minuto per persona (`RATE_LIMIT_PER_MINUTE`)                              |
+| Accesso                                    | 10 ogni 15 minuti per email e indirizzo; 100 per sola email o solo indirizzo     |
+| Codici del secondo fattore                 | 5 ogni 15 minuti e 20 al giorno per account                                      |
+| Password chiesta di nuovo                  | 10 ogni 15 minuti per account                                                    |
+| Nuovi account                              | 10 all'ora per indirizzo; `MAX_ACCOUNTS` in tutto                                |
+| Recupero password                          | 3 all'ora per email, 20 per indirizzo                                            |
+| Messaggi                                   | 30 al minuto, fino a 16.000 caratteri                                            |
+| Obiettivi                                  | 20 all'ora, 5 attivi insieme                                                     |
+| Chiamate                                   | 20 ogni 10 minuti, un'ora ciascuna                                               |
+| Uso giornaliero dell'IA, piano free        | 300.000 token e 10 minuti di voce                                                |
+| Uso giornaliero dell'IA, piano pro         | 5.000.000 token e 2 ore di voce                                                  |
+| Documenti                                  | 10 MB l'uno, 500 per account, 60 caricamenti all'ora e 3 insieme                 |
+| Risposte salvate nei documenti             | 60 all'ora                                                                       |
+| Foto                                       | 5 MB l'una, 6 per messaggio, 120 all'ora, 1 GB per account (40 MB nella pagina)  |
+| Webhook                                    | 30 al minuto, 64 KB                                                              |
+| Domande con Siri                           | 10 al minuto e 100 al giorno, fino a 4.000 caratteri; 20 indirizzi nuovi all'ora |
+| Esportazioni, segnalazioni                 | 5 all'ora, 20 all'ora                                                            |
+| Collegamenti in diretta aperti per persona | 50, poi si chiude il più vecchio                                                 |
+| Durata di una richiesta                    | 20 secondi per le intestazioni, 180 in tutto                                     |
 
 I limiti giornalieri si cambiano con le variabili `FREE_*` e `PRO_*`.
 
@@ -285,6 +315,9 @@ dettatura e i testi da leggere ad alta voce. Per trovare ricordi e documenti inv
 invia uno pseudonimo.
 
 Le parole di una ricerca sul web arrivano anche a chi la svolge: la prima volta JARVIS chiede il permesso.
+
+Di ciò che si chiede con Siri riceve meno, finché non accendi «Può dire tutto ciò che sa»: niente ricordi e progetti, e
+fra gli avvisi solo i promemoria. Le lezioni restano: dicono come lavorare, e una può dire di che cosa non parlare.
 
 Una foto parte ridotta e senza ciò che il telefono ci scrive dentro: luogo, data, modello della fotocamera.
 JARVIS vede soltanto le foto che scegli, mai la galleria.
@@ -335,6 +368,10 @@ Quando finisce da solo dipende da chi ascolta:
   non riconosce il silenzio: dura al massimo due minuti;
 - **in tempo reale con OpenAI,** quando lasci JARVIS o dopo un'ora. Il silenzio non la chiude.
 
+Con «Ehi Siri, chiedi a JARVIS» la domanda la scrive Siri e la risposta la legge l'iPhone: le parole passano da Apple
+secondo le condizioni di Siri. Il comando, con il suo indirizzo, sta fra i tuoi Comandi Rapidi, e in iCloud se li tieni
+sincronizzati.
+
 ### Consenso
 
 Nulla parte verso OpenAI o Claude senza un consenso esplicito, dato una volta per account in una pagina che spiega
@@ -359,6 +396,7 @@ scade (`BACKUP_DAYS`, 14 giorni).
 | Notifiche, storia delle automazioni, consumi                       | 90 giorni                                               |
 | Suggerimenti messi da parte                                        | 90 giorni                                               |
 | Sessioni chiuse                                                    | 30 giorni                                               |
+| Comando di Siri: quando è nato, provato e usato l'ultima volta     | finché non lo scolleghi; poi resta solo che c'è stato   |
 | Gettoni di rinnovo sostituiti                                      | 7 giorni, per riconoscere chi ne riusa uno              |
 | Richieste al telefono (calendario, contatti), password dimenticate | 1 giorno                                                |
 
@@ -369,6 +407,11 @@ registro, che ognuno legge in Altro → Registro delle operazioni. Contiene fatt
 
 I log del server non riportano richieste, messaggi o indirizzi. Degli errori restano tipo, codice,
 messaggio e posizione nel codice; chiavi, gettoni e password vengono oscurati.
+
+Gli indirizzi dei webhook e del comando di Siri contengono un segreto, e il server che sta davanti a JARVIS può
+scriverli per conto suo. Quello di `infrastructure/deployment` li oscura; Tailscale non li scrive. Chi ne mette un altro
+deve toglierli dai suoi log. Render, nei piani Pro e superiori, scrive gli indirizzi nei suoi, e da qui non si può
+evitare. _Da verificare: lo dice la sua documentazione, non una prova._
 
 ### Risposte segnalate
 
@@ -394,6 +437,9 @@ commento, e arriva a `SUPPORT_EMAIL` senza dire chi l'ha inviata.
   servono per la ricerca. Usa un disco cifrato.
 - **OpenAI vede ciò che riceve,** secondo le condizioni del tuo account.
 - **Un browser compromesso** (estensioni malevole) può leggere ciò che vede la pagina.
+- **Siri non riconosce chi parla.** Chi ha in mano l'iPhone, anche bloccato, può sentire la tua giornata, aggiungerci
+  qualcosa, accendere le luci e bloccare JARVIS; se accendi «Può dire tutto ciò che sa», può farsi dire tutto. Per
+  evitarlo spegni «Consenti esecuzione quando bloccato» nei dettagli del comando.
 - **Il secondo fattore non ferma tutto.** Non serve contro chi ha già in mano un tuo dispositivo collegato, né se detti
   il codice a chi te lo chiede con una scusa: JARVIS lo chiede solo nella pagina di accesso e in Altro → Sicurezza.
 - **Nessuno ha esaminato il progetto dall'esterno,** oltre alle prove descritte in [TESTING.md](TESTING.md): prima di

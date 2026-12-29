@@ -161,6 +161,7 @@ export const homeTools = [
       search: z.string().max(60).optional().describe('Parte del nome, per esempio "salotto"'),
     }),
     risk: 'read_external',
+    forAnyone: true,
     provider: 'home_assistant',
     scopes: ['home:read'],
     summarize: (_input, locale) =>
@@ -195,6 +196,8 @@ export const homeTools = [
         .describe('Per set_temperature gradi; per set_brightness e set_volume percentuale'),
     }),
     risk: 'sensitive',
+    // Behind a switch there can be a gate, a boiler or an alarm.
+    forAnyone: ({ entityId }) => domainOf(entityId) === 'light',
     riskOf,
     provider: 'home_assistant',
     scopes: ['home:control'],

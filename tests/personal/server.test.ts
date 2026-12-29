@@ -135,6 +135,48 @@ describe('the server of one person', () => {
     expect(await statusOf()).toMatchObject({ computers: 1 });
   });
 
+  it('answers the shortcut of an iPhone, and writes neither its key nor what it is asked', async () => {
+    const { path } = await server.api.call(API.createSiri);
+    const ask = async (question: string) => {
+      const answer = await fetch(server.url + path, { method: 'POST', body: question });
+      expect(answer.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+      return answer.text();
+    };
+    expect(await ask('Mi senti?')).toContain('Ha detto: «Mi senti?»');
+    expect(await ask('Quanto pesa un ippopotamo?')).not.toBe('');
+    await expect.poll(() => server.log).toContain('"outcome":"trial"');
+    expect(server.log).not.toContain(path.split('jvs_')[1]);
+    expect(server.log).not.toContain('ippopotamo');
+  });
+
+  it('tells later what a phone was waiting for when it was killed', async () => {
+    const { path } = await server.api.call(API.createSiri);
+    const ask = async (question: string) =>
+      (await fetch(server.url + path, { method: 'POST', body: question })).text();
+    await ask('Mi senti?');
+    // Without a model an answer repeats the question, and a long one takes a second and a half.
+    const question = `Quanto pesa un ippopotamo ${'molto '.repeat(60)}grande?`;
+    const cutOff = ask(question).catch(() => null);
+    await expect
+      .poll(async () => {
+        const { items } = await server.api.call(API.listConversations, { query: {} });
+        return items[0]?.lastMessagePreview;
+      })
+      .toContain('ippopotamo');
+    await server.kill();
+    expect(await cutOff).toBeNull();
+    await server.run();
+    await expect
+      .poll(async () => (await notices()).map(({ kind }) => kind), {
+        timeout: 20_000,
+        interval: 250,
+      })
+      .toContain('answer');
+    const words = await ask('Allora?');
+    expect(words).toContain('ippopotamo');
+    expect(words).not.toContain('Allora');
+  });
+
   it('loses nothing when it is killed while it works', async () => {
     const saved: string[] = [];
     let working = true;

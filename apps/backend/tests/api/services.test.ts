@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { codeOf } from '../support/errors';
 import { Harness, type TestUser } from '../support/harness';
 import { localFetcher, MockServer, type MockAnswer, type MockRequest } from '../support/http';
+import { callTool } from '../support/model';
 
 /** Home Assistant, a private API and a hostile site, on different paths of the same server. */
 const states = () => [
@@ -126,6 +127,30 @@ describe('Home Assistant', () => {
     const { asked } = await server.use(user, 'home_control', { entityId, action }, { agentId });
     expect(asked).toMatchObject([{ risk: 'sensitive', reason: 'sensitive_action' }]);
     expect(remote.requests.filter((request) => request.method === 'POST')).toEqual([]);
+  });
+
+  it('through Siri turns on a light, and asks in the app for all the rest', async () => {
+    await connect();
+    await user.api.call(API.updateSettings, { body: { autonomyMode: 'autonomous' } });
+    const { path } = await user.api.call(API.createSiri);
+    const ask = async (body: string) =>
+      (await fetch(server.url + path, { method: 'POST', body })).text();
+    await ask('Mi senti?');
+    for (const [entityId, action] of [
+      ['light.salotto', 'turn_on'],
+      // Behind these there can be a gate, an alarm or a boiler.
+      ['switch.cancello', 'turn_on'],
+      ['input_boolean.allarme', 'turn_off'],
+      ['climate.camera', 'turn_off'],
+    ] as const) {
+      server.model.reply(callTool('home_control', { entityId, action }), 'Fatto, signore.');
+      const answer = await ask(`${action} ${entityId}`);
+      if (entityId === 'light.salotto') expect(answer).toBe('Fatto, signore.');
+      else expect(answer).toContain('mi serve la sua conferma');
+      server.model.reset();
+    }
+    const changed = remote.requests.filter((request) => request.method === 'POST');
+    expect(changed.map(({ url }) => url.pathname)).toEqual(['/casa/api/services/light/turn_on']);
   });
 
   it('refuses commands that a device does not have and values out of range', async () => {

@@ -1,6 +1,7 @@
 import { API, type Notification } from '@jarvis/types';
 import { useRouter } from 'expo-router';
 import {
+  AudioLines,
   Bell,
   BellOff,
   CheckCheck,
@@ -30,6 +31,7 @@ const ICONS: Record<Notification['kind'], LucideIcon> = {
   reminder: Bell,
   device_command: Smartphone,
   security: ShieldAlert,
+  answer: AudioLines,
 };
 
 export default function Notifications() {

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { Container } from '../../container';
 import { resetPasswordPage } from '../pages';
 import { allowOpener } from '../web-app';
+import { siriDoor } from './siri';
 
 const WEBHOOK_BYTES = 64 * 1024;
 const WEBHOOK_LIMIT = { limit: 30, windowSeconds: 60 };
@@ -77,6 +78,8 @@ export function publicPages(container: Container): FastifyPluginAsync {
       if (!query.success) throw new AppError('validation_error', 'Richiesta non valida');
       return allowOpener(reply).redirect(await integrations.googleReturnUrl(query.data));
     });
+
+    if (container.siriCommands.offered) await app.register(siriDoor(container));
 
     await app.register(async (hooks) => {
       // Other services send what they like: the body is only text for the automation.

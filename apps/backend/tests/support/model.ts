@@ -28,6 +28,7 @@ class HeldModel implements ChatModel {
   private readonly reached = Promise.withResolvers<void>();
   private readonly added: string[] = [];
   private released = false;
+  private calls: NonNullable<ScriptedReply['toolCalls']> = [];
   private news = Promise.withResolvers<void>();
   /** Resolves when the beginning has been written. */
   readonly started = this.reached.promise;
@@ -42,7 +43,9 @@ class HeldModel implements ChatModel {
     this.news.resolve();
   }
 
-  release(): void {
+  /** Lets it end, also by asking for a tool. */
+  release({ toolCalls = [] }: ScriptedReply = {}): void {
+    this.calls = toolCalls;
     this.released = true;
     this.news.resolve();
   }
@@ -73,8 +76,8 @@ class HeldModel implements ChatModel {
       type: 'completed',
       result: {
         text,
-        toolCalls: [],
-        finish: 'stop',
+        toolCalls: this.calls,
+        finish: this.calls.length > 0 ? 'tool_calls' : 'stop',
         usage: { inputTokens: 10, cachedInputTokens: 0, outputTokens: 5 },
         model: 'held',
       },

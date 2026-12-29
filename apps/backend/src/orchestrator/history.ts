@@ -15,7 +15,14 @@ import type {
 } from '../database/conversations';
 import type { DocumentService } from '../memory/document-service';
 import type { ToolServices } from '../tools/services';
-import { NOTHING_WRITTEN, photoReference, safeName, sourceOf, sourcesIn } from './attachments';
+import {
+  NOTHING_WRITTEN,
+  photoReference,
+  safeName,
+  SAID_TO_SIRI,
+  sourceOf,
+  sourcesIn,
+} from './attachments';
 import { describeCorrection } from './corrections';
 import { describeInterruption } from './spoken';
 import { toolTitle } from './run-context';
@@ -49,8 +56,15 @@ export class ConversationHistory {
     },
   ) {}
 
-  /** With a reader, the files sent with the last message are waited for. */
-  async open(conversation: ConversationRow | null, reader?: Reader): Promise<RunState> {
+  /**
+   * With a reader, the files sent with the last message are waited for. What has been said to Siri is of
+   * somebody else for the app, and not for Siri, which can do no more than whoever said it.
+   */
+  async open(
+    conversation: ConversationRow | null,
+    reader?: Reader,
+    siri = false,
+  ): Promise<RunState> {
     if (!conversation) return createRunState([]);
     const { id, user_id: userId, summarized_seq: seq } = conversation;
     const history = recent(
@@ -90,7 +104,9 @@ export class ConversationHistory {
     }
     const known = mergeCitations(...history.flatMap(({ citations }) => citations ?? []));
     return createRunState(messages, {
-      untrustedSources: [...new Set(history.flatMap(sourcesIn))],
+      untrustedSources: [...new Set(history.flatMap(sourcesIn))].filter(
+        (source) => !siri || source !== SAID_TO_SIRI,
+      ),
       // The pages of an answer are its own, while what was in doubt stays so for the next ones too.
       citations: { ...known, sources: [] },
     });

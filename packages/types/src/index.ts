@@ -11,5 +11,6 @@ export * from './work';
 export * from './suggestions';
 export * from './agenda';
 export * from './computer';
+export * from './siri';
 export * from './platform';
 export * from './api';

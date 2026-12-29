@@ -29,6 +29,8 @@ export interface ToolContext<Services> {
   now: Date;
   /** The run has read third-party text: what the tool writes may come from there. */
   tainted: boolean;
+  /** Nobody knows who has asked: whoever is given a part of the work has the same limits. */
+  unrecognized?: boolean;
   signal: AbortSignal;
   logger: Logger;
   services: Services;
@@ -72,6 +74,11 @@ export interface ToolOptions<Input, Services> {
   /** Can only make JARVIS do less, so it never waits for a confirmation. */
   brake?: boolean;
   /**
+   * Works also when nobody knows who is asking, as through Siri on a locked phone: it only adds
+   * something, or tells no more than what fills the day of the user. A function when only some calls do.
+   */
+  forAnyone?: boolean | ((input: Input) => boolean);
+  /**
    * A place kept apart, such as a computer where JARVIS has an account of its own. What is read there
    * makes every other tool ask before acting, but not the tools of the same place: whatever a file
    * can make them do stays where the file already was.
@@ -96,6 +103,7 @@ export interface ToolOptions<Input, Services> {
 export interface PreparedCall<Services> {
   args: Record<string, unknown>;
   risk: ToolRisk;
+  forAnyone: boolean;
   urls: string[];
   agentId: string | null;
   summarize(locale: Locale): string;
@@ -113,6 +121,8 @@ export interface Tool<Services> {
   readonly untrustedOutput: boolean;
   readonly trustedWrite: boolean;
   readonly brake: boolean;
+  /** At least some of its calls. */
+  readonly forAnyone: boolean;
   readonly confinedTo: string | null;
   readonly resumable: boolean;
   readonly once: boolean;
@@ -144,6 +154,7 @@ export function defineTool<Input extends Record<string, unknown>, Services>(
     untrustedOutput: options.untrustedOutput ?? false,
     trustedWrite: options.trustedWrite ?? false,
     brake: options.brake ?? false,
+    forAnyone: Boolean(options.forAnyone),
     confinedTo: options.confinedTo ?? null,
     resumable: options.resumable ?? false,
     once: options.once ?? false,
@@ -159,6 +170,10 @@ export function defineTool<Input extends Record<string, unknown>, Services>(
         call: {
           args: input,
           risk: options.riskOf?.(input) ?? options.risk,
+          forAnyone:
+            typeof options.forAnyone === 'function'
+              ? options.forAnyone(input)
+              : (options.forAnyone ?? false),
           urls: options.urls?.(input) ?? [],
           agentId: options.assignee?.(input) ?? null,
           summarize: (locale) => options.summarize(input, locale),

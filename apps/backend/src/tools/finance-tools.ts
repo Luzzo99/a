@@ -59,13 +59,15 @@ export const financeTools = [
       date: DateSchema.optional().describe('AAAA-MM-GG. Se manca, oggi'),
     }),
     risk: 'write_internal',
+    forAnyone: true,
     summarize: ({ kind, amount, currency, category }, locale) =>
       say(
         locale,
         `Registrare ${kind === 'income' ? "un'entrata" : "un'uscita"} di ${money(amount, currency)} (${category})`,
         `Record ${kind === 'income' ? 'an income' : 'an expense'} of ${money(amount, currency)} (${category})`,
       ),
-    execute: async (input, { services, userId, now, timezone, tainted }) => {
+    execute: async (input, context) => {
+      const { services, userId, now, timezone } = context;
       const cents = Math.round(input.amount * 100);
       if (cents < 1) throw new AppError('validation_error', "L'importo è troppo piccolo");
       const transaction = await services.finance.create(userId, {
@@ -76,7 +78,7 @@ export const financeTools = [
         description: input.description,
         occurredOn: input.date ?? dayOf(now, timezone),
       });
-      if (tainted) await services.provenance.mark(userId, transaction.id);
+      await services.provenance.mark(transaction.id, context);
       return {
         content: {
           id: transaction.id,
@@ -98,7 +100,8 @@ export const financeTools = [
     }),
     risk: 'read_internal',
     summarize: (_input, locale) => say(locale, 'Leggo i movimenti', 'Reading transactions'),
-    execute: async (input, { services, userId }) => {
+    execute: async (input, context) => {
+      const { services, userId } = context;
       const { items, nextCursor } = await services.finance.list(userId, { ...input, limit: 100 });
       return {
         content: {
@@ -114,7 +117,7 @@ export const financeTools = [
             : undefined,
         },
         source: 'movimenti creati da contenuti esterni',
-        untrusted: await services.provenance.anyUntrusted(userId, items),
+        untrusted: await services.provenance.anyUntrusted(context, items),
       };
     },
   }),
@@ -161,6 +164,7 @@ export const financeTools = [
       initial: z.number().min(0).max(1e9).default(0).describe('deposit: somma già disponibile'),
     }),
     risk: 'read_internal',
+    forAnyone: true,
     summarize: (_input, locale) => say(locale, 'Eseguo un calcolo', 'Running a calculation'),
     execute: async ({ operation, amount, yearlyRate, months, monthly, initial }) => {
       const round = (value: number) => Math.round(value * 100) / 100;
@@ -198,6 +202,7 @@ export const financeTools = [
       to: Currency,
     }),
     risk: 'read_external',
+    forAnyone: true,
     scopes: ['web:read'],
     summarize: ({ amount, from, to }, locale) =>
       say(

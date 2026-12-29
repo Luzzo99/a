@@ -251,6 +251,8 @@ describe('a conversation in writing', () => {
     await begins(0);
     await press('Rispondi solo per iscritto');
     expect(useSpeech.getState().messageId).toBeNull();
+    // The page learns it a moment after the press, and the server on its own account.
+    await screen.findByRole('button', { name: 'Rispondi a voce' });
     await waitFor(() => expect(settings.voice.speakReplies).toBe(false));
     await writes({ runId: id(902), text: 'Domani sole. E dopo' });
     expect(said()).toHaveLength(1);

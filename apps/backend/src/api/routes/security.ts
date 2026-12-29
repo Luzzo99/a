@@ -4,16 +4,19 @@ import type { Router } from '../router';
 
 export function securityRoutes(router: Router, container: Container): void {
   const { auth, secondFactor, lock, permissions, integrations, computers, registry } = container;
+  const { siriCommands } = container;
 
   router.on(API.getSecurity, async ({ user }) => {
-    const [factor, passwordKnown, failedSignIns, { rules }, services, linked] = await Promise.all([
-      secondFactor.stateOf(user.id),
-      auth.passwordKnown(user.id),
-      auth.failedSignIns(user.id),
-      permissions.snapshot(user.id),
-      integrations.list(user.id, user.locale),
-      computers.list(user.id),
-    ]);
+    const [factor, passwordKnown, failedSignIns, { rules }, services, linked, siri] =
+      await Promise.all([
+        secondFactor.stateOf(user.id),
+        auth.passwordKnown(user.id),
+        auth.failedSignIns(user.id),
+        permissions.snapshot(user.id),
+        integrations.list(user.id, user.locale),
+        computers.list(user.id),
+        siriCommands.get(user.id),
+      ]);
     const tools = registry.list().map((tool) => rules.get(tool.name));
     return {
       lockedAt: user.locked_at?.toISOString() ?? null,
@@ -29,6 +32,7 @@ export function securityRoutes(router: Router, container: Container): void {
         .filter(({ status, provider }) => status === 'connected' && provider !== 'computer')
         .map(({ name }) => name),
       computers: linked.length,
+      siri: siri && { lastUsedAt: siri.lastUsedAt },
     };
   });
 

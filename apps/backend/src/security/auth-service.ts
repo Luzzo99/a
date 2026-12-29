@@ -11,6 +11,7 @@ import {
 } from '@jarvis/types';
 import type { z } from 'zod';
 import type { EventBus } from '../core/bus';
+import type { UserEvents } from '../core/events';
 import { say } from '../core/language';
 import type { Database, Queryable, Transaction } from '../database/client';
 import {
@@ -29,6 +30,7 @@ import { hashToken, randomToken } from './crypto';
 import type { PasswordHasher } from './passwords';
 import type { RateLimiter } from './rate-limiter';
 import type { SecondFactor } from './second-factor';
+import { closeSiriCommand } from './siri-commands';
 
 const DAY_MS = 86_400_000;
 const RESET_TOKEN_MINUTES = 30;
@@ -82,6 +84,7 @@ export interface AuthServiceOptions {
   notifications: NotificationService;
   mailer: Mailer;
   bus: EventBus;
+  events: UserEvents;
   publicUrl: string;
   /** Null when anyone can sign up. */
   maxAccounts: number | null;
@@ -591,6 +594,14 @@ export class AuthService {
        returning id`,
       [userId, this.options.clock(), filter.only ?? null, filter.except ?? null],
     );
+    // The shortcut of Siri belongs to the device that has made it. If that has been forgotten in the
+    // meantime, it goes with all the others: also when there is no other left to close.
+    const madeBy = { sessions: rows.map(({ id }) => id), orForgotten: filter.only === undefined };
+    if (await closeSiriCommand(tx, userId, madeBy)) {
+      const { audit, events } = this.options;
+      await audit.record({ userId, actor: 'system', action: 'security.siri_unlinked' }, tx);
+      tx.afterCommit(() => events.publish(userId, { type: 'siri.updated' }));
+    }
     if (rows.length > 0) {
       const ids = rows.map((row) => row.id);
       await tx.query('delete from push_devices where session_id = any($1::uuid[])', [ids]);

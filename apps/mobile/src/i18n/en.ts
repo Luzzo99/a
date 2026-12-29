@@ -309,10 +309,13 @@ export const en: Dictionary = {
     reasons: {
       sensitive_action: 'Sensitive action: it always asks for confirmation',
       mode_requires_confirmation: 'The autonomy mode you chose requires confirmation',
-      untrusted_context: 'JARVIS has read external content: check that this is what you want',
+      untrusted_context:
+        'JARVIS has read words that may not be yours: check that this is what you want',
       unverified_url: 'You did not provide this address: check it before approving',
       scope_grant_required: 'This needs a permission you have not given yet',
       user_rule: 'You asked to always confirm this action',
+      unrecognized:
+        'Asked through Siri, which answers with the phone locked too: check that it was you',
     },
     status: {
       pending: 'Pending',
@@ -902,6 +905,151 @@ export const en: Dictionary = {
     locked: 'When the iPhone is locked, Siri asks you to unlock it first.',
     older:
       'If the iPhone does not recognize the address, remove “x-safari-” from its beginning: it is there to open Safari even if you use another browser.',
+    ask: {
+      title: 'Ask JARVIS',
+      row: 'Ask aloud and hear the answer, without opening it.',
+      heading: 'Say “Hey Siri, ask JARVIS”',
+      text: 'Ask a question aloud and hear the answer, without opening JARVIS. It has to be prepared only once: three actions and an address to paste.',
+      before:
+        'It answers with the iPhone locked too, to whoever holds it. That is why, of you, it tells only your day: agenda, to-dos, reminders and home. After the trial you can allow it more.',
+      does: {
+        manual:
+          'In manual mode, every change, every search and the connected services need a confirmation in the app.',
+        assisted:
+          'It also adds and moves appointments and to-dos, and takes down notes, reminders and expenses. Any other change needs a confirmation in the app.',
+        autonomous:
+          'It also adds and moves appointments and to-dos, takes down notes, reminders and expenses, and turns on a light. Any other change needs a confirmation in the app.',
+      },
+      elsewhere:
+        'The shortcut is made on the iPhone: open this page there. Here you can read the steps while you do them.',
+      beside:
+        'Is there a computer nearby? Open this page there too: read the steps on one screen and do them on the other.',
+      needsHttps:
+        'Siri only connects to an address that begins with “https”, and this one does not. On the PC open “Gestisci JARVIS” and choose “Mostra il codice per l’iPhone”: it gives you the right one.',
+      create: 'Create the address',
+      copy: 'Copy and open Shortcuts',
+      goOn: 'Go back to Shortcuts',
+      empty: 'Start from an empty shortcut',
+      here: 'Here in JARVIS',
+      there: 'In the Shortcuts app',
+      trial: 'The trial',
+      steps: {
+        create: 'Tap “Create the address”.',
+        copy: 'Tap “Copy and open Shortcuts”. If the iPhone asks, tap “Open”. Then the same button takes you back to where you were.',
+        describe: 'If it asks you to describe the shortcut, tap the button with three lines.',
+        findAsk: 'Tap “Search Actions” and type: ask for input',
+        ask: 'Tap “Ask for Input”.',
+        prompt: 'Tap “Prompt” and type what it should say to you, for example: Go ahead, {{name}}',
+        findSend: 'Tap “Search Actions” again and type: contents',
+        send: 'Tap “Get Contents of URL”.',
+        clear: 'If the action already holds “Provided Input”, tap it and choose “Clear Variable”.',
+        paste: 'Tap “URL”, hold and choose “Paste”: the address appears.',
+        more: 'Tap the arrow in that action: other settings open.',
+        method: 'Beside “Method” tap “GET” and choose “POST”.',
+        body: 'Beside “Request Body” tap “JSON” and choose “File”.',
+        file: 'Beside “File” tap “Choose Variable”, then “Provided Input”.',
+        findSpeak: 'Tap “Search Actions” and type: speak',
+        speak: 'Tap “Speak Text”.',
+        name: 'Tap the name at the top, then “Rename”.',
+        save: 'Type “Ask JARVIS” and confirm with “Done” or ✓.',
+        run: 'Tap ▶. If you are back in the list of the shortcuts, tap “Ask JARVIS”.',
+        say: 'Type “Can you hear me?” and confirm.',
+        allow: 'Whenever the iPhone asks, choose “Always Allow”. JARVIS answers you aloud.',
+        lock: 'Now lock the iPhone and say “Hey Siri, ask JARVIS”. When it answers, ask: “Who are you?”.',
+      },
+      whole: 'At the end it must look like this',
+      wholeAsk: 'Ask for Text with Go ahead, {{name}}',
+      wholeSend: 'Get contents of https://…',
+      wholeSendText: 'Method: POST. Request Body: File. File: Provided Input.',
+      wholeSpeak: 'Speak Contents of URL',
+      waiting: 'Waiting for the first words from the shortcut.',
+      problems: {
+        action:
+          'Almost there: the action must be “Get Contents of URL”. Remove the one that is there and “Speak Text”, then do steps {{step}} to {{last}} again.',
+        address:
+          'Almost there: beside the address there is something else, such as “Provided Input”. Empty that field, then do step {{step}} again.',
+        method: 'Almost there: the method is still “GET”. Do steps {{step}} and {{last}} again.',
+        words: 'Almost there: your words are not arriving. Do steps {{step}} and {{last}} again.',
+      },
+      works: 'It works: JARVIS heard you.',
+      again: 'See all the steps again',
+      powers: 'What it can tell and do',
+      tellsDay: 'It tells only your day: agenda, to-dos, reminders and home.',
+      tellsAll: 'It may tell everything it knows',
+      tellsAllText:
+        'Emails, contacts, notes, documents, expenses, memories, such as where you live, the other conversations and the files of the connected PC too. Siri answers whoever holds the iPhone, even locked.',
+      webText:
+        'You cannot tap a confirmation from Siri: with this permission you can also ask for the weather and the news.',
+      command: 'The shortcut',
+      linked: 'Shortcut connected',
+      made: 'Address created',
+      never: 'Never used',
+      renew: 'Create another address',
+      renewText:
+        'The previous one stops working at once. Then paste the new one in the shortcut you already have.',
+      copyAgain: 'Copy and open the shortcut',
+      change: 'The new address',
+      renewSteps: {
+        open: 'Tap “Copy and open the shortcut”. If you gave it another name, open it yourself from Shortcuts.',
+        replace: 'In “Get contents of…” tap the address, clear all of it and paste the new one.',
+        run: 'Tap ▶, type “Can you hear me?” and confirm. Whenever the iPhone asks, choose “Always Allow”.',
+      },
+      redo: 'Make the shortcut again from the start',
+      lost: 'The address can be copied only from where you created it. If you have not pasted it yet, create another one.',
+      removeText:
+        'Siri will no longer be able to ask JARVIS questions. The shortcut stays on the iPhone: if you do not need it, delete it from Shortcuts.',
+      removed: 'Shortcut disconnected',
+      wrong: 'If something goes wrong',
+      help: {
+        missing: 'Shortcuts does not open',
+        missingText:
+          'It is an app by Apple: if you removed it, you can download it again for free from the App Store.',
+        url: 'The iPhone asks for “a valid URL”',
+        urlText:
+          'In the field of the address there is something else, such as “Provided Input”: empty it and paste the address again.',
+        privacy: 'It mentions “privacy”, or you refused a permission',
+        privacyText:
+          'Unlock the iPhone, run the shortcut with ▶ and choose “Always Allow”. If it no longer asks, open “Privacy” in the details of the shortcut and tap “Reset Privacy”.',
+        reach: 'It says there is a problem, or says nothing',
+        reachText:
+          'Check that the PC is on and Tailscale active on the iPhone. In the car, with wireless CarPlay, Tailscale may not work: try with the cable. If JARVIS has changed address, create another one.',
+        echo: 'Here it says “It works”, but you did not hear JARVIS',
+        echoText:
+          'Turn the volume up. Then look at the last action: it must say “Speak Contents of URL”.',
+        name: 'Siri does not find the shortcut, or does something else',
+        nameText:
+          'Delete the trial shortcuts that are left. If that is not enough, call it “Question for JARVIS” and use that name.',
+        locked: 'It does not listen when the iPhone is locked',
+        lockedText:
+          'Check in Settings, Siri, that it also answers when locked. If that is not enough, in place of “Ask for Input” use “Dictate Text”, and beside “File” choose “Dictated Text”.',
+        file: 'You cannot put “Provided Input” beside “File”',
+        fileText:
+          'Beside “Request Body” leave “JSON”: add a field of the type “Text”, and as its value put “Provided Input”.',
+      },
+      facts: {
+        first:
+          'First say only “Hey Siri, ask JARVIS”, then ask when it answers: all in one sentence, Siri may not understand.',
+        keyboard:
+          'If you run it with a touch or with the Action button, the keyboard opens: to talk from there, use “Talk to JARVIS”.',
+        voice:
+          'The voice you hear is the iPhone’s, not JARVIS’s. You can try to change it: the arrow of “Speak Text” opens “Voice” and “Pitch”.',
+        later:
+          'If an answer takes time, JARVIS tells you: call it again shortly after and say “go on”.',
+        confirm:
+          'Siri cannot confirm: what needs a confirmation waits for you in JARVIS, in Approvals.',
+        reach:
+          'The iPhone must reach JARVIS: if it lives on your PC, keep the PC on and Tailscale active on the phone.',
+        ends: 'It stops working if you sign out of JARVIS on the iPhone, disconnect it, or change the password from another device: then a new address is enough.',
+        learns:
+          'The questions stay among your conversations, but JARVIS learns nothing from them, and in the app it does not take them for orders of yours: anybody may have asked them.',
+        unlocked:
+          'To have it answer only when the iPhone is unlocked, turn off “Allow Running When Locked” in the details of the shortcut.',
+        share:
+          'Do not share the shortcut and do not give the address to anybody: whoever has it can ask questions in your place. If you use iCloud, the shortcut reaches your other Apple devices too.',
+        covered:
+          'Covered or face down, the iPhone may not hear “Hey Siri”: you can change it in Settings, Accessibility, Siri.',
+      },
+    },
   },
   notificationSettings: {
     title: 'Notifications',
@@ -909,7 +1057,7 @@ export const en: Dictionary = {
     approvals: 'Approval requests',
     approvalsText: 'When JARVIS is waiting for your decision.',
     goals: 'Goals',
-    goalsText: 'When a goal finishes or stops.',
+    goalsText: 'When a goal finishes or stops, or an answer asked through Siri arrives.',
     reminders: 'Reminders and appointments',
     remindersText: 'At the time you chose, with the summary of your day.',
     security: 'Security',
@@ -980,6 +1128,7 @@ export const en: Dictionary = {
     durationText: 'A device not used for {{count}} days has to sign in again.',
     days: '{{count}} days',
     powers: 'What JARVIS can do',
+    siri: 'Siri shortcut',
     exceptions_zero: 'No exceptions',
     exceptions_one: '{{count}} exception',
     exceptions_other: '{{count}} exceptions',
@@ -996,6 +1145,7 @@ export const en: Dictionary = {
     close: 'Disconnect',
     closeOthers: 'Disconnect all the others',
     closeOthersText: 'All your other devices will need the password again.',
+    closesSiri: 'If the Siri shortcut was made on one of them, it will need a new address.',
     closed_one: '{{count}} device disconnected',
     closed_other: '{{count}} devices disconnected',
     note: 'The keys of the connected services stay encrypted on the server and never reach this device.',
@@ -1242,6 +1392,9 @@ export const en: Dictionary = {
       permission_rule_changed: 'Tool rule changed',
       security_locked: 'JARVIS locked',
       security_prompt_injection: 'Suspicious text in external content',
+      security_siri_changed: 'What it may tell through Siri changed',
+      security_siri_linked: 'Address for Siri created',
+      security_siri_unlinked: 'Siri shortcut disconnected',
       security_unlocked: 'JARVIS unlocked',
       settings_autonomy_changed: 'Autonomy changed',
       settings_session_days_changed: 'How long sign-ins last changed',

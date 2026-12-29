@@ -116,6 +116,7 @@ import {
 } from './platform';
 import { SearchSchema } from './research';
 import { UpdateSettingsRequestSchema, UserSettingsSchema } from './settings';
+import { SiriCommandCreatedSchema, SiriStateSchema, UpdateSiriRequestSchema } from './siri';
 import { DismissSuggestionRequestSchema, SuggestionSchema } from './suggestions';
 import {
   AutomationCreatedSchema,
@@ -271,6 +272,17 @@ export const API = {
     path: '/v1/security',
     response: SecurityOverviewSchema,
   }),
+  /** The shortcut with which Siri asks. Its questions do not pass from here: see `siriDoor`. */
+  getSiri: endpoint({ method: 'GET', path: '/v1/siri', response: SiriStateSchema }),
+  /** A new address. The one of before stops working. */
+  createSiri: endpoint({ method: 'POST', path: '/v1/siri', response: SiriCommandCreatedSchema }),
+  updateSiri: endpoint({
+    method: 'PATCH',
+    path: '/v1/siri',
+    body: UpdateSiriRequestSchema,
+    response: SiriStateSchema,
+  }),
+  removeSiri: endpoint({ method: 'DELETE', path: '/v1/siri' }),
   /** Stops everything at once. From then on JARVIS answers and reads, and does nothing else. */
   lockJarvis: endpoint({ method: 'POST', path: '/v1/security/lock', response: LockResultSchema }),
   unlockJarvis: endpoint({

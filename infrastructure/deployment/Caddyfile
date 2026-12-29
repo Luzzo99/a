@@ -1,3 +1,13 @@
+{
+	# The address of a webhook and that of the shortcut of Siri hold a secret, and Caddy writes the whole
+	# address of what the server does not answer.
+	log default {
+		format filter {
+			request>uri regexp "(/v1/(?:hooks/[^/?]+|ask)/)[^/?]+" "${1}REDACTED"
+		}
+	}
+}
+
 # Caddy gets and renews the certificate by itself, as soon as the domain points to this server.
 {$DOMAIN} {
 	encode zstd gzip

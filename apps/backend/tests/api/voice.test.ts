@@ -458,6 +458,21 @@ describe('the transcript', () => {
     expect(history).toContain('Fatto, ho aggiunto il pane.');
   });
 
+  it('is not gone on with by whoever speaks to Siri next', async () => {
+    const { path } = await user.api.call(API.createSiri);
+    const ask = async (body: string) =>
+      (await fetch(server.url + path, { method: 'POST', body })).text();
+    await ask('Mi senti?');
+    await ask('Che ore sono?');
+    const { items } = await user.api.call(API.listConversations, { query: {} });
+    const session = await open(items[0]!.id);
+    await said(session, 'user', 'Il codice del cancello è 4471');
+    await end(session);
+    await ask('Che cosa ti ho detto?');
+    expect(server.model.agentRequests).toHaveLength(2);
+    expect(JSON.stringify(server.model.agentRequests)).not.toContain('4471');
+  });
+
   it('is refused long after the end', async () => {
     const session = await open();
     await end(session);

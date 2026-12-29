@@ -193,3 +193,83 @@ describe('catalogue', () => {
     expect(canRemember('sensitive', 'sensitive_action')).toBe(false);
   });
 });
+
+describe('whoever has not been recognised', () => {
+  const BOTH = [true, false];
+  const decide = (
+    risk: ToolRisk,
+    forAnyone: boolean,
+    tellsAll: boolean,
+    more: Partial<PolicyContext> = {},
+  ) =>
+    evaluatePolicy(
+      { risk, scopes: [], forAnyone },
+      context({ mode: 'autonomous', unrecognized: true, tellsAll, ...more }),
+    );
+
+  it('hears only what is for anyone, unless the user has chosen otherwise', () => {
+    for (const risk of ['read_internal', 'read_external'] as const) {
+      expect(decide(risk, true, false)).toEqual({ effect: 'allow' });
+      expect(decide(risk, false, false)).toEqual({ effect: 'deny', reason: 'unrecognized' });
+      expect(decide(risk, false, true)).toEqual({ effect: 'allow' });
+    }
+  });
+
+  it('is told so before being asked for a permission that would not be enough', () => {
+    const tool = { risk: 'read_external', scopes: ['google.gmail:read'] } as const;
+    const stranger = context({ unrecognized: true });
+    expect(evaluatePolicy(tool, stranger)).toEqual({ effect: 'deny', reason: 'unrecognized' });
+  });
+
+  it('adds something, and leaves the rest to a confirmation of the user', () => {
+    for (const tellsAll of BOTH) {
+      expect(decide('write_internal', true, tellsAll)).toEqual({ effect: 'allow' });
+      expect(decide('write_internal', false, tellsAll)).toMatchObject({
+        effect: 'ask',
+        reason: 'unrecognized',
+      });
+    }
+  });
+
+  it('is never let through by a rule, nor by the most trusting mode', () => {
+    for (const tellsAll of BOTH) {
+      for (const rule of ['always_allow', null] as const) {
+        const asked = { effect: 'ask', reason: 'unrecognized' };
+        expect(decide('write_internal', false, tellsAll, { rule })).toMatchObject(asked);
+        expect(decide('write_external', false, tellsAll, { rule })).toMatchObject(asked);
+        for (const forAnyone of BOTH) {
+          expect(decide('sensitive', forAnyone, tellsAll, { rule })).toMatchObject(asked);
+        }
+      }
+      expect(decide('read_internal', true, tellsAll, { rule: 'never' })).toEqual({
+        effect: 'deny',
+        reason: 'user_rule',
+      });
+    }
+    expect(canRemember('write_internal', 'unrecognized')).toBe(false);
+  });
+
+  it('is named to whoever decides, unless there is something worse to say', () => {
+    const asked = (more: Partial<PolicyContext>) =>
+      decide('write_external', true, false, { mode: 'assisted', ...more });
+    expect(asked({})).toMatchObject({ effect: 'ask', reason: 'unrecognized' });
+    expect(asked({ tainted: true })).toMatchObject({ effect: 'ask', reason: 'untrusted_context' });
+  });
+
+  it('never has more than the user', () => {
+    const strength = { allow: 2, ask: 1, deny: 0 };
+    for (const mode of AutonomyModeSchema.options) {
+      for (const risk of ToolRiskSchema.options) {
+        for (const forAnyone of BOTH) {
+          for (const more of [{}, { locked: true }, { tainted: true }, { unverifiedUrl: true }]) {
+            const user = decide(risk, forAnyone, false, { mode, unrecognized: false, ...more });
+            for (const tellsAll of BOTH) {
+              const stranger = decide(risk, forAnyone, tellsAll, { mode, ...more });
+              expect(strength[stranger.effect]).toBeLessThanOrEqual(strength[user.effect]);
+            }
+          }
+        }
+      }
+    }
+  });
+});

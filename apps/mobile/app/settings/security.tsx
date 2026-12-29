@@ -14,6 +14,7 @@ import { Devices, useManageDevice } from '@/components/devices';
 import { Loaded } from '@/components/feedback';
 import { Toggle } from '@/components/form';
 import {
+  AudioLines,
   Gauge,
   KeyRound,
   LifeBuoy,
@@ -66,7 +67,7 @@ export default function Security() {
                 {!isStandalone && (
                   <>
                     <Access overview={overview} />
-                    <Devices sessions={items} />
+                    <Devices sessions={items} hasSiri={overview.siri !== null} />
                   </>
                 )}
                 <Powers overview={overview} isStandalone={isStandalone} />
@@ -202,7 +203,7 @@ function Advice({ overview, sessions }: { overview: SecurityOverview; sessions: 
   );
 }
 
-function Access({ overview: { secondFactor } }: { overview: SecurityOverview }) {
+function Access({ overview: { secondFactor, siri } }: { overview: SecurityOverview }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { biometricApprovals, sessionDays } = useSettings();
@@ -233,6 +234,21 @@ function Access({ overview: { secondFactor } }: { overview: SecurityOverview }) 
         onPress={() => router.push('/settings/second-factor')}
       />
       <Divider />
+      {siri && (
+        <>
+          <Row
+            icon={AudioLines}
+            title={t('security.siri')}
+            subtitle={
+              siri.lastUsedAt
+                ? t('security.lastSeen', { when: formatAgo(siri.lastUsedAt) })
+                : t('siri.ask.never')
+            }
+            onPress={() => router.push('/settings/siri-ask')}
+          />
+          <Divider />
+        </>
+      )}
       <Row
         icon={Hourglass}
         title={t('security.duration')}

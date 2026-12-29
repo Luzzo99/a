@@ -25,6 +25,7 @@ import {
   NO_CITATIONS,
   type ApprovalReason,
   type Citations,
+  type Locale,
   type Scope,
   type ToolActivity,
   type ToolActivityKind,
@@ -66,6 +67,8 @@ export interface CallDecision {
 export interface AuthorizeInput<Services> {
   tool: Tool<Services>;
   risk: ToolRisk;
+  /** This call works also when nobody knows who is asking. */
+  forAnyone: boolean;
   tainted: boolean;
   unverifiedUrl: boolean;
 }
@@ -136,12 +139,26 @@ export type RunOutcome =
     }
   | { status: 'awaiting_approval'; approvals: ApprovalNeed[]; state: RunState };
 
+/** What is said when the model writes nothing, to whoever JARVIS calls «tu» or «Lei». */
+const WORDLESS: Record<Locale, { refused: string; empty: string }> = {
+  it: {
+    refused: 'A questa richiesta non posso rispondere.',
+    empty: 'Non ho trovato una risposta. Con altre parole forse ci riesco.',
+  },
+  en: {
+    refused: 'I cannot answer this request.',
+    empty: 'I found no answer. With other words I may be able to.',
+  },
+};
+
 const DENIALS: Record<Extract<PolicyDecision, { effect: 'deny' }>['reason'], string> = {
   locked:
     "Azione non consentita: l'utente ha bloccato JARVIS. Può sbloccarlo solo lui, in Altro > Sicurezza.",
   user_rule: "Azione non consentita: l'utente ha disattivato questo strumento.",
   integration_not_connected:
     "Azione non disponibile: il servizio non è collegato. Spiega all'utente che può collegarlo in Altro > Servizi collegati.",
+  unrecognized:
+    "Non consentito con Siri: può essere chiunque a chiedere. Di' in una frase che questo lo dici solo nell'app, dove l'utente può anche permetterlo, in Altro > Ehi Siri.",
   nobody_to_ask:
     "Azione non disponibile qui: serve la conferma dell'utente, che può darla solo a chi ti ha chiesto aiuto. Riferisci che cosa andrebbe fatto, con tutti i dettagli.",
 };
@@ -262,6 +279,7 @@ export async function resolvePendingCalls<Services>(
     const policy = await hooks.authorize({
       tool,
       risk: prepared.risk,
+      forAnyone: prepared.forAnyone,
       tainted,
       unverifiedUrl: sources.length > 0 && hasUnverifiedUrl(state, prepared.urls),
     });
@@ -445,10 +463,8 @@ export async function runAgent<Services>(options: AgentRunOptions<Services>): Pr
     });
     if (toolCalls.length === 0) {
       if (state.text === '') {
-        state.text =
-          result.finish === 'refusal'
-            ? 'Non posso aiutarti con questa richiesta.'
-            : 'Non sono riuscito a formulare una risposta. Prova a riformulare la richiesta.';
+        const words = WORDLESS[options.context.locale];
+        state.text = result.finish === 'refusal' ? words.refused : words.empty;
         hooks.onText?.(state.text, 0);
       }
       return {

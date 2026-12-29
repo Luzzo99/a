@@ -28,6 +28,8 @@ async function start(): Promise<void> {
     ...modelsFor(config),
   });
   await migrate(container.db, logger);
+  if (keeper) await container.jobs.takeBack();
+  if (config.role !== 'worker') await container.runs.leaveAll();
 
   if (config.ai.provider === 'demo') {
     logger.warn(

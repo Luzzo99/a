@@ -3,7 +3,7 @@ import { AppError, truncate } from '@jarvis/shared';
 import { TodoPrioritySchema, type Automation, type AutomationTrigger } from '@jarvis/types';
 import { z } from 'zod';
 import { formatLocal, parseUserTime } from '../core/time';
-import { say, showTime, tool } from './define';
+import { discretion, say, showTime, tool } from './define';
 import { TimeField } from './fields';
 
 const CronField = z
@@ -36,22 +36,26 @@ function when(input: { at?: string; repeat?: string }): string {
   return input.at ? showTime(input.at) : `cron ${input.repeat ?? ''}`;
 }
 
-function describeAutomation(automation: Automation, timezone: string) {
+function describeAutomation(
+  automation: Automation,
+  timezone: string,
+  tell: (words: string) => string | undefined = (words) => words,
+) {
   const { trigger, action } = automation;
+  // A reminder is a part of the day. What JARVIS does by himself can be about anything.
+  const isTask = action.type === 'goal';
   return {
     id: automation.id,
-    name: automation.name,
+    name: isTask ? tell(automation.name) : automation.name,
     when:
       trigger.type === 'once'
         ? formatLocal(new Date(trigger.at), timezone)
         : trigger.type === 'cron'
           ? `cron ${trigger.expression} (${trigger.timezone})`
           : 'webhook',
-    ...(action.type === 'reminder'
-      ? { reminder: action.message }
-      : action.type === 'goal'
-        ? { objective: action.objective }
-        : { dailySummary: true }),
+    reminder: action.type === 'reminder' ? action.message : undefined,
+    objective: isTask ? tell(action.objective) : undefined,
+    dailySummary: action.type === 'briefing' || undefined,
     enabled: automation.enabled,
     nextRun: automation.nextRunAt && formatLocal(new Date(automation.nextRunAt), timezone),
   };
@@ -67,11 +71,14 @@ export const workTools = [
       projectId: z.uuid().optional().describe('Solo le attività di un progetto'),
     }),
     risk: 'read_internal',
+    forAnyone: true,
     summarize: ({ status }, locale) =>
       status === 'open'
         ? say(locale, 'Leggo le attività aperte', 'Reading open to-dos')
         : say(locale, 'Leggo le attività completate', 'Reading completed to-dos'),
-    execute: async (input, { services, userId, timezone }) => {
+    execute: async (input, context) => {
+      const { services, userId, timezone } = context;
+      const tell = await discretion(context);
       const { items } = await services.work.listTodos(userId, { ...input, limit: 50 });
       const visible = items.slice(0, 100);
       return {
@@ -80,7 +87,7 @@ export const workTools = [
           todos: visible.map((todo) => ({
             id: todo.id,
             title: todo.title,
-            notes: todo.notes || undefined,
+            notes: tell(todo.notes),
             priority: todo.priority,
             due: todo.dueAt && formatLocal(new Date(todo.dueAt), timezone),
             completed: todo.completedAt && formatLocal(new Date(todo.completedAt), timezone),
@@ -88,7 +95,7 @@ export const workTools = [
           })),
         },
         source: 'attività create da contenuti esterni',
-        untrusted: await services.provenance.anyUntrusted(userId, visible),
+        untrusted: await services.provenance.anyUntrusted(context, visible),
       };
     },
   }),
@@ -106,6 +113,7 @@ export const workTools = [
       projectId: z.uuid().optional(),
     }),
     risk: 'write_internal',
+    forAnyone: true,
     summarize: ({ title, due }, locale) =>
       due
         ? say(
@@ -114,7 +122,8 @@ export const workTools = [
             `Add the to-do "${title}" due ${showTime(due)}`,
           )
         : say(locale, `Aggiungere l'attività "${title}"`, `Add the to-do "${title}"`),
-    execute: async (input, { services, userId, timezone, tainted }) => {
+    execute: async (input, context) => {
+      const { services, userId, timezone } = context;
       const todo = await services.work.createTodo(userId, {
         title: input.title,
         notes: input.notes,
@@ -122,7 +131,7 @@ export const workTools = [
         dueAt: input.due ? parseUserTime(input.due, timezone).toISOString() : null,
         projectId: input.projectId ?? null,
       });
-      if (tainted) await services.provenance.mark(userId, todo.id);
+      await services.provenance.mark(todo.id, context);
       return { content: { id: todo.id, title: todo.title, due: input.due ?? null } };
     },
   }),
@@ -142,13 +151,17 @@ export const workTools = [
       completed: z.boolean().optional(),
     }),
     risk: 'write_internal',
+    // Moving it or marking it done can be put right, what was written there cannot.
+    forAnyone: ({ id, due, completed, removeDue, ...others }) =>
+      !removeDue && Object.values(others).every((change) => change === undefined),
     summarize: ({ title, completed }, locale) =>
       completed === true
         ? say(locale, `Completare l'attività${label(title)}`, `Complete the to-do${label(title)}`)
         : completed === false
           ? say(locale, `Riaprire l'attività${label(title)}`, `Reopen the to-do${label(title)}`)
           : say(locale, `Modificare l'attività${label(title)}`, `Edit the to-do${label(title)}`),
-    execute: async (input, { services, userId, timezone, tainted }) => {
+    execute: async (input, context) => {
+      const { services, userId, timezone } = context;
       const todo = await services.work.updateTodo(userId, input.id, {
         title: input.title,
         notes: input.notes,
@@ -161,7 +174,7 @@ export const workTools = [
         projectId: input.projectId,
         completed: input.completed,
       });
-      if (tainted) await services.provenance.mark(userId, todo.id);
+      await services.provenance.mark(todo.id, context);
       return {
         content: {
           id: todo.id,
@@ -180,7 +193,8 @@ export const workTools = [
     input: z.object({}),
     risk: 'read_internal',
     summarize: (_input, locale) => say(locale, 'Leggo i progetti', 'Reading projects'),
-    execute: async (_input, { services, userId }) => {
+    execute: async (_input, context) => {
+      const { services, userId } = context;
       const projects = await services.work.listProjects(userId);
       return {
         content: projects.map(({ id, name, description, status, openTodos }) => ({
@@ -191,7 +205,7 @@ export const workTools = [
           openTodos,
         })),
         source: 'progetti creati da contenuti esterni',
-        untrusted: await services.provenance.anyUntrusted(userId, projects),
+        untrusted: await services.provenance.anyUntrusted(context, projects),
       };
     },
   }),
@@ -205,7 +219,8 @@ export const workTools = [
     risk: 'read_internal',
     summarize: (_input, locale) =>
       say(locale, 'Guardo a che punto è il progetto', 'Looking at where the project stands'),
-    execute: async ({ id: projectId }, { services, userId, timezone }) => {
+    execute: async ({ id: projectId }, context) => {
+      const { services, userId, timezone } = context;
       const { work, notes, documents, goals, conversations, provenance } = services;
       const project = await work.getProject(userId, projectId);
       const [open, done, written, files, given, said] = await Promise.all([
@@ -250,7 +265,7 @@ export const workTools = [
         source: 'contenuti esterni salvati nel progetto',
         untrusted:
           said.some(({ tainted }) => tainted) ||
-          (await provenance.anyUntrusted(userId, [
+          (await provenance.anyUntrusted(context, [
             project,
             ...next,
             ...done.items,
@@ -271,9 +286,10 @@ export const workTools = [
     risk: 'write_internal',
     summarize: ({ name }, locale) =>
       say(locale, `Creare il progetto "${name}"`, `Create the project "${name}"`),
-    execute: async (input, { services, userId, tainted }) => {
+    execute: async (input, context) => {
+      const { services, userId } = context;
       const project = await services.work.createProject(userId, input);
-      if (tainted) await services.provenance.mark(userId, project.id);
+      await services.provenance.mark(project.id, context);
       return { content: { id: project.id, name: project.name } };
     },
   }),
@@ -296,13 +312,15 @@ export const workTools = [
       repeat: CronField.optional(),
     }),
     risk: 'write_internal',
+    forAnyone: true,
     summarize: (input, locale) =>
       say(
         locale,
         `Creare il promemoria "${input.title}": ${when(input)}`,
         `Create the reminder "${input.title}": ${when(input)}`,
       ),
-    execute: async (input, { services, userId, timezone, tainted }) => {
+    execute: async (input, context) => {
+      const { services, userId, timezone } = context;
       const { automation } = await services.automations.create(
         userId,
         {
@@ -315,7 +333,7 @@ export const workTools = [
         },
         'agent',
       );
-      if (tainted) await services.provenance.mark(userId, automation.id);
+      await services.provenance.mark(automation.id, context);
       return { content: describeAutomation(automation, timezone) };
     },
   }),
@@ -326,14 +344,17 @@ export const workTools = [
     description: "Elenca promemoria e automazioni dell'utente con la prossima esecuzione.",
     input: z.object({}),
     risk: 'read_internal',
+    forAnyone: true,
     summarize: (_input, locale) =>
       say(locale, 'Leggo promemoria e automazioni', 'Reading reminders and automations'),
-    execute: async (_input, { services, userId, timezone }) => {
+    execute: async (_input, context) => {
+      const { services, userId, timezone } = context;
+      const tell = await discretion(context);
       const automations = (await services.automations.list(userId)).slice(0, 100);
       return {
-        content: automations.map((automation) => describeAutomation(automation, timezone)),
+        content: automations.map((automation) => describeAutomation(automation, timezone, tell)),
         source: 'promemoria creati da contenuti esterni',
-        untrusted: await services.provenance.anyUntrusted(userId, automations),
+        untrusted: await services.provenance.anyUntrusted(context, automations),
       };
     },
   }),

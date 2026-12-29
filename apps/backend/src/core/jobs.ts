@@ -162,6 +162,14 @@ export class JobQueue {
     else this.lastPoll = this.poll();
   }
 
+  /** What was being done when the only process that can work on it has died goes on at once. */
+  async takeBack(): Promise<void> {
+    await this.options.db.query(
+      `update jobs set state = 'queued', locked_by = null, locked_until = null, dedupe_key = null
+       where state = 'running'`,
+    );
+  }
+
   start(): void {
     if (this.started) return;
     this.started = true;

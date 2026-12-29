@@ -408,6 +408,28 @@ describe('the work on a computer', () => {
     ]);
   });
 
+  it('is told once also when it was asked through Siri, which keeps its limits', async () => {
+    const computer = await linked();
+    const { path } = await user.api.call(API.createSiri);
+    const ask = async (body: string) =>
+      (await fetch(server.url + path, { method: 'POST', body })).text();
+    await ask('Mi senti?');
+    await user.api.call(API.updateSiri, { body: { tellsAll: true } });
+    const study = { ...CODE, onlyStudy: true };
+    server.model.reply(callTool('computer_code', study), 'Ci sto lavorando, signore.');
+    expect(await ask('Studia il negozio')).toBe('Ci sto lavorando, signore.');
+    const id = await computer.nextTask();
+    const memory = { kind: 'fact', content: 'Il carrello è in cart.ts' };
+    server.model.reply(callTool('memory_save', memory));
+    await computer.finish(id, { text: 'Il carrello è in cart.ts.' });
+    await server.idle();
+    const { items } = await user.api.call(API.listNotifications, { query: {} });
+    const told = items.filter(({ kind }) => kind === 'computer' || kind === 'answer');
+    expect(told).toMatchObject([{ title: 'Lavoro finito su MSI' }]);
+    const waiting = await user.api.call(API.listApprovals, { query: { status: 'pending' } });
+    expect(waiting.items).toMatchObject([{ tool: 'memory_save', reason: 'unrecognized' }]);
+  });
+
   it('waits for the conversation to be free before saying how it ended', async () => {
     const computer = await linked();
     server.model.reply(callTool('computer_run', RUN), 'Ho avviato le prove.');

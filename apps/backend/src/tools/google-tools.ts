@@ -3,7 +3,7 @@ import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import { z } from 'zod';
 import { addDays, dayOf, formatLocal, parseUserTime } from '../core/time';
 import { detectFormat, decodeText } from '../memory/document-service';
-import { say, showTime, tool } from './define';
+import { discretion, say, showTime, tool } from './define';
 import { EventSchema, eventsUrl, listEvents } from './google-calendar';
 import type { GoogleClient } from './integrations/google';
 import type { ToolServices } from './services';
@@ -27,6 +27,7 @@ export const calendarTools = [
         .describe('Solo gli eventi che contengono queste parole'),
     }),
     risk: 'read_external',
+    forAnyone: true,
     provider: 'google',
     scopes: ['google.calendar:read'],
     untrustedOutput: true,
@@ -36,7 +37,9 @@ export const calendarTools = [
         `Leggere il calendario dal ${showTime(from)} al ${showTime(to)}`,
         `Read the calendar from ${showTime(from)} to ${showTime(to)}`,
       ),
-    execute: async ({ from, to, query }, { services, userId, timezone, signal }) => {
+    execute: async ({ from, to, query }, context) => {
+      const { services, userId, timezone, signal } = context;
+      const tell = await discretion(context);
       const google = await services.integrations.google(userId);
       const events = await listEvents(google, {
         from: parseUserTime(from, timezone),
@@ -56,7 +59,7 @@ export const calendarTools = [
                 end: formatLocal(when.endsAt, timezone),
               }),
           location: location || undefined,
-          notes: truncate(notes, 300) || undefined,
+          notes: tell(truncate(notes, 300)),
           guests,
         })),
         source: 'Google Calendar',

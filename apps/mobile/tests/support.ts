@@ -22,6 +22,7 @@ export const capabilities: ServerCapabilities = {
   ears: null,
   speech: false,
   webSearch: false,
+  siri: false,
   images: false,
   signUp: true,
   passwordReset: false,

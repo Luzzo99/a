@@ -8,6 +8,8 @@ export interface ToolPolicyInput {
   trustedWrite?: boolean;
   /** Can only make JARVIS do less. */
   brake?: boolean;
+  /** Works also when nobody knows who is asking. */
+  forAnyone?: boolean;
 }
 
 export interface PolicyContext {
@@ -22,6 +24,10 @@ export interface PolicyContext {
   tainted: boolean;
   /** True when, after such content, the arguments contain a URL that never appeared in the run. */
   unverifiedUrl: boolean;
+  /** Nobody knows who is asking, as through Siri on a locked phone. */
+  unrecognized?: boolean;
+  /** Even so they may hear everything: the user has chosen it. */
+  tellsAll?: boolean;
 }
 
 export type PolicyDecision =
@@ -29,8 +35,16 @@ export type PolicyDecision =
   | { effect: 'ask'; reason: ApprovalReason; grantScopes: Scope[] }
   | {
       effect: 'deny';
-      reason: 'locked' | 'user_rule' | 'integration_not_connected' | 'nobody_to_ask';
+      reason:
+        'locked' | 'user_rule' | 'integration_not_connected' | 'nobody_to_ask' | 'unrecognized';
     };
+
+/** Reasons that depend on what is happening, not on what the user likes. */
+const PROTECTS: ReadonlySet<ApprovalReason> = new Set([
+  'untrusted_context',
+  'unverified_url',
+  'unrecognized',
+]);
 
 const ASK_BY_MODE: Record<AutonomyMode, ReadonlySet<ToolRisk>> = {
   manual: new Set<ToolRisk>(['read_external', 'write_internal', 'write_external', 'sensitive']),
@@ -41,6 +55,19 @@ const ASK_BY_MODE: Record<AutonomyMode, ReadonlySet<ToolRisk>> = {
 /** What is left to a locked JARVIS. */
 export function worksLocked({ risk, brake }: Pick<ToolPolicyInput, 'risk' | 'brake'>): boolean {
   return risk === 'read_internal' || brake === true;
+}
+
+const reads = (risk: ToolRisk) => risk.startsWith('read_');
+
+/**
+ * What is left to whoever has not been recognised. What reads the rest is refused, unless the user has
+ * chosen otherwise; what changes the rest is confirmed by the user, in the app.
+ */
+export function worksForAnyone(
+  { risk, brake, forAnyone }: Pick<ToolPolicyInput, 'risk' | 'brake' | 'forAnyone'>,
+  tellsAll: boolean,
+): boolean {
+  return brake === true || forAnyone === true || (tellsAll && reads(risk));
 }
 
 /**
@@ -59,14 +86,21 @@ export function evaluatePolicy(tool: ToolPolicyInput, context: PolicyContext): P
   // Who asks JARVIS to stop must not have to confirm it, unless they have chosen so.
   if (tool.brake && context.rule !== 'always_ask') return { effect: 'allow' };
 
+  const { unrecognized = false, tellsAll = false } = context;
+  const isOpen = !unrecognized || worksForAnyone(tool, tellsAll);
+  if (!isOpen && reads(tool.risk)) return { effect: 'deny', reason: 'unrecognized' };
+
   const missing = tool.scopes.filter((scope) => !context.grantedScopes.has(scope));
   const ask = (reason: ApprovalReason): PolicyDecision => ({
     effect: 'ask',
-    reason,
+    // Whoever decides must know that somebody else may have asked. That others may have written what
+    // to do is worse, and is said in its place.
+    reason: !unrecognized || PROTECTS.has(reason) ? reason : 'unrecognized',
     grantScopes: missing,
   });
 
   if (tool.risk === 'sensitive') return ask('sensitive_action');
+  if (!isOpen) return ask('unrecognized');
   if (missing.length > 0) return ask('scope_grant_required');
 
   // Third-party text may be steering the model: it must not reach the outside world, nor plant
@@ -87,5 +121,5 @@ export function evaluatePolicy(tool: ToolPolicyInput, context: PolicyContext): P
 
 /** "Do not ask again" is offered only where the policy would honour it. */
 export function canRemember(risk: ToolRisk, reason: ApprovalReason): boolean {
-  return risk !== 'sensitive' && reason !== 'untrusted_context' && reason !== 'unverified_url';
+  return risk !== 'sensitive' && !PROTECTS.has(reason);
 }

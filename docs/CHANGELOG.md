@@ -66,6 +66,12 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
   schermata. Lo stesso fanno il tasto Azione, due colpetti dietro il telefono e un'icona nella schermata Home. Si
   prepara una volta sola, con i passi in Altro → Ehi Siri. Poi basta toccare il nucleo: prima di un tocco Safari non
   lascia parlare né ascoltare una pagina.
+- **«Ehi Siri, chiedi a JARVIS»:** fai una domanda e senti la risposta senza aprirlo, anche a telefono bloccato, se
+  JARVIS sta sul tuo computer o su un server. Si prepara una volta sola da Altro → Ehi Siri: tre azioni e un indirizzo da
+  incollare, e la pagina dice se funziona o quale passo rifare. Chi parla non è riconosciuto, quindi dice solo la tua
+  giornata finché non gli permetti altro, ciò che chiede una conferma aspetta nell'app, e lì ciò che gli è stato detto non
+  vale come un tuo ordine. Se una risposta chiede tempo arriva una notifica, oppure dici «allora». Il comando si scollega
+  da lì o da Altro → Sicurezza.
 - **Più finestre nella pagina di claude.ai:** continua l'ultima che apri, e le altre si fanno da parte senza perdere nulla.
   «Usa qui» le riporta davanti.
 - **Dettare messaggi e note** con il riconoscimento vocale del browser, dove il server non sa trascrivere: le parole

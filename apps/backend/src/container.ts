@@ -61,6 +61,7 @@ import { RunContextBuilder } from './orchestrator/run-context';
 import { RunExecutor } from './orchestrator/run-executor';
 import { RunRepository } from './orchestrator/run-repository';
 import { RunStreams } from './orchestrator/run-stream';
+import { SiriQuestions, type SiriPatience } from './orchestrator/siri-questions';
 import { SuggestionService } from './orchestrator/suggestion-service';
 import { TaskFollowUp } from './orchestrator/task-follow-up';
 import { Scheduler } from './orchestrator/scheduler';
@@ -77,6 +78,7 @@ import { RateLimiter } from './security/rate-limiter';
 import { ReportService } from './security/report-service';
 import { SafeFetcher } from './security/safe-fetch';
 import { SecondFactor } from './security/second-factor';
+import { SiriCommands } from './security/siri-commands';
 import { UsageService } from './security/usage-service';
 import { createToolRegistry, TOOL_NAMES } from './tools';
 import { ComputerService, type ComputerServiceOptions } from './tools/computers/computer-service';
@@ -93,6 +95,8 @@ import { VoiceService } from './voice/voice-service';
 const EMBEDDING_DIMENSIONS = 1536;
 /** A conversation is summarised once it has been quiet for this long. */
 const MAINTENANCE_DELAY_MS = 90_000;
+/** How long the phone of who asks through Siri is kept waiting. To be measured on a real one. */
+const SIRI_PATIENCE: SiriPatience = { waitMs: 6_500, moreMs: 1_500 };
 /** Every answer looks again at the photos of the conversation, from the last one. */
 const PHOTOS = 8;
 /** How many bytes the photos of a person may take. A page has its database in the phone's memory. */
@@ -136,6 +140,7 @@ export interface ContainerOverrides extends Partial<Ai> {
   computerWait?: Pick<ComputerServiceOptions, 'requestMs'> &
     Pick<ComputerTasksOptions, 'receivedMs' | 'patienceMs'>;
   maintenanceDelayMs?: number;
+  siriPatience?: SiriPatience;
 }
 
 /** What an answer can be made from, when Claude Code gives it: about as much as the runner allows. */
@@ -256,6 +261,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     notifications,
     mailer,
     bus,
+    events,
     publicUrl: config.publicUrl,
     maxAccounts: config.maxAccounts,
     clock,
@@ -496,6 +502,25 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     jobs,
     voice,
   });
+  const siriCommands = new SiriCommands({
+    db,
+    usage,
+    audit,
+    notifications,
+    events,
+    standalone: config.standalone,
+    clock,
+  });
+  const siriQuestions = new SiriQuestions({
+    db,
+    commands: siriCommands,
+    chat,
+    runs,
+    usage,
+    limiter,
+    push,
+    patience: overrides.siriPatience ?? SIRI_PATIENCE,
+  });
   const activities = new ActivityService({
     db,
     registry,
@@ -519,6 +544,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const maintenance = new ConversationMaintenance({
     db,
     conversations,
+    runs,
     memory,
     events,
     model,
@@ -572,6 +598,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     provenance,
     auth,
     secondFactor,
+    siriCommands,
     lock,
     activities,
     audit,
@@ -662,6 +689,8 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     audit,
     auth,
     secondFactor,
+    siriCommands,
+    siriQuestions,
     lock,
     account,
     answers,

@@ -1,4 +1,12 @@
-import { DEFAULT_NATURAL_VOICE, isNaturalVoice, readingVoice, withTimeout } from '@jarvis/shared';
+import {
+  DEFAULT_NATURAL_VOICE,
+  isNaturalVoice,
+  LONGEST_LINE,
+  nextLine,
+  readingVoice,
+  withTimeout,
+  type Line,
+} from '@jarvis/shared';
 import { API, type ServerCapabilities, type VoiceName } from '@jarvis/types';
 import { setAudioModeAsync } from 'expo-audio';
 import * as SystemSpeech from 'expo-speech';
@@ -13,7 +21,6 @@ import { currentSettings } from './settings';
 import { hasVoice, isRefusal, playSound, prepareSound, whySilent } from './sound';
 import { voiceOf } from './voice/device-voice';
 import { beat, calm } from './voice/level';
-import { LONGEST, nextLine, type Line } from './voice/script';
 
 export interface Speech {
   /** What is being read: the id of a message, or another name chosen by who asked for it. */
@@ -189,7 +196,7 @@ function atItsPace(pieces: readonly Piece[]): number {
     (sum, { length, isHere }) => sum + length * (CHARACTER_MS - (isHere ? 0 : preparingMs)),
     0,
   );
-  return Math.min(LONGEST, Math.max(80, (0.8 * freeMs) / preparingMs));
+  return Math.min(LONGEST_LINE, Math.max(80, (0.8 * freeMs) / preparingMs));
 }
 
 /** A voice of the server. Every piece is asked for at once, and heard after the one before. */
@@ -215,7 +222,7 @@ function serverVoice(voice: VoiceName, kind: Kind): Voice {
     // The one that works near the user prepares as much as it can while it is not in a hurry.
     ahead: natural ? 3 : 2,
     // The first words must come soon. The others sound better the more of them there are.
-    most: () => (natural ? atItsPace(queue) : queue.length > 0 ? 600 : LONGEST),
+    most: () => (natural ? atItsPace(queue) : queue.length > 0 ? 600 : LONGEST_LINE),
     say(text, { onReach, onEnd }) {
       const { length } = text;
       const askedAt = Date.now();
@@ -377,7 +384,12 @@ export class Reader {
   /** What to say after the rest. */
   private take(): Line | null {
     const most = this.voice.most();
-    let line = nextLine(this.answer, this.next, this.whole, Math.min(most || LONGEST, LONGEST));
+    let line = nextLine(
+      this.answer,
+      this.next,
+      this.whole,
+      Math.min(most || LONGEST_LINE, LONGEST_LINE),
+    );
     while (line && this.lines.length > 0) {
       const more = nextLine(this.answer, line.next, this.whole);
       if (!more || line.text.length + more.text.length > most) break;

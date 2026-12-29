@@ -46,6 +46,8 @@ export const ApprovalReasonSchema = z.enum([
   'unverified_url',
   'scope_grant_required',
   'user_rule',
+  /** Nobody knows who has asked: a locked phone passes on the words of whoever is near it. */
+  'unrecognized',
 ]);
 export type ApprovalReason = z.infer<typeof ApprovalReasonSchema>;
 

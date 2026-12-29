@@ -6,7 +6,7 @@ import { Header, Screen, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
 import { useTranslation } from '@/i18n';
 import { describeError } from '@/services/errors';
-import { useAction } from '@/services/query';
+import { useAction, useApi } from '@/services/query';
 import { showToast } from '@/stores/feedback';
 
 export default function ChangePassword() {
@@ -22,6 +22,7 @@ export default function ChangePassword() {
       goBack();
     },
   });
+  const hasSiri = useApi(API.getSecurity).data?.siri != null;
   const short = newPassword.length > 0 && newPassword.length < PASSWORD_MIN_LENGTH;
   return (
     <Screen
@@ -38,6 +39,7 @@ export default function ChangePassword() {
       }
     >
       <Text tone="muted">{t('security.changeText')}</Text>
+      {hasSiri && <Text tone="muted">{t('security.closesSiri')}</Text>}
       <Field
         label={t('security.currentPassword')}
         value={currentPassword}

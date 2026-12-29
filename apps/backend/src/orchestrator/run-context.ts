@@ -30,7 +30,7 @@ import type { IntegrationService } from '../tools/integrations/integration-servi
 import type { Provenance } from '../tools/provenance';
 import type { ToolServices } from '../tools/services';
 import type { WorkRepository } from '../database/work';
-import { READ_ALOUD_RULES, SPOKEN_RULES } from './spoken';
+import { ONLY_THE_DAY, READ_ALOUD_RULES, SIRI_RULES, SPOKEN_RULES } from './spoken';
 
 const BACKGROUND_RULES = `Stai lavorando in background a un passo di un obiettivo più grande: l'utente non può rispondere alle tue domande.
 - Completa solo il tuo compito e restituisci il risultato completo: verrà controllato e usato dagli altri passi.
@@ -136,6 +136,11 @@ const MOST_NEWS = 5;
 /** A reminder is given whole, with its name: another one may have to repeat it. */
 const NEWS_LENGTH = 650;
 
+/** A phone answers only while the app is open in front of the user, and with Siri it is not. */
+const NEEDS_THE_APP: IntegrationProvider = 'device';
+/** What a computer or another service is called is already something to keep quiet. */
+const KEPT_QUIET: ReadonlySet<IntegrationProvider> = new Set(['computer', 'http_api']);
+
 const onlyReads = (tool: Tool<ToolServices>) => tool.risk.startsWith('read_');
 
 /** A notice, for the model. `isTrusted` when what it is about has only words of the user. */
@@ -189,6 +194,8 @@ export class RunContextBuilder {
     spoken?: boolean;
     /** The user has written it, but wants to hear the answers too. */
     readAloud?: boolean;
+    /** Asked through Siri, by nobody knows whom. */
+    siri?: boolean;
     /** Text used to look for relevant memories. */
     query: string;
     summary?: string | null;
@@ -197,17 +204,25 @@ export class RunContextBuilder {
     documents?: boolean;
   }): Promise<PreparedAgent> {
     const { agents, permissions, integrations, computers, clock } = this.options;
-    const { user } = input;
+    const { user, siri = false } = input;
     const talks = TALKS.has(input.channel);
-    const [agent, access, known, notices, project] = await Promise.all([
+    const access = await permissions.snapshot(user.id);
+    // What nobody may hear is not even here: to keep a secret, words are not enough. The lessons are:
+    // they say how to work, and one of them may be what never to talk about.
+    const tellsAll = !siri || access.tellsAll;
+    const [agent, known, notices, project] = await Promise.all([
       agents.get(user.id, input.agentId),
-      permissions.snapshot(user.id),
       input.memoryEnabled ? this.recall(user.id, input.query, input.projectId) : null,
-      talks ? this.describeNotices(user) : '',
-      input.projectId ? this.describeProject(user.id, input.projectId) : '',
+      talks ? this.describeNotices(user, siri, tellsAll) : '',
+      input.projectId && tellsAll ? this.describeProject(user.id, input.projectId) : '',
     ]);
-    const selected = this.toolsOf(agent, input);
-    const usable = permissions.usable(selected, access);
+    const selected = this.toolsOf(agent, input).filter(
+      ({ provider }) =>
+        !provider ||
+        !siri ||
+        (provider !== NEEDS_THE_APP && (tellsAll || !KEPT_QUIET.has(provider))),
+    );
+    const usable = permissions.usable(selected, access, siri);
     const colleagues = usable.some((tool) => tool.name === 'agent_ask')
       ? await this.colleagues(user.id, agent.id, access)
       : [];
@@ -229,14 +244,20 @@ export class RunContextBuilder {
         input.channel === 'background' ? BACKGROUND_RULES : '',
         input.channel === 'consultation' ? CONSULTATION_RULES : '',
         input.channel === 'voice' ? VOICE_RULES : '',
-        input.spoken ? SPOKEN_RULES : input.readAloud ? READ_ALOUD_RULES : '',
-        input.channel !== 'voice' && tools.some((tool) => DRAWS_WITH.has(tool.name))
+        siri && talks
+          ? `${SIRI_RULES}${tellsAll ? '' : `\n${ONLY_THE_DAY}`}`
+          : input.spoken
+            ? SPOKEN_RULES
+            : input.readAloud
+              ? READ_ALOUD_RULES
+              : '',
+        input.channel !== 'voice' && !siri && tools.some((tool) => DRAWS_WITH.has(tool.name))
           ? CHART_RULES
           : '',
         input.channel !== 'voice' && tools.some((tool) => tool.name === SEARCHES_WITH)
           ? WEB_RULES
           : '',
-        talks && input.memoryEnabled && tools.some((tool) => tool.name === KEEPS_LESSONS)
+        talks && !siri && input.memoryEnabled && tools.some((tool) => tool.name === KEEPS_LESSONS)
           ? LESSON_RULES
           : '',
         this.options.standalone ? STANDALONE_RULES : '',
@@ -256,7 +277,7 @@ export class RunContextBuilder {
         .filter(Boolean)
         .join('\n\n'),
       lessons: known?.lessons,
-      memories: known?.memories,
+      memories: tellsAll ? known?.memories : undefined,
       notices,
       canRemind: tools.some(({ name }) => name === REMINDS),
       summary: input.summary ?? undefined,
@@ -323,8 +344,8 @@ export class RunContextBuilder {
       work.listTodos(userId, { status: 'open', projectId, limit: PROJECT_TODOS }),
     ]);
     const [[known], todos] = await Promise.all([
-      provenance.onlyTrusted(userId, [project]),
-      provenance.onlyTrusted(userId, items.slice(0, PROJECT_TODOS)),
+      provenance.onlyTrusted({ userId }, [project]),
+      provenance.onlyTrusted({ userId }, items.slice(0, PROJECT_TODOS)),
     ]);
     return [
       `Questa conversazione fa parte ${known ? `del progetto "${known.name}"` : 'di un progetto'} (id ${projectId}).`,
@@ -340,13 +361,16 @@ export class RunContextBuilder {
    * What the user has just heard or read: "in ten minutes" is about one of these. All of them are here, or
    * it would seem to be about another one, but the words of others can only be read with a tool.
    */
-  private async describeNotices(user: UserRow): Promise<string> {
+  private async describeNotices(user: UserRow, siri: boolean, tellsAll: boolean): Promise<string> {
     const { notifications, provenance } = this.options;
-    const given = await notifications.lately(user.id, NEWS_MINUTES, MOST_NEWS);
+    const lately = await notifications.lately(user.id, NEWS_MINUTES, MOST_NEWS);
+    // A reminder is a part of the day. The others tell what JARVIS has done.
+    const given = lately.filter(({ kind }) => tellsAll || kind === 'reminder');
     const sources = given.map(({ id, data }) => ({
       id: data.appointmentId ?? data.automationId ?? id,
     }));
-    const trusted = new Set((await provenance.onlyTrusted(user.id, sources)).map(({ id }) => id));
+    const known = await provenance.onlyTrusted({ userId: user.id, unrecognized: siri }, sources);
+    const trusted = new Set(known.map(({ id }) => id));
     return given
       .map((notice, index) => {
         const isTrusted = trusted.has(sources[index]?.id ?? '');

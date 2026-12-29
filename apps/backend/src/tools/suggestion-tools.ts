@@ -12,7 +12,8 @@ export const suggestionTools = [
     risk: 'read_internal',
     summarize: (_input, locale) =>
       say(locale, 'Guardo che cosa si può migliorare', 'Looking at what could be improved'),
-    execute: async (_input, { services, userId }) => {
+    execute: async (_input, context) => {
+      const { services, userId } = context;
       const user = await services.users.get(userId);
       const noticed = await services.suggestions.notice(user);
       const quoted = noticed.flatMap(({ quotes }) => quotes.map((id) => ({ id })));
@@ -24,7 +25,7 @@ export const suggestionTools = [
           next: NEXT[action.type](action),
         })),
         source: 'cose create da contenuti esterni',
-        untrusted: await services.provenance.anyUntrusted(userId, quoted),
+        untrusted: await services.provenance.anyUntrusted(context, quoted),
       };
     },
   }),

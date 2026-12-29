@@ -32,6 +32,8 @@ const PATTERNS: SecretPattern[] = [
   { label: 'API_KEY', pattern: /\bAIza[\w-]{35}\b/g },
   { label: 'API_KEY', pattern: /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g },
   { label: 'API_KEY', pattern: /\bxox[abprs]-[\w-]{10,}\b/g },
+  // Of a computer and of the shortcut of Siri, where it can stand right before the question.
+  { label: 'TOKEN', pattern: /jv[cs]_[\w-]{20,}/g },
   { label: 'TOKEN', pattern: /\bBearer\s+[\w.~+/-]{16,}=*/gi },
   { label: 'CARD', pattern: /\b(?:\d[ -]?){12,18}\d\b/g, accept: passesLuhn },
   {

@@ -40,6 +40,7 @@ export const PRIVATE_SCREENS = [
   'settings/second-factor',
   'settings/security',
   'settings/siri',
+  'settings/siri-ask',
   'settings/tools',
   'settings/voice',
   'todos/[id]',

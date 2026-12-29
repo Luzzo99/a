@@ -16,6 +16,7 @@ export function systemRoutes(router: Router, container: Container): void {
     naturalVoice: container.naturalVoice?.state ?? null,
     ears: container.ears?.state ?? null,
     webSearch: container.webSearch !== null,
+    siri: container.siriCommands.offered,
     images: container.images.visible,
     signUp: await container.auth.acceptsAccounts(),
     passwordReset: container.mailer.available,

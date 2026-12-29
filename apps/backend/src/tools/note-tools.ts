@@ -21,7 +21,8 @@ export const noteTools = [
       query
         ? say(locale, `Cerco nelle note: ${query}`, `Searching the notes: ${query}`)
         : say(locale, 'Leggo le note', 'Reading the notes'),
-    execute: async ({ query, projectId }, { services, userId, timezone }) => {
+    execute: async ({ query, projectId }, context) => {
+      const { services, userId, timezone } = context;
       const { items } = await services.notes.list(userId, { search: query, projectId, limit: 20 });
       return {
         content: items.map(({ id, text, projectId: project, updatedAt }) => ({
@@ -32,7 +33,7 @@ export const noteTools = [
           projectId: project ?? undefined,
         })),
         source: 'note create da contenuti esterni',
-        untrusted: await services.provenance.anyUntrusted(userId, items),
+        untrusted: await services.provenance.anyUntrusted(context, items),
       };
     },
   }),
@@ -44,12 +45,13 @@ export const noteTools = [
     input: z.object({ id: z.uuid() }),
     risk: 'read_internal',
     summarize: (_input, locale) => say(locale, 'Leggo una nota', 'Reading a note'),
-    execute: async ({ id }, { services, userId, timezone }) => {
+    execute: async ({ id }, context) => {
+      const { services, userId, timezone } = context;
       const note = await services.notes.get(userId, id);
       return {
         content: { text: note.text, updated: formatLocal(new Date(note.updatedAt), timezone) },
         source: 'note create da contenuti esterni',
-        untrusted: await services.provenance.anyUntrusted(userId, [note]),
+        untrusted: await services.provenance.anyUntrusted(context, [note]),
       };
     },
   }),
@@ -64,15 +66,17 @@ export const noteTools = [
       projectId: z.uuid().optional(),
     }),
     risk: 'write_internal',
+    forAnyone: true,
     summarize: ({ text }, locale) =>
       say(locale, `Scrivere la nota "${noteTitle(text)}"`, `Write the note "${noteTitle(text)}"`),
-    execute: async ({ text, projectId }, { services, userId, tainted }) => {
+    execute: async ({ text, projectId }, context) => {
+      const { services, userId } = context;
       if (!text.trim()) throw new AppError('validation_error', 'La nota è vuota');
       const note = await services.notes.create(userId, {
         text: text.trim(),
         projectId: projectId ?? null,
       });
-      if (tainted) await services.provenance.mark(userId, note.id);
+      await services.provenance.mark(note.id, context);
       return { content: { id: note.id, title: noteTitle(note.text) } };
     },
   }),
@@ -94,7 +98,8 @@ export const noteTools = [
         ? say(locale, `Aggiungere a una nota: ${written}`, `Add to a note: ${written}`)
         : say(locale, `Riscrivere una nota: ${written}`, `Rewrite a note: ${written}`);
     },
-    execute: async ({ id, append, text }, { services, userId, tainted }) => {
+    execute: async ({ id, append, text }, context) => {
+      const { services, userId } = context;
       if ((append === undefined) === (text === undefined)) {
         throw new AppError('validation_error', 'Indica "append" oppure "text", non entrambi');
       }
@@ -104,7 +109,7 @@ export const noteTools = [
         throw new AppError('conflict', 'La nota è piena: creane un’altra');
       }
       const note = await services.notes.update(userId, id, { text: written.trim() });
-      if (tainted) await services.provenance.mark(userId, note.id);
+      await services.provenance.mark(note.id, context);
       return { content: { id: note.id, title: noteTitle(note.text) } };
     },
   }),

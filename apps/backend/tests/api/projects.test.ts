@@ -33,7 +33,8 @@ const knownOf = async (projectId: string) => {
   await talkAbout(projectId);
   return server.model.agentRequests.at(-1)?.system ?? '';
 };
-const distrust = (id: string) => server.container.toolServices.provenance.mark(user.user.id, id);
+const distrust = (id: string) =>
+  server.container.toolServices.provenance.mark(id, { userId: user.user.id, tainted: true });
 
 describe('where a project stands', () => {
   const read = (id: string, who = user) => server.use(who, 'project_read', { id });

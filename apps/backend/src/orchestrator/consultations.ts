@@ -59,6 +59,7 @@ export class Consultations {
       mode: settings.autonomyMode,
       channel: 'consultation',
       memoryEnabled: settings.memoryEnabled,
+      siri: asker.unrecognized,
       query: input.task,
     });
 
@@ -79,6 +80,7 @@ export class Consultations {
           userId,
           READING_MODES[settings.autonomyMode],
           request,
+          asker.unrecognized,
         );
         return decision.effect === 'ask' ? { effect: 'deny', reason: 'nobody_to_ask' } : decision;
       },

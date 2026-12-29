@@ -14,6 +14,7 @@ import { memoryRoutes } from './memories';
 import { notificationRoutes } from './notifications';
 import { searchRoutes } from './searches';
 import { securityRoutes } from './security';
+import { siriRoutes } from './siri';
 import { suggestionRoutes } from './suggestions';
 import { systemRoutes } from './system';
 import { voiceRoutes } from './voice';
@@ -23,6 +24,7 @@ import { workRoutes } from './work';
 export function connectRoutes(router: Router, container: Container): void {
   authRoutes(router, container);
   securityRoutes(router, container);
+  siriRoutes(router, container);
   accountRoutes(router, container);
   chatRoutes(router, container);
   memoryRoutes(router, container);

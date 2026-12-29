@@ -30,7 +30,12 @@ export interface RunRow {
   cancel_requested: boolean;
   error_code: string | null;
   error_message: string | null;
+  /** Asked through Siri: whether the phone is still waiting to say the answer. */
+  siri: 'waiting' | 'left' | null;
+  /** When the last phone has begun to wait. Null when none ever has. */
+  siri_at: Date | null;
   created_at: Date;
+  finished_at: Date | null;
 }
 
 export interface ApprovalRow {
@@ -87,6 +92,7 @@ export interface NewRun {
   voiceSessionId?: string | null;
   voiceCallId?: string | null;
   state?: RunState | null;
+  siri?: RunRow['siri'];
 }
 
 /** Storage of agent runs, of what their tools did and of the approvals they wait for. */
@@ -97,8 +103,9 @@ export class RunRepository {
   async create(run: NewRun, db: Queryable = this.db): Promise<RunRow | null> {
     const { rows } = await db.query<RunRow>(
       `insert into agent_runs (user_id, kind, agent_id, mode, conversation_id, goal_id,
-         goal_step_id, voice_session_id, voice_call_id, state)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict do nothing returning *`,
+         goal_step_id, voice_session_id, voice_call_id, state, siri, siri_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text,
+         case when $11::text = 'waiting' then now() end) on conflict do nothing returning *`,
       [
         run.userId,
         run.kind,
@@ -110,9 +117,59 @@ export class RunRepository {
         run.voiceSessionId ?? null,
         run.voiceCallId ?? null,
         run.state ? toJson(run.state) : null,
+        run.siri ?? null,
       ],
     );
     return rows[0] ?? null;
+  }
+
+  /**
+   * A phone that asked through Siri is not waiting any more: the answer will have to be announced,
+   * unless another one has begun to wait since. Null when the run is over, and its answer can still be
+   * given.
+   */
+  async leave({ id, siri_at }: RunRow): Promise<RunStatus | null> {
+    const { rows } = await this.db.query<{ status: RunStatus }>(
+      `update agent_runs set siri = case when siri_at = $2 then 'left' else siri end
+       where id = $1 and status in ('queued', 'running', 'awaiting_approval') returning status`,
+      [id, siri_at],
+    );
+    return rows[0]?.status ?? null;
+  }
+
+  /** No phone is still waiting for a server that has just started: what it asked for is announced. */
+  async leaveAll(): Promise<void> {
+    await this.db.query(
+      `update agent_runs set siri = 'left'
+       where siri = 'waiting' and status in ('queued', 'running', 'awaiting_approval')`,
+    );
+  }
+
+  /** The phone has asked again: whatever comes will be heard. */
+  async setWaiting(runId: string): Promise<RunRow> {
+    const { rows } = await this.db.query<RunRow>(
+      `update agent_runs set siri = 'waiting', siri_at = now() where id = $1 returning *`,
+      [runId],
+    );
+    return rows[0] as RunRow;
+  }
+
+  /** What JARVIS has done last in a conversation. */
+  async last(conversationId: string): Promise<RunRow | null> {
+    const { rows } = await this.db.query<RunRow>(
+      'select * from agent_runs where conversation_id = $1 order by created_at desc limit 1',
+      [conversationId],
+    );
+    return rows[0] ?? null;
+  }
+
+  /** The runs of a conversation asked through Siri. */
+  async askedWithSiri(conversationId: string): Promise<Set<string>> {
+    const { rows } = await this.db.query<{ id: string }>(
+      'select id from agent_runs where conversation_id = $1 and siri is not null',
+      [conversationId],
+    );
+    return new Set(rows.map(({ id }) => id));
   }
 
   async find(userId: string, runId: string, db: Queryable = this.db): Promise<RunRow | null> {

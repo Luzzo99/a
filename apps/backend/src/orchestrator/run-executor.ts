@@ -15,7 +15,9 @@ import {
   AppError,
   extractUrls,
   isAppError,
+  plainText,
   toAppError,
+  truncate,
   type Clock,
   type Logger,
 } from '@jarvis/shared';
@@ -28,7 +30,7 @@ import type {
 } from '@jarvis/types';
 import type { UserEvents } from '../core/events';
 import type { JobContext, JobQueue } from '../core/jobs';
-import { say } from '../core/language';
+import { explain, say } from '../core/language';
 import type { Metrics } from '../core/metrics';
 import { toJson, type Database, type Transaction } from '../database/client';
 import { toMessage, type ConversationRepository, type MessageRow } from '../database/conversations';
@@ -39,7 +41,7 @@ import { userReference } from '../security/crypto';
 import type { PermissionService } from '../security/permission-service';
 import type { UsageService } from '../security/usage-service';
 import type { ToolServices } from '../tools/services';
-import { withPhotos, wordsIn } from './attachments';
+import { SAID_TO_SIRI, withPhotos, wordsIn } from './attachments';
 import type { ConversationHistory } from './history';
 import { toolTitle, type PreparedAgent, type RunContextBuilder } from './run-context';
 import {
@@ -106,6 +108,12 @@ class RunLost extends Error {}
 
 const CANCELLED = new AppError('cancelled', 'Operazione annullata');
 
+/** Whose words an answer may repeat, apart from the user. */
+const sourcesOf = (run: RunRow, state: RunState | null): string[] => [
+  ...(state?.untrustedSources ?? []),
+  ...(run.siri ? [SAID_TO_SIRI] : []),
+];
+
 /** Executes agent runs. Every step is saved, so any worker can continue what another one began. */
 export class RunExecutor {
   constructor(private readonly options: RunExecutorOptions) {}
@@ -139,13 +147,18 @@ export class RunExecutor {
         : null;
       const signal = AbortSignal.any([job.signal, cancelled.signal]);
       const who = { userId: user.id, runId: run.id, agentId: run.agent_id };
-      state ??= await this.options.history.open(conversation, {
-        locale: user.locale,
-        signal,
-        onActivity: (activity) => publisher.activity(activity),
-        onInjection: (event) => this.options.records.injection(who, event),
-      });
-      const readAloud = run.kind === 'chat' && settings.voice.speakReplies;
+      const siri = run.siri !== null;
+      state ??= await this.options.history.open(
+        conversation,
+        {
+          locale: user.locale,
+          signal,
+          onActivity: (activity) => publisher.activity(activity),
+          onInjection: (event) => this.options.records.injection(who, event),
+        },
+        siri,
+      );
+      const readAloud = run.kind === 'chat' && !siri && settings.voice.speakReplies;
       if (readAloud) this.options.onReadAloud(settings.voice.voice);
       const prepared = await this.options.context.build({
         user,
@@ -159,6 +172,7 @@ export class RunExecutor {
           conversation !== null &&
           (await this.options.conversations.isSpoken(conversation.id)),
         readAloud,
+        siri,
         query: wordsIn(state.messages.findLast(({ role }) => role === 'user')?.content),
         summary: run.kind === 'chat' ? conversation?.summary : null,
         projectId: conversation?.project_id,
@@ -260,7 +274,7 @@ export class RunExecutor {
     let counted: Usage = run.state?.usage ?? ZERO_USAGE;
 
     const hooks: RunnerHooks<ToolServices> = {
-      authorize: (input) => permissions.authorize(user.id, run.mode, input),
+      authorize: (input) => permissions.authorize(user.id, run.mode, input, run.siri !== null),
       claim: (call, tool) =>
         runs.claimExecution({
           runId: run.id,
@@ -318,6 +332,7 @@ export class RunExecutor {
         runId: run.id,
         conversationId: run.conversation_id,
         channel: CHANNELS[run.kind],
+        unrecognized: run.siri !== null,
         locale: user.locale,
         timezone: user.timezone,
         logger,
@@ -340,6 +355,7 @@ export class RunExecutor {
       const owned = await runs.finish(tx, run.id, 'completed', { executor, activities });
       if (!owned) throw new RunLost();
       const saved = await this.saveAnswer(tx, run, state, citations, activities);
+      if (stored) await this.tellLate(tx, stored, null, state.text);
       // Last, because this row is shared by all that the user has in progress.
       await usage.recordTokens(
         run.user_id,
@@ -356,6 +372,43 @@ export class RunExecutor {
     });
     this.announce(run, 'completed');
     await streams.forget(run.id);
+  }
+
+  /**
+   * How a question of Siri has ended, when nobody is listening any more. Whoever was asked for a
+   * confirmation has already been told where to look, and `TaskFollowUp` tells the end of a long task
+   * before JARVIS goes on with it by himself.
+   */
+  private async tellLate(
+    tx: Transaction,
+    run: RunRow,
+    error: AppError | null,
+    answer = '',
+  ): Promise<void> {
+    const { runs, notifications } = this.options;
+    if (run.siri !== 'left' || !run.siri_at) return;
+    if ((await runs.approvalsOf(run.id, null, tx)).length > 0) return;
+    // A long job on a computer has a notice of its own: until it ends nothing is ready.
+    const { rowCount } = await tx.query(
+      'select 1 from computer_tasks where run_id = $1 and follow_up limit 1',
+      [run.id],
+    );
+    if (rowCount > 0) return;
+    await notifications.notify(
+      run.user_id,
+      {
+        kind: 'answer',
+        text: (locale) => ({
+          title: error
+            ? say(locale, 'Non sono riuscito a rispondere', 'I could not answer')
+            : say(locale, 'La risposta è pronta', 'The answer is ready'),
+          body: error ? explain(error, locale) : truncate(plainText(answer), 300),
+        }),
+        data: { screen: 'chat', conversationId: run.conversation_id ?? '' },
+        dedupeKey: `answer:${run.id}`,
+      },
+      tx,
+    );
   }
 
   /** The answer becomes a message of the conversation, or the output of a step. */
@@ -382,7 +435,7 @@ export class RunExecutor {
         runId: run.id,
         activities,
         citations,
-        untrustedSources,
+        untrustedSources: sourcesOf(run, state),
       },
       tx,
     );
@@ -446,15 +499,28 @@ export class RunExecutor {
       needs.map((need) => ({ ...need, toolTitle: toolTitle(registry, need.tool, user.locale) })),
       new Date(clock().getTime() + minutes * 60_000),
     );
-    for (const row of approvals) {
+    for (const [index, row] of approvals.entries()) {
       const approval: Approval = toApproval(row);
+      tx.afterCommit(() => events.publish(user.id, { type: 'approval.created', approval }));
+      // Whoever holds the phone can ask Siri for many things: one notice for each question is enough.
+      if (run.siri && index > 0) continue;
+      const others = run.siri ? approvals.length - 1 : 0;
       await notifications.notify(
         user.id,
         {
           kind: 'approval',
           text: (locale) => ({
-            title: say(locale, 'JARVIS chiede una conferma', 'JARVIS asks for your approval'),
-            body: approval.summary,
+            title: run.siri
+              ? say(
+                  locale,
+                  'Una richiesta fatta con Siri aspetta conferma',
+                  'A request made with Siri awaits your approval',
+                )
+              : say(locale, 'JARVIS chiede una conferma', 'JARVIS asks for your approval'),
+            body:
+              others > 0
+                ? `${approval.summary} (${say(locale, others === 1 ? "e un'altra" : `e altre ${others}`, `and ${others} more`)})`
+                : approval.summary,
           }),
           data: {
             screen: 'approvals',
@@ -466,7 +532,6 @@ export class RunExecutor {
         },
         tx,
       );
-      tx.afterCommit(() => events.publish(user.id, { type: 'approval.created', approval }));
     }
     return approvals;
   }
@@ -483,7 +548,7 @@ export class RunExecutor {
     const status = error ? 'failed' : 'cancelled';
     const activities = publisher.listActivities();
     const done = await db.transaction(async (tx) => {
-      await runs.lock(tx, run);
+      const stored = await runs.lock(tx, run);
       const owned = await runs.finish(tx, run.id, status, {
         executor,
         activities,
@@ -491,6 +556,7 @@ export class RunExecutor {
       });
       if (!owned) return false;
       if (run.kind === 'chat') await this.savePartial(tx, run, state, activities);
+      if (stored && error) await this.tellLate(tx, stored, error);
       if (run.kind === 'step' && error) {
         await this.options.steps().stepFailed(tx, run, error);
       }
@@ -532,7 +598,7 @@ export class RunExecutor {
         runId: run.id,
         activities: activities.filter((activity) => activity.status !== 'running'),
         citations: state && citationsOfRun(state),
-        untrustedSources: state?.untrustedSources ?? [],
+        untrustedSources: sourcesOf(run, state),
       },
       tx,
     );

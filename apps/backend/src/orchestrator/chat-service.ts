@@ -27,7 +27,7 @@ import type { ImageService } from '../memory/image-service';
 import { assertUnlocked } from '../security/lock';
 import type { UsageService } from '../security/usage-service';
 import type { VoiceService } from '../voice/voice-service';
-import { describeAttachments } from './attachments';
+import { describeAttachments, SAID_TO_SIRI } from './attachments';
 import { beginningOf, previewOf } from './corrections';
 import type { ConversationHistory } from './history';
 import type { RunExecutor } from './run-executor';
@@ -95,6 +95,8 @@ export class ChatService {
       /** Which answer the message corrects. */
       correction?: Correction | null;
       spoken?: boolean;
+      /** Asked through Siri, by nobody knows whom. */
+      siri?: boolean;
       heard?: number | null;
       clientMessageId?: string;
     },
@@ -122,6 +124,7 @@ export class ChatService {
           agentId,
           mode: autonomyMode,
           conversationId,
+          siri: input.siri ? 'waiting' : null,
         },
         tx,
       );
@@ -137,6 +140,7 @@ export class ChatService {
           heard: input.heard,
           attachments,
           ...corrected,
+          ...(input.siri ? { untrustedSources: [SAID_TO_SIRI] } : {}),
           preview: input.content
             ? undefined
             : input.correction
@@ -230,13 +234,15 @@ export class ChatService {
     if (await runs.findActive(conversationId)) return false;
     const { autonomyMode } = await getSettings(db, user.id);
     const agentId = await this.agentOf(user.id, conversation.agent_id);
-    const state = await history.open(conversation);
+    // What was asked through Siri goes on with no more rights than that, and nobody is waiting.
+    const siri = (await runs.last(conversationId))?.siri ? 'left' : null;
+    const state = await history.open(conversation, undefined, siri !== null);
     state.messages.push({ role: 'assistant', content: '', toolCalls: [call] });
     state.pending = [call];
     return db.transaction(async (tx) => {
       await assertUnlocked(tx, user.id);
       const run = await runs.create(
-        { userId: user.id, kind: 'chat', agentId, mode: autonomyMode, conversationId, state },
+        { userId: user.id, kind: 'chat', agentId, mode: autonomyMode, conversationId, state, siri },
         tx,
       );
       if (!run) return false;

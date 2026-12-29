@@ -17,7 +17,7 @@ import {
   startOf,
   timeOf,
 } from '../core/time';
-import { say, showTime, tool } from './define';
+import { discretion, say, showTime, tool } from './define';
 import { DayField } from './fields';
 
 /** The part of the day in which something can be planned. */
@@ -48,7 +48,12 @@ const NoticeField = z
 
 const isDay = (moment: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(moment.trim());
 
-function describeItem(item: AgendaItem, date: string, timezone: string) {
+function describeItem(
+  item: AgendaItem,
+  date: string,
+  timezone: string,
+  tell: (words: string) => string | undefined,
+) {
   const { kind, id, title, notes, location, startsAt, endsAt, allDay } = item;
   const shown = (moment: string) => {
     const at = new Date(moment);
@@ -57,10 +62,12 @@ function describeItem(item: AgendaItem, date: string, timezone: string) {
   return {
     kind,
     id,
-    title,
+    // What JARVIS does by himself can be about anything.
+    title: kind === 'automation' ? tell(title) : title,
     ...(allDay ? { allDay } : { start: shown(startsAt), end: endsAt ? shown(endsAt) : undefined }),
     location: location || undefined,
-    notes: notes || undefined,
+    // Those of a reminder are what it says when it rings.
+    notes: kind === 'reminder' ? notes || undefined : tell(notes),
     priority: item.priority ?? undefined,
     repeats: item.repeats || undefined,
     day: kind === 'appointment' && item.repeats ? item.day : undefined,
@@ -153,6 +160,7 @@ export const agendaTools = [
       days: z.number().int().min(1).max(MAX_AGENDA_DAYS).default(1),
     }),
     risk: 'read_internal',
+    forAnyone: true,
     summarize: ({ from, days }, locale) =>
       from || days > 1
         ? say(
@@ -161,7 +169,9 @@ export const agendaTools = [
             `Reading the agenda${from ? ` from ${from}` : ''}, days: ${days}`,
           )
         : say(locale, "Leggo l'agenda di oggi", "Reading today's agenda"),
-    execute: async ({ from, days }, { services, userId, timezone }) => {
+    execute: async ({ from, days }, context) => {
+      const { services, userId, timezone } = context;
+      const tell = await discretion(context);
       const user = await services.users.get(userId);
       const now = services.clock();
       const agenda = await services.agenda.read(user, {
@@ -181,7 +191,7 @@ export const agendaTools = [
           now: formatLocal(now, timezone),
           days: agenda.days.map(({ date, items }) => ({
             date: `${date} ${longDay(date, 'it').split(' ')[0] ?? ''}`,
-            items: items.map((item) => describeItem(item, date, timezone)),
+            items: items.map((item) => describeItem(item, date, timezone, tell)),
             free: freeTime(items, date, timezone, now),
           })),
           late: late.map(({ id, title, priority, dueAt }) => ({
@@ -195,7 +205,7 @@ export const agendaTools = [
             .map(({ id, title, priority }) => ({ id, title, priority })),
         },
         source: 'elementi dell’agenda creati da contenuti esterni',
-        untrusted: await services.provenance.anyUntrusted(userId, seen),
+        untrusted: await services.provenance.anyUntrusted(context, seen),
       };
     },
   }),
@@ -222,13 +232,15 @@ export const agendaTools = [
         ),
     }),
     risk: 'write_internal',
+    forAnyone: true,
     summarize: ({ title, start, end }, locale) =>
       say(
         locale,
         `Mettere in agenda "${title}": ${showTime(start)}${end ? ` – ${showTime(end)}` : ''}`,
         `Put "${title}" in the agenda: ${showTime(start)}${end ? ` – ${showTime(end)}` : ''}`,
       ),
-    execute: async (input, { services, userId, timezone, tainted }) => {
+    execute: async (input, context) => {
+      const { services, userId, timezone } = context;
       const user = await services.users.get(userId);
       const times = readTimes(input, timezone, { ms: DEFAULT_LENGTH_MS, days: 1 });
       const { noticeMinutes } = input;
@@ -244,7 +256,7 @@ export const agendaTools = [
             ? null
             : noticeOf(noticeMinutes ?? (times.allDay ? 0 : DEFAULT_NOTICE), times.allDay),
       });
-      if (tainted) await services.provenance.mark(userId, appointment.id);
+      await services.provenance.mark(appointment.id, context);
       const others = times.allDay
         ? []
         : await services.appointments.between(
@@ -261,7 +273,7 @@ export const agendaTools = [
           ...(overlaps.length > 0 ? { overlapsWith: overlaps.map(({ title }) => title) } : {}),
         },
         source: 'impegni creati da contenuti esterni',
-        untrusted: await services.provenance.anyUntrusted(userId, overlaps),
+        untrusted: await services.provenance.anyUntrusted(context, overlaps),
       };
     },
   }),
@@ -290,6 +302,10 @@ export const agendaTools = [
       noticeMinutes: NoticeField.nullable().optional(),
     }),
     risk: 'write_internal',
+    // Moving it can be put right, what was written there cannot. A null is also what some models write
+    // for what does not change: only for all the times together does it take something away.
+    forAnyone: ({ id, day, every, start, end, ...others }) =>
+      Object.values(others).every((change) => (every ? change === undefined : change == null)),
     summarize: ({ title, start, day }, locale) => {
       const changes = [title && `"${title}"`, start && showTime(start), day && `(${day})`]
         .filter(Boolean)
@@ -300,7 +316,8 @@ export const agendaTools = [
         `Edit an appointment${changes ? `: ${changes}` : ''}`,
       );
     },
-    execute: async (input, { services, userId, timezone, tainted }) => {
+    execute: async (input, context) => {
+      const { services, userId, timezone } = context;
       const user = await services.users.get(userId);
       const current = await services.appointments.get(userId, input.id);
       if (current.repeat && !input.day) {
@@ -350,7 +367,7 @@ export const agendaTools = [
         },
         { day: input.day, scope: input.every ? 'all' : 'one' },
       );
-      if (tainted) await services.provenance.mark(userId, appointment.id);
+      await services.provenance.mark(appointment.id, context);
       return { content: describeAppointment(appointment) };
     },
   }),

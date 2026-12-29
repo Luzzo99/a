@@ -39,14 +39,20 @@ function classify(error: unknown): AppError {
   return toAppError(error);
 }
 
-/** Turns any error into the body described by the contract. Unknown errors reveal nothing. */
-export function sendError(error: unknown, request: FastifyRequest, reply: FastifyReply): void {
+/** What a person may know of an error. The rest goes to the log. */
+export function knownError(error: unknown, request: FastifyRequest): AppError {
   const known = classify(error);
   if (known.status >= 500) {
     // Another service that fails or was never configured is not a fault of this one.
     const level = known.code === 'internal_error' ? 'error' : 'warn';
     request.log[level]({ err: known.cause ?? known, code: known.code }, 'request failed');
   }
+  return known;
+}
+
+/** Turns any error into the body described by the contract. Unknown errors reveal nothing. */
+export function sendError(error: unknown, request: FastifyRequest, reply: FastifyReply): void {
+  const known = knownError(error, request);
   const { retryAfterSeconds } = (known.details ?? {}) as { retryAfterSeconds?: number };
   if (retryAfterSeconds) reply.header('retry-after', retryAfterSeconds);
   const body: ApiErrorBody = {

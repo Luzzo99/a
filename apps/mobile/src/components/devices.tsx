@@ -31,7 +31,14 @@ export function useManageDevice(): (session: Session) => Promise<void> {
 }
 
 /** The devices signed in to the account. */
-export function Devices({ sessions }: { sessions: Session[] }) {
+export function Devices({
+  sessions,
+  hasSiri,
+}: {
+  sessions: Session[];
+  /** A shortcut of Siri goes away with the device that has made it. */
+  hasSiri: boolean;
+}) {
   const { t } = useTranslation();
   const manage = useManageDevice();
   const revokeOthers = useAction(API.revokeOtherSessions, {
@@ -41,7 +48,9 @@ export function Devices({ sessions }: { sessions: Session[] }) {
   const askRevokeOthers = async () => {
     const agreed = await confirm({
       title: t('security.closeOthers'),
-      message: t('security.closeOthersText'),
+      message: [t('security.closeOthersText'), hasSiri && t('security.closesSiri')]
+        .filter(Boolean)
+        .join(' '),
       action: t('security.close'),
       destructive: true,
     });

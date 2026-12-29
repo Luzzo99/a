@@ -17,6 +17,7 @@ import type * as React from 'react';
 import { Linking } from 'react-native';
 import type * as SafeArea from 'react-native-safe-area-context';
 import Login from '../app/(auth)/login';
+import ChangePassword from '../app/settings/password';
 import SecondFactor from '../app/settings/second-factor';
 import Security from '../app/settings/security';
 import { DialogHost } from '@/components/feedback';
@@ -82,6 +83,7 @@ const SAFE: SecurityOverview = {
   tools: { total: 76, off: 0, always: 0 },
   services: [],
   computers: 0,
+  siri: null,
 };
 const HERE: Session = {
   id: '5d1a3f9e-6c0b-4b3e-9a55-000000000001',
@@ -171,6 +173,7 @@ describe('the page about security', () => {
       tools: { total: 76, off: 2, always: 1 },
       services: ['Google'],
       computers: 1,
+      siri: { lastUsedAt: daysAgo(0) },
     };
     await show(<Security />);
     await screen.findByText('Tutto in ordine');
@@ -188,6 +191,7 @@ describe('the page about security', () => {
     for (const [name, href] of [
       ['Cambia password', '/settings/password'],
       [/^Secondo fattore/, '/settings/second-factor'],
+      [/^Comando di Siri/, '/settings/siri-ask'],
       [/^Autonomia/, '/settings/autonomy'],
       [/^Strumenti e permessi/, '/settings/tools'],
       [/^Servizi collegati/, '/settings/integrations'],
@@ -256,6 +260,23 @@ describe('the page about security', () => {
     await show(<Security />);
     await press(/^Resta un codice di recupero/);
     expect(mockRouter.push).toHaveBeenLastCalledWith('/settings/second-factor');
+  });
+
+  it.each([true, false])('says what sending the others away does to Siri: %s', async (hasSiri) => {
+    sessions = [HERE, TABLET];
+    overview = { ...SAFE, siri: hasSiri ? { lastUsedAt: null } : null };
+    const said = () =>
+      screen.queryAllByText(/Se il comando di Siri è stato preparato da lì/).length;
+    const page = await show(<Security />);
+    await press('Scollega tutti gli altri');
+    await screen.findByText(/^Su tutti gli altri dispositivi servirà di nuovo la password/);
+    expect(said()).toBe(hasSiri ? 1 : 0);
+    await page.unmount();
+    useFeedback.setState({ dialog: null });
+    // A new password sends them away too.
+    await show(<ChangePassword />);
+    await screen.findByText('Gli altri dispositivi dovranno accedere di nuovo.');
+    await waitFor(() => expect(said()).toBe(hasSiri ? 1 : 0));
   });
 
   it('changes how long a device stays signed in', async () => {

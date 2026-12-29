@@ -294,6 +294,7 @@ describe('the overview', () => {
       failedSignIns: 0,
       services: [],
       computers: 0,
+      siri: null,
     });
     expect(before).toMatchObject({ off: 0, always: 0 });
     await user.api.call(API.setToolRule, {
