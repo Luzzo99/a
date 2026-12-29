@@ -366,15 +366,9 @@ async def _carica_video(req):
                 if presi > VIDEO_MASSIMO:
                     raise Problema("Il video è troppo grande: al massimo 700 MB.")
                 f.write(pezzo)
-        dati = await asyncio.to_thread(montaggio.leggi, grezzo)
         id_ = uuid.uuid4().hex[:12]
         nome = f"video-{id_[:5]}.mp4"
-        w, h = dati["w"], dati["h"]
-        k = min(1, 3840 / max(w, h))
-        await montaggio.comando([montaggio.FFMPEG, "-y", "-i", grezzo, "-map", "0:v:0", "-map", "0:a:0?", "-t", VIDEO_SECONDI,
-                                 "-vf", f"scale={round(w * k / 2) * 2}:{round(h * k / 2) * 2}:flags=lanczos,setsar=1,"
-                                 "scale=out_color_matrix=bt709:out_range=tv", *montaggio._x264(15, "fast"), "-c:a", "aac",
-                                 "-b:a", "192k", CREAZIONI / nome])
+        await montaggio.importa(grezzo, CREAZIONI / nome, VIDEO_SECONDI)
         dati = await asyncio.to_thread(montaggio.leggi, CREAZIONI / nome)
         await montaggio.copertina(CREAZIONI / nome, ALTRO / f"{id_}.jpg")
     finally:

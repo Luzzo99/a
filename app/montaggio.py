@@ -19,6 +19,9 @@ FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 _COLORI = ["-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
            "-color_range", "tv"]
 _A_709 = "scale=out_color_matrix=bt709:out_range=tv"
+# I video dell'iPhone spesso sono HDR: senza questo passaggio diventerebbero grigi e slavati.
+_DA_HDR = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:param=0.6:desat=0,"
+           "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
 _AUDIO = ["-c:a", "aac", "-b:a", "192k"]
 PEZZO = 31      # fotogrammi per volta nel 4K: di piu' non entra in 6 GB
 SOVRAPPOSTI = 4  # fotogrammi in comune tra un pezzo e l'altro, sfumati per non vedere la giunta
@@ -85,7 +88,8 @@ def leggi(percorso):
     giro = re.search(r"rotation of (-?[\d.]+)", entrata)
     if giro and round(abs(float(giro[1]))) % 180 == 90:
         w, h = h, w
-    return {"w": w, "h": h, "fps": fps, "fotogrammi": n, "secondi": round(n / fps, 2), "audio": "Audio:" in entrata}
+    return {"w": w, "h": h, "fps": fps, "fotogrammi": n, "secondi": round(n / fps, 2), "audio": "Audio:" in entrata,
+            "hdr": bool(re.search(r"arib-std-b67|smpte2084", entrata))}
 
 
 def formato_di(w, h):
@@ -95,6 +99,16 @@ def formato_di(w, h):
 def _riempi(w, h):
     """Porta alla misura esatta tagliando i bordi in piu', mai deformando."""
     return f"scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h},setsar=1"
+
+
+async def importa(origine, dest, secondi, annullato=lambda: False):
+    """Un video caricato diventa un MP4 che si apre dappertutto, al massimo in 4K."""
+    d = await asyncio.to_thread(leggi, origine)
+    k = min(1, 3840 / max(d["w"], d["h"]))
+    colori = _DA_HDR if d["hdr"] else _A_709
+    await comando([FFMPEG, "-y", "-i", origine, "-map", "0:v:0", "-map", "0:a:0?", "-t", secondi, "-vf",
+                   f"scale={round(d['w'] * k / 2) * 2}:{round(d['h'] * k / 2) * 2}:flags=lanczos,setsar=1,{colori}",
+                   *_x264(15, "fast"), *_AUDIO, dest], annullato)
 
 
 async def copertina(video, dest, annullato=lambda: False):

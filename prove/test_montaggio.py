@@ -150,6 +150,33 @@ class Prove(unittest.TestCase):
             va(mo.comando([mo.FFMPEG, "-f", "lavfi", "-i", "testsrc=s=640x480:r=30", "-t", "600", "-f", "null", "-"],
                           lambda: True))
 
+    def test_importa_video_hdr_del_telefono(self):
+        colori = [(188, 201, 6), (102, 102, 102), (15, 210, 188), (200, 60, 40)]
+        im = Image.new("RGB", (320, 180))
+        for i, c in enumerate(colori):
+            im.paste(c, (i * 80, 0, i * 80 + 80, 180))
+        im.save(D / "sdr.png")
+        ff("-loop", 1, "-t", 0.3, "-r", 30, "-i", D / "sdr.png", "-vf",
+           "format=gbrp,setparams=color_primaries=bt709:color_trc=bt709:colorspace=gbr:range=pc,zscale=t=linear:npl=203,"
+           "format=gbrpf32le,zscale=p=bt2020:t=arib-std-b67:m=bt2020nc:r=tv:npl=203,format=yuv420p10le", "-c:v", "libx265",
+           "-x265-params", "log-level=error", "-crf", 6, "-color_primaries", "bt2020", "-color_trc", "arib-std-b67",
+           "-colorspace", "bt2020nc", "-tag:v", "hvc1", D / "hdr.mov")
+        self.assertTrue(mo.leggi(D / "hdr.mov")["hdr"])
+        va(mo.importa(D / "hdr.mov", D / "hdr.mp4", 10))
+        d = mo.leggi(D / "hdr.mp4")
+        self.assertEqual((d["w"], d["h"], d["hdr"]), (320, 180, False))
+        va(mo.ultimo_fotogramma(D / "hdr.mp4", D / "hdr.png"))
+        with Image.open(D / "hdr.png") as im:
+            for i, c in enumerate(colori):
+                visto = im.convert("RGB").getpixel((i * 80 + 40, 90))
+                self.assertTrue(all(abs(a - b) < 16 for a, b in zip(c, visto)), (c, visto))
+
+    def test_importa_rimpicciolisce_oltre_il_4k(self):
+        v = barre("grande.mp4", 3, 4096, 2160)
+        va(mo.importa(v, D / "g.mp4", 10))
+        d = mo.leggi(D / "g.mp4")
+        self.assertEqual((d["w"], d["h"], d["fotogrammi"], d["hdr"]), (3840, 2024, 3, False))
+
     def test_formato(self):
         self.assertEqual([mo.formato_di(*x) for x in ((1920, 1080), (1080, 1920), (1000, 1000), (1000, 1100))],
                          ["orizzontale", "verticale", "quadrato", "quadrato"])
