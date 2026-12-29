@@ -60,7 +60,8 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - **Ascolto privato:** con JARVIS sul tuo computer è lui a capire la voce, senza mandarla a nessuno e senza spese. Si
   scarica una volta sola (488 MB) da Altro → Voce e personalità, o dal suggerimento nella Home. Dettatura e conversazione
   a mani libere funzionano così anche dall'icona nella schermata Home dell'iPhone, dove il riconoscimento di Safari non
-  va, e dall'app installata. Scrive anche la punteggiatura e capisce venticinque lingue europee.
+  va, e dall'app installata. Scrive anche la punteggiatura e, oltre all'italiano, capisce inglese, francese, tedesco,
+  spagnolo, portoghese e le lingue del nord Europa scritte con le stesse lettere.
 - **«Ehi Siri, parla con JARVIS»:** un comando rapido dell'iPhone apre JARVIS sulla conversazione a voce, da qualsiasi
   schermata. Lo stesso fanno il tasto Azione, due colpetti dietro il telefono e un'icona nella schermata Home. Si
   prepara una volta sola, con i passi in Altro → Ehi Siri. Poi basta toccare il nucleo: prima di un tocco Safari non
@@ -72,6 +73,11 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 - **JARVIS parla da solo,** anche nelle chat scritte: comincia mentre la risposta si sta scrivendo e chiede a voce una
   conferma. Tace se premi il quadrato o tocchi il campo; con l'altoparlante in alto risponde solo per iscritto, finché
   non lo riaccendi. Quando apri la conversazione è lui a salutarti: se lo tocchi intanto, smette e ti ascolta.
+- **Promemoria e avvisi detti a voce:** con JARVIS aperto e lo schermo acceso li senti appena c'è un momento di silenzio,
+  mai sopra a chi parla, detta o scrive. Per rimandarne uno tocca il nucleo e di' «ricordamelo tra dieci minuti»: sa di che
+  cosa parli. Un tocco lo fa tacere. Si spengono in Altro → Voce e personalità, e nelle ore di silenzio restano scritti.
+  Per questo l'intelligenza artificiale riceve anche gli avvisi dell'ultima mezz'ora: a chi ha già dato il consenso non
+  viene chiesto di nuovo.
 - **JARVIS ha una voce sua:** profonda, composta, senza fretta, con un'eco elettronica leggera che si può togliere. Ha
   il carattere di quella del film ma è una voce nuova, di nessuno. È lei a parlare finché non ne scegli un'altra.
 - **Voci naturali e gratuite:** la sua e altre dieci, cinque da uomo e cinque da donna. Si scaricano una volta sola,
@@ -124,6 +130,13 @@ JARVIS MARK 3. Il disegno e le tappe sono in [MARK3.md](MARK3.md).
 
 - Le icone dell'app erano fuori centro.
 - Durante una chiamata alcuni agenti non riuscivano a conservare una correzione.
+- Chi parlava sopra a «Sono qui, signore» risultava aver interrotto la risposta di prima.
+- Su un computer, dicendo «basta» mentre JARVIS parlava, si spegneva anche il microfono.
+- Con l'ascolto privato una risposta fatta con le parole di JARVIS veniva presa per la sua eco e ignorata.
+- «Invia» e «Fatto» potevano partire senza le ultime parole dettate.
+- Il microfono della dettatura restava aperto passando a un'altra pagina, e per un momento anche dopo averlo spento.
+- Con JARVIS su un computer lento, chi dettava a lungo perdeva ciò che aveva detto dopo le prime frasi.
+- Titoli, riassunti e ricordi prendevano per testo il codice dei grafici e delle tabelle dei prezzi.
 - Dopo «Ferma tutto» JARVIS poteva riprendere a parlare da solo del lavoro appena fermato sul PC.
 - Un prezzo inventato poteva sembrare verificato se lo stesso numero era in un'ora, in una data o in un ricordo.
 - Con Claude Code, se il server ripartiva mentre quello di prima si chiudeva, nessuna risposta partiva più.

@@ -11,6 +11,7 @@ import { refresh } from '../query';
 import { api, onSessionEnd } from '../session';
 import { stopSpeaking } from '../speech';
 import { openAudioLink, type AudioLink, type ProviderEvent } from './audio-link';
+import { newSpeaker } from './floor';
 import { allowEarphones, allowMicrophone, setSpeaker } from './platform';
 
 const HEARTBEAT_MS = 20_000;
@@ -46,6 +47,9 @@ const IDLE: CallState = {
   reason: null,
 };
 export const useCall = create<CallState>(() => IDLE);
+
+const isOnCall = newSpeaker({ isLong: true });
+useCall.subscribe(({ status }) => isOnCall(status !== 'idle' && status !== 'ended'));
 
 /** Loudness of who is speaking, for the nucleus. */
 export const callLevel = makeMutable(0);

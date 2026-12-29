@@ -130,6 +130,16 @@ describe('system prompt', () => {
     expect(buildSystemPrompt(input)).not.toContain('Carattere');
   });
 
+  it('says what the user has just been told, and how to repeat it where it is possible', () => {
+    const notices = '- 10:20 «Dentista: Domani alle 9»';
+    const told = buildSystemPrompt({ ...input, notices });
+    expect(told).toContain(`dal più recente:\n${notices}\n`);
+    expect(told).not.toContain('nuovo promemoria');
+    const again = buildSystemPrompt({ ...input, notices, canRemind: true });
+    expect(again).toMatch(/nuovo promemoria.*«domani».*lascia com'è quello che si ripete\.$/);
+    expect(buildSystemPrompt({ ...input, canRemind: true })).not.toContain('Avvisi');
+  });
+
   it('keeps the same prefix when only the time and the memories change', () => {
     const a = buildSystemPrompt({ ...input, memories: '- A' });
     const b = buildSystemPrompt({

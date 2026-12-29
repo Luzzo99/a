@@ -786,23 +786,24 @@ export const it = {
         'Qui non posso usare il microfono. Se compare una richiesta, consentilo: la pagina si riapre e puoi parlare. Nell’app di Claude non è possibile: apri questa pagina con Safari o Chrome.',
       refusedHere_formal:
         'Qui non posso usare il microfono. Se compare una richiesta, lo consenta: la pagina si riapre e può parlare. Nell’app di Claude non è possibile: apra questa pagina con Safari o Chrome.',
-      off: 'L’iPhone non mi lascia ascoltare. Controlla che la dettatura sia attiva, in Impostazioni > Generali > Tastiera, e apri JARVIS con Safari: dalla schermata Home non è possibile.',
+      off: 'L’iPhone non mi lascia ascoltare. Controlla che la dettatura sia attiva, in Impostazioni > Generali > Tastiera, e apri JARVIS con Safari: dalla schermata Home il telefono non riconosce la voce.',
       off_formal:
-        'L’iPhone non mi lascia ascoltare. Controlli che la dettatura sia attiva, in Impostazioni > Generali > Tastiera, e apra JARVIS con Safari: dalla schermata Home non è possibile.',
+        'L’iPhone non mi lascia ascoltare. Controlli che la dettatura sia attiva, in Impostazioni > Generali > Tastiera, e apra JARVIS con Safari: dalla schermata Home il telefono non riconosce la voce.',
       noMicrophone: 'Non trovo nessun microfono.',
       offline: 'Per capire la tua voce il browser ha bisogno della connessione.',
       offline_formal: 'Per capire la sua voce il browser ha bisogno della connessione.',
-      broken:
-        'Il riconoscimento vocale del browser non risponde. Riprova tra poco, oppure usa il microfono della tastiera.',
-      broken_formal:
-        'Il riconoscimento vocale del browser non risponde. Riprovi tra poco, oppure usi il microfono della tastiera.',
+      own: 'Con l’ascolto privato, invece, ti sento anche da lì.',
+      own_formal: 'Con l’ascolto privato, invece, la sento anche da lì.',
+      broken: 'Il riconoscimento vocale del browser non risponde. Riprova tra poco.',
+      broken_formal: 'Il riconoscimento vocale del browser non risponde. Riprovi tra poco.',
       unreachable:
         'Per capire la tua voce ho bisogno del computer dove gira JARVIS, che ora non risponde. Riprova tra poco.',
       unreachable_formal:
         'Per capire la sua voce ho bisogno del computer dove gira JARVIS, che ora non risponde. Riprovi tra poco.',
-      stuck: 'Non riesco a sentirti. Riprova tra poco, oppure usa il microfono della tastiera.',
-      stuck_formal:
-        'Non riesco a sentirla. Riprovi tra poco, oppure usi il microfono della tastiera.',
+      stuck: 'Non riesco a sentirti. Riprova tra poco.',
+      stuck_formal: 'Non riesco a sentirla. Riprovi tra poco.',
+      keyboard: 'Intanto puoi usare il microfono della tastiera.',
+      keyboard_formal: 'Intanto può usare il microfono della tastiera.',
     },
     ears: 'Attiva l’ascolto privato',
     how: {
@@ -851,6 +852,9 @@ export const it = {
     addressField: 'Nome o titolo',
     speakReplies: 'Leggi le risposte ad alta voce',
     speakRepliesText: 'Nelle chat JARVIS legge ogni risposta mentre la scrive.',
+    speakNotices: 'Annuncia promemoria e avvisi',
+    speakNoticesText:
+      'JARVIS te li dice appena c’è silenzio, finché l’app è aperta e lo schermo acceso. Nelle ore di silenzio, se le hai scelte in Notifiche, restano scritti.',
     speed: 'Velocità',
     voice: 'Voce di JARVIS',
     voiceText: 'Usata nelle conversazioni a voce e nella lettura delle risposte.',
@@ -902,13 +906,13 @@ export const it = {
       text: 'Ciò che dici diventa testo nel computer dove gira JARVIS: è gratuito, e la tua voce non va a nessun servizio. Così JARVIS ti sente anche dall’icona nella schermata Home dell’iPhone, dove il telefono non riconosce la voce.',
       calls: 'Nelle conversazioni in tempo reale, invece, la voce va a OpenAI.',
       needs:
-        'Il computer di JARVIS ha bisogno di 700 MB di disco e, mentre ascolta, di circa 1,5 GB di memoria.',
+        'Nel computer di JARVIS servono 1,2 GB di disco per prepararlo, poi ne restano occupati 0,7. Mentre ascolta usa circa 1,5 GB di memoria.',
       arriving: 'Scarico l’ascolto privato: {{received}} di {{size}} MB',
       preparing: 'Preparo l’ascolto privato…',
       here: 'Da adesso ti ascolto con le mie orecchie, {{name}}.',
       here_formal: 'Da adesso la ascolto con le mie orecchie, {{name}}.',
       licence: 'Licenza dell’ascolto privato',
-      licenceText: 'Parakeet TDT 0.6B v3, di NVIDIA',
+      licenceText: 'Parakeet TDT 0.6B v3, di NVIDIA (CC BY 4.0), ridotto a 8 bit',
       remove: 'Elimina l’ascolto privato',
       removeText:
         'Si libera spazio nel computer dove gira JARVIS. Potrai scaricarlo di nuovo quando vuoi.',
@@ -921,7 +925,8 @@ export const it = {
     heading: 'Di’ «Ehi Siri, parla con JARVIS»',
     text: 'Con un comando rapido dell’iPhone, da qualsiasi schermata JARVIS si apre già pronto ad ascoltarti. Si prepara una volta sola.',
     how: 'Come si prepara',
-    create: 'Sull’iPhone apri l’app Comandi Rapidi e tocca +.',
+    create:
+      'Sull’iPhone apri l’app Comandi Rapidi e tocca +. Se ti chiede di descrivere il comando, tocca il pulsante con tre righe.',
     action: 'Aggiungi l’azione «Apri URL»: la trovi cercando il suo nome.',
     address: 'Nell’azione, al posto di «URL», incolla questo indirizzo.',
     name: 'Tocca il nome in alto, cambialo in «Parla con JARVIS» e salva.',
@@ -976,6 +981,15 @@ export const it = {
     text: 'Scegli cosa vedere e in quale ordine.',
     up: 'Sposta su {{name}}',
     down: 'Sposta giù {{name}}',
+  },
+  /** What JARVIS says of a notice, aloud. */
+  spokenNotice: {
+    reminder: '{{name}}, un promemoria: {{what}}',
+    appointment: '{{name}}, un impegno: {{what}}',
+    approval: '{{name}}, mi serve una conferma: {{what}}',
+    security: '{{name}}, un avviso di sicurezza: {{what}}.',
+    other: '{{name}}, {{what}}',
+    others: '{{name}}, ci sono altri {{count}} avvisi: sono tra le notifiche.',
   },
   security: {
     title: 'Sicurezza',
@@ -1095,7 +1109,7 @@ export const it = {
     deleteForever: 'Elimina per sempre',
     continue: 'Continua',
     accountDeleted: 'Account eliminato',
-    note: 'Per rispondere, il server invia a {{ai}} i messaggi e le parti di ricordi e documenti che servono. Le password e le chiavi dei servizi collegati non vengono mai inviate.',
+    note: 'Per rispondere, il server invia a {{ai}} i messaggi, le parti di ricordi e documenti che servono e gli avvisi dell’ultima mezz’ora. Le password e le chiavi dei servizi collegati non vengono mai inviate.',
     noteDemo:
       'Questo server è in modalità demo: non invia nessun dato a servizi di intelligenza artificiale.',
   },
@@ -1106,9 +1120,9 @@ export const it = {
     aiText: 'Non è una persona e può sbagliare: controlla le informazioni importanti.',
     provider: 'Per risponderti usa {{ai}}',
     providerText:
-      'È un’altra azienda. Riceve i messaggi che scrivi con le foto e i file che alleghi, la tua voce quando parli con JARVIS, le parti di ricordi, documenti e servizi collegati che servono per risponderti, il tuo nome, la lingua e il fuso orario.',
+      'È un’altra azienda. Riceve i messaggi che scrivi con le foto e i file che alleghi, la tua voce quando parli con JARVIS, le parti di ricordi, documenti e servizi collegati che servono per risponderti, i promemoria e gli avvisi dell’ultima mezz’ora, il tuo nome, la lingua e il fuso orario.',
     claudeText:
-      'È l’intelligenza artificiale di Anthropic. Risponde con il tuo piano Claude, attraverso il computer dove gira JARVIS. Riceve i messaggi che scrivi con le foto e i file che alleghi, le parti di ricordi, documenti e servizi collegati che servono per risponderti, il tuo nome, la lingua e il fuso orario.',
+      'È l’intelligenza artificiale di Anthropic. Risponde con il tuo piano Claude, attraverso il computer dove gira JARVIS. Riceve i messaggi che scrivi con le foto e i file che alleghi, le parti di ricordi, documenti e servizi collegati che servono per risponderti, i promemoria e gli avvisi dell’ultima mezz’ora, il tuo nome, la lingua e il fuso orario.',
     kept: 'Il resto non gli arriva',
     keptText:
       'L’indirizzo email dell’account, la password e le chiavi dei servizi collegati non vengono inviati.',
@@ -1133,9 +1147,9 @@ export const it = {
     start: 'Inizia',
     kept: 'Quello che fai si salva solo in questo browser, che può cancellarlo quando chiudi la pagina.',
     limits:
-      'Per parlare si usa il microfono della tastiera. Mancano le notifiche a pagina chiusa e i servizi collegati, come Google Calendar e la posta: ci sono nell’app completa.',
+      'Mancano le notifiche a pagina chiusa e i servizi collegati, come Google Calendar e la posta: ci sono nell’app completa.',
     providerText:
-      'È l’intelligenza artificiale di Anthropic, la stessa dell’app Claude. Riceve i messaggi che scrivi con le foto e i file che alleghi, le parti di ricordi e documenti che servono per risponderti, il tuo nome, la lingua e il fuso orario. Le risposte contano nel tuo piano Claude, che la prima volta ti chiede il permesso.',
+      'È l’intelligenza artificiale di Anthropic, la stessa dell’app Claude. Riceve i messaggi che scrivi con le foto e i file che alleghi, le parti di ricordi e documenti che servono per risponderti, i promemoria e gli avvisi dell’ultima mezz’ora, il tuo nome, la lingua e il fuso orario. Le risposte contano nel tuo piano Claude, che la prima volta ti chiede il permesso.',
     keptText:
       'Conversazioni, foto, ricordi e documenti si salvano solo in questo browser, che può cancellarli quando chiudi la pagina: non affidargli cose che vuoi conservare.',
     automations: 'Promemoria e riepilogo della giornata, all’ora che decidi tu.',

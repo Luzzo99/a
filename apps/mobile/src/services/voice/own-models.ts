@@ -8,6 +8,7 @@ import { currentManners } from '../manners';
 import { call, keyOf, queryClient, refresh } from '../query';
 import { currentSettings, saveSettings } from '../settings';
 import { prepareVoice, speak, useSpeech } from '../speech';
+import { isFloorFree } from './floor';
 
 const inputOf = (model: OwnModelName) => ({ params: { model } });
 const keyFor = (model: OwnModelName) => keyOf(API.getOwnModel, inputOf(model));
@@ -57,12 +58,19 @@ export async function onOwnModelChanged(model: OwnModelName): Promise<void> {
   const [now] = await Promise.all([call(API.getOwnModel, inputOf(model)), readCapabilitiesAgain()]);
   queryClient.setQueryData(key, now);
   if (now.state === 'arriving' || !awaited.delete(model)) return;
-  const open = () => router.push('/settings/voice');
   if (now.state === 'absent') {
+    const open = () => router.push('/settings/voice');
     if (now.problem && !isShown) showToast(now.problem, { tone: 'error', onPress: open });
-  } else if (model === 'ears') {
-    showToast(t('voiceSettings.private.here', currentManners()), { tone: 'success' });
-  } else if (currentSettings().voice.speakReplies && !useSpeech.getState().messageId) {
-    speak('voice-new', t('voiceSettings.natural.here', currentManners()));
+    return;
+  }
+  const words = t(
+    `voiceSettings.${model === 'ears' ? 'private' : 'natural'}.here`,
+    currentManners(),
+  );
+  const isFree = isFloorFree() && !useSpeech.getState().messageId;
+  if (model === 'voice' && currentSettings().voice.speakReplies && isFree) {
+    speak('voice-new', words, { kind: 'remark' });
+  } else {
+    showToast(words, { tone: 'success' });
   }
 }

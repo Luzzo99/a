@@ -9,16 +9,26 @@ import { useDraft } from '@/hooks/use-draft';
 import { i18n } from '@/i18n';
 import { readCapabilities } from '@/services/capabilities';
 import { queryClient } from '@/services/query';
-import { stopSpeaking } from '@/services/speech';
+import { api } from '@/services/session';
+import { expectAnswer, stopSpeaking } from '@/services/speech';
 import type { EarsListener } from '@/services/voice/ears';
+import { isFloorFree } from '@/services/voice/floor';
 import { useFeedback } from '@/stores/feedback';
+import { recorder } from './fakes/audio';
 import { capabilities, signIn } from './support';
 
 /** Dictating a message where the browser has ears, and the server has none. */
 
-jest.mock('expo-router', () => ({ useRouter: () => ({}), router: {} }));
-jest.mock('@/services/speech', () => ({ stopSpeaking: jest.fn() }));
-jest.mock('@/services/voice/platform', () => ({ allowMicrophone: jest.fn() }));
+let mockIsHere = true;
+jest.mock('expo-router', () => ({
+  useRouter: () => ({}),
+  router: {},
+  useIsFocused: () => mockIsHere,
+}));
+jest.mock('@/services/speech', () => ({ stopSpeaking: jest.fn(), expectAnswer: jest.fn() }));
+let mockPermission: Promise<boolean> = Promise.resolve(true);
+jest.mock('@/services/voice/platform', () => ({ allowMicrophone: () => mockPermission }));
+jest.mock('@/services/files', () => ({ formWithFile: async () => new FormData() }));
 const mockEars: {
   language: string;
   listener: EarsListener;
@@ -60,24 +70,24 @@ function Writing() {
     />
   );
 }
-const show = () =>
-  render(
-    <SafeAreaProvider
-      initialMetrics={{
-        frame: { x: 0, y: 0, width: 390, height: 844 },
-        insets: { top: 47, bottom: 34, left: 0, right: 0 },
-      }}
-    >
-      <QueryClientProvider client={queryClient}>
-        <Writing />
-        <ToastHost />
-      </QueryClientProvider>
-    </SafeAreaProvider>,
-  );
+const page = () => (
+  <SafeAreaProvider
+    initialMetrics={{
+      frame: { x: 0, y: 0, width: 390, height: 844 },
+      insets: { top: 47, bottom: 34, left: 0, right: 0 },
+    }}
+  >
+    <QueryClientProvider client={queryClient}>
+      <Writing />
+      <ToastHost />
+    </QueryClientProvider>
+  </SafeAreaProvider>
+);
+const show = () => render(page());
 const field = () => screen.getByLabelText('Scrivi');
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 const ears = () => mockEars.at(-1) as (typeof mockEars)[number];
-const hear = (words: string) => act(() => ears().listener.onWords(words, false));
+const hear = (words: string, settled = false) => act(() => ears().listener.onWords(words, settled));
 const wait = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
 
 beforeEach(async () => {
@@ -86,6 +96,8 @@ beforeEach(async () => {
   mockEars.length = 0;
   mockCanHear = true;
   mockOwnEars = false;
+  mockIsHere = true;
+  mockPermission = Promise.resolve(true);
   jest.clearAllMocks();
   useFeedback.setState({ toasts: [], dialog: null });
   queryClient.clear();
@@ -135,11 +147,17 @@ it('with the ears of JARVIS waits for the last words, also where a service could
   // They are being understood.
   expect(ears().isOpen).toBe(true);
   expect(field().props.value).toBe('compra il');
-  await hear('Compra il latte.');
+  // A slow computer understands one part at a time.
+  await hear('Compra il latte');
+  expect(ears().isOpen).toBe(true);
+  await hear('Compra il latte e il pane.', true);
   expect(ears().isOpen).toBe(false);
-  expect(field().props.value).toBe('Compra il latte.');
+  expect(field().props.value).toBe('Compra il latte e il pane.');
   await press('Invia');
-  expect(onSend).toHaveBeenLastCalledWith({ content: 'Compra il latte.', attachments: [] });
+  expect(onSend).toHaveBeenLastCalledWith({
+    content: 'Compra il latte e il pane.',
+    attachments: [],
+  });
 
   // A noise that goes on does not keep them open for ever.
   await press('Detta un messaggio');
@@ -149,6 +167,171 @@ it('with the ears of JARVIS waits for the last words, also where a service could
     await hear('ciao');
   }
   expect(ears().isOpen).toBe(false);
+});
+
+it('sends what was said last too', async () => {
+  await show();
+  await press('Detta un messaggio');
+  await hear('compra il latte');
+  ears().finish.mockReturnValue(true);
+  await press('Invia');
+  // The microphone is not needed any more, but the last words are still to come.
+  expect(ears().finish.mock.calls).toEqual([[true]]);
+  expect(expectAnswer).toHaveBeenCalledTimes(1);
+  await press('Invia');
+  await hear('Compra il latte e');
+  expect(onSend).not.toHaveBeenCalled();
+  await hear('Compra il latte e il pane.', true);
+  expect(onSend.mock.calls).toEqual([[{ content: 'Compra il latte e il pane.', attachments: [] }]]);
+  expect(field().props.value).toBe('');
+  expect(ears().isOpen).toBe(false);
+
+  // What cannot be understood is told, and the rest waits to be read again.
+  await press('Detta un messaggio');
+  await hear('compra il latte');
+  ears().finish.mockReturnValue(true);
+  await press('Invia');
+  await act(() => ears().listener.onClose('unreachable'));
+  expect(useFeedback.getState().toasts).toHaveLength(1);
+  expect(field().props.value).toBe('compra il latte');
+
+  // Who goes on by hand has changed their mind.
+  await fireEvent.changeText(field(), '');
+  await press('Detta un messaggio');
+  await hear('compra il latte');
+  ears().finish.mockReturnValue(true);
+  await press('Invia');
+  await fireEvent.changeText(field(), 'compra il latte fresco');
+  expect(ears().isOpen).toBe(false);
+  expect(onSend).toHaveBeenCalledTimes(1);
+});
+
+it('gives the microphone back when another page is opened, and writes what was said', async () => {
+  const { rerender } = await show();
+  await press('Detta un messaggio');
+  await hear('compra il');
+  ears().finish.mockReturnValue(true);
+  mockIsHere = false;
+  await rerender(page());
+  expect(ears().finish.mock.calls).toEqual([[true]]);
+  await hear('Compra il latte.', true);
+  expect(ears().isOpen).toBe(false);
+  expect(field().props.value).toBe('Compra il latte.');
+  expect(onSend).not.toHaveBeenCalled();
+});
+
+it('does the same where a service writes what was recorded', async () => {
+  server.on(API.getCapabilities, { ...capabilities, speech: true });
+  queryClient.clear();
+  await readCapabilities();
+  let says: (text: string) => void = () => undefined;
+  const upload = jest.spyOn(api, 'upload').mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        says = (text) => resolve({ text } as never);
+      }),
+  );
+  const { rerender } = await show();
+  await press('Detta un messaggio');
+  expect(recorder.isRecording).toBe(true);
+  mockIsHere = false;
+  await rerender(page());
+  expect(recorder.isRecording).toBe(false);
+  await act(() => says('Compra il latte'));
+  expect(field().props.value).toBe('Compra il latte');
+
+  mockIsHere = true;
+  await rerender(page());
+  await fireEvent.changeText(field(), '');
+  await press('Detta un messaggio');
+  await fireEvent.changeText(field(), 'Ricordami:');
+  expect(recorder.isRecording).toBe(true);
+  await press('Invia');
+  expect(recorder.isRecording).toBe(false);
+  expect(onSend).not.toHaveBeenCalled();
+  await act(() => says('compra il pane'));
+  expect(onSend.mock.calls).toEqual([[{ content: 'Ricordami: compra il pane', attachments: [] }]]);
+  expect(upload).toHaveBeenCalledTimes(2);
+  upload.mockRestore();
+});
+
+it('waits for who speaks for a long time, and never leaves what is still to be understood', async () => {
+  await show();
+  await press('Detta un messaggio');
+  const onVoice = (isSpeaking: boolean) => act(() => ears().listener.onVoice?.(isSpeaking));
+  await wait(20_000);
+  await onVoice(true);
+  await wait(60_000);
+  expect(ears().isOpen).toBe(true);
+  await hear('compra il latte');
+  ears().finish.mockReturnValue(true);
+  await wait(75_000);
+  // It is taken for the end, and the last words are waited for.
+  expect(ears().finish).toHaveBeenCalledTimes(1);
+  expect(ears().isOpen).toBe(true);
+  await wait(75_000);
+  await hear('compra il latte e il pane', true);
+  expect(ears().isOpen).toBe(false);
+  expect(field().props.value).toBe('compra il latte e il pane');
+
+  // Who has stopped speaking is waited for as before.
+  await fireEvent.changeText(field(), '');
+  await press('Detta un messaggio');
+  await onVoice(true);
+  await wait(20_000);
+  await onVoice(false);
+  await wait(29_000);
+  expect(ears().isOpen).toBe(true);
+  await wait(1_000);
+  expect(ears().isOpen).toBe(false);
+});
+
+it('has the floor with the keyboard too, from the touch to the last word', async () => {
+  mockCanHear = false;
+  await show();
+  await fireEvent(field(), 'pressIn');
+  expect(stopSpeaking).toHaveBeenCalledTimes(1);
+  await wait(3_500);
+  expect(isFloorFree()).toBe(false);
+  await fireEvent.changeText(field(), 'chiama il medico');
+  await wait(3_500);
+  expect(isFloorFree()).toBe(false);
+  await press('Invia');
+  expect(isFloorFree()).toBe(true);
+});
+
+it('has the floor also while the microphone of a recording opens', async () => {
+  server
+    .on(API.getCapabilities, { ...capabilities, speech: true })
+    .on(API.transcribe, { text: 'Compra il latte' });
+  queryClient.clear();
+  await readCapabilities();
+  let allow: (isAllowed: boolean) => void = () => undefined;
+  mockPermission = new Promise((resolve) => (allow = resolve));
+  await show();
+  await press('Detta un messaggio');
+  // Somebody is looking for the button that allows it.
+  await wait(20_000);
+  expect(isFloorFree()).toBe(false);
+  // The answer to what was asked before may have begun to be read.
+  jest.mocked(stopSpeaking).mockClear();
+  await act(async () => allow(true));
+  await wait(100);
+  expect(recorder.isRecording).toBe(true);
+  expect(stopSpeaking).toHaveBeenCalledTimes(1);
+  expect(isFloorFree()).toBe(false);
+  await press('Ferma la dettatura');
+  await wait(100);
+  expect(field().props.value).toBe('Compra il latte');
+  await wait(4_000);
+  expect(isFloorFree()).toBe(true);
+
+  mockPermission = Promise.resolve(false);
+  await fireEvent.changeText(field(), '');
+  await press('Detta un messaggio');
+  await wait(100);
+  expect(recorder.isRecording).toBe(false);
+  expect(isFloorFree()).toBe(true);
 });
 
 it('leaves the field to who goes on by hand', async () => {

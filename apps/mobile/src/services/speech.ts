@@ -2,6 +2,7 @@ import { DEFAULT_NATURAL_VOICE, isNaturalVoice, readingVoice, withTimeout } from
 import { API, type ServerCapabilities, type VoiceName } from '@jarvis/types';
 import { setAudioModeAsync } from 'expo-audio';
 import * as SystemSpeech from 'expo-speech';
+import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { t, voiceLanguage } from '@/i18n';
 import { showError } from '@/stores/feedback';
@@ -54,6 +55,14 @@ interface VoiceOptions {
   speed: number;
 }
 
+/**
+ * - `answer`: it matters how much of it has been heard, and who waits for it is told when it cannot be.
+ * - `remark`: something that JARVIS says besides the answers, such as a greeting.
+ * - `notice`: a remark that nobody waits for. It is said by the voice that can, or not at all.
+ */
+type Kind = 'answer' | 'remark' | 'notice';
+type ReaderOptions = VoiceOptions & { kind: Kind };
+
 /** What a voice tells about something it was given to say. */
 interface Progress {
   /** It has begun, or it has come to this character. A recording knows how long it lasts. */
@@ -76,15 +85,34 @@ const START_MS = 700;
 const STUCK_MS = 8_000;
 /** After so long without an answer, a voice that works near the user is not going to give one. */
 const PATIENCE_MS = 30_000;
-const LOUD = { playsInSilentMode: true, allowsRecording: false };
 
-function systemVoice(speed: number): Voice {
+/**
+ * What the user has asked for is heard also when the iPhone is in silent mode, as a video would be. What
+ * they have not is as silent as the rest of the phone.
+ */
+const audioModeOf = (kind: Kind) => ({
+  playsInSilentMode: kind !== 'notice',
+  allowsRecording: false,
+});
+
+function systemVoice(speed: number, kind: Kind): Voice {
   const language = voiceLanguage();
   const voice = voiceOf(language);
-  // The app is heard also when the iPhone is in silent mode, as a video would be.
-  void setAudioModeAsync(LOUD).catch(() => undefined);
+  let mode: Promise<void> | null = null;
+  /** The lines it has not finished. */
+  let left = 0;
   let waiting: ReturnType<typeof setTimeout> | undefined;
   let hasBegun = false;
+  let isOver = false;
+  const speakOut = (text: string, options: SystemSpeech.SpeechOptions) => {
+    // A browser has nothing to change, and wants to see that something is being pressed.
+    if (Platform.OS === 'web') return SystemSpeech.speak(text, options);
+    // Not before: until JARVIS speaks the user may be adding something, and this closes the microphone.
+    // Nor once for ever: while an answer was being written, a notice may have been said.
+    if (left === 0) mode = setAudioModeAsync(audioModeOf(kind)).catch(() => undefined);
+    left += 1;
+    void mode?.then(() => isOver || SystemSpeech.speak(text, options));
+  };
   return {
     ahead: 2,
     // One line at a time: it can stop in the middle of what is longer.
@@ -102,9 +130,10 @@ function systemVoice(speed: number): Voice {
       }
       const over = () => {
         clearTimeout(waiting);
+        left -= 1;
         onEnd();
       };
-      SystemSpeech.speak(text, {
+      speakOut(text, {
         language,
         rate: speed,
         ...(voice ? { voice } : {}),
@@ -116,11 +145,15 @@ function systemVoice(speed: number): Voice {
         onBoundary: ({ charIndex }: { charIndex: number }) => onReach(charIndex),
         onDone: over,
         onError: over,
-        // The system has given the loudspeaker to something else.
-        onStopped: () => void stopSpeaking(),
+        // The system has given the loudspeaker to something else. It says so also of what was stopped here,
+        // when another voice may have begun.
+        onStopped: () => {
+          if (!isOver) stopSpeaking();
+        },
       });
     },
     stop() {
+      isOver = true;
       clearTimeout(waiting);
       void SystemSpeech.stop();
     },
@@ -135,6 +168,11 @@ let preparingMs = 35;
 /** How long a recording lasts, when it can be told: those of the natural voice are never compressed. */
 const lengthOf = ({ byteLength }: ArrayBuffer, mimeType: string) =>
   mimeType === 'audio/wav' ? (byteLength - 44) / 88.2 : undefined;
+/**
+ * A recording that takes so much longer than it lasts is not being heard. Nobody says it when earphones are
+ * taken off, or when a phone in silent mode does not even begin.
+ */
+const LATE_MS = 5_000;
 
 interface Piece {
   length: number;
@@ -155,16 +193,21 @@ function atItsPace(pieces: readonly Piece[]): number {
 }
 
 /** A voice of the server. Every piece is asked for at once, and heard after the one before. */
-function serverVoice(voice: VoiceName): Voice {
+function serverVoice(voice: VoiceName, kind: Kind): Voice {
   const natural = isNaturalVoice(voice);
   const connection = new AbortController();
   const { signal } = connection;
   const queue: Piece[] = [];
   let stopSound: (() => void) | null = null;
+  let late: ReturnType<typeof setTimeout> | undefined;
   let arrivedAt = 0;
-  const advance = () => {
+  const silence = () => {
+    clearTimeout(late);
     stopSound?.();
     stopSound = null;
+  };
+  const advance = () => {
+    silence();
     queue.shift();
     void queue[0]?.play();
   };
@@ -185,14 +228,17 @@ function serverVoice(voice: VoiceName): Voice {
         play: async () => {
           try {
             const { data, mimeType } = await sound;
-            await setAudioModeAsync(LOUD);
+            await setAudioModeAsync(audioModeOf(kind));
             if (signal.aborted) return;
             stopSound = playSound(data, mimeType, (error) => {
               if (signal.aborted) return;
               advance();
               onEnd(error && (isRefusal(error) ? error : new UserError(t('chat.notRead'))));
             });
-            onReach(0, lengthOf(data, mimeType));
+            const lastsMs = lengthOf(data, mimeType);
+            // The rest is not said either: it would be heard by who is around.
+            late = setTimeout(stopSpeaking, (lastsMs ?? 4 * length * CHARACTER_MS) + LATE_MS);
+            onReach(0, lastsMs);
           } catch (error) {
             if (signal.aborted) return;
             advance();
@@ -216,8 +262,7 @@ function serverVoice(voice: VoiceName): Voice {
     },
     stop() {
       connection.abort();
-      stopSound?.();
-      stopSound = null;
+      silence();
     },
   };
 }
@@ -248,6 +293,7 @@ export class Reader {
     private id: string,
     private voice: Voice,
     private readonly speed: number,
+    private readonly kind: Kind,
     /** Goes on in the place of a voice that cannot. */
     private spare: (() => Voice) | null = null,
   ) {}
@@ -296,15 +342,15 @@ export class Reader {
     this.fill();
   }
 
-  /** Returns how much of the answer has been said. */
-  stop(): number {
+  /** Returns how much of the answer has been said, if it is one. */
+  stop(): number | null {
     const [line] = this.lines;
     const { said } = useSpeech.getState();
     const heard = (said > 0 && line?.at[Math.min(said, line.at.length - 1)]) || this.heard;
     this.stopped = true;
     this.voice.stop();
     this.leave();
-    return heard;
+    return this.kind === 'answer' ? heard : null;
   }
 
   private leave(): void {
@@ -392,7 +438,8 @@ export class Reader {
   }
 
   private end(line: Line, error: unknown): void {
-    if (error && isRefusal(error)) {
+    const isNotice = this.kind === 'notice';
+    if (error && isRefusal(error) && !isNotice) {
       useSpeech.setState({ words: '', said: 0, refused: true });
       return;
     }
@@ -405,7 +452,7 @@ export class Reader {
     }
     if (error) {
       stopSpeaking();
-      showError(error);
+      if (!isNotice) showError(error);
       return;
     }
     this.lines.splice(0, this.lines.indexOf(line) + 1);
@@ -417,27 +464,38 @@ export class Reader {
 /** A voice for an answer, with the settings of the user. */
 export function createReader(
   id: string,
-  { voice = whoReads(), speed = currentSettings().voice.speed }: Partial<VoiceOptions> = {},
+  {
+    voice = whoReads(),
+    speed = currentSettings().voice.speed,
+    kind = 'answer',
+  }: Partial<ReaderOptions> = {},
 ): Reader {
-  const ofDevice = () => systemVoice(speed);
-  if (voice === null) return new Reader(id, ofDevice(), speed);
-  // A natural voice needs memory and time, which can be missing. An answer is better read by another.
-  const spare = isNaturalVoice(voice) && hasVoice() ? ofDevice : null;
-  return new Reader(id, serverVoice(voice), speed, spare);
+  const ofDevice = () => systemVoice(speed, kind);
+  if (voice === null) return new Reader(id, ofDevice(), speed, kind);
+  // A natural voice needs memory and time, which can be missing. An answer is better read by another. A
+  // browser may also let only the voice of the device begin by itself.
+  const spare = (isNaturalVoice(voice) || kind === 'notice') && hasVoice() ? ofDevice : null;
+  return new Reader(id, serverVoice(voice, kind), speed, kind, spare);
 }
 
 /** Reads a whole text, instead of whatever is being read. To be called while the user presses. */
 export function speak(
   messageId: string,
   markdown: string,
-  options: Partial<VoiceOptions> = {},
+  options: Partial<ReaderOptions> = {},
 ): void {
   stopSpeaking();
   prepareVoice(false, options.voice);
   createReader(messageId, options).write(markdown, true);
 }
 
-/** Silence. Returns how much of the answer had been said, or null when nothing was being read. */
+/** Says something that nobody has asked for. Where no voice can begin by itself, it stays unsaid. */
+export function speakUp(id: string, text: string): void {
+  stopSpeaking();
+  createReader(id, { kind: 'notice' }).write(text, true);
+}
+
+/** Silence. Returns how much of the answer had been said, or null when no answer was being read. */
 export const stopSpeaking = (): number | null => current?.stop() ?? null;
 onSessionEnd(stopSpeaking);
 

@@ -10,6 +10,7 @@ import { ProjectChooser } from '@/components/project-chooser';
 import { Header, Screen, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
 import { useDictation, type Dictation } from '@/hooks/use-dictation';
+import { useOnceWritten } from '@/hooks/use-once-written';
 import { useTranslation } from '@/i18n';
 import { formatDate } from '@/i18n/format';
 import { NoteKeeper } from '@/services/notes';
@@ -58,6 +59,7 @@ function Editor({ note, projectId }: { note: Note | null; projectId: string | nu
     // What could not be saved stays on the page.
     if (saved !== false) goBack();
   };
+  const finish = useOnceWritten(dictation, () => void leave());
   const remove = useAction(API.deleteNote, {
     refreshes: [API.listNotes],
     onSuccess: () => {
@@ -83,17 +85,10 @@ function Editor({ note, projectId }: { note: Note | null; projectId: string | nu
           back={note ? 'arrow' : 'close'}
           title={noteTitle(text) || t('notes.new')}
           subtitle={note && t('notes.created', { date: formatDate(note.createdAt) })}
-          onBack={() => void leave()}
+          onBack={finish}
         />
       }
-      footer={
-        <Button
-          kind="primary"
-          label={t('common.done')}
-          busy={saving}
-          onPress={() => void leave()}
-        />
-      }
+      footer={<Button kind="primary" label={t('common.done')} busy={saving} onPress={finish} />}
     >
       <Field
         label={t('notes.one')}

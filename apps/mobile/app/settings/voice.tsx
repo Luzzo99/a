@@ -66,6 +66,14 @@ export default function VoiceSettings() {
             value={voice.speakReplies}
             onChange={(speakReplies) => save({ speakReplies })}
           />
+          <Divider />
+          <Toggle
+            title={t('voiceSettings.speakNotices')}
+            text={t('voiceSettings.speakNoticesText')}
+            value={voice.speakReplies && voice.speakNotices}
+            onChange={(speakNotices) => save({ speakNotices })}
+            disabled={!voice.speakReplies}
+          />
         </Section>
       ) : (
         <Text variant="callout" tone="muted">

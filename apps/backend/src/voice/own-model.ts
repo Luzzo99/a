@@ -161,8 +161,8 @@ export class OwnModel<Asked, Answer> {
   }
 
   async remove(): Promise<void> {
-    await this.close();
     this.isReady = false;
+    await this.close();
     this.received = 0;
     this.problem = null;
     await this.home.remove();
@@ -193,9 +193,13 @@ export class OwnModel<Asked, Answer> {
       return answer;
     } catch (error) {
       signal.throwIfAborted();
-      // The next time it starts again from the beginning.
-      if (this.awake === model) this.sleep();
-      this.problem = new ModelProblem(texts.stopped);
+      // Somebody has just thrown it away.
+      if (!this.isReady) throw new AppError('conflict', texts.absent);
+      if (this.awake === model) {
+        // The next time it starts again from the beginning.
+        this.sleep();
+        this.problem = new ModelProblem(texts.stopped);
+      }
       throw new AppError('internal_error', texts.broken, { cause: error });
     }
   }

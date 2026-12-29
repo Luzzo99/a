@@ -25,14 +25,14 @@ import {
 } from '@/components/icons';
 import { useShownHere } from '@/hooks/use-shown-here';
 import { useTranslation } from '@/i18n';
-import { useCapabilities, useStandalone } from '@/services/capabilities';
+import { useCapabilities } from '@/services/capabilities';
 import { askCorrection } from '@/services/corrections';
 import { useGreeting, useManners } from '@/services/manners';
 import { usePages } from '@/services/query';
 import { useSettings } from '@/services/settings';
 import { expectAnswer, speakAnyway, useCanSpeak, useSpeech } from '@/services/speech';
 import { captionAt } from '@/services/voice/caption';
-import { deafnessKey } from '@/services/voice/deafness';
+import { deafnessKeys } from '@/services/voice/deafness';
 import { useCanHear, type Deafness } from '@/services/voice/ears';
 import {
   finishTalking,
@@ -42,6 +42,7 @@ import {
   stopListening,
   useListening,
 } from '@/services/voice/listening';
+import { dropNotices } from '@/services/voice/notices';
 import { hasMouse } from '@/services/voice/platform';
 import {
   GREETING,
@@ -137,15 +138,23 @@ export function Talk() {
         ? step.summary || step.title
         : t(`talk.state.${quiet ? (canHear && !hears ? 'touch' : 'idle') : mood}`, manners);
 
+  const silence = { label: t('voice.mute'), onPress: mute };
+  const halt = {
+    label: t('voice.interrupt'),
+    onPress: () => {
+      dropNotices();
+      void interrupt();
+    },
+  };
   /** What a touch on the nucleus does. */
-  const touch: { label: string; onPress: () => void } = finishing
-    ? { label: t('voice.mute'), onPress: mute }
+  const touch = finishing
+    ? silence
     : heard || (talks && !speaking && !answering)
       ? { label: t('talk.finish'), onPress: finishTalking }
       : running
-        ? { label: t('voice.interrupt'), onPress: () => void interrupt() }
+        ? halt
         : hears && !greets
-          ? { label: t('voice.mute'), onPress: mute }
+          ? silence
           : {
               label: t('nucleus.talk'),
               onPress: canHear ? startListening : () => field.current?.focus(),
@@ -172,6 +181,9 @@ export function Talk() {
     }
   };
   const isDeaf = !canHear || problem !== null;
+  // These need the microphone too.
+  const wantsEars =
+    isDeaf && ears === 'absent' && problem !== 'refused' && problem !== 'noMicrophone';
   const underField = Math.max(insets.bottom, space.md);
   return (
     <KeyboardAvoidingView
@@ -227,7 +239,7 @@ export function Talk() {
             </>
           )
         )}
-        {isDeaf && ears === 'absent' && (
+        {wantsEars && (
           <Button
             icon={Ear}
             label={t('talk.ears')}
@@ -250,11 +262,10 @@ export function Talk() {
         <TalkField
           ref={field}
           autoFocus={hasMouse}
-          running={running}
+          stop={finishing ? silence : running ? halt : undefined}
           hears={hears}
           onHear={canHear ? (hears ? mute : startListening) : undefined}
           onSay={say}
-          onStop={() => void interrupt()}
           onChange={(words) => {
             // Who writes does not want to be heard as well.
             if (words) stopListening();
@@ -350,12 +361,14 @@ function Drawn({ text, live }: { text: string; live: boolean }) {
 function Deaf({ why }: { why: Deafness }) {
   const { t } = useTranslation();
   const manners = useManners();
-  const isHosted = useStandalone();
+  const server = useCapabilities();
   return (
     <View role="alert" style={styles.howStep}>
       <MicOff size={18} color={colors.warning} />
       <Text variant="callout" style={styles.howWords}>
-        {t(deafnessKey(why, isHosted), manners)}
+        {deafnessKeys(why, server)
+          .map((key) => t(key, manners))
+          .join(' ')}
       </Text>
     </View>
   );

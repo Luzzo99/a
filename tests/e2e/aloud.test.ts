@@ -37,6 +37,67 @@ async function staysSilent(page: Page): Promise<void> {
 }
 const speaksByItself = async () => (await user.api.call(API.getSettings)).voice.speakReplies;
 
+describe('a reminder', () => {
+  const HOUR = 3_600_000;
+  const remind = async (message: string) => {
+    const at = new Date(Date.now() + HOUR).toISOString();
+    const { automation } = await user.api.call(API.createAutomation, {
+      body: {
+        name: 'Promemoria',
+        trigger: { type: 'once', at },
+        action: { type: 'reminder', message },
+      },
+    });
+    await user.api.call(API.runAutomation, { params: { id: automation.id } });
+  };
+
+  it('is said as soon as the browser lets him, and a touch on the nucleus silences him', async () => {
+    const page = await app.open('/', user, { voice: 150 });
+    await see(page, 'Tocchi il nucleo per parlare').waitFor();
+    await remind('Annaffiare le piante e il prato, prima che faccia buio');
+    await page.getByRole('alert').getByText('Annaffiare le piante').waitFor();
+    await page.waitForTimeout(2_500);
+    // Nobody has touched the page yet.
+    expect(await texts(page)).toEqual([]);
+    await see(page, /, signore$/).click();
+    await expect
+      .poll(async () => (await spoken(page))[0]?.heard)
+      .toContain('Signore, un promemoria:');
+    await see(page, 'Un tocco e mi fermo').waitFor();
+    await press(page, 'Interrompi JARVIS');
+    await see(page, 'Tocchi il nucleo per parlare').waitFor();
+    await staysSilent(page);
+    expect(await texts(page)).toHaveLength(1);
+  });
+
+  it('comes after the answer, and is what the user talks about then', async () => {
+    const { model } = app.server;
+    const page = await app.open('/', user, { voice: 30 });
+    const writing = model.hold('A Torino piove. Porta', ' l’ombrello.');
+    await write(page, 'Che tempo fa domani');
+    await writing.started;
+    await expect.poll(() => texts(page)).toEqual(['A Torino piove.']);
+    await remind('Chiamare il medico');
+    // It is for a screen reader too, but this one is left to JARVIS.
+    await page.getByRole('button', { name: 'Chiamare il medico' }).waitFor();
+    await staysSilent(page);
+    writing.release();
+    const all = [
+      'A Torino piove.',
+      'Porta l’ombrello.',
+      'Signore, un promemoria: Chiamare il medico',
+    ];
+    await expect.poll(() => texts(page)).toEqual(all);
+
+    model.reply('Tra dieci minuti glielo ricordo.');
+    await write(page, 'Ricordamelo tra dieci minuti');
+    await expect
+      .poll(async () => (await texts(page)).at(-1))
+      .toBe('Tra dieci minuti glielo ricordo.');
+    expect(model.agentRequests.at(-1)?.system).toContain('«Promemoria: Chiamare il medico»');
+  });
+});
+
 describe('the chat', () => {
   it('is answered aloud from the first message, before the end of the answer', async () => {
     const { model } = app.server;

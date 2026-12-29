@@ -1,6 +1,8 @@
 import type { SpeechProvider } from '@jarvis/ai-engine';
+import type { AppError } from '@jarvis/shared';
 import { API, type UserEvent } from '@jarvis/types';
 import { recordingOf } from '@jarvis/voice-engine/testing';
+import { wav } from '@jarvis/voice-engine/wav';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { codeOf } from '../support/errors';
 import { Harness, type TestUser } from '../support/harness';
@@ -89,6 +91,33 @@ describe('private listening', () => {
     expect(home.opened).toBe(1);
   });
 
+  it('refuses what would keep everybody else waiting', async () => {
+    const before = home.asked.length;
+    // Eight thousand samples a second: more than a minute in less than a megabyte.
+    const endless = wav([new Float32Array(61 * 8_000)], 8_000);
+    expect(await codeOf(hear(user, endless))).toBe('payload_too_large');
+    expect(home.asked).toHaveLength(before);
+
+    const { understood } = home;
+    let answer: (words: string) => void = () => undefined;
+    home.understood = () => new Promise((resolve) => (answer = resolve));
+    const refused: string[] = [];
+    const heard: string[] = [];
+    const all = Array.from({ length: 8 }, () =>
+      hear(user, wavOf(['ciao'])).then(
+        (words) => heard.push(words),
+        (error: unknown) => refused.push((error as AppError).code),
+      ),
+    );
+    await expect.poll(() => refused).toEqual(['rate_limited', 'rate_limited']);
+    expect(heard).toEqual([]);
+    home.understood = understood;
+    answer('Che ore sono?');
+    await Promise.all(all);
+    expect(heard).toEqual(Array(6).fill('Che ore sono?'));
+    expect(await hear(user, wavOf(['ciao']))).toBe('Che ore sono?');
+  });
+
   it('starts again after it has stopped, and can go away', async () => {
     const { api } = user;
     home.breaks = true;
@@ -107,6 +136,21 @@ describe('private listening', () => {
     const { items } = await api.call(API.listAudit, { query: { area: 'voice' } });
     expect(items.map(({ action }) => action)).toEqual(['voice.ears_removed', 'voice.ears_fetched']);
   });
+});
+
+it('is not said to have stopped when it is thrown away while it listens', async () => {
+  const home = new FakeEarsHome(true, () => new Promise(() => undefined));
+  const server = await Harness.start({ overrides: { earsHome: home } });
+  const user = await server.signUp();
+  const asked = codeOf(hear(user, wavOf(['ciao'])));
+  await expect.poll(() => home.asked).toHaveLength(1);
+  expect(await user.api.call(API.removeOwnModel, EARS)).toMatchObject({ state: 'absent' });
+  expect(await asked).toBe('conflict');
+  expect(await user.api.call(API.getOwnModel, EARS)).toMatchObject({
+    state: 'absent',
+    problem: null,
+  });
+  await server.close();
 });
 
 it('leaves what is not waited for any more, and does not take it for a failure', async () => {
@@ -155,6 +199,18 @@ describe('who hears, when there are more', () => {
     // Who can already be heard has no need of it.
     const { items } = await user.api.call(API.listSuggestions);
     expect(items.map(({ key }) => key)).not.toContain('private-listening');
+    await server.close();
+  });
+
+  it('never gives to others what was meant to stay here, not even when it breaks', async () => {
+    const home = new FakeEarsHome(true);
+    home.breaks = true;
+    const server = await Harness.start({ overrides: { earsHome: home, speech } });
+    const user = await server.signUp();
+    const before = transcribed.length;
+    expect(await codeOf(hear(user, wavOf(['ciao'])))).toBe('internal_error');
+    expect(transcribed).toHaveLength(before);
+    server.takeErrors();
     await server.close();
   });
 

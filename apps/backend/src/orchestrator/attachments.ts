@@ -5,14 +5,18 @@ import {
   type GenerateRequest,
   type ModelMessage,
 } from '@jarvis/ai-engine';
-import { AppError, isAppError } from '@jarvis/shared';
+import { AppError, drawingsAsTables, isAppError } from '@jarvis/shared';
 import type { Attachment, Locale } from '@jarvis/types';
-import { say } from '../core/language';
+import { say, tableWords } from '../core/language';
 import type { MessageRow } from '../database/conversations';
 import { describeCorrection } from './corrections';
 
 /** The name of a file, that somebody else may have chosen. */
 export const safeName = (name: string): string => safeWords(name, 100) || 'senza nome';
+
+/** What JARVIS has written, without the code that the app draws. */
+export const drawnInWords = (content: string): string =>
+  drawingsAsTables(content, tableWords('it'), 'it');
 
 /** A message in words only, for whoever cannot look at what is attached: titles, summaries, calls. */
 export function inWords({
@@ -25,7 +29,7 @@ export function inWords({
     ...attachments.map(
       ({ kind, name }) => `[${kind === 'image' ? 'Foto' : 'Documento'}: ${safeName(name)}]`,
     ),
-    content,
+    drawnInWords(content),
   ]
     .filter(Boolean)
     .join(' ');

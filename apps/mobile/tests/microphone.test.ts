@@ -13,6 +13,7 @@ beforeEach(() => {
 /** The microphone of a phone. */
 let mockAllowed = true;
 let mockWorks = true;
+let mockOpening: Promise<void> | undefined;
 interface Stream {
   options: object;
   isOn: boolean;
@@ -34,6 +35,7 @@ jest.mock('expo', () => ({
         this.mine.gives = gives;
       }
       async start() {
+        await mockOpening;
         if (!mockWorks) throw new Error('The microphone is in use');
         this.mine.isOn = true;
       }
@@ -59,6 +61,7 @@ describe('the microphone of a phone', () => {
     mockStreams.length = 0;
     mockAllowed = true;
     mockWorks = true;
+    mockOpening = undefined;
   });
 
   it('gives its sound until it is not needed any more', async () => {
@@ -96,6 +99,20 @@ describe('the microphone of a phone', () => {
     life.abort();
     await expect(later).resolves.toBeNull();
     expect(mockStreams).toHaveLength(1);
+  });
+
+  it('is given back also when it opens after nobody needs it any more', async () => {
+    let opens: () => void = () => undefined;
+    mockOpening = new Promise((resolve) => {
+      opens = resolve;
+    });
+    const later = followMicrophone(listener, life.signal);
+    await new Promise(setImmediate);
+    expect(stream()).toMatchObject({ isOn: false, isFree: false });
+    life.abort();
+    opens();
+    await expect(later).resolves.toBeNull();
+    expect(stream()).toMatchObject({ isOn: false, isFree: true });
   });
 });
 
@@ -222,13 +239,14 @@ describe('the microphone of a browser', () => {
     }
     hasWorklet = false;
     await expect(follow(listener, life.signal)).resolves.toBe('stuck');
-    // Who has changed their mind meanwhile is not recorded.
-    const before = contexts.length;
-    const later = follow(listener, life.signal);
+  });
+
+  it('is given back at once by who has changed their mind meanwhile', async () => {
+    const later = load().followMicrophone(listener, life.signal);
     life.abort();
     await expect(later).resolves.toBeNull();
-    expect(track.stop).toHaveBeenCalled();
-    expect(contexts).toHaveLength(before);
+    expect(track.stop).toHaveBeenCalledTimes(1);
+    expect(contexts).toEqual([]);
   });
 
   it('is followed in the thread of the sound, a fiftieth of a second at a time', () => {

@@ -1,10 +1,11 @@
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
-import { mkdir, readdir, rename, rm, stat, statfs } from 'node:fs/promises';
+import { mkdir, readdir, stat, statfs } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Worker } from 'node:worker_threads';
 import { createGunzip, createGzip } from 'node:zlib';
-import { AppError, retry, withTimeout, type Clock } from '@jarvis/shared';
+import { AppError, withTimeout, type Clock } from '@jarvis/shared';
+import { move, remove } from '../core/files';
 import { pack, unpack } from './archive';
 import type { CheckReply, CheckTask } from './check-worker';
 import { syncFolder, syncNames, type EmbeddedDatabase } from './embedded';
@@ -69,20 +70,6 @@ export async function sizeOf(folder: string): Promise<number> {
   }
   return bytes;
 }
-
-/** On Windows an antivirus that is reading a file keeps everybody else away for a moment. */
-function patiently<T>(task: () => Promise<T>): Promise<T> {
-  return retry(task, {
-    attempts: 8,
-    baseDelayMs: 100,
-    maxDelayMs: 2_000,
-    shouldRetry: (error) =>
-      ['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY'].includes((error as { code?: string }).code ?? ''),
-  });
-}
-
-const move = (from: string, to: string) => patiently(() => rename(from, to));
-const remove = (path: string) => patiently(() => rm(path, { recursive: true, force: true }));
 
 /** Reads the whole database of a folder, in a thread of its own. */
 async function readThrough(dir: string, signal?: AbortSignal): Promise<void> {

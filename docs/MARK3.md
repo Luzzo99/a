@@ -154,6 +154,7 @@ se accetterà la conferma dal telefono; l'alternativa è l'automazione di Window
 | Viva voce                             | Sì, con la cancellazione dell'eco del telefono                                                                          |
 | Ascolto permanente ad app chiusa      | **No.** iOS non lo concede a nessuna app. JARVIS non finge: serve un gesto, o Siri                                      |
 | Avvio con la voce o con un tasto      | Sì, con un comando rapido: «Ehi Siri, parla con JARVIS», tasto Azione, due colpetti sul retro. In Safari serve un tocco |
+| Promemoria detti a voce               | Sì con JARVIS aperto e lo schermo acceso. Altrimenti iOS lascia suonare una notifica, non parlare                       |
 | Sveglia vera, che suona in silenzioso | Solo con AlarmKit, da iOS 26 e nell'app installata. Altrimenti è una notifica, e l'app lo dice                          |
 | Nella versione web sulla Home         | Microfono e notifiche sì, con `https`. Il riconoscimento di Safari lì non funziona: la voce la capisce il tuo PC        |
 | Nella pagina di claude.ai             | Sì in Safari, dopo il permesso di claude.ai. Dentro l'app di Claude il microfono non è concesso: si detta da tastiera   |
@@ -169,7 +170,7 @@ In ordine di valore. Ognuna finisce con prove, documenti e un invio.
 | 3   | Server sul PC, Tailscale, cervello Claude | JARVIS intero dall'iPhone, ovunque, senza chiavi a pagamento, con un'installazione guidata. Manca un PC di casa               | Da verificare |
 | 4   | Agenti e intenzioni                       | Computer, Memory e Data Analysis; agenti che si consultano; JARVIS dice come intende una richiesta; grafici                   | Completata    |
 | 5   | Voce                                      | A mani libere con qualsiasi cervello, voce naturale, ascolto privato, «Ehi Siri». Manca la frase per Siri già pronta nell'app | In corso      |
-| 6   | Assistente quotidiano                     | Agenda e impegni, «organizzami la giornata», riepilogo del mattino, note scritte e dettate; mancano le sveglie                | In corso      |
+| 6   | Assistente quotidiano                     | Agenda e impegni, «organizzami la giornata», riepilogo del mattino, promemoria detti a voce, note; mancano le sveglie         | In corso      |
 | 7   | Ricerca e allegati                        | Foto e file nei messaggi, prezzi a confronto, fonti valutate, archivio delle ricerche, risposte salvate                       | Completata    |
 | 8   | Miglioramento                             | Correggere una risposta, lezioni che restano, suggerimenti su errori e lavori a metà, obiettivi e progetti da riprendere      | Completata    |
 | 9   | Interfaccia MARK 3                        | Plancia olografica, attività in corso, progetti, voce a tutto schermo                                                         | Completata    |

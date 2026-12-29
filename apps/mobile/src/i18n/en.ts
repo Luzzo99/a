@@ -767,14 +767,15 @@ export const en: Dictionary = {
         'The browser does not let me use the microphone. Allow it in the settings of this site, then touch again.',
       refusedHere:
         'I cannot use the microphone here. If a request appears, allow it: the page opens again and you can talk. In the Claude app it is not possible: open this page with Safari or Chrome.',
-      off: 'The iPhone does not let me listen. Check that dictation is on, in Settings > General > Keyboard, and open JARVIS with Safari: from the Home Screen it is not possible.',
+      off: 'The iPhone does not let me listen. Check that dictation is on, in Settings > General > Keyboard, and open JARVIS with Safari: from the Home Screen the phone does not recognise speech.',
       noMicrophone: 'I cannot find a microphone.',
       offline: 'To understand your voice the browser needs the connection.',
-      broken:
-        'The speech recognition of the browser does not answer. Try again in a while, or use the microphone of the keyboard.',
+      own: 'With private listening, instead, I can hear you from there too.',
+      broken: 'The speech recognition of the browser does not answer. Try again in a while.',
       unreachable:
         'To understand your voice I need the computer where JARVIS runs, which is not answering now. Try again in a while.',
-      stuck: 'I cannot hear you. Try again in a while, or use the microphone of the keyboard.',
+      stuck: 'I cannot hear you. Try again in a while.',
+      keyboard: 'Meanwhile you can use the microphone of the keyboard.',
     },
     ears: 'Turn on private listening',
     how: {
@@ -810,6 +811,9 @@ export const en: Dictionary = {
     addressField: 'Name or title',
     speakReplies: 'Read answers aloud',
     speakRepliesText: 'In chats JARVIS reads every answer while writing it.',
+    speakNotices: 'Announce reminders and notices',
+    speakNoticesText:
+      'JARVIS tells you as soon as it is silent, while the app is open and the screen is on. During quiet hours, if you have chosen them in Notifications, they are only written.',
     speed: 'Speed',
     voice: 'Voice of JARVIS',
     voiceText: 'Used in voice conversations and to read answers.',
@@ -861,12 +865,12 @@ export const en: Dictionary = {
       text: 'What you say becomes text on the computer where JARVIS runs: it is free, and your voice does not go to any service. So JARVIS hears you also from its icon on the Home screen of the iPhone, where the phone does not recognise speech.',
       calls: 'In real-time conversations, though, your voice goes to OpenAI.',
       needs:
-        'The computer of JARVIS needs 700 MB of disk and, while it listens, about 1.5 GB of memory.',
+        'On the computer of JARVIS it takes 1.2 GB of disk to get it ready, then 0.7 stay in use. While it listens it uses about 1.5 GB of memory.',
       arriving: 'Downloading private listening: {{received}} of {{size}} MB',
       preparing: 'Getting private listening ready…',
       here: 'From now on I listen with my own ears, {{name}}.',
       licence: 'Licence of private listening',
-      licenceText: 'Parakeet TDT 0.6B v3, by NVIDIA',
+      licenceText: 'Parakeet TDT 0.6B v3, by NVIDIA (CC BY 4.0), reduced to 8 bits',
       remove: 'Delete private listening',
       removeText:
         'It frees space on the computer where JARVIS runs. You can download it again whenever you like.',
@@ -879,7 +883,8 @@ export const en: Dictionary = {
     heading: 'Say “Hey Siri, talk to JARVIS”',
     text: 'With a shortcut of the iPhone, JARVIS opens from any screen, ready to listen to you. It has to be prepared only once.',
     how: 'How to prepare it',
-    create: 'On the iPhone open the Shortcuts app and tap +.',
+    create:
+      'On the iPhone open the Shortcuts app and tap +. If it asks you to describe the shortcut, tap the button with three lines.',
     action: 'Add the action “Open URLs”: you find it by searching for its name.',
     address: 'In the action, in place of “URL”, paste this address.',
     name: 'Tap the name at the top, change it to “Talk to JARVIS” and save.',
@@ -934,6 +939,14 @@ export const en: Dictionary = {
     text: 'Choose what to see and in which order.',
     up: 'Move up {{name}}',
     down: 'Move down {{name}}',
+  },
+  spokenNotice: {
+    reminder: '{{name}}, a reminder: {{what}}',
+    appointment: '{{name}}, an engagement: {{what}}',
+    approval: '{{name}}, I need your approval: {{what}}',
+    security: '{{name}}, a security notice: {{what}}.',
+    other: '{{name}}, {{what}}',
+    others: '{{name}}, there are {{count}} more notices: they are in the notifications.',
   },
   security: {
     title: 'Security',
@@ -1053,7 +1066,7 @@ export const en: Dictionary = {
     deleteForever: 'Delete forever',
     continue: 'Continue',
     accountDeleted: 'Account deleted',
-    note: 'To answer, the server sends {{ai}} your messages and the parts of memories and documents it needs. Passwords and keys of connected services are never sent.',
+    note: 'To answer, the server sends {{ai}} your messages, the parts of memories and documents it needs and the notices of the last half hour. Passwords and keys of connected services are never sent.',
     noteDemo: 'This server is in demo mode: it sends no data to artificial intelligence services.',
   },
   consent: {
@@ -1063,9 +1076,9 @@ export const en: Dictionary = {
     aiText: 'It is not a person and it can be wrong: check important information.',
     provider: 'It uses {{ai}} to answer you',
     providerText:
-      'OpenAI is another company. It receives the messages you write with the photos and files you attach, your voice when you talk to JARVIS, the parts of memories, documents and connected services needed to answer you, your name, language and time zone.',
+      'OpenAI is another company. It receives the messages you write with the photos and files you attach, your voice when you talk to JARVIS, the parts of memories, documents and connected services needed to answer you, the reminders and notices of the last half hour, your name, language and time zone.',
     claudeText:
-      'It is the artificial intelligence of Anthropic. It answers with your own Claude plan, through the computer where JARVIS runs. It receives the messages you write with the photos and files you attach, the parts of memories, documents and connected services needed to answer you, your name, language and time zone.',
+      'It is the artificial intelligence of Anthropic. It answers with your own Claude plan, through the computer where JARVIS runs. It receives the messages you write with the photos and files you attach, the parts of memories, documents and connected services needed to answer you, the reminders and notices of the last half hour, your name, language and time zone.',
     kept: 'The rest does not get there',
     keptText:
       'The email address of your account, your password and the keys of connected services are not sent.',
@@ -1088,9 +1101,9 @@ export const en: Dictionary = {
     start: 'Start',
     kept: 'What you do is saved only in this browser, which may delete it when you close the page.',
     limits:
-      'To talk, use the microphone of the keyboard. There are no notifications when the page is closed, and no connected services such as Google Calendar and email: they are in the full app.',
+      'There are no notifications when the page is closed, and no connected services such as Google Calendar and email: they are in the full app.',
     providerText:
-      'It is the artificial intelligence of Anthropic, the same as in the Claude app. It receives the messages you write with the photos and files you attach, the parts of memories and documents needed to answer you, your name, language and time zone. Answers count towards your own Claude plan, which asks for your permission the first time.',
+      'It is the artificial intelligence of Anthropic, the same as in the Claude app. It receives the messages you write with the photos and files you attach, the parts of memories and documents needed to answer you, the reminders and notices of the last half hour, your name, language and time zone. Answers count towards your own Claude plan, which asks for your permission the first time.',
     keptText:
       'Conversations, photos, memories and documents are saved only in this browser, which may delete them when you close the page: do not trust it with things you want to keep.',
     automations: 'Reminders and a summary of your day, at the time you choose.',

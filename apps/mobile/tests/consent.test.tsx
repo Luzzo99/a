@@ -16,7 +16,13 @@ import { capabilities, signIn, user } from './support';
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, router: mockRouter }));
 jest.mock('@/hooks/use-dictation', () => ({
-  useDictation: () => ({ available: false, phase: 'idle', toggle: jest.fn(), stop: jest.fn() }),
+  useDictation: () => ({
+    available: false,
+    phase: 'idle',
+    toggle: jest.fn(),
+    stop: jest.fn(),
+    finish: () => false,
+  }),
 }));
 
 const METRICS = {

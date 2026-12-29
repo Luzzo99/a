@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { totalmem } from 'node:os';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { isAppError } from '@jarvis/shared';
 import { createApp } from './api/app';
@@ -11,12 +10,10 @@ import { LogFile } from './core/log-file';
 import { createLogger, type AppLogger } from './core/logger';
 import { keeperOf } from './database/keeper';
 import { migrate } from './database/migrator';
-import { earsIn, voiceIn } from './voice/model-folder';
+import { modelsFor } from './voice/model-folder';
 
 /** After this time the process ends anyway: the platform would kill it. */
 const SHUTDOWN_LIMIT_MS = 28_000;
-/** While they listen the ears take more than a gigabyte: with less than this nothing else would work. */
-const EARS_MEMORY = 4e9;
 
 async function start(): Promise<void> {
   const config = loadConfig(process.env);
@@ -28,12 +25,7 @@ async function start(): Promise<void> {
   const container = await createContainer(config, {
     logger,
     ...(data && { db: data }),
-    // They do one thing at a time: a server for many people would keep them waiting.
-    ...(config.maxAccounts === 1 &&
-      config.role === 'all' && {
-        voiceHome: voiceIn(join(config.dataDir, 'voice')),
-        ...(totalmem() > EARS_MEMORY && { earsHome: earsIn(join(config.dataDir, 'ears')) }),
-      }),
+    ...modelsFor(config),
   });
   await migrate(container.db, logger);
 

@@ -2,12 +2,14 @@ import { AppError } from '@jarvis/shared';
 import { API, DEFAULT_SETTINGS, type Notification, type UserEvent } from '@jarvis/types';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render } from '@testing-library/react-native';
+import type * as SystemSpeech from 'expo-speech';
 import type * as React from 'react';
 import { SignedIn } from '@/components/signed-in';
 import { useShownHere } from '@/hooks/use-shown-here';
 import type * as Events from '@/services/events';
 import { queryClient } from '@/services/query';
 import { saidAlready } from '@/services/said';
+import { endSession } from '@/services/session';
 import { useFeedback } from '@/stores/feedback';
 import { capabilities, signIn } from './support';
 
@@ -23,6 +25,11 @@ jest.mock('expo-router', () => {
 jest.mock('@/services/background', () => ({ startBackgroundRefresh: async () => undefined }));
 jest.mock('@/services/device-bridge', () => ({ runDeviceCommands: async () => undefined }));
 jest.mock('@/services/reminders', () => ({ syncReminders: async () => undefined }));
+const mockAsked: { text: string; options: SystemSpeech.SpeechOptions }[] = [];
+jest.mock('expo-speech', () => ({
+  speak: (text: string, options: SystemSpeech.SpeechOptions) => mockAsked.push({ text, options }),
+  stop: jest.fn(),
+}));
 type Listener = (event: UserEvent) => void;
 jest.mock('@/services/events', () => {
   const listeners = new Set<Listener>();
@@ -60,8 +67,15 @@ function Chat() {
   return null;
 }
 
-beforeAll(() => signIn());
-afterAll(() => queryClient.clear());
+beforeAll(() => {
+  jest.useFakeTimers();
+  return signIn();
+});
+afterAll(async () => {
+  await endSession();
+  jest.useRealTimers();
+  queryClient.clear();
+});
 
 it('says what happens elsewhere, not what is already in front of the user', async () => {
   server
@@ -103,6 +117,14 @@ it('says what happens elsewhere, not what is already in front of the user', asyn
   saidAlready(MEDICINE, 'phone');
   await say({ screen: 'automations', automationId: MEDICINE }, 'reminder');
   expect(toasts()).toHaveLength(1);
+  // It has rung, but only JARVIS says what it was about.
+  await act(() => jest.advanceTimersByTimeAsync(2_000));
+  expect(mockAsked.map(({ text }) => text)).toEqual(['Sir, a reminder: Medicina']);
+  expect(toasts().map(({ text }) => text)).toContain('Medicina');
+  await act(() => {
+    mockAsked[0]?.options.onDone?.();
+    useFeedback.setState({ toasts: toasts().slice(0, 1) });
+  });
   saidAlready(DENTIST, 'phone');
   await say({ screen: 'agenda', appointmentId: DENTIST }, 'reminder');
   expect(toasts()).toHaveLength(1);

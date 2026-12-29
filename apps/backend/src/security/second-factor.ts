@@ -138,7 +138,11 @@ export class SecondFactor {
       await notifications.notify(user.id, {
         kind: 'security',
         text: (locale) => ({
-          title: say(locale, 'Qualcuno conosce la tua password', 'Somebody knows your password'),
+          title: say(
+            locale,
+            "Qualcuno conosce la password dell'account",
+            'Somebody knows the password of the account',
+          ),
           body: say(
             locale,
             `Da ${device.name} la password era giusta, ma il codice era sbagliato ${ALARM_AT} volte. Se non eri tu, cambiala subito.`,

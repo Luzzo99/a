@@ -164,7 +164,9 @@ describe('the second factor', () => {
     for (const attempt of [0, 1, 2, 3, 4]) expect(await codeOf(guess(attempt))).toBe('wrong_code');
     expect(await codeOf(guess(5))).toBe('rate_limited');
     const { items } = await user.api.call(API.listNotifications, { query: {} });
-    const warnings = items.filter(({ title }) => title === 'Qualcuno conosce la tua password');
+    const warnings = items.filter(
+      ({ title }) => title === "Qualcuno conosce la password dell'account",
+    );
     expect(warnings).toHaveLength(1);
     expect(warnings[0]?.body).toContain('Computer ignoto');
     expect((await overview(user)).failedSignIns).toBe(5);

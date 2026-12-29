@@ -137,7 +137,12 @@ export async function updateSettings(
   const { rows } = await db.query<{ settings: Partial<UserSettings> }>(
     `insert into user_settings (user_id, settings) values ($1, $2)
      on conflict (user_id) do update
-       set settings = user_settings.settings || excluded.settings, updated_at = now()
+       set settings = user_settings.settings || excluded.settings
+             || case when excluded.settings -> 'voice' is null then '{}'
+                  else jsonb_build_object('voice',
+                    coalesce(user_settings.settings -> 'voice', '{}') || (excluded.settings -> 'voice'))
+                end,
+           updated_at = now()
      returning settings`,
     [userId, toJson(patch)],
   );

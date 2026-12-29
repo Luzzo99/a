@@ -30,8 +30,24 @@ export function createAudioPlayer({ uri }: { uri: string }) {
     },
   };
 }
-export const setAudioModeAsync = async () => undefined;
+/** How the app has asked to be heard, the last time at the end. */
+export const audioModes: { playsInSilentMode?: boolean; allowsRecording?: boolean }[] = [];
+export const setAudioModeAsync = async (mode: (typeof audioModes)[number]) => {
+  audioModes.push(mode);
+};
 export const requestRecordingPermissionsAsync = async () => ({ granted: true, canAskAgain: true });
 export const RecordingPresets = { HIGH_QUALITY: {} };
-/** The tests of the browser record for real. */
-export const useAudioRecorder = () => ({});
+/** What records what is dictated. The tests of the browser record for real. */
+export const recorder = {
+  uri: null as string | null,
+  isRecording: false,
+  prepareToRecordAsync: async () => undefined,
+  record() {
+    recorder.isRecording = true;
+  },
+  stop: async () => {
+    recorder.isRecording = false;
+    recorder.uri = 'file:///voce.m4a';
+  },
+};
+export const useAudioRecorder = () => recorder;

@@ -8,6 +8,10 @@ export interface Toast {
   text: string;
   tone: 'info' | 'success' | 'error';
   onPress?: () => void;
+  /** It stays at least up to then: while it is being said, for example. */
+  until?: Promise<void>;
+  /** JARVIS says it himself: a screen reader has nothing to add. */
+  isSaid?: boolean;
 }
 
 export interface Choice<T> {
@@ -54,16 +58,14 @@ export const useFeedback = create<FeedbackState>(() => ({ toasts: [], dialog: nu
 const MAX_TOASTS = 3;
 let nextId = 0;
 
-export function showToast(
-  text: string,
-  { tone = 'info', onPress }: { tone?: Toast['tone']; onPress?: () => void } = {},
-): void {
-  nextId += 1;
-  const toast = { id: nextId, text, tone, ...(onPress ? { onPress } : {}) };
-  useFeedback.setState(({ toasts }) => ({
+export function showToast(text: string, options: Partial<Omit<Toast, 'id' | 'text'>> = {}): void {
+  useFeedback.setState(({ toasts }) => {
     // The same words again only make it stay longer.
-    toasts: [...toasts.filter((other) => other.text !== text), toast].slice(-MAX_TOASTS),
-  }));
+    const same = toasts.find((toast) => toast.text === text);
+    const id = same?.id ?? (nextId += 1);
+    const toast: Toast = { tone: 'info', ...options, id, text };
+    return { toasts: [...toasts.filter((other) => other !== same), toast].slice(-MAX_TOASTS) };
+  });
 }
 
 export function closeToast(id: number): void {

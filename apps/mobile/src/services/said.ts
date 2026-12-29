@@ -6,8 +6,8 @@ type Voice = 'phone' | 'server';
 const said = new Map<string, { by: Voice; at: number }>();
 
 /**
- * A reminder can come from this phone, which rings by itself, and from the server. True for the
- * one that comes second, which must be silent.
+ * A reminder can come from this phone, which rings by itself, and from the server. True for the one that
+ * comes second, which must not ring nor appear again. JARVIS can still say it.
  */
 export function saidAlready(id: string, by: Voice): boolean {
   const last = said.get(id);

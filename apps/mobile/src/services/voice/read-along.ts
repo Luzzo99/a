@@ -3,6 +3,7 @@ import { t } from '@/i18n';
 import { useChat } from '@/stores/chat';
 import { currentManners } from '../manners';
 import { createReader, type Reader } from '../speech';
+import { newSpeaker } from './floor';
 
 /** After this long an answer that nobody was waiting for is not news any more. */
 const NEWS_MS = 5_000;
@@ -27,8 +28,10 @@ export function readAlong(conversationId: string): () => void {
   let reader: Reader | null = null;
   let runId: string | null = null;
   let waiting = false;
+  const isAboutToAnswer = newSpeaker();
   const follow = () => {
     const run = useChat.getState().live[conversationId];
+    isAboutToAnswer(run?.phase === 'sending' || run?.phase === 'running');
     if (!run?.runId) return;
     if (run.runId !== runId) {
       runId = run.runId;
@@ -48,6 +51,7 @@ export function readAlong(conversationId: string): () => void {
       reader.write(content, true, id);
       reader = null;
     }),
+    () => isAboutToAnswer(false),
   ];
   return () => leave.forEach((end) => end());
 }

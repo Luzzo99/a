@@ -1,11 +1,12 @@
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import fs, { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Say } from '@jarvis/voice-engine/engine';
 import { humFiles, recordingOf } from '@jarvis/voice-engine/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { earsIn, voiceIn } from '../../src/voice/model-folder';
+import { earsIn, modelsFor, voiceIn } from '../../src/voice/model-folder';
 import type { ModelHome } from '../../src/voice/own-model';
 import { earArchive, humArchive, humSeconds, Publisher, secondsOf } from '../support/voice';
 
@@ -133,6 +134,43 @@ describe('the voice in a folder', () => {
     await expect(fetchTo(home(other.source))).rejects.toThrow('voice.bin');
     await other.stop();
     expect(await home().isReady()).toBe(true);
+    // What was half made does not stay: it can be what has filled the disk.
+    expect(await readdir(folder)).toEqual(['archive', 'files']);
+  });
+
+  it('gives back what somebody left half way before looking for room', async () => {
+    const left = join(folder, 'new');
+    await mkdir(left, { recursive: true });
+    await writeFile(join(left, 'voice.bin'), 'half');
+    const free = vi.spyOn(fs, 'statfs');
+    free.mockImplementation(() => {
+      const bavail = existsSync(left) ? 0 : 1e9;
+      return Promise.resolve({ bavail, bsize: 4_096 }) as never;
+    });
+    syncBuiltinESMExports();
+    try {
+      await fetchTo(home());
+    } finally {
+      free.mockRestore();
+      syncBuiltinESMExports();
+    }
+    expect(await home().isReady()).toBe(true);
+  });
+
+  it('waits for an antivirus that is still looking at what has just been written', async () => {
+    const rename = vi.spyOn(fs, 'rename');
+    const busy = Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+    rename.mockRejectedValueOnce(busy).mockRejectedValueOnce(busy);
+    syncBuiltinESMExports();
+    try {
+      await fetchTo(home());
+      expect(rename).toHaveBeenCalledTimes(3);
+    } finally {
+      rename.mockRestore();
+      syncBuiltinESMExports();
+    }
+    expect(await home().isReady()).toBe(true);
+    expect(await readdir(folder)).toEqual(['files']);
   });
 
   it('is not ready with a file that is missing, or of another version', async () => {
@@ -159,6 +197,26 @@ describe('the voice in a folder', () => {
     const voice = home().open();
     await expect(voice.ask(text('Ciao.'))).rejects.toThrow();
     voice.close();
+  });
+});
+
+describe('the models of a server', () => {
+  const server = { maxAccounts: 1, role: 'all', dataDir: '/data' } as const;
+  const namesOf = (...what: Parameters<typeof modelsFor>) => Object.keys(modelsFor(...what));
+
+  it('are for one person, and the ears only where there is memory for them', () => {
+    expect(namesOf(server, 8e9)).toEqual(['voiceHome', 'earsHome']);
+    // A computer of four gigabytes would have nothing left.
+    expect(namesOf(server, 4.29e9)).toEqual(['voiceHome']);
+    expect(namesOf({ ...server, maxAccounts: null }, 8e9)).toEqual([]);
+    expect(namesOf({ ...server, maxAccounts: 2 }, 8e9)).toEqual([]);
+    expect(namesOf({ ...server, role: 'api' }, 8e9)).toEqual([]);
+  });
+
+  it('look at what a container may use, not at what its computer has', () => {
+    const limit = vi.spyOn(process, 'constrainedMemory').mockReturnValue(512e6);
+    expect(namesOf(server)).toEqual(['voiceHome']);
+    limit.mockRestore();
   });
 });
 

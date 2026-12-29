@@ -169,11 +169,11 @@ export class FakeVoiceHome extends FakeHome<Say, Uint8Array> {
 }
 
 export class FakeEarsHome extends FakeHome<Recording, string> {
-  /** What is understood of each recording, one after the other. */
   constructor(
     here = false,
-    understood: (recording: Recording) => string | Promise<string> = () => 'Ciao',
+    /** What is understood of each recording, one after the other. */
+    public understood: (recording: Recording) => string | Promise<string> = () => 'Ciao',
   ) {
-    super(here, 2_000, understood);
+    super(here, 2_000, (recording) => this.understood(recording));
   }
 }

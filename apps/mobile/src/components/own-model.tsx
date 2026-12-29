@@ -68,6 +68,7 @@ export function OwnModel({ model }: { model: OwnModelName }) {
           icon={FileText}
           title={t(`${texts}.licence`)}
           subtitle={t(`${texts}.licenceText`)}
+          lines={3}
           onPress={() => void openLink(LICENCES[model])}
         />
         <Divider />

@@ -16,6 +16,7 @@ import {
   useDeviceVoice,
   voiceOf,
 } from '@/services/voice/device-voice';
+import { newSpeaker } from '@/services/voice/floor';
 import { onOwnModelChanged } from '@/services/voice/own-models';
 import { useFeedback } from '@/stores/feedback';
 import { capabilities, signIn } from './support';
@@ -59,6 +60,11 @@ const press = async (name: string | RegExp) =>
   fireEvent.press(await screen.findByRole('button', { name }));
 const pick = async (name: string | RegExp) =>
   fireEvent.press(await screen.findByRole('radio', { name }));
+/** `toBeChecked` does not know the switch of Android, where its value has another name. */
+const isOn = (name: string): unknown => {
+  const { value, on } = screen.getByLabelText(name).props as { value?: unknown; on?: unknown };
+  return value ?? on;
+};
 
 beforeEach(async () => {
   await i18n.changeLanguage('it');
@@ -105,6 +111,25 @@ describe('the voice and the personality', () => {
     await press('Salva');
     await waitFor(() => expect(settings.personality.address).toBe(''));
     expect(settings.personality).toEqual({ style: 'friendly', formal: false, address: '' });
+  });
+
+  it('can read the answers and keep the notices in writing, or be silent in both', async () => {
+    await show();
+    const [answers, notices] = ['Leggi le risposte ad alta voce', 'Annuncia promemoria e avvisi'];
+    const turn = async (name: string, on: boolean) =>
+      fireEvent(await screen.findByLabelText(name), 'valueChange', on);
+    await waitFor(() => expect(isOn(notices)).toBe(true));
+    await turn(notices, false);
+    await waitFor(() => expect(settings.voice.speakNotices).toBe(false));
+    expect(isOn(answers)).toBe(true);
+    await turn(notices, true);
+    await waitFor(() => expect(settings.voice.speakNotices).toBe(true));
+    await turn(answers, false);
+    await waitFor(() => expect(settings.voice.speakReplies).toBe(false));
+    // Who wants no answers aloud is not surprised by a voice either. The choice is kept for later.
+    await waitFor(() => expect(isOn(notices)).toBe(false));
+    expect(screen.getByLabelText(notices)).toBeDisabled();
+    expect(settings.voice.speakNotices).toBe(true);
   });
 
   it('does not offer the Lei to who speaks a language without it', async () => {
@@ -234,7 +259,7 @@ describe('private listening', () => {
   it('is downloaded once, and says where the voice goes from then on', async () => {
     await show();
     expect(await screen.findByText(/^Ciò che dici diventa testo nel computer/)).toBeOnTheScreen();
-    expect(screen.getByText(/700 MB di disco/)).toBeOnTheScreen();
+    expect(screen.getByText(/1,2 GB di disco per prepararlo, poi .* 0,7/)).toBeOnTheScreen();
     await press('Scarica (488 MB)');
     expect(server.received(API.fetchOwnModel)).toMatchObject([{ params: { model: 'ears' } }]);
     expect(await screen.findByText('Scarico l’ascolto privato: 0 di 488 MB')).toBeOnTheScreen();
@@ -254,6 +279,13 @@ describe('private listening', () => {
     await press('Elimina');
     await waitFor(() => expect(ears.state).toBe('absent'));
     expect(await screen.findByRole('button', { name: 'Scarica (488 MB)' })).toBeOnTheScreen();
+  });
+
+  it('leaves out who would listen without it', async () => {
+    ears = { ...ears, state: 'ready', received: SIZE };
+    await show();
+    await screen.findByText(/^Ciò che dici diventa testo nel computer/);
+    expect(screen.queryByText(/riconoscimento vocale di questo browser/)).toBeNull();
   });
 
   it('does not speak for the calls, which are of somebody else', async () => {
@@ -316,7 +348,9 @@ describe('the natural voices', () => {
       expect(await screen.findByText('Preparo le voci…')).toBeOnTheScreen();
 
       await become({ state: 'ready' });
-      expect(speak).toHaveBeenCalledWith('voice-new', 'Ecco la mia nuova voce, signore.');
+      expect(speak).toHaveBeenCalledWith('voice-new', 'Ecco la mia nuova voce, signore.', {
+        kind: 'remark',
+      });
       expect(await screen.findByRole('radio', { name: /^JARVIS.*Profonda/ })).toBeChecked();
       expect(screen.getAllByRole('radio')[0]).toBeChecked();
       expect(screen.getByRole('radio', { name: /^Voce 3.*autorevole/ })).not.toBeChecked();
@@ -372,15 +406,33 @@ describe('the natural voices', () => {
     useFeedback.setState({ toasts: [] });
   });
 
-  it('stay silent for who reads the answers by themselves', async () => {
+  it('stay silent for who reads the answers by themselves, or is talking', async () => {
+    const toasts = () => useFeedback.getState().toasts.map(({ text }) => text);
+    const arrive = async () => {
+      useFeedback.setState({ toasts: [] });
+      await press('Scarica (148 MB)');
+      await screen.findByText(/^Scarico le voci/);
+      await become({ state: 'ready', received: SIZE });
+      expect(await screen.findByRole('radio', { name: /^JARVIS.*Profonda/ })).toBeChecked();
+      expect(speak).not.toHaveBeenCalled();
+      expect(toasts()).toEqual(['Ecco la mia nuova voce, signore.']);
+    };
     settings = { ...settings, voice: { ...settings.voice, speakReplies: false } };
+    const { unmount } = await show();
+    await waitFor(() => expect(knowsSettings()).toBe(true));
+    await arrive();
+    await unmount();
+
+    settings = DEFAULT_SETTINGS;
+    voice = { ...voice, state: 'absent', received: 0 };
+    queryClient.clear();
     await show();
     await waitFor(() => expect(knowsSettings()).toBe(true));
-    await press('Scarica (148 MB)');
-    await screen.findByText(/^Scarico le voci/);
-    await become({ state: 'ready', received: SIZE });
-    expect(await screen.findByRole('radio', { name: /^JARVIS.*Profonda/ })).toBeChecked();
-    expect(speak).not.toHaveBeenCalled();
+    const isTalking = newSpeaker();
+    isTalking(true);
+    await arrive();
+    isTalking(false);
+    useFeedback.setState({ toasts: [] });
   });
 
   it('are told from those of OpenAI', async () => {

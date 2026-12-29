@@ -410,7 +410,7 @@ export class GoalService implements StepListener {
             kind: 'approval',
             text: (locale) => ({
               title: say(locale, 'Il piano è pronto', 'The plan is ready'),
-              body: `${say(locale, 'Controlla e approva i passi di', 'Check and approve the steps of')}: ${truncate(goal.objective, 120)}`,
+              body: `${say(locale, 'Da controllare e approvare', 'To be checked and approved')}: ${truncate(goal.objective, 120)}`,
             }),
             data: noticeData(current),
             dedupeKey: `plan:${referenceOf(current)}`,

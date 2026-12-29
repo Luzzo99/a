@@ -3,15 +3,14 @@ import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { useIsFocused } from 'expo-router';
 import type { ReactNode } from 'react';
 import { House, LayoutGrid, ListChecks, MessagesSquare, type LucideIcon } from '@/components/icons';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Choice, tap } from '@/components/button';
+import { Choice } from '@/components/button';
 import { Corners } from '@/components/corners';
-import { Nucleus } from '@/components/nucleus';
+import { NucleusButton } from '@/components/nucleus-button';
 import { FIXED_ROOM, Text } from '@/components/text';
 import { useJarvisState } from '@/hooks/use-jarvis-state';
 import { useTranslation } from '@/i18n';
-import { openVoice } from '@/services/voice/open';
 import { colors, fonts, radius, space, titleLine } from '@/theme';
 
 const TABS = {
@@ -92,17 +91,7 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
         <View accessibilityRole="tablist" style={styles.pages}>
           {pages}
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('nucleus.talk')}
-          onPress={() => {
-            tap();
-            openVoice();
-          }}
-          style={({ pressed }) => [styles.nucleus, pressed && { opacity: 0.75 }]}
-        >
-          <Nucleus size={NUCLEUS} mood={mood} />
-        </Pressable>
+        <NucleusButton size={NUCLEUS} mood={mood} style={styles.nucleus} />
         <Corners />
       </View>
     </View>

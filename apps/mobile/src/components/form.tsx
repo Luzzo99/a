@@ -18,6 +18,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { useGrowingField } from '@/hooks/use-growing-field';
+import { useWriter } from '@/hooks/use-writer';
 import { useTranslation } from '@/i18n';
 import { colors, radius, space, typography } from '@/theme';
 import { Choice, IconButton, tap } from './button';
@@ -60,6 +61,7 @@ export function Field({
   const [visible, setVisible] = useState(false);
   const shown = useShownPassword(secure && visible);
   const input = useGrowingField(multiline ? props.value : undefined);
+  const willWrite = useWriter(props.value);
   useImperativeHandle(ref, () => input.current as TextInputInstance, [input]);
   // When a password is shown or hidden, Chrome 153 takes the caret to the start as soon as it draws it.
   useLayoutEffect(() => {
@@ -97,6 +99,7 @@ export function Field({
           {...props}
           onFocus={(event) => {
             setFocused(true);
+            willWrite();
             props.onFocus?.(event);
           }}
           onBlur={(event) => {

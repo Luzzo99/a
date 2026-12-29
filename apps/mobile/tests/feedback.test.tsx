@@ -1,6 +1,7 @@
 import { AppError } from '@jarvis/shared';
 import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { AccessibilityInfo } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DialogHost, ToastHost } from '@/components/feedback';
 import { i18n } from '@/i18n';
@@ -41,6 +42,29 @@ describe('the notices', () => {
     expect(shown()).toEqual(['Avviata']);
     await act(() => jest.advanceTimersByTime(1_000));
     expect(shown()).toEqual([]);
+  });
+
+  it('are read by the screen reader, unless JARVIS says them himself', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await show();
+    await act(() => showToast('Annaffia le piante'));
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toHaveTextContent('Annaffia le piante');
+    // They stay for as long as he is saying them.
+    let finish: () => void = () => undefined;
+    const until = new Promise<void>((resolve) => (finish = resolve));
+    await act(() => showToast('Annaffia le piante', { until, isSaid: true }));
+    await act(() => jest.advanceTimersByTime(60_000));
+    expect(shown()).toEqual(['Annaffia le piante']);
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button')).toHaveTextContent('Annaffia le piante');
+    await act(async () => finish());
+    await act(() => jest.advanceTimersByTime(3_900));
+    expect(shown()).toEqual(['Annaffia le piante']);
+    await act(() => jest.advanceTimersByTime(200));
+    expect(shown()).toEqual([]);
+    announce.mockRestore();
   });
 
   it('are never too many, nor twice the same', async () => {

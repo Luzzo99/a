@@ -198,5 +198,6 @@ per esempio imitare qualcuno senza il suo consenso. Chi distribuisce JARVIS con 
 e pretendere gli stessi divieti: prima va letta per intero.
 
 Neanche il modello dell'ascolto privato è nel repository. È [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
-di NVIDIA, con licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it), nella versione preparata da
-[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Chi lo distribuisce deve dire di chi è.
+di NVIDIA, con licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it), nella versione ridotta preparata da
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Chi lo distribuisce deve dire di chi è, dare l'indirizzo della
+licenza e avvertire che è stato ridotto: il file `NOTICE`, che JARVIS gli scrive accanto, lo fa già.

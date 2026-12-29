@@ -11,9 +11,8 @@ import { followMicrophone } from './microphone';
 
 /** In seconds. What was said is understood better all together, but it must not become too long. */
 const LONG = 12;
-/** Nor when who speaks never stops. */
+/** More than this is never asked at once: it is cut in the quietest of the last moments. */
 const LONGEST = 24;
-/** Where that is cut: in the quietest moment of the last ones. */
 const LAST = 4;
 
 /** While somebody speaks, what they have said until now is asked for no more often than this. */
@@ -26,6 +25,9 @@ const PATIENCE_MS = 20_000;
 const RETRY_MS = 1_000;
 /** A microphone that works is never silent for this long: even a room has its noise. */
 const DEAF_MS = 3_000;
+/** Some give nothing at all until somebody speaks. One that goes on like this is switched off. */
+const MUTE_MS = 8_000;
+let hasHeard = false;
 
 /** How long the last recording took to be understood. */
 let tookMs = Infinity;
@@ -43,27 +45,32 @@ async function wordsIn({ sound, rate }: Recording, signal: AbortSignal): Promise
   try {
     return await ask();
   } catch (error) {
-    // Who has stopped starts again when it is asked something, and who is asked too much has to rest.
+    // The connection of a phone comes and goes. Who has stopped starts again when it is asked something,
+    // and who is asked too much has to rest.
     const canPass =
-      isAppError(error) && (error.code === 'internal_error' || error.code === 'rate_limited');
+      error instanceof ConnectionError ||
+      (isAppError(error) && (error.code === 'internal_error' || error.code === 'rate_limited'));
     if (!canPass) throw error;
     await sleep(RETRY_MS, signal);
     return ask();
   }
 }
 
-/** Where who does not stop is quietest, lately: there one word ends and another begins. */
-function breathIn({ sound, rate }: Recording): number {
+/** All that was said or, if it is too much, up to where it is quietest: there a word ends and another begins. */
+function beginningOf(said: Recording): Recording {
+  const { sound, rate } = said;
+  const longest = LONGEST * rate;
+  if (sound.length <= longest) return said;
   const step = Math.round(rate / 20);
-  let quietest = sound.length;
+  let quietest = longest;
   let least = Infinity;
-  for (let at = sound.length - LAST * rate; at + 2 * step <= sound.length; at += step) {
+  for (let at = longest - LAST * rate; at + 2 * step <= longest; at += step) {
     const energy = sound.subarray(at, at + 2 * step).reduce((sum, value) => sum + value * value, 0);
     if (energy >= least) continue;
     least = energy;
     quietest = at + step;
   }
-  return quietest;
+  return { sound: sound.subarray(0, quietest), rate };
 }
 
 /**
@@ -72,24 +79,33 @@ function breathIn({ sound, rate }: Recording): number {
  */
 export function openOwnEars({ onOpen, onVoice, onWords, onClose }: EarsListener): Ears {
   const life = new AbortController();
+  const microphone = new AbortController();
   let attention: Attention | null = null;
   let watch: ReturnType<typeof setInterval> | undefined;
+  let openedAt = 0;
   let heardAt = 0;
   let quietSince = 0;
   /** What was understood once and for all, and is not listened to again. */
   let before = '';
   let words = '';
-  let asking: AbortController | null = null;
+  /** What is being understood. If it is final it will not be listened to again, whatever is said next. */
+  let asking: { wait: AbortController; isFinal: boolean } | null = null;
   let askedAt = 0;
   /** Somebody has just stopped speaking. */
   let isDue = false;
+  /** They have, while something final was being understood: the rest is still to be asked for. */
+  let isLate = false;
   let isFinishing = false;
 
-  const close = () => {
-    life.abort();
-    asking?.abort();
+  const closeMicrophone = () => {
+    microphone.abort();
     clearInterval(watch);
     calm();
+  };
+  const close = () => {
+    life.abort();
+    asking?.wait.abort();
+    closeMicrophone();
   };
   const giveUp = (why: Deafness | null) => {
     if (life.signal.aborted) return;
@@ -100,30 +116,45 @@ export function openOwnEars({ onOpen, onVoice, onWords, onClose }: EarsListener)
   const understand = async (ears: Attention) => {
     const { said, isVoice } = ears;
     if (!said) return;
-    asking?.abort();
-    const mine = new AbortController();
-    asking = mine;
-    askedAt = Date.now();
-    const isLong = said.sound.length > (isVoice ? LONGEST : LONG) * said.rate;
-    const sound = isVoice && isLong ? said.sound.subarray(0, breathIn(said)) : said.sound;
+    // On a slow computer, starting again at every pause with more to hear would never come to an end.
+    if (asking?.isFinal) {
+      isLate = true;
+      return;
+    }
+    asking?.wait.abort();
+    const part = beginningOf(said);
+    const isAll = part === said;
+    const isFinal = !isAll || (!isVoice && ears.seconds > LONG);
+    const wait = new AbortController();
+    asking = { wait, isFinal };
+    isLate = false;
+    const sentAt = Date.now();
+    askedAt = sentAt;
     try {
-      const text = await wordsIn({ sound, rate: said.rate }, mine.signal);
-      if (mine.signal.aborted) return;
+      const text = await wordsIn(part, wait.signal);
+      if (wait.signal.aborted) return;
       asking = null;
-      tookMs = Date.now() - askedAt;
+      tookMs = Date.now() - sentAt;
       words = [before, text].filter(Boolean).join(' ');
       const isQuiet = !ears.isVoice;
+      const isBehind = isLate || !isAll;
       // It was only a noise, or it has become too long to be heard again.
-      if (isLong || (isQuiet && !text)) {
+      if (isFinal || (isQuiet && !text)) {
         before = words;
-        ears.forget(isQuiet ? Infinity : sound.length);
+        ears.forget(isQuiet && !isBehind ? Infinity : part.sound.length);
+      }
+      if (isBehind && (isQuiet || isFinishing) && ears.seconds > 0) {
+        onWords(words, false, 0);
+        // Who listens may have closed the ears, or used the words.
+        if (!life.signal.aborted && !asking) void understand(ears);
+        return;
       }
       const settled = isQuiet || isFinishing;
       isFinishing = false;
       if (isQuiet) onVoice?.(false);
       onWords(words, settled, isQuiet ? Date.now() - quietSince : 0);
     } catch (error) {
-      if (mine.signal.aborted) return;
+      if (wait.signal.aborted) return;
       const isAway =
         error instanceof ConnectionError || (isAppError(error) && error.code === 'timeout');
       giveUp(isAway ? 'unreachable' : 'stuck');
@@ -132,6 +163,12 @@ export function openOwnEars({ onOpen, onVoice, onWords, onClose }: EarsListener)
 
   const hear = (sound: Float32Array, rate: number) => {
     heardAt = Date.now();
+    if (isFinishing) return;
+    if (!hasHeard) {
+      openedAt ||= heardAt;
+      hasHeard = sound.some((value) => value !== 0);
+      if (!hasHeard && heardAt - openedAt > MUTE_MS) return giveUp('stuck');
+    }
     if (!attention) {
       attention = new Attention(rate, (isSpeaking) => {
         isDue = !isSpeaking;
@@ -149,7 +186,8 @@ export function openOwnEars({ onOpen, onVoice, onWords, onClose }: EarsListener)
     rise(attention.level);
     if (attention.isVoice) {
       const pause = Math.max(GLANCE_MS, 3 * tookMs);
-      isDue = !asking && tookMs < QUICK_MS && heardAt - askedAt >= pause;
+      const isTime = tookMs < QUICK_MS && heardAt - askedAt >= pause;
+      isDue = !asking && (isTime || attention.seconds > LONGEST);
     }
     if (!isDue) return;
     isDue = false;
@@ -157,30 +195,37 @@ export function openOwnEars({ onOpen, onVoice, onWords, onClose }: EarsListener)
   };
 
   void call(API.wakeOwnModel, { params: { model: 'ears' } }).catch(() => undefined);
-  void followMicrophone({ onSound: hear, onEnd: () => giveUp(null) }, life.signal)
+  // Who has finished does not need the microphone any more: the last words are still to come.
+  const lose = (why: Deafness | null) => {
+    if (!isFinishing) giveUp(why);
+  };
+  void followMicrophone({ onSound: hear, onEnd: () => lose(null) }, microphone.signal)
     .catch(() => 'stuck' as const)
     .then((why) => {
+      if (microphone.signal.aborted) return;
       if (why) return giveUp(why);
-      if (life.signal.aborted) return;
       heardAt = Date.now();
       watch = setInterval(() => {
         // One that used to work has been taken away, for a call or because the computer slept.
-        if (Date.now() - heardAt > DEAF_MS) giveUp(attention ? null : 'stuck');
+        if (Date.now() - heardAt > DEAF_MS) lose(attention ? null : 'stuck');
       }, DEAF_MS / 3);
     });
   return {
     forget() {
-      asking?.abort();
+      asking?.wait.abort();
       asking = null;
+      isLate = false;
       isFinishing = false;
       before = '';
       words = '';
       attention?.forget();
     },
-    finish() {
+    finish(forGood = false) {
       const speaks = !!attention?.isVoice && attention.said !== null;
       if (!speaks && !asking) return false;
       isFinishing = true;
+      if (forGood) closeMicrophone();
+      else calm();
       if (attention && speaks) void understand(attention);
       return true;
     },

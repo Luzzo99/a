@@ -70,6 +70,7 @@ sostengono in [TESTING.md](TESTING.md).
 | Agenda del giorno e della settimana, nella Home e a parte | Completata    |                                                                      |
 | Impegni, anche ripetuti, con avviso e sovrapposizioni     | Completata    |                                                                      |
 | Riepilogo della giornata, a voce o ogni mattina           | Completata    | Scritto senza modello                                                |
+| Promemoria e avvisi detti a voce, con l'app aperta        | Da verificare | Provati nel browser; manca un iPhone vero                            |
 | Note scritte, con ricerca                                 | Completata    |                                                                      |
 | Note dettate                                              | Da verificare | Come la dettatura in chat                                            |
 | «Organizzami la giornata», «quali impegni ho?»            | Da verificare | Strumenti e regole sono provati; manca una prova con un modello vero |
@@ -139,8 +140,8 @@ sostengono in [TESTING.md](TESTING.md).
 
 | Dove                        | Stato         | Note                                                                                                     |
 | --------------------------- | ------------- | -------------------------------------------------------------------------------------------------------- |
-| Browser con motore Chrome   | Completata    | 142 prove su 142                                                                                         |
-| Browser con motore Safari   | Completata    | 119 prove; 12 chiedono cose che quella versione non ha, come microfono e notifiche                       |
+| Browser con motore Chrome   | Completata    | 144 prove su 144                                                                                         |
+| Browser con motore Safari   | Completata    | 130 prove; 12 chiedono cose che quella versione non ha, come microfono vero e notifiche                  |
 | Android                     | Da verificare | 8 prove su 8 con Android 14 emulato; manca un telefono vero                                              |
 | iPhone                      | In corso      | Si costruisce e si apre su un iPhone simulato; il file per un iPhone vero è pronto, da firmare           |
 | Server con dominio (Docker) | Completata    | Da verificare il certificato pubblico su un dominio vero                                                 |

@@ -75,6 +75,11 @@ const ClockTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const VoiceSettingsSchema = z.object({
   voice: VoiceNameSchema,
   speakReplies: z.boolean(),
+  /**
+   * JARVIS also says what he has to tell without having been asked, such as a reminder, to who has the
+   * app in front of them. Only where he reads his answers too. An older server does not know of it.
+   */
+  speakNotices: z.boolean().default(true),
   speed: z.number().min(0.5).max(1.5),
 });
 
@@ -113,7 +118,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   memoryEnabled: true,
   biometricApprovals: false,
   sessionDays: 60,
-  voice: { voice: 'jarvis', speakReplies: true, speed: 1 },
+  voice: { voice: 'jarvis', speakReplies: true, speakNotices: true, speed: 1 },
   // Like the butler of the films, until somebody says that they would rather be called otherwise.
   personality: { style: 'professional', formal: true, address: 'signore' },
   notifications: {
@@ -140,5 +145,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   ],
 };
 
-export const UpdateSettingsRequestSchema = UserSettingsSchema.partial();
+export const UpdateSettingsRequestSchema = UserSettingsSchema.extend({
+  // An older app does not know of it: what the user has chosen elsewhere must not change.
+  voice: VoiceSettingsSchema.extend({ speakNotices: z.boolean().optional() }),
+}).partial();
 export type UpdateSettingsRequest = z.infer<typeof UpdateSettingsRequestSchema>;

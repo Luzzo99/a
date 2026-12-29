@@ -5,6 +5,7 @@ import {
   type Tool,
   type ToolRegistry,
 } from '@jarvis/agent-sdk';
+import { safeWords } from '@jarvis/ai-engine';
 import type { MemoryContext, MemoryEngine } from '@jarvis/memory-engine';
 import { scopeDefinition } from '@jarvis/permissions';
 import type { Clock, Logger } from '@jarvis/shared';
@@ -16,10 +17,13 @@ import {
   type Computer,
   type IntegrationProvider,
   type Locale,
+  type Notification,
   type Personality,
 } from '@jarvis/types';
 import type { AgentService } from '../agents/agent-service';
+import { timeOf } from '../core/time';
 import type { UserRow } from '../database/users';
+import type { NotificationService } from '../notifications/notification-service';
 import type { AccessSnapshot, PermissionService } from '../security/permission-service';
 import type { ComputerService } from '../tools/computers/computer-service';
 import type { IntegrationService } from '../tools/integrations/integration-service';
@@ -117,13 +121,37 @@ const TALKS: ReadonlySet<RunChannel> = new Set(['chat', 'voice']);
 /** Whoever the user is talking with must be able to stop everything. */
 const STOPS = 'security_stop';
 
+/** The app says the reminders on every page: "in ten minutes" may be the answer of who is in any chat. */
+const REMINDS = 'reminder_create';
+
 /** Long documents do not fit in the conversation: whoever talks about one must be able to read on. */
 const READS_DOCUMENTS = 'document_read';
 
 /** How many to-dos of its project a conversation knows from the beginning. */
 const PROJECT_TODOS = 6;
 
+/** For so long a notice may be what the user is talking about, without saying it. */
+const NEWS_MINUTES = 30;
+const MOST_NEWS = 5;
+/** A reminder is given whole, with its name: another one may have to repeat it. */
+const NEWS_LENGTH = 650;
+
 const onlyReads = (tool: Tool<ToolServices>) => tool.risk.startsWith('read_');
+
+/** A notice, for the model. `isTrusted` when what it is about has only words of the user. */
+function tellNotice({ kind, title, body, data }: Notification, isTrusted: boolean): string {
+  const isReminder = kind === 'reminder';
+  if (!isTrusted) {
+    const what = data.appointmentId ? 'un impegno' : isReminder ? 'un promemoria' : 'un avviso';
+    return `${what} con parole di altri, che qui mancano`;
+  }
+  // It has the titles of the appointments, which may come from an invitation.
+  const isDay = isReminder && !!data.day && !data.appointmentId;
+  if (isDay) return `il riepilogo della giornata, «${safeWords(title, NEWS_LENGTH)}»`;
+  // The others quote what JARVIS has found or written.
+  const words = isReminder && body && body !== title ? `${title}: ${body}` : title;
+  return `«${safeWords(words, NEWS_LENGTH)}»`;
+}
 
 export interface PreparedAgent {
   agent: AgentDefinition;
@@ -140,6 +168,7 @@ export class RunContextBuilder {
       permissions: PermissionService;
       integrations: IntegrationService;
       computers: ComputerService;
+      notifications: NotificationService;
       work: WorkRepository;
       provenance: Provenance;
       memory: MemoryEngine;
@@ -170,10 +199,11 @@ export class RunContextBuilder {
     const { agents, permissions, integrations, computers, clock } = this.options;
     const { user } = input;
     const talks = TALKS.has(input.channel);
-    const [agent, access, known, project] = await Promise.all([
+    const [agent, access, known, notices, project] = await Promise.all([
       agents.get(user.id, input.agentId),
       permissions.snapshot(user.id),
       input.memoryEnabled ? this.recall(user.id, input.query, input.projectId) : null,
+      talks ? this.describeNotices(user) : '',
       input.projectId ? this.describeProject(user.id, input.projectId) : '',
     ]);
     const selected = this.toolsOf(agent, input);
@@ -227,6 +257,8 @@ export class RunContextBuilder {
         .join('\n\n'),
       lessons: known?.lessons,
       memories: known?.memories,
+      notices,
+      canRemind: tools.some(({ name }) => name === REMINDS),
       summary: input.summary ?? undefined,
     });
     return { agent, tools, system };
@@ -253,7 +285,7 @@ export class RunContextBuilder {
       ...(agent.tools.some((name) => STARTS_TASKS.includes(name)) ? FOLLOWS_TASKS : []),
       ...(input.documents ? [READS_DOCUMENTS] : []),
       ...(talks && input.memoryEnabled ? [KEEPS_LESSONS] : []),
-      ...(talks ? [STOPS] : []),
+      ...(talks ? [STOPS, REMINDS] : []),
     ]);
     return this.options.registry
       .select([...names])
@@ -302,6 +334,25 @@ export class RunContextBuilder {
     ]
       .filter(Boolean)
       .join(' ');
+  }
+
+  /**
+   * What the user has just heard or read: "in ten minutes" is about one of these. All of them are here, or
+   * it would seem to be about another one, but the words of others can only be read with a tool.
+   */
+  private async describeNotices(user: UserRow): Promise<string> {
+    const { notifications, provenance } = this.options;
+    const given = await notifications.lately(user.id, NEWS_MINUTES, MOST_NEWS);
+    const sources = given.map(({ id, data }) => ({
+      id: data.appointmentId ?? data.automationId ?? id,
+    }));
+    const trusted = new Set((await provenance.onlyTrusted(user.id, sources)).map(({ id }) => id));
+    return given
+      .map((notice, index) => {
+        const isTrusted = trusted.has(sources[index]?.id ?? '');
+        return `- ${timeOf(new Date(notice.createdAt), user.timezone)} ${tellNotice(notice, isTrusted)}`;
+      })
+      .join('\n');
   }
 
   /** Memories improve the answer but are not essential: a failure here must not block it. */

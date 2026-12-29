@@ -364,6 +364,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     permissions,
     integrations,
     computers,
+    notifications,
     work,
     provenance,
     memory,

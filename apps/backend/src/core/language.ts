@@ -1,4 +1,4 @@
-import { kindOfSite, type AppError, type SiteKind } from '@jarvis/shared';
+import { kindOfSite, type AppError, type SiteKind, type TableWords } from '@jarvis/shared';
 import type { ErrorCode, Locale } from '@jarvis/types';
 
 /** What the server writes for a person, in their language. */
@@ -38,6 +38,21 @@ const SITES: Record<SiteKind, [it: string, en: string]> = {
   community: ['scritto dagli utenti', 'written by users'],
   other: ['', ''],
 };
+
+/** The titles of the tables that charts and prices become where nobody draws them. */
+export function tableWords(locale: Locale): TableWords {
+  return {
+    label: say(locale, 'Voce', 'Item'),
+    value: say(locale, 'Valore', 'Value'),
+    shop: say(locale, 'Negozio', 'Shop'),
+    price: say(locale, 'Prezzo', 'Price'),
+    shipping: say(locale, 'Spedizione', 'Shipping'),
+    total: say(locale, 'Totale', 'Total'),
+    notes: say(locale, 'Note', 'Notes'),
+    free: say(locale, 'gratuita', 'free'),
+    unknown: say(locale, 'non indicata', 'not stated'),
+  };
+}
 
 /** What a site is, in a few words. Nothing for one that is not known. */
 export function describeSite(url: string, locale: Locale): string {

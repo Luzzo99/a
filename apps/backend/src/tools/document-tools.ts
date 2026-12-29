@@ -1,3 +1,4 @@
+import { safeWords } from '@jarvis/ai-engine';
 import { AppError } from '@jarvis/shared';
 import { z } from 'zod';
 import { say, tool } from './define';
@@ -17,7 +18,7 @@ export const documentTools = [
       return {
         content: items.map((document) => ({
           id: document.id,
-          name: document.name,
+          name: safeWords(document.name, 100),
           status: document.status,
           uploaded: document.createdAt.slice(0, 10),
         })),

@@ -102,6 +102,18 @@ describe('the settings', () => {
     });
   });
 
+  it('are not changed by an app that does not know of them', async () => {
+    const { voice } = await get();
+    await set({ voice: { ...voice, speakNotices: false } });
+    const { speakNotices: _, ...known } = voice;
+    const { voice: after } = await user.api.call(API.updateSettings, {
+      body: { voice: { ...known, speed: 1.25 } },
+    });
+    expect(after).toEqual({ ...voice, speakNotices: false, speed: 1.25 });
+    await set({ memoryEnabled: false });
+    expect((await get()).voice).toEqual(after);
+  });
+
   it('hold the dashboard in the order chosen by the user', async () => {
     const { dashboard } = await get();
     const mine = [...dashboard].reverse().map((widget) => ({ ...widget, visible: false }));
@@ -161,11 +173,12 @@ describe('agents of the user', () => {
     await server.say(user, 'Che cosa cucino?', id);
     const request = server.model.agentRequests.at(-1);
     expect(request?.system).toContain('Proponi ricette con pochi ingredienti');
-    // Whoever talks with the user can learn from what they correct, and can be stopped.
+    // Whoever talks with the user learns from what they correct, can be stopped and reminds them again.
     expect(request?.tools?.map((tool) => tool.name)).toEqual([
       'todo_create',
       'memory_save',
       'security_stop',
+      'reminder_create',
     ]);
 
     const params = { id: agent.id };

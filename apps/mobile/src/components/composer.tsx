@@ -11,12 +11,14 @@ import {
 import { useDictation } from '@/hooks/use-dictation';
 import type { Draft } from '@/hooks/use-draft';
 import { useGrowingField } from '@/hooks/use-growing-field';
+import { useOnceWritten } from '@/hooks/use-once-written';
 import { usePastedFiles } from '@/hooks/use-pasted-files';
+import { useWriter } from '@/hooks/use-writer';
 import { useTranslation } from '@/i18n';
 import { useCapabilities } from '@/services/capabilities';
 import { useNeedsConsent } from '@/services/consent';
 import { useManners } from '@/services/manners';
-import { stopSpeaking } from '@/services/speech';
+import { expectAnswer, stopSpeaking } from '@/services/speech';
 import type { Outgoing } from '@/stores/chat';
 import { colors, radius, typography } from '@/theme';
 import { DraftFiles } from './attachments';
@@ -57,6 +59,11 @@ function Box({
   const { images = false } = useCapabilities() ?? {};
   const { text, setText, files } = draft;
   const field = useGrowingField(text);
+  const willWrite = useWriter(text);
+  const touch = () => {
+    stopSpeaking();
+    willWrite();
+  };
   const dictation = useDictation(setText);
   const recording = dictation.phase === 'recording';
   usePastedFiles(field, draft.add);
@@ -64,10 +71,14 @@ function Box({
   const attachments = files.flatMap(({ attachment }) => attachment ?? []);
   const empty = !content && files.length === 0;
   const ready = !empty && attachments.length === files.length && !running;
+  const send = useOnceWritten(dictation, () => {
+    if (ready) onSend({ content, attachments });
+  });
   const submit = () => {
     if (!ready) return;
-    dictation.stop();
-    onSend({ content, attachments });
+    // It may leave later, and the voice wants to be prepared while something is pressed.
+    if (dictation.phase !== 'idle') expectAnswer();
+    send();
   };
   // With a real keyboard, Enter sends and Shift+Enter starts a new line.
   const onKeyPress = (event: TextInputKeyPressEvent) => {
@@ -109,8 +120,8 @@ function Box({
           }}
           onKeyPress={onKeyPress}
           // Who touches it wants to say something: JARVIS listens. Browsers know only the second.
-          onPressIn={stopSpeaking}
-          onPointerDown={stopSpeaking}
+          onPressIn={touch}
+          onPointerDown={touch}
           multiline
           autoFocus={autoFocus}
           maxLength={MESSAGE_MAX_LENGTH}

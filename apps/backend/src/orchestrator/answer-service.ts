@@ -7,7 +7,7 @@ import {
   truncate,
 } from '@jarvis/shared';
 import { NO_CITATIONS, type AnswerReference, type Citations, type Locale } from '@jarvis/types';
-import { describeSite, say } from '../core/language';
+import { describeSite, say, tableWords } from '../core/language';
 import type { Database } from '../database/client';
 import type { UserRow } from '../database/users';
 
@@ -83,20 +83,6 @@ export class AnswerService {
         .join('\n\n'),
     };
   }
-}
-
-function tableWords(locale: Locale) {
-  return {
-    label: say(locale, 'Voce', 'Item'),
-    value: say(locale, 'Valore', 'Value'),
-    shop: say(locale, 'Negozio', 'Shop'),
-    price: say(locale, 'Prezzo', 'Price'),
-    shipping: say(locale, 'Spedizione', 'Shipping'),
-    total: say(locale, 'Totale', 'Total'),
-    notes: say(locale, 'Note', 'Notes'),
-    free: say(locale, 'gratuita', 'free'),
-    unknown: say(locale, 'non indicata', 'not stated'),
-  };
 }
 
 function describeSources({ sources }: Citations, locale: Locale): string {

@@ -16,12 +16,14 @@ import { saidAlready } from '@/services/said';
 import { useSession } from '@/services/session';
 import { prepareVoiceAtFirstPress } from '@/services/sound';
 import { loadDeviceVoice } from '@/services/voice/device-voice';
-import { showToast } from '@/stores/feedback';
+import { tell } from '@/services/voice/notices';
 
 /** What runs, without showing anything, for as long as somebody is signed in. */
 export function SignedIn() {
   const router = useRouter();
   const unread = useApi(API.getDashboard).data?.unreadNotifications;
+  // How JARVIS tells what happens depends on them, whatever page is open.
+  useApi(API.getSettings);
   const userId = useSession((state) => state.user?.id);
   const needsConsent = useNeedsConsent();
   useEffect(() => {
@@ -34,13 +36,15 @@ export function SignedIn() {
     () =>
       onUserEvent((event) => {
         if (event.type !== 'notification.created') return;
-        const { kind, title, body, data } = event.notification;
-        if (isShown(event.notification)) return;
+        const { notification } = event;
+        if (isShown(notification)) return;
+        const { kind, data } = notification;
         const about = data.appointmentId ?? data.automationId ?? '';
-        if (kind === 'reminder' && saidAlready(about, 'server')) return;
         const href = hrefOf(data);
-        showToast(body ? `${title}\n${body}` : title, {
-          ...(href ? { onPress: () => router.push(href) } : {}),
+        void tell(notification, {
+          // This phone may have rung for it by itself: then only the voice is missing.
+          isWritten: kind === 'reminder' && saidAlready(about, 'server'),
+          ...(href && { open: () => router.push(href) }),
         });
       }),
     [router],

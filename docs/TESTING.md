@@ -9,12 +9,12 @@ OpenAI o Google.
 | Comando                                       | Che cosa prova                                       | Prove |
 | --------------------------------------------- | ---------------------------------------------------- | ----: |
 | `pnpm check`                                  | Formato, lint, tipi, pacchetti, server, app, segreti |       |
-| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   561 |
-| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.386 |
-| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    | 1.118 |
+| `pnpm test:unit`                              | I pacchetti: permessi, agenti, piani, memoria, voce  |   569 |
+| `pnpm test:backend`                           | Il server attraverso la sua API, con database vero   | 1.400 |
+| `pnpm test:mobile`                            | L'app, come iPhone e come Android                    | 1.252 |
 | `pnpm test:page`                              | Il server dentro una pagina, con un Claude simulato  |    72 |
 | `pnpm test:computer`                          | Il programma per il PC, con PowerShell e Git veri    |   153 |
-| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   142 |
+| `pnpm test:e2e`                               | L'app nel browser: contro il server e in una pagina  |   144 |
 | `pnpm test:security`                          | Il server compilato, usato da chi vuole fare danni   |    25 |
 | `pnpm test:perf`                              | Il server compilato, con molte persone e molti dati  |     3 |
 | `pnpm test:personal`                          | Il server compilato sul computer di una persona sola |    17 |
@@ -34,7 +34,7 @@ nell'app installata.
 ### Che cosa serve prima
 
 - **`test:backend`** non ha bisogno di nulla: usa un database incorporato. Con `TEST_DATABASE_URL` e
-  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.393 in tutto).
+  `TEST_REDIS_URL` usa PostgreSQL e Redis veri, e aggiunge le prove tra più processi (1.407 in tutto).
 - **`test:e2e`** usa la versione web dell'app e quella in una pagina: `pnpm build:page` le costruisce tutt'e due, e
   va ripetuto dopo ogni modifica. `BROWSER=webkit` sceglie il motore di Safari invece di quello di Chrome: salta 12
   prove, quasi tutte perché quella versione non ha né microfono né notifiche. Le schermate delle prove non
@@ -136,7 +136,8 @@ non compare.
 `talk.test.ts` conversa con JARVIS con una voce e orecchie finte che si comportano come quelle di Safari: la voce parla
 solo dopo un tocco, dice a che parola è, tace senza avvisare quando non le è permesso; le orecchie di un telefono non
 sentono più nulla dopo che la pagina ha parlato. Controlla turni, interruzioni, eco e dettatura. Con la stessa voce
-`aloud.test.ts` controlla le chat scritte: che la risposta si senta mentre arriva, e che cosa la fa tacere.
+`aloud.test.ts` controlla le chat scritte: che la risposta si senta mentre arriva, e che cosa la fa tacere. Poi fa scattare
+un promemoria: si deve sentire dopo il primo tocco, o quando la risposta in corso è finita.
 
 **Finestre e nomi della pagina.** `page.test.ts` apre JARVIS in due finestre: continua l'ultima, l'altra si riprende il
 posto con un tocco, e chi lo ha perso non può cambiare i dati, neanche quando una delle due è bloccata nel mezzo di una
@@ -195,12 +196,14 @@ registrazioni entravano dal microfono di Chrome e attraversavano tutta l'app; og
 | Parole sbagliate, 10 registrazioni lunghe di persone vere (FLEURS)    | 2,1 %, tra 0 e 2,1 secondi dopo la fine      |
 | 24 frasi brevi, dette da voci sintetiche                              | 23 partite in 0,3–0,6 secondi; la prima in 2 |
 | Parole sbagliate con il rumore dei piatti, 40 registrazioni di FLEURS | 3,6 %, contro 2,3 % senza rumore             |
-| Rumori senza una voce, undici                                         | Nessuna parola inventata                     |
+| Undici rumori sintetici                                               | Nessuna parola inventata                     |
+| Cento rumori veri: piatti, un gatto, una cyclette, acqua              | 41 diventano una parola, come «Okay.»        |
+| «Sì» detto da solo, 40 volte da voci sintetiche                       | Mai scritto giusto: «See.», «C», «Si»        |
 | Preparazione, dopo aver scaricato l'archivio                          | 48 secondi, con meno di 90 MB di memoria     |
 | Memoria mentre ascolta                                                | Fino a 1,4 GB, 1,6 mentre si sveglia         |
 
-I tempi vanno dalla fine della voce alla partenza del messaggio. Una parola sola a volte non viene capita: JARVIS
-continua ad ascoltare.
+I tempi vanno dalla fine della voce alla partenza del messaggio. Una parola detta da sola è il caso più difficile: da così
+poco suono il modello non riconosce la lingua, e tende a scriverla in inglese.
 
 ## Che cosa non è ancora provato
 
@@ -265,6 +268,8 @@ Il riconoscimento e la voce di sistema esistono solo su un telefono vero.
    deve partire da sola.
 10. Con JARVIS sul PC, scarica l'ascolto privato nella stessa pagina e ripeti i passi da 2 a 5 dall'icona nella schermata
     Home. Poi accendi un ventilatore, o fai scorrere l'acqua: deve capirti lo stesso, e non rispondere al rumore.
+11. Di' «Ricordami tra un minuto di bere» e lascia JARVIS aperto: deve dirtelo da solo. Rispondi «ricordamelo tra cinque
+    minuti», toccando prima il nucleo se non ti sta ascoltando: deve capire che cosa.
 
 ## Come si scrive una prova
 

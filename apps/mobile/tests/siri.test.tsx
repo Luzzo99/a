@@ -11,6 +11,7 @@ import { i18n } from '@/i18n';
 import type * as Host from '@/services/host.web';
 import { queryClient } from '@/services/query';
 import { stopSpeaking } from '@/services/speech';
+import { dropNotices } from '@/services/voice/notices';
 import { capabilities, signIn } from './support';
 
 /** How an iPhone opens the page where one talks with JARVIS, and what the page around the app asks of it. */
@@ -24,6 +25,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 jest.mock('@/services/speech', () => ({ stopSpeaking: jest.fn() }));
+jest.mock('@/services/voice/notices', () => ({ dropNotices: jest.fn() }));
 
 const { SafeAreaProvider } = jest.requireActual<typeof SafeArea>('react-native-safe-area-context');
 const show = (page: React.ReactElement) =>
@@ -107,6 +109,8 @@ describe('in a browser', () => {
     expect(stopSpeaking).not.toHaveBeenCalled();
     ask('jarvis:quiet');
     expect(stopSpeaking).toHaveBeenCalledTimes(1);
+    // The other window says what is still to be said.
+    expect(dropNotices).toHaveBeenCalledTimes(1);
     leave();
     // Nobody answers: the page has to do it by itself.
     expect(ask('jarvis:talk')).toBe(false);

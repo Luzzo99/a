@@ -1,5 +1,6 @@
 import { X, type LucideIcon } from '@/components/icons';
 import { StyleSheet, TextInput, View } from 'react-native';
+import { useWriter } from '@/hooks/use-writer';
 import { useTranslation } from '@/i18n';
 import { colors, radius, space, typography } from '@/theme';
 import { IconButton } from './button';
@@ -16,6 +17,7 @@ export function SearchField({
   onChangeText: (text: string) => void;
 }) {
   const { t } = useTranslation();
+  const willWrite = useWriter(value);
   return (
     <View style={styles.box}>
       <Icon size={18} color={colors.faint} />
@@ -28,6 +30,7 @@ export function SearchField({
         inputMode="search"
         value={value}
         onChangeText={onChangeText}
+        onFocus={willWrite}
         style={styles.input}
       />
       {value ? (

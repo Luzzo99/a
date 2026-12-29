@@ -102,9 +102,19 @@ export function ToastHost() {
 
 function ToastItem({ toast }: { toast: Toast }) {
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(toast.text);
-    const timer = setTimeout(() => closeToast(toast.id), toastTime(toast.text));
-    return () => clearTimeout(timer);
+    const { id, text, until, isSaid } = toast;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let isHere = true;
+    const leave = () => {
+      if (isHere) timer = setTimeout(() => closeToast(id), toastTime(text));
+    };
+    if (!isSaid) AccessibilityInfo.announceForAccessibility(text);
+    if (until) void until.then(leave);
+    else leave();
+    return () => {
+      isHere = false;
+      clearTimeout(timer);
+    };
   }, [toast]);
   return (
     <Animated.View
@@ -113,7 +123,8 @@ function ToastItem({ toast }: { toast: Toast }) {
       layout={LinearTransition.duration(160)}
     >
       <Pressable
-        role="alert"
+        // Browsers have an alert read as soon as it appears.
+        role={toast.isSaid ? 'button' : 'alert'}
         onPress={() => {
           closeToast(toast.id);
           toast.onPress?.();

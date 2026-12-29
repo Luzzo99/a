@@ -240,8 +240,8 @@ describe('the personality', () => {
       await server.db.transaction((tx) => tx.script(change.sql));
       return (await api.call(API.getSettings)).voice;
     };
-    expect(await after('m3')).toEqual({ voice: 'jarvis', speakReplies: false, speed: 0.75 });
-    expect(await after('f2')).toEqual({ voice: 'f2', speakReplies: false, speed: 0.75 });
+    expect(await after('m3')).toMatchObject({ voice: 'jarvis', speakReplies: false, speed: 0.75 });
+    expect(await after('f2')).toMatchObject({ voice: 'f2', speakReplies: false, speed: 0.75 });
   });
 
   it('is not for the other agents, whose words JARVIS says again', async () => {

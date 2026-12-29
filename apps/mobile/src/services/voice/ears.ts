@@ -41,9 +41,9 @@ export interface Ears {
   forget: () => void;
   /**
    * The user has nothing to add. Returns whether something is still to be understood: it will be told at
-   * once, also when it was only a noise.
+   * once, also when it was only a noise. `forGood` when nobody will be listened to after that.
    */
-  finish: () => boolean;
+  finish: (forGood?: boolean) => boolean;
   close: () => void;
 }
 

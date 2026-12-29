@@ -1,7 +1,6 @@
-import type { Clock, Logger } from '@jarvis/shared';
+import { isQuietTime, wantsNotice, type Clock, type Logger } from '@jarvis/shared';
 import type {
   NotificationKind,
-  NotificationSettings,
   RegisterPushDeviceRequest,
   ServerCapabilities,
 } from '@jarvis/types';
@@ -28,34 +27,8 @@ export interface PushServiceOptions {
   logger: Logger;
 }
 
-const SETTING_OF: Record<NotificationKind, keyof NotificationSettings | null> = {
-  approval: 'approvals',
-  goal: 'goals',
-  computer: 'goals',
-  reminder: 'reminders',
-  security: 'security',
-  device_command: null,
-};
-
 /** Quiet hours never hold back what the user scheduled or what protects the account. */
 const IGNORES_QUIET_HOURS: ReadonlySet<NotificationKind> = new Set(['reminder', 'security']);
-
-export function isQuietTime(
-  settings: NotificationSettings['quietHours'],
-  now: Date,
-  timezone: string,
-): boolean {
-  if (!settings.enabled || settings.start === settings.end) return false;
-  const time = new Intl.DateTimeFormat('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZone: timezone,
-  }).format(now);
-  return settings.start < settings.end
-    ? time >= settings.start && time < settings.end
-    : time >= settings.start || time < settings.end;
-}
 
 export class PushService {
   /** What it can reach. */
@@ -120,8 +93,7 @@ export class PushService {
     if (!notification || !user) return;
 
     const { notifications: settings } = await getSettings(db, user.id);
-    const setting = SETTING_OF[notification.kind];
-    if (setting && settings[setting] === false) return;
+    if (!wantsNotice(settings, notification.kind)) return;
     if (
       !IGNORES_QUIET_HOURS.has(notification.kind) &&
       isQuietTime(settings.quietHours, clock(), user.timezone)

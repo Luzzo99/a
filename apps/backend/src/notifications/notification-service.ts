@@ -80,6 +80,19 @@ export class NotificationService {
     return toPage(rows, query.limit, toNotification, (row) => ({ at: row.created_at, id: row.id }));
   }
 
+  /** What the user has been told in the last minutes, from the newest. It is the database that says when. */
+  async lately(userId: string, minutes: number, limit: number): Promise<Notification[]> {
+    // The requests to the phone are not for the person.
+    const { rows } = await this.db.query<NotificationRow>(
+      `select * from notifications
+       where user_id = $1 and kind <> 'device_command'
+         and created_at > now() - make_interval(mins => $2)
+       order by created_at desc, id desc limit $3`,
+      [userId, minutes, limit],
+    );
+    return rows.map(toNotification);
+  }
+
   async countUnread(userId: string): Promise<number> {
     const { rows } = await this.db.query<{ count: number }>(
       'select count(*) as count from notifications where user_id = $1 and read_at is null',

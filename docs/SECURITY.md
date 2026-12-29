@@ -277,11 +277,12 @@ I limiti giornalieri si cambiano con le variabili `FREE_*` e `PRO_*`.
 ### Che cosa riceve l'intelligenza artificiale
 
 Per rispondere il server invia a OpenAI, o a Claude se usa il tuo piano: nome visualizzato, lingua, fuso orario e ora; i
-messaggi e il riassunto della conversazione; le foto e i file allegati ai suoi messaggi; i ricordi pertinenti; ciò
-che gli strumenti hanno letto per quella richiesta (parti di documenti, email, eventi, contatti, pagine, ricerche già
-fatte, stato della casa, file e comandi del computer collegato; se chiedi della sicurezza, i dispositivi connessi con il loro indirizzo IP e il nome degli
-account collegati); l'audio di chiamate e dettatura e i testi da leggere ad alta voce. Per trovare ricordi e documenti
-invia i loro testi. Al posto dell'identità invia uno pseudonimo.
+messaggi e il riassunto della conversazione; le foto e i file allegati ai suoi messaggi; i ricordi pertinenti; i
+promemoria e gli avvisi dell'ultima mezz'ora; ciò che gli strumenti hanno letto per quella richiesta (parti di documenti,
+email, eventi, contatti, pagine, ricerche già fatte, stato della casa, file e comandi del computer collegato; se chiedi
+della sicurezza, i dispositivi connessi con il loro indirizzo IP e il nome degli account collegati); l'audio di chiamate e
+dettatura e i testi da leggere ad alta voce. Per trovare ricordi e documenti invia i loro testi. Al posto dell'identità
+invia uno pseudonimo.
 
 Le parole di una ricerca sul web arrivano anche a chi la svolge: la prima volta JARVIS chiede il permesso.
 
@@ -295,10 +296,12 @@ Con Claude restano fuori anche l'audio e i testi per trovare ricordi e documenti
 leggono la voce naturale e quella del telefono resta dov'è. Valgono le condizioni del tuo piano Claude, compresa la scelta
 sull'uso delle conversazioni per migliorare i modelli.
 
-Con l'**ascolto privato** la voce la trascrive il tuo server: non arriva né a OpenAI né a chi ha fatto il browser, e per
-questo non chiede il consenso. Dal dispositivo parte solo ciò che sembra una voce, cifrato come il resto. La registrazione
-sta in memoria finché diventa testo, e non viene scritta su disco né nei log. Il modello si scarica da GitHub una volta
-sola; se l'impronta non è quella attesa viene buttato.
+Con l'**ascolto privato** ciò che detti e ciò che dici in una conversazione a mani libere lo trascrive il tuo server: non
+arriva né a OpenAI né a chi ha fatto il browser, e per questo non chiede il consenso. Se il modello si ferma JARVIS lo
+dice, e non passa la registrazione a nessun altro. Dal dispositivo parte solo ciò che sembra una voce, cifrato come il
+resto. La registrazione sta in memoria finché diventa testo, e non viene scritta su disco né nei log. Il modello si scarica
+da GitHub una volta sola; se l'impronta non è quella attesa viene buttato. Una conversazione in tempo reale con OpenAI è
+un'altra cosa: lì la voce va a OpenAI.
 
 Un incarico di programmazione lo svolge Claude Code dal PC, con il tuo piano: legge i file del progetto che gli servono,
 mai quelli con i segreti.
@@ -324,8 +327,13 @@ Senza OpenAI e senza ascolto privato, la voce di chi parla o detta diventa testo
 quello di Safari è di Apple, quello di Chrome di Google, e può inviare l'audio a chi l'ha fatto. A JARVIS arrivano solo le
 parole.
 
-In ogni caso l'ascolto comincia quando apri la conversazione o tocchi un microfono, si vede sempre sullo schermo, e
-finisce da solo dopo due minuti di silenzio o quando JARVIS non è più davanti.
+In ogni caso l'ascolto comincia quando apri la conversazione o tocchi un microfono, e mentre dura si vede sullo schermo.
+Quando finisce da solo dipende da chi ascolta:
+
+- **a mani libere,** dopo due minuti senza una parola, o appena JARVIS non è più davanti;
+- **dettando,** dopo mezzo minuto di silenzio, o appena apri un'altra pagina o lasci JARVIS. Una registrazione per OpenAI
+  non riconosce il silenzio: dura al massimo due minuti;
+- **in tempo reale con OpenAI,** quando lasci JARVIS o dopo un'ora. Il silenzio non la chiude.
 
 ### Consenso
 

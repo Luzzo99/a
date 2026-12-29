@@ -210,11 +210,10 @@ describe('an automation', () => {
     await see(page, 'Annaffiare le piante').click();
     await press(page, 'Esegui adesso');
     // The reminder arrives here too, while the page is open, and the two notices can both be read.
-    await Promise.all(
-      ['Eseguita', 'Annaffiare le piante'].map((text) =>
-        page.getByRole('alert').getByText(text).waitFor(),
-      ),
-    );
+    await Promise.all([
+      page.getByRole('alert').getByText('Eseguita').waitFor(),
+      page.getByRole('button', { name: /^(Annaffiare le piante\s*){2}$/ }).waitFor(),
+    ]);
     await see(page, 'Ultime esecuzioni').waitFor();
     await page.goBack();
 

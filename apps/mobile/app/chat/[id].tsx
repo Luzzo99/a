@@ -33,6 +33,7 @@ import { useManners } from '@/services/manners';
 import { call, refresh, useApi, usePages } from '@/services/query';
 import { useSettings } from '@/services/settings';
 import { expectAnswer, speakAnyway, stopSpeaking, useCanSpeak, useSpeech } from '@/services/speech';
+import { dropNotices } from '@/services/voice/notices';
 import { openVoice } from '@/services/voice/open';
 import { onAnswer, readAlong } from '@/services/voice/read-along';
 import { explainVolume } from '@/services/voice/volume';
@@ -204,6 +205,7 @@ function Conversation({ id }: { id: string }) {
   };
   const writing = running && live.runId !== null;
   const interrupt = () => {
+    dropNotices();
     stopSpeaking();
     if (writing) void stop(id).catch(showError);
   };

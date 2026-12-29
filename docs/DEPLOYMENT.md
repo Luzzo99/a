@@ -208,10 +208,12 @@ servizi collegati vanno ricollegati.
 qualsiasi telefono. Il server le prende da GitHub (129 MB) e le tiene in `DATA_DIR/voice`: mentre parla occupa circa
 250 MB di memoria in più. Sono offerte solo con `MAX_ACCOUNTS=1` e un processo unico (`ROLE=all`).
 
-**Orecchie.** Nella stessa pagina si scarica l'ascolto privato (488 MB, poi 656 sul disco, in `DATA_DIR/ears`): JARVIS
-trascrive la voce da solo, e dall'icona nella schermata Home dell'iPhone è l'unico modo di parlargli senza OpenAI. Mentre
-ascolta occupa circa 1,4 GB, che libera dopo cinque minuti di silenzio. Valgono le condizioni della voce, e il computer
-deve avere più di 4 GB di memoria. Non serve una scheda video.
+**Orecchie.** Nella stessa pagina si scarica l'ascolto privato (488 MB, in `DATA_DIR/ears`): JARVIS trascrive la voce da
+solo, e dall'icona nella schermata Home dell'iPhone è l'unico modo di parlargli senza OpenAI. Per prepararlo servono 1,2 GB
+liberi sul disco, poi ne occupa 0,7. Mentre ascolta usa circa 1,4 GB di memoria, che libera dopo cinque minuti di silenzio.
+Valgono le condizioni della voce, e il computer deve avere più di 4,5 GB di memoria: in un contenitore conta il limite del
+contenitore. Non serve una scheda video: 4 processori a 2,3 GHz impiegano circa un decimo di secondo per ogni secondo di
+voce. Su un computer più lento le parole arrivano più tardi.
 
 ## Render
 

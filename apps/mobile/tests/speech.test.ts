@@ -1,6 +1,7 @@
 import { AppError } from '@jarvis/shared';
 import { API, DEFAULT_SETTINGS, type VoiceName } from '@jarvis/types';
 import * as SystemSpeech from 'expo-speech';
+import { Platform } from 'react-native';
 import { i18n } from '@/i18n';
 import { readCapabilitiesAgain } from '@/services/capabilities';
 import { keyOf, queryClient } from '@/services/query';
@@ -10,6 +11,7 @@ import {
   createReader,
   speak,
   speakAnyway,
+  speakUp,
   stopSpeaking,
   useSpeech,
 } from '@/services/speech';
@@ -17,7 +19,7 @@ import { useDeviceVoice } from '@/services/voice/device-voice';
 import { readAlong } from '@/services/voice/read-along';
 import { useChat, type LiveRun } from '@/stores/chat';
 import { useFeedback } from '@/stores/feedback';
-import { players } from './fakes/audio';
+import { audioModes, players } from './fakes/audio';
 import { capabilities, settle, signIn } from './support';
 
 /** What the system was asked to say, with what it tells while it does it. */
@@ -58,6 +60,14 @@ const begin = (index: number) => mockAsked[index]?.options.onStart?.();
 const reach = (index: number, character: number) =>
   mockAsked[index]?.options.onBoundary({ charIndex: character });
 const finish = (index: number) => mockAsked[index]?.options.onDone?.();
+/** Where the voice of the device begins at once: a browser wants to see that something is being pressed. */
+function inBrowser() {
+  let browser: jest.ReplaceProperty<typeof Platform.OS>;
+  beforeEach(() => {
+    browser = jest.replaceProperty(Platform, 'OS', 'web' as never);
+  });
+  afterEach(() => browser.restore());
+}
 
 beforeAll(async () => {
   await i18n.changeLanguage('it');
@@ -226,6 +236,36 @@ describe('reading an answer with a natural voice', () => {
     }
   });
 
+  it('ends, with what follows, when nobody is hearing it any more', async () => {
+    // Two seconds each.
+    const long = { ...recording, data: new ArrayBuffer(44 + 176_400) };
+    jest.spyOn(api, 'download').mockResolvedValue(long);
+    jest.useFakeTimers();
+    try {
+      speak('one', 'Prima.\nSeconda.');
+      await jest.advanceTimersByTimeAsync(0);
+      await settle();
+      expect(players).toMatchObject([{ playing: true }]);
+      // Somebody has taken the earphones off, and nothing says so.
+      await jest.advanceTimersByTimeAsync(6_500);
+      expect(reading()).toBe('one');
+      await jest.advanceTimersByTimeAsync(1_000);
+      expect(reading()).toBeNull();
+      expect(players).toMatchObject([{ removed: true }]);
+
+      speak('two', 'Prima.\nSeconda.');
+      await jest.advanceTimersByTimeAsync(0);
+      await settle();
+      players[1]?.finish();
+      await settle();
+      // Each one has its time.
+      await jest.advanceTimersByTimeAsync(6_500);
+      expect(reading()).toBe('two');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('gives way to the voice of the phone when it cannot go on', async () => {
     speak('one', 'Prima.\nSeconda.\nTerza.');
     await settle();
@@ -259,7 +299,62 @@ describe('reading an answer with a natural voice', () => {
   });
 });
 
-describe('reading an answer with the voice of the phone', () => {
+describe('the voice of a phone', () => {
+  it('leaves the microphone alone until it is about to speak', async () => {
+    audioModes.length = 0;
+    const reader = createReader('one');
+    reader.write('Prima', false);
+    await settle();
+    expect(audioModes).toEqual([]);
+    reader.write('Prima frase. Seconda frase.', true);
+    expect(audioModes).toEqual([{ playsInSilentMode: true, allowsRecording: false }]);
+    // The loudspeaker is there first, or the voice would come out of where one puts the ear.
+    expect(asked()).toEqual([]);
+    await settle();
+    expect(asked()).toEqual(['Prima frase. Seconda frase.']);
+    expect(audioModes).toHaveLength(1);
+
+    speak('two', 'Buongiorno');
+    stopSpeaking();
+    await settle();
+    expect(asked()).toHaveLength(1);
+  });
+
+  it('is heard in silent mode also after something that was not, while an answer goes on', async () => {
+    const isHeard = () => audioModes.at(-1)?.playsInSilentMode;
+    const reader = createReader('one');
+    reader.write('Prima frase.', true);
+    await settle();
+    expect(isHeard()).toBe(true);
+    begin(0);
+    finish(0);
+    speakUp('notice', 'Un promemoria.');
+    await settle();
+    expect(isHeard()).toBe(false);
+    begin(1);
+    finish(1);
+    reader.write('Prima frase. Seconda frase.', true);
+    await settle();
+    expect(asked()).toEqual(['Prima frase.', 'Un promemoria.', 'Seconda frase.']);
+    expect(isHeard()).toBe(true);
+  });
+
+  it('goes on when the phone says, late, that what came before has been stopped', async () => {
+    speak('one', 'Prima.');
+    await settle();
+    begin(0);
+    speak('two', 'Seconda.');
+    await settle();
+    mockAsked[0]?.options.onStopped?.();
+    expect(reading()).toBe('two');
+    mockAsked[1]?.options.onStopped?.();
+    expect(reading()).toBeNull();
+  });
+});
+
+describe('reading an answer with the voice of the device', () => {
+  inBrowser();
+
   it('uses the speed of the settings and the voice chosen on this device', () => {
     queryClient.setQueryData(keyOf(API.getSettings), {
       ...DEFAULT_SETTINGS,
@@ -445,22 +540,92 @@ describe('reading an answer with the voice of the phone', () => {
   });
 });
 
-it('gives up without a word where there is no voice at all', () => {
-  jest.useFakeTimers();
-  try {
+describe('something that nobody has asked for', () => {
+  const recording = { data: new ArrayBuffer(44 + 88_200), mimeType: 'audio/wav' };
+  beforeEach(async () => {
+    server.on(API.getCapabilities, { ...capabilities, naturalVoice: 'ready' });
+    await readCapabilitiesAgain();
+    jest.spyOn(api, 'download').mockResolvedValue(recording);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    queryClient.clear();
+  });
+
+  it('is said by the voice that may begin by itself, or not at all', async () => {
+    speakUp('notice', 'Un promemoria.');
+    await settle();
+    // The browser lets nobody play a recording before a touch, but the phone may talk.
+    players[0]?.finish('NotAllowedError');
+    await settle();
+    expect(asked()).toEqual(['Un promemoria.']);
+    expect(useSpeech.getState()).toMatchObject({ messageId: 'notice', refused: false });
+
+    jest.useFakeTimers();
+    try {
+      mockReason = 'refused';
+      speakUp('other', 'Un altro.');
+      await jest.advanceTimersByTimeAsync(0);
+      await settle();
+      players[1]?.finish('NotAllowedError');
+      await settle();
+      expect(asked()).toEqual(['Un promemoria.', 'Un altro.']);
+      await jest.advanceTimersByTimeAsync(1_000);
+      // There is no touch to wait for, and nothing to explain.
+      expect(useSpeech.getState()).toMatchObject({ messageId: null, refused: false });
+      expect(useFeedback.getState().toasts).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('is as silent as the phone, while an answer is heard all the same', async () => {
+    const isHeard = async (begins: () => void) => {
+      begins();
+      await settle();
+      return audioModes.at(-1)?.playsInSilentMode;
+    };
+    expect(await isHeard(() => speakUp('notice', 'Un promemoria.'))).toBe(false);
+    players.at(-1)?.finish('Formato non riconosciuto');
+    await settle();
+    expect(asked()).toEqual(['Un promemoria.']);
+    expect(audioModes.at(-1)?.playsInSilentMode).toBe(false);
+    expect(await isHeard(() => speak('one', 'Una risposta.'))).toBe(true);
+  });
+
+  it('is not an answer of which it matters how much was heard', async () => {
+    const stopHalfway = async (begins: () => void) => {
+      begins();
+      await settle();
+      begin(mockAsked.length - 1);
+      reach(mockAsked.length - 1, 3);
+      return stopSpeaking();
+    };
+    const byPhone = { voice: null };
+    expect(await stopHalfway(() => speak('one', 'Un impegno.', byPhone))).toBe(3);
+    expect(
+      await stopHalfway(() => speak('one', 'Un impegno.', { ...byPhone, kind: 'remark' })),
+    ).toBeNull();
+    expect(
+      await stopHalfway(() => speak('one', 'Un impegno.', { ...byPhone, kind: 'notice' })),
+    ).toBeNull();
+  });
+});
+
+describe('a voice that never says a word', () => {
+  inBrowser();
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('is given up without explaining, where there is none at all', () => {
     mockReason = 'mute';
     speak('one', 'Prima frase. Seconda frase.');
     jest.advanceTimersByTime(1_000);
     expect(useSpeech.getState()).toMatchObject({ messageId: null, refused: false });
     expect(useFeedback.getState().toasts).toEqual([]);
-  } finally {
-    jest.useRealTimers();
-  }
-});
+  });
 
-it('frees a voice that says it is speaking and never begins', () => {
-  jest.useFakeTimers();
-  try {
+  it('is freed, when it says that it is speaking', () => {
     speak('one', 'Prima frase.');
     jest.advanceTimersByTime(20_000);
     expect(reading()).toBeNull();
@@ -469,12 +634,11 @@ it('frees a voice that says it is speaking and never begins', () => {
     begin(1);
     jest.advanceTimersByTime(20_000);
     expect(reading()).toBe('two');
-  } finally {
-    jest.useRealTimers();
-  }
+  });
 });
 
 describe('reading while JARVIS writes', () => {
+  inBrowser();
   const conversationId = 'a3c1f5de-1111-4222-8333-444455556666';
   const live = (change: Partial<LiveRun> | null) =>
     useChat.setState({

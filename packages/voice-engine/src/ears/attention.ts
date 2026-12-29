@@ -24,9 +24,14 @@ const QUIET_ROOM_DB = -72;
 /** What a microphone gives when it is only about to begin: nothing, and then less than there is. */
 const NOTHING_DB = -95;
 const WARM_MOMENTS = 5;
-/** A voice goes up and down: what is as loud as this for so long is not a voice, however loud. */
+/** By now it has begun: if it still gives nothing, it is one that is silent between two words. */
+const BEGUN_MOMENTS = 40;
+/** A voice goes up and down: what is as loud as this for so long is not even a vowel that is held. */
 const STEADY_DB = 5;
-const STEADY_MOMENTS = 20;
+const STEADY_MOMENTS = 40;
+/** At first a microphone gets better and better, and its hiss has to be known sooner. */
+const FIRST_MOMENTS = 75;
+const FIRST_STEADY_MOMENTS = 20;
 
 /** What comes before the first loud moments is a part of the word too. */
 const BEFORE_MOMENTS = 15;
@@ -58,6 +63,7 @@ export class Attention {
   private filled = 0;
   private energy = 0;
 
+  private heard = 0;
   /** For how many moments the microphone has been giving something. */
   private warm = 0;
   private judged = 0;
@@ -107,6 +113,11 @@ export class Attention {
     return { sound, rate: this.rate };
   }
 
+  /** How long that is. */
+  get seconds(): number {
+    return this.kept.length / EACH_SECOND;
+  }
+
   /** Forgets the beginning of what was said, or all of it: then who goes on speaking begins again. */
   forget(samples = Infinity): void {
     let left = samples;
@@ -137,12 +148,13 @@ export class Attention {
 
   /** The room may have become louder: somebody has turned on a fan, or the microphone hears better. */
   private notice(loudness: number): void {
-    this.lately = [...this.lately.slice(1 - STEADY_MOMENTS), loudness];
+    const enough = this.heard > FIRST_MOMENTS ? STEADY_MOMENTS : FIRST_STEADY_MOMENTS;
+    this.lately = [...this.lately, loudness].slice(-enough);
     const highest = Math.max(...this.lately);
     const isSteady = highest - Math.min(...this.lately) < STEADY_DB;
-    if (this.lately.length < STEADY_MOMENTS || !isSteady) return;
+    if (this.lately.length < enough || !isSteady) return;
     if (highest < this.room() + GOES_ON_DB) return;
-    this.quietest = [this.lately.reduce((sum, value) => sum + value, 0) / STEADY_MOMENTS];
+    this.quietest = [this.lately.reduce((sum, value) => sum + value, 0) / enough];
   }
 
   private judge(): void {
@@ -151,14 +163,17 @@ export class Attention {
     this.moment = new Float32Array(this.moment.length);
     this.filled = 0;
     this.energy = 0;
+    this.heard += 1;
     this.warm = moment.loudness > NOTHING_DB ? this.warm + 1 : 0;
-    if (this.warm > WARM_MOMENTS) this.learn(energy);
+    if (this.warm > WARM_MOMENTS || this.heard > BEGUN_MOMENTS) this.learn(energy);
     this.notice(moment.loudness);
 
     const above = moment.loudness - this.room();
     this.loud = [...this.loud.slice(1 - LAST_MOMENTS), above > BEGINS_DB];
     this.quiet = above > GOES_ON_DB ? 0 : this.quiet + 1;
-    if (this.isVoice || (this.kept.length > 0 && this.quiet <= AFTER_MOMENTS)) {
+    // Once some silence has been left out, a word begins there: it must not go before what comes first.
+    const isAfter = this.kept.length > 0 && this.before.length === 0 && this.quiet <= AFTER_MOMENTS;
+    if (this.isVoice || isAfter) {
       this.kept.push(moment.sound);
     } else {
       this.before.push(moment);
@@ -168,7 +183,7 @@ export class Attention {
     }
 
     const isBeginning = this.loud.filter(Boolean).length >= LOUD_MOMENTS;
-    if (!this.isVoice && isBeginning) {
+    if (!this.isVoice && (isBeginning || this.hadBegun())) {
       this.keepBefore();
       this.tell(true);
     } else if (this.isVoice && this.quiet >= QUIET_MOMENTS) {
@@ -178,10 +193,32 @@ export class Attention {
     this.level = this.isVoice ? Math.min(1, Math.max(0, above / LOUDEST_DB)) : 0;
   }
 
+  /**
+   * Who speaks as soon as the microphone opens is taken for the room, until they are silent: only then it
+   * is known how quiet the room is, and a short word is already over.
+   */
+  private hadBegun(): boolean {
+    if (this.heard > LEARNING_MOMENTS) return false;
+    const loudest = this.room() + BEGINS_DB;
+    return this.before.some((_, from) => {
+      const loud = this.before
+        .slice(from, from + LAST_MOMENTS)
+        .map(({ loudness }) => loudness)
+        .filter((loudness) => loudness > loudest);
+      // The hiss of a microphone that gets better and better was louder too, but it only goes down.
+      const rises = loud.some((high, index) =>
+        loud.slice(0, index).some((low) => high - low > STEADY_DB),
+      );
+      return loud.length >= LOUD_MOMENTS && rises;
+    });
+  }
+
   /** The beginning of what is being said, now that it is known that somebody is saying it. */
   private keepBefore(): void {
     const room = this.room();
     const first = this.before.findIndex(({ loudness }) => loudness > room + GOES_ON_DB);
+    const last = this.before.findLastIndex(({ loudness }) => loudness > room + GOES_ON_DB);
+    this.quiet = this.before.length - 1 - last;
     for (const { sound } of this.before.slice(Math.max(0, first - BEFORE_MOMENTS))) {
       this.kept.push(sound);
     }

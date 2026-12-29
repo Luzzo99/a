@@ -52,6 +52,10 @@ export interface PromptInput {
   memories?: string;
   /** Summary of the part of the conversation that is no longer in the messages. */
   summary?: string;
+  /** What JARVIS has just told the user without having been asked, one notice per line. */
+  notices?: string;
+  /** Among the tools there is the one that creates a reminder. */
+  canRemind?: boolean;
   /** Rules specific to the channel (voice, background work). */
   channel?: string;
 }
@@ -98,6 +102,15 @@ ${input.lessons}`);
   }
   const now = [`Data e ora: ${formatNow(input.now, input.user.timezone, input.user.locale)}`];
   if (input.summary) now.unshift(`Riassunto della conversazione fin qui:\n${input.summary}`);
+  if (input.notices) {
+    now.push(`Avvisi arrivati all'utente nell'ultima mezz'ora, dal più recente:
+${input.notices}
+Può parlarne senza dire quale: di solito è il primo di questi. Se ti serve un testo che qui manca, leggilo con uno strumento.${
+      input.canRemind
+        ? " Se dice di ricordarglielo più tardi, crea un nuovo promemoria con le stesse parole, correggendo «oggi» e «domani» se cambia il giorno, e lascia com'è quello che si ripete."
+        : ''
+    }`);
+  }
   if (input.memories) {
     now.unshift(`Cosa ricordi dell'utente (usalo solo se è pertinente, senza elencarlo):
 ${input.memories}`);

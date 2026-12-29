@@ -284,6 +284,8 @@ describe('the server of one person', () => {
     expect(server.log).toContain('JARVIS is ready');
     expect(server.log).not.toContain('anna@example.com');
     expect(server.log).not.toContain('Prima della copia');
+    // Nor what they say.
+    expect(server.log).not.toContain('ciao domani');
   });
 
   it.skipIf(windows)('keeps its files for itself', () => {

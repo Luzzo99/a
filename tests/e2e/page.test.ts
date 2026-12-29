@@ -481,7 +481,8 @@ describe('the page', () => {
     expect(claude.asked).toHaveLength(length);
   });
 
-  it('carries on a goal, and rings a reminder while it is open', async () => {
+  it('carries on a goal, and says a reminder while it is open', async () => {
+    await giveVoice(context, 20);
     const page = await begin();
     const soon = new Date(Date.now() + 4_000).toISOString();
     claude.json('steps', () => ({
@@ -515,6 +516,9 @@ describe('the page', () => {
     await see(page, /^Completato$/).waitFor();
     await see(page, 'Ecco la cena: lasagne e tiramisù').waitFor();
     await see(page, 'Spegni il forno').waitFor({ timeout: 30_000 });
+    await expect
+      .poll(() => page.evaluate(() => window.spoken.map(({ text }) => text)))
+      .toContain('Signore, un promemoria: Spegni il forno');
   });
 
   it('learns from a correction, and takes up again a goal that has stopped', async () => {

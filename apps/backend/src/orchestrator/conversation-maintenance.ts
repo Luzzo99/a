@@ -20,7 +20,7 @@ import type {
 import { getSettings, getUser, type UserRow } from '../database/users';
 import { userReference } from '../security/crypto';
 import type { UsageService } from '../security/usage-service';
-import { inWords } from './attachments';
+import { drawnInWords, inWords } from './attachments';
 import { describeCorrection } from './corrections';
 
 const WINDOW_TOKENS = 12_000;
@@ -185,6 +185,6 @@ function whatTeaches({
   }
   const words = correction
     ? `${describeCorrection({ ...correction, about: null })} ${content}`.trim()
-    : content;
+    : drawnInWords(content);
   return words && (correction || sources.length === 0) ? [{ role, content: words }] : [];
 }

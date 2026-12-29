@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { stopSpeaking } from './speech';
+import { dropNotices } from './voice/notices';
 
 /**
  * Does what the page around the app asks for (`apps/page`): to open where one talks with JARVIS, and to be
@@ -11,11 +12,15 @@ export function followHost(): () => void {
     event.preventDefault();
     router.push('/voice');
   };
+  const quiet = () => {
+    dropNotices();
+    stopSpeaking();
+  };
   window.addEventListener('jarvis:talk', talk);
-  window.addEventListener('jarvis:quiet', stopSpeaking);
+  window.addEventListener('jarvis:quiet', quiet);
   return () => {
     window.removeEventListener('jarvis:talk', talk);
-    window.removeEventListener('jarvis:quiet', stopSpeaking);
+    window.removeEventListener('jarvis:quiet', quiet);
   };
 }
 

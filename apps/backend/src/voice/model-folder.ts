@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, open, readFile, rename, rm, stat, statfs } from 'node:fs/promises';
-import { availableParallelism } from 'node:os';
+import { mkdir, open, readFile, stat, statfs } from 'node:fs/promises';
+import { availableParallelism, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { backoffDelay, sleep } from '@jarvis/shared';
@@ -18,6 +18,8 @@ import {
 import type { Say } from '@jarvis/voice-engine/engine';
 import { Remote } from '@jarvis/voice-engine/remote';
 import type { Recording } from '@jarvis/voice-engine/wav';
+import type { Config } from '../core/config';
+import { FOR_BIG_FILES, move, remove } from '../core/files';
 import type { ModelTask } from './model-worker';
 import { ModelProblem, type EarsHome, type ModelHome, type VoiceHome } from './own-model';
 
@@ -144,6 +146,8 @@ class ModelFolder<Asked, Answer> implements ModelHome<Asked, Answer> {
     const { unreachable, noRoom } = MODELS[this.name];
     try {
       await mkdir(this.folder, { recursive: true, mode: 0o700 });
+      // Somebody may have switched off the computer half way.
+      await remove(this.unfinished, FOR_BIG_FILES);
       await this.checkRoom();
       await this.download(onReceived, signal);
       await this.check(signal);
@@ -241,7 +245,7 @@ class ModelFolder<Asked, Answer> implements ModelHome<Asked, Answer> {
 
   /** What is not the file we know is not kept: nothing of it is ever read. */
   private async throwAway(): Promise<never> {
-    await rm(this.archive, { force: true });
+    await remove(this.archive, FOR_BIG_FILES);
     throw new ModelProblem(MODELS[this.name].wrong);
   }
 
@@ -255,7 +259,6 @@ class ModelFolder<Asked, Answer> implements ModelHome<Asked, Answer> {
 
   private async unpack(signal: AbortSignal): Promise<void> {
     const { name: model, archive, unfinished, files, list } = this;
-    await rm(unfinished, { recursive: true, force: true });
     await mkdir(unfinished, { mode: 0o700 });
     const worker = startWorker({ type: 'prepare', model, archive, folder: unfinished, list });
     const stop = () => void worker.terminate();
@@ -268,16 +271,20 @@ class ModelFolder<Asked, Answer> implements ModelHome<Asked, Answer> {
           else reject(new Error('The model was not prepared'));
         });
       });
+      await remove(files, FOR_BIG_FILES);
+      await move(unfinished, files, FOR_BIG_FILES);
+    } catch (error) {
+      // The disk may be full because of it, and there are other things on it.
+      await remove(unfinished, FOR_BIG_FILES);
+      throw error;
     } finally {
       signal.removeEventListener('abort', stop);
     }
-    await rm(files, { recursive: true, force: true });
-    await rename(unfinished, files);
-    await rm(archive, { force: true });
+    await remove(archive, FOR_BIG_FILES);
   }
 
   remove(): Promise<void> {
-    return rm(this.folder, { recursive: true, force: true, maxRetries: 5 });
+    return remove(this.folder, FOR_BIG_FILES);
   }
 
   open(): Remote<Asked, Answer> {
@@ -294,6 +301,24 @@ class ModelFolder<Asked, Answer> implements ModelHome<Asked, Answer> {
     worker.once('exit', () => model.fail(new Error('The thread of the model has ended')));
     return model;
   }
+}
+
+/** While they listen the ears take more than a gigabyte: with less than this nothing else would work. */
+const EARS_MEMORY = 4.5e9;
+
+/** A container is often given less than what its computer has: whoever takes more is ended. */
+const memoryHere = () => Math.min(totalmem(), process.constrainedMemory() || Infinity);
+
+/** The models that a server can have: none when it is for many people, who would wait for each other. */
+export function modelsFor(
+  { maxAccounts, role, dataDir }: Pick<Config, 'maxAccounts' | 'role' | 'dataDir'>,
+  memory = memoryHere(),
+): { voiceHome?: VoiceHome; earsHome?: EarsHome } {
+  if (maxAccounts !== 1 || role !== 'all') return {};
+  return {
+    voiceHome: voiceIn(join(dataDir, 'voice')),
+    ...(memory > EARS_MEMORY && { earsHome: earsIn(join(dataDir, 'ears')) }),
+  };
 }
 
 export const voiceIn = (folder: string, options?: ModelFolderOptions): VoiceHome =>

@@ -126,6 +126,30 @@ describe('what the user says', () => {
   });
 });
 
+describe('what JARVIS has drawn', () => {
+  it('is read as a table by who names the conversation and learns from it', async () => {
+    user = await server.signUp();
+    const chart = { type: 'bar', labels: ['Casa', 'Auto'], series: [{ values: [800, 120] }] };
+    server.model.reply(['Ecco le spese:', '```chart', JSON.stringify(chart), '```'].join('\n'));
+    const read: string[] = [];
+    server.model.structured('conversation_title', (request) => {
+      read.push(textIn(request));
+      return { title: 'Spese del mese' };
+    });
+    server.model.structured('memory_operations', (request) => {
+      read.push(textIn(request));
+      return { operations: [] };
+    });
+    await server.say(user, 'Quanto ho speso per la casa e per l’auto?');
+    await server.idle();
+    expect(read).toHaveLength(2);
+    for (const text of read) {
+      expect(text).toContain('| Casa | 800 |');
+      expect(text).not.toContain('series');
+    }
+  });
+});
+
 describe('a long conversation', () => {
   it('is summarised, so that the beginning is not lost and the prompt does not grow', async () => {
     user = await server.signUp();

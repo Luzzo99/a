@@ -82,7 +82,7 @@ const SECTIONS: ExportSection[] = [
   {
     name: 'goals',
     columns:
-      'id, conversation_id, automation_id, objective, input, mode, status, result, citations, error, created_at, finished_at',
+      'id, conversation_id, automation_id, objective, input, mode, status, attempt, result, citations, error, created_at, finished_at',
     order: 'created_at, id',
   },
   {

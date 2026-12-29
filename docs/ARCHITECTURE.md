@@ -237,8 +237,9 @@ worker avvia quelle arrivate all'ora prevista; le righe sono bloccate mentre ven
 avviano due volte la stessa. Gli avvisi degli impegni partono nello stesso modo.
 
 I promemoria e gli avvisi arrivano come notifica push. Se il server non può raggiungere quel tipo di telefono,
-l'app installata li programma da sola sul telefono per i 14 giorni seguenti. Con l'app aperta si sente il primo dei due,
-telefono o server, e l'altro tace. Un promemoria che Android tarda a far suonare suona appena si apre l'app.
+l'app installata li programma da sola sul telefono per i 14 giorni seguenti. Con l'app aperta suona il primo dei due,
+telefono o server, e l'altro tace. Se ha già suonato il telefono JARVIS lo [dice](#avvisi-detti-a-voce) comunque. Un
+promemoria che Android tarda a far suonare suona appena si apre l'app.
 
 Un browser non può programmarli, quindi vengono sempre dal server, anche con la pagina chiusa: la notifica
 passa dal servizio di chi produce il browser, che non può leggerla, e la mostra un piccolo programma che il
@@ -358,6 +359,32 @@ Senza una voce scelta si prende quella maschile del dispositivo, se c'è (`servi
 telefono Apple una pagina può essere zittita dal tasto del silenzioso e non può saperlo: la prima volta JARVIS lo
 scrive. Chi non ascolta le risposte le riceve dal lettore di schermo.
 
+### Avvisi detti a voce
+
+Con l'app aperta un promemoria, o un altro avviso, compare in alto e JARVIS lo dice (`services/voice/notices.ts`).
+
+- **Non parla sopra a nessuno.** Chi ha la parola lo dichiara (`services/voice/floor.ts`): chi detta, chi è in chiamata,
+  chi ha appena mandato una domanda. L'ha anche chi sta per averla: nei cinque secondi dopo che le orecchie si sono
+  aperte, e nei quattro dopo aver toccato un campo o avervi scritto, perché la tastiera detta senza dirlo a nessuno.
+  L'avviso aspetta poi un secondo di silenzio.
+- **Le parole** si compongono quando tocca a lui, con il nome e il tono scelti. Del riepilogo dice tutta la giornata e di
+  un risultato lungo le frasi intere. Di una richiesta lunga dice soltanto che serve una conferma, e di un avviso di
+  sicurezza il titolo: il resto va letto con calma. Ciò che la pagina davanti mostra già non viene detto.
+- **Chi vuole silenzio lo ha.** Resta la scritta se le risposte sono solo per iscritto, se `voice.speakNotices` o quel
+  tipo di avviso è spento, nelle ore di silenzio e, nell'app installata, con l'iPhone in silenzioso. Su Android la voce
+  del dispositivo non guarda la suoneria.
+- **In Safari** nessuna pagina può parlare prima di un tocco. Ciò che è arrivato negli ultimi tre minuti si sente dopo il
+  primo. Di molti avvisi insieme JARVIS ne dice tre, e degli altri il numero.
+- **Un tocco** sulla scritta o sul nucleo lo fa tacere, come «basta», e gli avvisi in attesa restano soltanto scritti. Se
+  il browser non lascia suonare la sua voce parla quella del dispositivo, e se non può neanche lei non compare nessun
+  errore.
+- **Il lettore di schermo** non ripete ciò che dice JARVIS, e legge tutto il resto.
+- **Chi risponde sa che cosa è appena arrivato.** I cinque avvisi più recenti dell'ultima mezz'ora sono nelle istruzioni
+  del modello (`describeNotices` in `run-context.ts`), e ogni agente che parla con la persona sa creare un promemoria:
+  «ricordamelo tra dieci minuti» basta. Se un avviso è nato da un testo di altri, il modello sa soltanto che c'è stato.
+
+Se l'app è davanti agli occhi su due dispositivi, lo dicono tutti e due.
+
 ### La voce naturale
 
 La voce di JARVIS e altre dieci, cinque da uomo e cinque da donna. Girano sul posto e non chiedono nessun servizio: sul
@@ -389,23 +416,28 @@ allo stesso modo su Windows e nel browser di un iPhone.
 Sul server di una persona sola JARVIS può capire la voce da solo, senza mandarla a nessuno. Serve a tutti, e in due casi è
 l'unico modo di parlargli senza OpenAI: dall'icona nella schermata Home dell'iPhone, dove il riconoscimento di Safari non
 funziona ([difetto 225298](https://bugs.webkit.org/show_bug.cgi?id=225298)), e dall'app installata. Il modello è
-[Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) di NVIDIA: riconosce da solo la lingua, tra
-venticinque europee, e scrive anche la punteggiatura.
+[Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) di NVIDIA: riconosce da solo la lingua e
+scrive anche la punteggiatura. Ne conosce venticinque, ma JARVIS gli lascia usare soltanto le lettere dell'italiano e delle
+lingue che ne condividono l'alfabeto (inglese, francese, tedesco, spagnolo, portoghese, olandese, danese, svedese,
+finlandese, estone): una parola detta da sola potrebbe essere di chiunque, e «stop» arriverebbe scritto in cirillico.
 
 - **Arriva quando la persona lo chiede,** come la voce, da Altro → Voce e personalità: 488 MB, in `DATA_DIR/ears`. Di un
   archivio così grande non si tiene mai in memoria più di un pezzo (`voice-engine/src/prepare`).
 - **Lo stesso motore della voce,** ONNX Runtime in WebAssembly, in un thread suo. Occupa circa 1,4 GB, un po' di più
-  mentre si sveglia, e si chiude dopo cinque minuti di silenzio. Il server lo offre solo se la macchina ha più di 4 GB di
-  memoria.
+  mentre si sveglia, e si chiude dopo cinque minuti di silenzio. Il server lo offre solo se la macchina ha più di 4,5 GB
+  di memoria, e per prepararlo vuole 1,2 GB liberi sul disco.
 - **Dal dispositivo parte solo ciò che sembra una voce** (`voice-engine/src/ears/attention.ts`). Cinquanta volte al
   secondo l'app confronta il suono con il rumore della stanza: una voce comincia quando lo supera, e finisce dopo tre
   decimi di secondo di quiete. Ciò che non va su e giù non è una voce, per quanto sia forte: un ventilatore acceso adesso
-  diventa «la stanza».
-- **Una frase si capisce tutta insieme** (`services/voice/own-ears.ts`). A ogni pausa parte la registrazione intera, e la
-  richiesta più nuova annulla quella di prima. Se il computer è veloce si dà un'occhiata anche mentre la persona parla, e
-  le parole compaiono. Dopo dodici secondi si taglia a una pausa, dopo ventiquattro nel punto più silenzioso.
+  diventa «la stanza». Chi parla appena il microfono si apre viene riconosciuto alla prima pausa, quando si sa quanto è
+  silenzioso il resto.
+- **Una frase si capisce tutta insieme** (`services/voice/own-ears.ts`). A ogni pausa parte la registrazione intera, che
+  annulla la richiesta di prima. Se il computer è veloce si dà un'occhiata anche mentre la persona parla, e le parole
+  compaiono. Dopo dodici secondi si taglia a una pausa, dopo ventiquattro nel punto più silenzioso: una parte tagliata non
+  si annulla più, altrimenti un computer lento ricomincerebbe sempre da capo.
 - **Un rumore non è un turno.** Se nella registrazione non ci sono parole, JARVIS torna ad ascoltare e non dice nulla. Un
-  rumore che non finisce mai non tiene aperte le orecchie né la dettatura.
+  rumore che non finisce mai non tiene aperte le orecchie né la dettatura. Uno breve, come un piatto che sbatte, a volte
+  diventa invece una parola: [quanto spesso](TESTING.md#lascolto-privato).
 - **Turni, «basta», eco e parlargli sopra** restano quelli descritti prima: cambia solo chi scrive le parole.
 - **Microfono.** Nel browser lo legge un AudioWorklet (`public/microphone.js`), nell'app installata Expo: 16.000 valori
   al secondo, un canale. La prima volta serve un tocco sul nucleo; poi, aperta la conversazione, JARVIS ascolta da solo.

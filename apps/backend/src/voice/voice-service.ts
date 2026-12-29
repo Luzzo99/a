@@ -55,6 +55,10 @@ const CALL_RESULT_TTL_SECONDS = 600;
 
 /** Speech recognition is charged by size: compressed voice is about this many bytes a second. */
 const AUDIO_BYTES_PER_SECOND = 8_000;
+/** The app sends shorter ones. Whoever did not would keep busy, for minutes, who does one thing at a time. */
+const LONGEST_RECORDING = 60;
+/** Each one is in memory while it waits for its turn. */
+const MOST_RECORDINGS = 6;
 const SPOKEN_CHARS_PER_SECOND = 15;
 
 interface VoiceSessionRow {
@@ -99,6 +103,9 @@ export interface VoiceServiceOptions {
  * app could ignore the limits. Tools, permissions and transcripts stay here too.
  */
 export class VoiceService {
+  /** How many are being understood here, or wait to be. */
+  private recordings = 0;
+
   constructor(private readonly options: VoiceServiceOptions) {}
 
   async createSession(
@@ -462,7 +469,7 @@ export class VoiceService {
     const { ears } = this.options;
     const isWav = isWavFile(file.data);
     // What stays here costs nothing, and nobody else hears it.
-    if (ears?.state === 'ready' && isWav) return ears.ask(recordingIn(file.data), signal);
+    if (ears?.state === 'ready' && isWav) return this.understand(ears, file.data, signal);
     if (ears?.state === 'ready' && !this.options.speech) {
       throw new AppError('unsupported_media_type', "L'ascolto privato capisce solo i file WAV");
     }
@@ -486,6 +493,27 @@ export class VoiceService {
       language: user.locale,
       signal,
     });
+  }
+
+  private async understand(ears: OwnEars, file: Uint8Array, signal: AbortSignal): Promise<string> {
+    if (this.recordings >= MOST_RECORDINGS) {
+      throw new AppError('rate_limited', "L'ascolto privato ha già molto da capire", {
+        retryable: true,
+      });
+    }
+    this.recordings += 1;
+    try {
+      const recording = recordingIn(file);
+      if (secondsOf(recording) > LONGEST_RECORDING) {
+        throw new AppError(
+          'payload_too_large',
+          `L'ascolto privato capisce registrazioni fino a ${LONGEST_RECORDING} secondi`,
+        );
+      }
+      return await ears.ask(recording, signal);
+    } finally {
+      this.recordings -= 1;
+    }
   }
 
   async speak(

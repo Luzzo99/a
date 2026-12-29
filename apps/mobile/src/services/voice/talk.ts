@@ -9,6 +9,7 @@ import { onSessionEnd } from '../session';
 import { knowsSettings } from '../settings';
 import { canStartAlone } from '../sound';
 import { canSpeak, prepareVoice, speak, stopSpeaking, useSpeech } from '../speech';
+import { newSpeaker } from './floor';
 import { interrupts } from './hearing';
 import { readAlong } from './read-along';
 
@@ -131,7 +132,9 @@ export const GREETING = 'greeting';
 function greet(): void {
   if (!useTalk.getState().aloud || !canSpeak() || !canStartAlone() || !knowsSettings()) return;
   const manners = currentManners();
-  speak(GREETING, `${t(greetingKey(), manners)}. ${t('talk.state.idle', manners)}.`);
+  speak(GREETING, `${t(greetingKey(), manners)}. ${t('talk.state.idle', manners)}.`, {
+    kind: 'remark',
+  });
 }
 
 /** Opens the page where one talks with JARVIS. Returns how to leave it. */
@@ -142,7 +145,8 @@ export function openTalk(conversationId: string | null): () => void {
     useTalk.setState({ ...NEW, conversationId });
   }
   heard = null;
-  said = '';
+  // He may be saying something of his own accord, and he is about to be listening.
+  said = useSpeech.getState().words;
   if (!conversationId && !isRecent) greet();
   let leave = follow(useTalk.getState());
   const unsubscribe = useTalk.subscribe((now, before) => {
@@ -170,6 +174,10 @@ export function setAloud(aloud: boolean): void {
   if (!aloud) hush();
   useTalk.setState({ aloud });
 }
+
+/** The words of the user are about to leave. */
+const isLeaving = newSpeaker();
+useTalk.subscribe(({ busy }) => isLeaving(busy));
 
 onSessionEnd(() => {
   leftAt = 0;

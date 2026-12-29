@@ -18,6 +18,7 @@ import { capabilities, signIn } from './support';
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true };
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
+  useIsFocused: () => true,
   useRouter: () => mockRouter,
   router: mockRouter,
   useLocalSearchParams: () => mockParams,
@@ -25,12 +26,16 @@ jest.mock('expo-router', () => ({
 jest.mock('@/services/voice/platform', () => ({ allowMicrophone: jest.fn() }));
 /** The ears of a browser, which nobody has until a test gives them. */
 let mockCanHear = false;
-const mockHeard: { onWords: (words: string, settled: boolean) => void; close: jest.Mock }[] = [];
+const mockHeard: {
+  onWords: (words: string, settled: boolean) => void;
+  finish: jest.Mock;
+  close: jest.Mock;
+}[] = [];
 jest.mock('@/services/voice/ears', () => ({
   useCanHear: () => mockCanHear,
   useOwnEars: () => false,
   openEars: (_language: string, { onWords }: { onWords: (words: string) => void }) => {
-    const ears = { onWords, forget: jest.fn(), finish: () => false, close: jest.fn() };
+    const ears = { onWords, forget: jest.fn(), finish: jest.fn(() => false), close: jest.fn() };
     mockHeard.push(ears);
     return ears;
   },
@@ -149,6 +154,20 @@ describe('the page of a note', () => {
     await unmount();
     expect(mockHeard.at(-1)?.close).toHaveBeenCalled();
     await waitFor(() => expect(written()).toEqual([['new', 'Idea per la festa\npalloncini blu']]));
+  });
+
+  it('closes with what was said last too', async () => {
+    mockCanHear = true;
+    mockParams = { id: 'new' };
+    await show(<NotePage />);
+    await press('Detta');
+    await act(() => mockHeard.at(-1)?.onWords('palloncini', false));
+    mockHeard.at(-1)?.finish.mockReturnValue(true);
+    await press('Fatto');
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    await act(() => mockHeard.at(-1)?.onWords('Palloncini blu.', true));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    expect(written()).toEqual([['new', 'Palloncini blu.']]);
   });
 
   it('saves when the phone goes to sleep, and closes only once everything is safe', async () => {

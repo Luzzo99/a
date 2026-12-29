@@ -26,7 +26,13 @@ jest.mock('expo-router', () => ({
 jest.mock('@shopify/flash-list', () => ({ FlashList: () => null }));
 jest.mock('@/components/nucleus', () => ({ Nucleus: () => null }));
 jest.mock('@/hooks/use-dictation', () => ({
-  useDictation: () => ({ available: false, phase: 'idle', toggle: jest.fn(), stop: jest.fn() }),
+  useDictation: () => ({
+    available: false,
+    phase: 'idle',
+    toggle: jest.fn(),
+    stop: jest.fn(),
+    finish: () => false,
+  }),
 }));
 
 const IPHONE: Metrics = {

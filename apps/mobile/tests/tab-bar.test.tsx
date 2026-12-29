@@ -1,16 +1,25 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type * as SystemSpeech from 'expo-speech';
 import type { ReactNode } from 'react';
 import { StyleSheet, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppError } from '@jarvis/shared';
-import { API } from '@jarvis/types';
+import { API, DEFAULT_SETTINGS } from '@jarvis/types';
 import TabsLayout from '../app/(tabs)/_layout';
 import { i18n } from '@/i18n';
 import { queryClient } from '@/services/query';
+import { speak, useSpeech } from '@/services/speech';
+import { capabilities, signIn } from './support';
 
 const mockTabs = ['index', 'chats', 'activity', 'more'].map((name) => ({ key: name, name }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+const mockRouter = { push: jest.fn() };
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  get router() {
+    return mockRouter;
+  },
+}));
 jest.mock('expo-router/js-tabs', () => ({
   Tabs: Object.assign(
     ({ tabBar }: { tabBar: (props: object) => ReactNode }) =>
@@ -19,6 +28,11 @@ jest.mock('expo-router/js-tabs', () => ({
   ),
 }));
 jest.mock('@/components/nucleus', () => ({ Nucleus: () => null }));
+const mockAsked: SystemSpeech.SpeechOptions[] = [];
+jest.mock('expo-speech', () => ({
+  speak: (_text: string, options: SystemSpeech.SpeechOptions) => mockAsked.push(options),
+  stop: jest.fn(),
+}));
 
 type Element = NonNullable<typeof screen.root>;
 /** What a finger would meet, from the back to the front. */
@@ -30,14 +44,22 @@ function touchable(element: Element): Element[] {
   return [...(touches === 'box-none' ? [] : [element]), ...inside.flatMap(touchable)];
 }
 
+beforeAll(async () => {
+  await i18n.changeLanguage('it');
+  await signIn();
+});
+beforeEach(() => {
+  server
+    .on(API.getCapabilities, capabilities)
+    .on(API.getSettings, DEFAULT_SETTINGS)
+    .on(API.getDashboard, () => {
+      throw new AppError('forbidden', 'Non serve a questa prova');
+    });
+});
 afterAll(() => queryClient.clear());
 
-it('takes only the touches on the bar: the page can be used all around it', async () => {
-  await i18n.changeLanguage('it');
-  server.on(API.getDashboard, () => {
-    throw new AppError('forbidden', 'Non serve a questa prova');
-  });
-  await render(
+const show = () =>
+  render(
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider
         initialMetrics={{
@@ -49,6 +71,9 @@ it('takes only the touches on the bar: the page can be used all around it', asyn
       </SafeAreaProvider>
     </QueryClientProvider>,
   );
+
+it('takes only the touches on the bar: the page can be used all around it', async () => {
+  await show();
   const area = screen.getByRole('button', { name: 'Parla con JARVIS' }).parent!.parent!;
   // It goes from side to side of the screen, and down to its end.
   expect(StyleSheet.flatten(area.props.style as ViewStyle)).toMatchObject({ left: 0, right: 0 });
@@ -59,4 +84,16 @@ it('takes only the touches on the bar: the page can be used all around it', asyn
     element !== null && (element === bar || isInBar(element.parent));
   expect(inside.length).toBeGreaterThan(5);
   expect(inside.every(isInBar)).toBe(true);
+});
+
+it('silences JARVIS from every page, and otherwise leads where one talks with him', async () => {
+  await show();
+  await act(() => speak('notice', 'Signore, un promemoria: Annaffiare'));
+  await act(async () => undefined);
+  await act(() => mockAsked[0]?.onStart?.());
+  await fireEvent.press(screen.getByRole('button', { name: 'Interrompi JARVIS' }));
+  expect(useSpeech.getState().messageId).toBeNull();
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Parla con JARVIS' }));
+  expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/voice', params: {} });
 });

@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type 
 import { Platform, StyleSheet, TextInput, View, type TextInputKeyPressEvent } from 'react-native';
 import { ArrowUp, Mic, MicOff, Square } from '@/components/icons';
 import { useGrowingField } from '@/hooks/use-growing-field';
+import { useWriter } from '@/hooks/use-writer';
 import { useTranslation } from '@/i18n';
 import { useSpeech } from '@/services/speech';
 import { endingWithName, withoutEcho } from '@/services/voice/hearing';
@@ -38,24 +39,22 @@ export interface TalkFieldHandle {
 export function TalkField({
   ref,
   autoFocus,
-  running,
+  stop,
   hears,
   onHear,
   onSay,
-  onStop,
   onChange,
 }: {
   ref: Ref<TalkFieldHandle>;
   autoFocus: boolean;
-  /** JARVIS is preparing an answer or saying it. */
-  running: boolean;
+  /** Present while something is going on that can be stopped. */
+  stop: { label: string; onPress: () => void } | undefined;
   /** The user is being heard, or will be when it is their turn. */
   hears: boolean;
   /** Turns that on or off, where it is possible. */
   onHear: (() => void) | undefined;
   /** Tells whether the words have left: if they have not, they come back. */
   onSay: (words: string) => Promise<boolean>;
-  onStop: () => void;
   onChange: (text: string) => void;
 }) {
   const { t } = useTranslation();
@@ -72,6 +71,7 @@ export function TalkField({
   /** Empties the field that has been left. */
   const emptying = useRef<ReturnType<typeof setTimeout>>(undefined);
   const text = texts[front];
+  const willWrite = useWriter(text);
   const fields = [first, second] as const;
 
   const write = (which: 0 | 1, value: string) =>
@@ -141,6 +141,7 @@ export function TalkField({
   const touch = () => {
     hush();
     mute();
+    willWrite();
   };
   const ready = !!text.trim();
   return (
@@ -177,14 +178,14 @@ export function TalkField({
           );
         })}
       </View>
-      {running && !ready ? (
+      {stop && !ready ? (
         <IconButton
           icon={Square}
           size={16}
-          label={t('voice.interrupt')}
+          label={stop.label}
           color={colors.onAccent}
           keepsFocus
-          onPress={onStop}
+          onPress={stop.onPress}
           style={[styles.button, styles.send]}
         />
       ) : onHear && !ready ? (
