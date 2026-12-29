@@ -6,17 +6,17 @@ Serve Windows 10 o 11 a 64 bit, una scheda NVIDIA con almeno 6 GB (per esempio l
 
 ## Come si installa
 
-1. Scarica lo ZIP sul PC. Tasto destro sul file, **Proprietà**, metti la spunta su **Annulla blocco** (se c'è), **OK**.
+1. Scarica lo ZIP sul PC (se sei su GitHub: tasto verde **Code**, poi **Download ZIP**). Tasto destro sul file, **Proprietà**, metti la spunta su **Annulla blocco** (se c'è), **OK**.
 2. Tasto destro sul file, **Estrai tutto**.
 3. Apri la cartella estratta e fai doppio clic su **AVVIA**. Se Windows chiede conferma: **Ulteriori informazioni**, poi **Esegui comunque**.
 4. Si apre una finestra nera: lasciala aperta e non cliccarci dentro. Le scritte in inglese sono normali. Dopo un paio di minuti si apre la pagina nel browser. Se Windows chiede il permesso per la rete, scegli **Consenti accesso**.
 5. Tocca **Scarica e installa**. Puoi mettere in pausa e riprendere, anche spegnendo il PC.
 
-La prima volta copia tutto in `C:\StudioVideo` e mette l'icona **Studio Video** sul Desktop: da lì in poi si apre con quella. Se vuoi usare un altro disco, metti tu la cartella in un posto come `D:\StudioVideo` e apri AVVIA da lì.
+La prima volta copia tutto in `C:\StudioVideo` e mette l'icona **Studio Video** sul Desktop: da lì in poi si apre con quella. Se vuoi usare un altro disco, metti tu la cartella in un posto come `D:\StudioVideo` e apri AVVIA da lì. In quel caso aggiorna sempre da **Impostazioni**: se apri AVVIA di uno ZIP nuovo dai Download, nasce un'altra copia vuota in `C:\StudioVideo`.
 
 ## Dall'iPhone
 
-1. PC e iPhone sulla stessa rete Wi-Fi.
+1. PC e iPhone sulla stessa rete Wi-Fi, con Studio Video aperto sul PC (la finestra nera puoi ridurla a icona).
 2. Sul PC apri **Impostazioni**, tocca **Permetti all'iPhone** e rispondi **Sì** a Windows. Basta una volta.
 3. Inquadra il codice con la fotocamera.
 4. In Safari tocca Condividi, poi **Aggiungi alla schermata Home**.
@@ -46,7 +46,10 @@ Le creazioni restano nella cartella `creazioni`, sul tuo PC. Le tue idee e le tu
 ## Se qualcosa non va
 
 **Impostazioni**, poi **Controlla e ripara**. Se non basta, **Rapporto per l'assistenza**: è un file con soli dati tecnici.
-Per disinstallare copia prima da un'altra parte `C:\StudioVideo\creazioni`, dove ci sono i tuoi video, poi elimina la cartella `C:\StudioVideo` e l'icona sul Desktop.
+
+Per aggiornare: **Impostazioni**, poi **Cerca aggiornamenti**. Creazioni e motori restano.
+
+Per disinstallare copia prima da un'altra parte `C:\StudioVideo\creazioni`, dove ci sono i tuoi video. Poi chiudi la finestra nera ed elimina la cartella `C:\StudioVideo` e l'icona sul Desktop.
 
 ## Motori e licenze
 

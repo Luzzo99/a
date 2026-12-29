@@ -235,6 +235,8 @@ class Prove(unittest.TestCase):
                 ("3 gatti sul divano", "Several cats sleep on a soft gray sofa in a bright living room with large windows.", False)):
             testo, perche = frasi.controlla(idea, risposta, 6, 60)
             self.assertEqual(bool(testo), bene, (idea, perche))
+        for n in ("050", "0090", "007", "00", "101"):
+            self.assertEqual(frasi._in_lettere(n), n)
 
     def test_preset_coerenti(self):
         for elenco in (preset.CAMERA, preset.EFFETTI, preset.STILI, preset.LUCI, preset.SUONI):

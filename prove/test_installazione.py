@@ -93,6 +93,22 @@ class Prove(unittest.TestCase):
         self.i.togli("massima")
         self.assertFalse({"massima", "effetti"} & set(comune.leggi_json(installazione.SCELTE, [])))
         self.assertEqual(self.i.pubblico()["errore"], "")
+        base = {catalogo.FILE[n] for p in catalogo.PACCHETTI if p.get("serve") for n in p["file"]}
+        with mock.patch.object(catalogo, "installato", lambda id_: False):  # quelli in comune con «Video» possono essere gia' arrivati
+            self.assertFalse(base & set(catalogo.solo_suoi("massima")))
+
+    def test_la_pagina_chiede_lo_spazio_del_programma(self):
+        """Contando i pezzi gia' presi, e una volta sola il file che sta in due pacchetti."""
+        scelti = ["immagini", "video", "massima", "effetti"]
+        for n, quanto in (("umt5", 0), ("wan22h", 14e9), ("rife", 1)):
+            f = catalogo.FILE[n]
+            p = catalogo.percorso(f)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            with open(p.with_name(f.nome + ".parziale"), "wb") as h:
+                h.truncate(int(quanto))
+            pagina = sum(p["manca"] for p in installazione.elenco_pacchetti({"ram": 32}) if p["id"] in scelti)
+            programma = catalogo.da_scaricare(catalogo.mancanti(scelti)) / 1e9
+            self.assertTrue(0 <= pagina - programma <= 0.4, (n, pagina, programma))
 
     def test_la_fila_aspetta_il_motore(self):
         """Aperta una versione nuova con dei lavori in fila, non devono finire tutti in errore mentre si installa."""
@@ -136,7 +152,10 @@ class Prove(unittest.TestCase):
         self.finto(self.i, "_copia_runtime", lambda: None)
         self.finto(self.i, "_comando", mock.Mock(side_effect=Problema("non riesce a usare la scheda")))
         self.assertRaises(Problema, self.i._installa_python)
-        self.assertFalse(installazione.COPIA.exists() or installazione.SEGNO.exists())
+        self.finto(installazione, "WINDOWS", True)
+        self.assertFalse(installazione.COPIA.exists() or installazione.python_pronto())
+        self.assertEqual(installazione.motore_gb(), 3)  # il resto e' gia' al suo posto: «Riprova» non chiede altri 8 GB
+        self.assertEqual(installazione.motore_gb(da_capo=True), 8)
 
     def test_il_motore_non_si_accende_a_meta_installazione(self):
         m = motore.Motore()

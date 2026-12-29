@@ -385,7 +385,7 @@ def _in_lettere(n):
         return r"(?:one|an?|single)\b"
     if n in _NUMERI:
         return _NUMERI[n]
-    if 20 < i < 100:
+    if 20 < i < 100 and i % 10:  # «050» resta com'e'
         return rf"{_NUMERI[str(i // 10 * 10)]}\w*[- ]?{_NUMERI[str(i % 10)]}"
     for tondo in (1000, 100):
         if i and i % tondo == 0 and str(i // tondo) in _NUMERI:

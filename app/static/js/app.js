@@ -1,10 +1,10 @@
 // Avvio della pagina e aggiornamento continuo.
-import {$, h, api, avviso, conferma, chiudiToccandoFuori, tutto} from './base.js';
+import {$, h, api, avviso, conferma, chiudiToccandoFuori, tutto, PERSO} from './base.js';
 import * as crea from './crea.js';
 import * as galleria from './galleria.js';
 import * as impostazioni from './impostazioni.js';
 
-let vista = 'crea', spento = false, timer, chiesto = false, installato = null;
+let vista = 'crea', spento = false, timer, chiesto = false, installato = null, mancate = 0;
 
 function vai(dove) {
   vista = dove;
@@ -32,7 +32,8 @@ function spia() {
 async function aggiorna() {
   clearTimeout(timer);
   try {
-    const s = await api('stato?v=' + tutto.v);
+    const s = await api('stato?v=' + tutto.v, undefined, 12000);
+    mancate = 0;
     // il programma e' ripartito, magari aggiornato: anche la pagina deve essere quella nuova
     if (tutto.avvio && tutto.avvio !== s.avvio) return location.reload();
     tutto.avvio = s.avvio;
@@ -61,8 +62,9 @@ async function aggiorna() {
     }
   } catch (e) {
     $('#spia').dataset.c = '';
-    if (!spento) $('#spia').textContent = entra.open ? 'Serve il PIN' : 'Non raggiungo il PC';
-    if (!(e.message || '').startsWith('Non raggiungo') && !(e.message || '').startsWith('Scrivi il PIN')) console.error(e);
+    if (!spento) $('#spia').textContent = entra.open ? 'Serve il PIN' : PERSO[0];
+    if (e.perso && !spento && ++mancate > 1) impostazioni.perso(); // una risposta mancata puo' capitare
+    if (!e.perso && !(e.message || '').startsWith('Scrivi il PIN')) console.error(e);
   }
   const attivo = tutto.attivo || tutto.installazione.attiva || tutto.accende || tutto.lavori.some(l => ['in coda', 'arrivo'].includes(l.stato));
   timer = setTimeout(aggiorna, document.hidden ? 15000 : attivo ? 1000 : 4000);

@@ -26,15 +26,20 @@ export function icona(nome) {
 
 export class Errore extends Error {}
 
+/** Che cosa dire quando il programma non risponde: sul PC di solito e' stata chiusa la finestra nera. */
+export const PERSO = ['127.0.0.1', 'localhost'].includes(location.hostname)
+  ? ['Il programma non risponde', 'Se la finestra nera non c’è più, riapri Studio Video con l’icona sul Desktop: questa pagina torna da sola.']
+  : ['Non raggiungo il PC', 'Controlla che sia acceso, con Studio Video aperto, e sulla stessa rete Wi-Fi.'];
+
 /** GET se non c'e' un corpo, altrimenti POST. Gli errori arrivano gia' scritti per chi usa l'app. */
-export async function api(indirizzo, corpo) {
+export async function api(indirizzo, corpo, entro) {
   let r;
   try {
-    r = await fetch('/api/' + indirizzo, corpo === undefined ? {cache: 'no-store'} : corpo instanceof Blob
+    r = await fetch('/api/' + indirizzo, corpo === undefined ? {cache: 'no-store', signal: entro && AbortSignal.timeout?.(entro)} : corpo instanceof Blob
       ? {method: 'POST', body: corpo}
       : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(corpo)});
   } catch {
-    throw new Errore('Non raggiungo il PC. Controlla che sia acceso e sulla stessa rete Wi-Fi.');
+    throw Object.assign(new Errore(PERSO.join('. ')), {perso: true});
   }
   if (r.status === 401) {
     document.dispatchEvent(new Event('serve-pin'));

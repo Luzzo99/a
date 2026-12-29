@@ -182,11 +182,15 @@ def percorso(f):
     return comune.MODELLI / f.cartella / f.nome
 
 
-def presente(f):
+def _byte(p):
     try:
-        return percorso(f).stat().st_size == f.byte
+        return p.stat().st_size
     except OSError:
-        return False
+        return 0
+
+
+def presente(f):
+    return _byte(percorso(f)) == f.byte
 
 
 def installato(id_):
@@ -199,9 +203,14 @@ def mancanti(ids):
     return [FILE[n] for n in nomi if not presente(FILE[n])]
 
 
+def da_scaricare(file):
+    """Quanti byte mancano di questi file, contando i pezzi gia' presi."""
+    return sum(f.byte - _byte(percorso(f).with_name(f.nome + ".parziale")) for f in file if not presente(f))
+
+
 def solo_suoi(id_):
-    """I file che si possono togliere senza rompere gli altri pacchetti installati."""
-    altri = {n for p in PACCHETTI if p["id"] != id_ and installato(p["id"]) for n in p["file"]}
+    """I file che si possono togliere senza rompere gli altri pacchetti (i primi due servono anche se stanno arrivando)."""
+    altri = {n for p in PACCHETTI if p["id"] != id_ and (p.get("serve") or installato(p["id"])) for n in p["file"]}
     return [FILE[n] for n in PER_ID[id_]["file"] if n not in altri]
 
 

@@ -491,7 +491,7 @@ async def computer(req):
     pc = dict(_pc["dati"])
     pc["pacchetti"] = await asyncio.to_thread(installazione.elenco_pacchetti, pc)
     pc["componenti_gb"] = await asyncio.to_thread(installazione.motore_gb)
-    pc["margine_gb"] = installazione.MARGINE_GB
+    pc["margine_gb"] = 0 if installa.a_fondo else installazione.MARGINE_GB
     pc["modelli_gb"] = await asyncio.to_thread(installazione.spazio_modelli)
     pc["ora"] = await asyncio.to_thread(sistema.corrente_scheda)
     return web.json_response(pc)

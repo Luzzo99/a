@@ -17,7 +17,8 @@ PRIMA DI TUTTO (sul PC)
 Le volte dopo si apre con l'icona "Studio Video" sul Desktop.
 
 DALL'IPHONE
-1. PC e iPhone sulla stessa rete Wi-Fi.
+1. PC e iPhone sulla stessa rete Wi-Fi, con Studio Video aperto sul PC
+   (la finestra nera puoi ridurla a icona).
 2. Sul PC, nella pagina: "Impostazioni", poi "Permetti all'iPhone", poi "Sì".
 3. Inquadra il codice con la fotocamera dell'iPhone.
 4. In Safari: Condividi, "Aggiungi alla schermata Home".
@@ -29,5 +30,13 @@ Poi "Video", 3 secondi, senza 4K. Il 4K fallo dopo, solo sui video belli.
 SE QUALCOSA NON VA
 "Impostazioni", "Controlla e ripara". Se non basta, "Rapporto per
 l'assistenza": manda quel file nella chat, contiene solo dati tecnici.
+
+PER AGGIORNARE
+"Impostazioni", poi "Cerca aggiornamenti". Creazioni e motori restano.
+
+PER TOGLIERE TUTTO
+Copia da un'altra parte la cartella C:\StudioVideo\creazioni: ci sono i tuoi
+video. Poi chiudi la finestra nera ed elimina la cartella C:\StudioVideo
+e l'icona sul Desktop.
 
 Dove sono i video: C:\StudioVideo\creazioni

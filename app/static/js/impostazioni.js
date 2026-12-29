@@ -1,8 +1,9 @@
 // Impostazioni, primo avvio e avanzamento dell'installazione.
-import {$, h, icona, api, avviso, azione, conferma, sulPosto, durata, gb, tutto} from './base.js';
+import {$, h, icona, api, avviso, azione, conferma, sulPosto, durata, gb, tutto, PERSO} from './base.js';
 import {levetta} from './crea.js';
 
 let pc = null, scelti = null;
+const nuovi = new Set(); // spuntati qui e non ancora chiesti al programma
 const aggiorna = () => document.dispatchEvent(new Event('aggiorna'));
 
 export async function leggiPc(ora = false) {
@@ -24,39 +25,44 @@ function controlli() {
       : r('male', 'Non trovo la scheda NVIDIA', 'Se è un portatile attacca la corrente e, nel programma della marca (per esempio Armoury Crate, Lenovo Vantage o MSI Center), togli la modalità «Eco» o «solo scheda integrata». Poi tocca «Ricontrolla». Se non basta, installa il driver NVIDIA.', ...driver()),
     s && (pc.driver_vecchio ? r('male', 'Il driver NVIDIA è vecchio', `Hai il ${s.driver}: serve il 580 o uno più recente.`, ...driver()) : r('', 'Driver NVIDIA aggiornato')),
     pc.ram < 13.5 ? r('avvisa', `${gb(Math.round(pc.ram))} di memoria`, 'È poca: chiudi gli altri programmi mentre crei.') : r('', `${gb(Math.round(pc.ram))} di memoria`),
-    serve ? r(pc.disco < serve + pc.margine_gb ? 'male' : '', `${gb(Math.round(pc.disco))} liberi sul disco`, `Ne servono circa ${Math.ceil(serve + pc.margine_gb)}: ${Math.ceil(serve)} per il programma e un po’ di margine per Windows.`,
-      pc.disco < serve + pc.margine_gb && 'Libera spazio, poi tocca «Ricontrolla».')
+    serve ? r(pc.disco < serve + margine() ? 'male' : '', `${gb(Math.round(pc.disco))} liberi sul disco`, `Ne servono circa ${Math.ceil(serve + margine())}` + (margine() ? `: ${Math.ceil(serve)} per il programma e un po’ di margine per Windows.` : ' per il programma.'),
+      pc.disco < serve + margine() && 'Libera spazio, poi tocca «Ricontrolla».')
       : r(pc.disco < 10 ? 'avvisa' : '', `${gb(Math.round(pc.disco))} liberi sul disco`),
     pc.ssd === false && r('avvisa', 'Il disco è di quelli lenti', 'Funziona, ma aprire i motori richiede più tempo. Su un SSD va molto meglio.'),
     pc.batteria && r('avvisa', 'Il PC va a batteria', 'Attacca la corrente: a batteria la scheda video rallenta molto.'),
     pc.blocco_app && r('avvisa', 'È acceso il «Controllo intelligente delle app»', 'Windows potrebbe bloccare alcuni file. Se vedi un avviso di Windows, fai una foto e mandala nella chat prima di cambiare qualcosa.'));
 }
 
-const daScaricare = () => pc.pacchetti.filter(p => scelti.has(p.id) && !p.installato).reduce((t, p) => t + Math.min(p.manca, p.gb), 0);
+const daScaricare = () => pc.pacchetti.filter(p => scelti.has(p.id)).reduce((t, p) => t + p.manca, 0);
+const margine = () => daScaricare() ? pc.margine_gb : 0; // come fa il programma: per il solo motore non lo chiede
 
 // ------------------------------------------------------------ pacchetti
 
 function pacco(p, ridisegna) {
   const fermo = p.serve || !!p.no && !p.installato || tutto.installazione.attiva;
   const lascia = () => {
-    scelti.delete(p.id);
-    pc.pacchetti.filter(x => x.vuole === p.id).forEach(x => scelti.delete(x.id));
+    for (const x of pc.pacchetti.filter(x => [x.id, x.vuole].includes(p.id))) for (const s of [scelti, nuovi]) s.delete(x.id);
     ridisegna();
+  };
+  const togli = async () => {
+    tutto.installazione = await api('installa/togli', {pacchetto: p.id});
+    await leggiPc(true);
+    lascia();
+    aggiorna();
   };
   const tocca = () => {
     if (scelti.has(p.id)) {
       if (!tutto.installazione.scelti?.includes(p.id)) return lascia();
       // gia' chiesto ma non ancora arrivato: va detto al programma, se no lo cerca di nuovo a ogni accensione
       return conferma(`Rinuncio a «${p.nome}»?`, 'La parte già scaricata si cancella e libera spazio. Puoi riprenderlo quando vuoi.', 'Rinuncia',
-        async () => { await api('installa/togli', {pacchetto: p.id}); await leggiPc(true); lascia(); aggiorna(); });
+        togli);
     }
-    scelti.add(p.id);
-    if (p.vuole) scelti.add(p.vuole);
+    for (const id of [p.id, p.vuole].filter(Boolean)) for (const s of [scelti, nuovi]) s.add(id);
     ridisegna();
   };
   if (p.installato) {
     return h('div', {class: 'pacco'}, h('b', {}, p.nome), h('small', {}, p.info), h('span', {class: 'peso'}, 'Installato', !p.serve && h('button', {class: 'testo', onclick: () => conferma(`Tolgo «${p.nome}»?`,
-      `Liberi ${gb(p.gb)}. Le tue creazioni restano, e puoi riscaricarlo quando vuoi.`, 'Togli', async () => { await api('installa/togli', {pacchetto: p.id}); scelti = null; await leggiPc(true); aggiorna(); disegna(); })}, 'Togli')));
+      `Liberi ${gb(p.gb)}. Le tue creazioni restano, e puoi riscaricarlo quando vuoi.`, 'Togli', togli)}, 'Togli')));
   }
   return h('button', {class: 'pacco', role: 'checkbox', 'aria-checked': String(scelti.has(p.id)), disabled: fermo, onclick: tocca},
     h('b', {}, p.nome), h('small', {}, p.no || p.info), h('span', {class: 'peso'}, h('span', {class: 'casella'}, icona('spunta')), gb(p.gb)));
@@ -64,14 +70,22 @@ function pacco(p, ridisegna) {
 
 const installa = azione(async () => {
   await api('installa/avvia', {pacchetti: [...scelti]});
+  nuovi.clear();
   avviso('Comincio a scaricare');
   aggiorna();
   window.scrollTo({top: 0});
 });
 
+/** «Riprendi» e «Riprova»: quello che c'era gia', piu' quello che si e' spuntato durante la pausa. */
+const riprendi = azione(async () => {
+  await api('installa/avvia', nuovi.size ? {pacchetti: [...tutto.installazione.scelti, ...nuovi]} : {});
+  nuovi.clear();
+  aggiorna();
+});
+
 function bottoneInstalla(primo) {
   const n = daScaricare() + (pc.componenti_gb || 0);
-  const male = !pc.scheda && tutto.opzioni.windows || pc.driver_vecchio || pc.disco < n + pc.margine_gb;
+  const male = !pc.scheda && tutto.opzioni.windows || pc.driver_vecchio || pc.disco < n + margine();
   if (tutto.installazione.attiva || !n && !primo) return null;
   return h('button', {class: primo ? 'primo' : 'secondo', disabled: male, onclick: installa}, 'Scarica e installa', primo ? h('small', {}, `${gb(Math.round(n))} in tutto, con pausa quando vuoi`) : ` (${gb(n)})`);
 }
@@ -95,6 +109,15 @@ export function benvenuto() {
 
 // ------------------------------------------------------------ avanzamento
 
+/** Il programma non risponde piu': al posto dell'avanzamento, che sarebbe fermo a prima, si dice che cosa fare. */
+export function perso() {
+  const dove = $('#scarico');
+  if (dove.dataset.tipo === 'perso') return;
+  dove.hidden = false;
+  dove.dataset.tipo = 'perso';
+  dove.replaceChildren(h('b', {role: 'status'}, PERSO[0]), h('p', {class: 'nota'}, PERSO[1]));
+}
+
 export function scarico() {
   const s = tutto.installazione, dove = $('#scarico');
   dove.hidden = !(s.attiva || s.errore || s.da_riprendere);
@@ -102,7 +125,7 @@ export function scarico() {
   if (dove.dataset.tipo !== tipo) { // il tasto non si rifa' ogni secondo: si perderebbero i tocchi e il segno di chi usa la tastiera
     dove.dataset.tipo = tipo;
     dove.replaceChildren(...(tipo ? [h('div', {class: 'riga'}, h('b', {role: 'status'}),
-      h('button', {class: 'secondo', onclick: azione(async () => { await api(tipo === 'attiva' ? 'installa/pausa' : 'installa/avvia', {}); aggiorna(); })},
+      h('button', {class: 'secondo', onclick: tipo === 'attiva' ? azione(() => api('installa/pausa', {}).then(aggiorna)) : riprendi},
         tipo === 'attiva' && icona('pausa'), {attiva: 'Pausa', errore: 'Riprova', pausa: 'Riprendi'}[tipo])),
     h('div', {class: 'avanza', role: 'progressbar', 'aria-label': 'Installazione'}, h('i')),
     h('p', {class: tipo === 'errore' ? 'errore' : 'nota', role: tipo === 'errore' && 'alert'}), h('p', {class: 'nota'}, 'Le immagini funzionano già: provale mentre aspetti.')] : []));
@@ -128,11 +151,11 @@ function telefono() {
   const ip = o.indirizzi[0].match(/\/\/(.+):/)[1];
   return h('div', {class: 'righe pieno'},
     h('div', {class: 'telefono'}, o.dal_pc && h('img', {src: `/api/qr?i=${ip}`, alt: 'Codice QR da inquadrare con l’iPhone', width: 190, height: 190}),
-      h('ol', {}, h('li', {}, 'iPhone e PC sulla stessa rete Wi-Fi.'), o.dal_pc && o.windows && h('li', {}, 'Tocca «Permetti all’iPhone» qui sotto e rispondi Sì a Windows. Basta una volta.'),
+      h('ol', {}, h('li', {}, 'iPhone e PC sulla stessa rete Wi-Fi, con Studio Video aperto sul PC.'), o.dal_pc && o.windows && h('li', {}, 'Tocca «Permetti all’iPhone» qui sotto e rispondi Sì a Windows. Basta una volta.'),
         o.dal_pc ? h('li', {}, 'Inquadra il codice con la fotocamera.') : h('li', {}, 'Sei già collegato.'),
         h('li', {}, 'In Safari tocca Condividi, poi «Aggiungi alla schermata Home». Così diventa un’app.'))),
     o.dal_pc && o.windows && h('p', {}, h('button', {class: 'secondo', onclick: azione(async () => { avviso('Guarda se Windows chiede il permesso'); await api('telefono', {}); avviso('Fatto: ora inquadra il codice'); })}, icona('telefono'), 'Permetti all’iPhone')),
-    h('p', {class: 'nota'}, 'Se un giorno l’icona sull’iPhone non si apre più, il PC può aver cambiato indirizzo: inquadra di nuovo il codice.'),
+    h('p', {class: 'nota'}, 'Se un giorno l’icona sull’iPhone non si apre più e sul PC Studio Video è aperto, il PC può aver cambiato indirizzo: inquadra di nuovo il codice, aggiungi la nuova icona e togli quella vecchia.'),
     h('p', {class: 'nota'}, 'Oppure scrivi in Safari ', o.indirizzi.map((x, i) => [i ? ' oppure ' : '', h('span', {class: 'link'}, x)]), ' e poi il PIN'),
     h('p', {class: 'codice'}, o.pin.replace(/(...)(...)/, '$1 $2')));
 }
@@ -152,7 +175,7 @@ export async function disegna(rileggi = false) {
   if (!pc) dove.replaceChildren(h('p', {class: 'nota'}, 'Un momento…'));
   if (!pc || rileggi === true) [tutto.opzioni] = await Promise.all([api('opzioni'), leggiPc()]);
   const o = tutto.opzioni, sezione = (titolo, ...x) => h('section', {class: 'sezione'}, h('h2', {}, titolo), x);
-  const attesa = !tutto.installazione.completo && !tutto.installazione.scelti?.length;
+  const attesa = !tutto.installazione.completo && !tutto.installazione.scelti?.length && !tutto.lavori.length; // c'e' la pagina di benvenuto
   sulPosto(dove, () => dove.replaceChildren(...[
     sezione(o.dal_pc ? 'Usalo dall’iPhone' : 'iPhone', telefono()),
     !attesa && sezione('Pacchetti', h('p', {class: 'nota'}, `Sul disco occupano ${gb(pc.modelli_gb)}.` + (tutto.installazione.attiva ? ' Per cambiare la scelta metti prima in pausa.' : '')), h('div', {class: 'pacchi'}, pc.pacchetti.map(p => pacco(p, () => disegna()))), bottoneInstalla(false)),

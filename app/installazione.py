@@ -1,6 +1,7 @@
 """Scarica e installa quello che serve, con pausa, ripresa e riparazione. Lavora in un thread a parte."""
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -89,15 +90,6 @@ class Installazione:
         return bool(self.scelti) and not self.stato["errore"] and bool(
             not motore_pronto() or catalogo.mancanti(self.scelti))
 
-    def da_scaricare(self, ids):
-        """Quanti byte mancano per questi pacchetti, contando i pezzi gia' presi."""
-        tot = 0
-        for f in catalogo.mancanti(ids):
-            p = catalogo.percorso(f)
-            parziale = p.with_name(p.name + ".parziale")
-            tot += f.byte - (parziale.stat().st_size if parziale.exists() else 0)
-        return tot
-
     # ------------------------------------------------------------ passaggi
 
     def _gira(self):
@@ -152,7 +144,7 @@ class Installazione:
 
     def _controlla_disco(self, motore):
         """motore: i GB che servono ancora per installarlo."""
-        modelli = self.da_scaricare(self.scelti) / 1e9
+        modelli = catalogo.da_scaricare(catalogo.mancanti(self.scelti)) / 1e9
         # Riparando niente margine: i modelli rovinati c'erano gia', e a quel punto il motore e' smontato.
         serve = modelli + motore + (MARGINE_GB if modelli and not self.a_fondo else 0)
         libero = sistema.disco_libero_gb(BASE)
@@ -206,6 +198,7 @@ class Installazione:
                     p.unlink()
             raise
         self._copia_runtime()
+        scrivi_json(SEGNO, _segno() | {"montato": versione_componenti()})  # occupa gia' il suo posto, anche se la prova non riesce
         self._fase("Provo la scheda video")
         try:
             self._comando([sys.executable, "-c", (
@@ -271,7 +264,7 @@ class Installazione:
 
     def _scarica_modelli(self):
         elenco = catalogo.mancanti(self.scelti)
-        totale = self.da_scaricare(self.scelti)
+        totale = catalogo.da_scaricare(elenco)
         self._fase("Scarico i modelli", 0, totale)
         prima = 0
         for f in elenco:
@@ -354,10 +347,10 @@ class Installazione:
 
 
 def motore_gb(da_capo=False):
-    """Lo spazio che serve ancora per il motore: quello che e' gia' in «temp» non si conta un'altra volta."""
+    """Lo spazio che serve ancora per il motore: quello che e' gia' montato o in «temp» non si conta un'altra volta."""
     if python_pronto() and not da_capo:
         return 0
-    presi = 0
+    presi = 5e9 if _segno().get("montato") == versione_componenti() and not da_capo else 0
     for cartella, _, nomi in os.walk(MOTORE / "temp"):
         for n in nomi:
             with suppress(OSError):  # se si sta installando i file vanno e vengono
@@ -367,16 +360,12 @@ def motore_gb(da_capo=False):
 
 def elenco_pacchetti(pc):
     """I pacchetti con peso, stato e motivo per cui questo PC eventualmente non va bene."""
-    fuori, comuni = [], {n for p in catalogo.PACCHETTI if p.get("serve") for n in p["file"]}  # questi ci sono sempre
+    fuori, comuni = [], {n for p in catalogo.PACCHETTI if p.get("serve") for n in p["file"]}  # si contano una volta sola
     for p in catalogo.PACCHETTI:
-        nomi = p["file"]
-        if p.get("vuole"):
-            nomi = [*catalogo.PER_ID[p["vuole"]]["file"], *nomi]
-        manca = sum(f.byte for f in {catalogo.FILE[n] for n in nomi} if not catalogo.presente(f))
-        proprio = sum(catalogo.FILE[n].byte for n in p["file"] if p.get("serve") or n not in comuni)
+        suoi = [catalogo.FILE[n] for n in p["file"] if p.get("serve") or n not in comuni]
         fuori.append({k: p.get(k) for k in ("id", "nome", "info", "serve", "consigliato", "vuole")} | {
-            "gb": round(proprio / 1e9, 1), "manca": round(manca / 1e9, 1), "installato": catalogo.installato(p["id"]),
-            "no": catalogo.adatto(p, pc)})
+            "gb": round(sum(f.byte for f in suoi) / 1e9, 1), "manca": math.ceil(catalogo.da_scaricare(suoi) / 1e8) / 10,
+            "installato": catalogo.installato(p["id"]), "no": catalogo.adatto(p, pc)})
     return fuori
 
 
