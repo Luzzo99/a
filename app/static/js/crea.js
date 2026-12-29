@@ -239,7 +239,7 @@ function statoBottone() {
 }
 
 export function aggiornaBottone() {
-  const b = $('#crea .vai .primo');
+  const b = $('#crea .modulo .vai .primo'); // non quello della pagina di benvenuto, che sta nello stesso posto
   if (!b || b.dataset.occupato) return;
   const s = statoBottone();
   b.disabled = s.no;

@@ -50,7 +50,7 @@ async function aggiorna() {
     } else if (pronti !== prima || !$('#crea .modulo')) crea.disegna();
     if (s.lavori || pronti !== prima) galleria.disegna();
     const adesso = `${s.installazione.attiva} ${s.installazione.scelti}`; // cominciata, finita o cambiata, magari da un altro telefono
-    if (vista === 'impostazioni' && (mancata || installato && installato !== adesso)) {
+    if (vista === 'impostazioni' && (mancata || installato !== adesso)) {
       mancata = false;
       impostazioni.leggiPc(true).then(() => impostazioni.disegna()).catch(() => (mancata = true));
     }
