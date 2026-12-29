@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b1220">
+<title>Studio Video</title>
+<style>
+:root{color-scheme:dark;--bg:#1b1220;--su:#291c30;--su2:#38273f;--ink:#f8eff5;--soft:#c3adbf;--acc:#ff7358;--si:#2b0f12}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header,main{padding-left:max(4vw,16px,env(safe-area-inset-left));padding-right:max(4vw,16px,env(safe-area-inset-right))}
+header{padding-top:max(20px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1400px;margin:auto}
+h1{font-size:28px;line-height:1.1;margin:0;letter-spacing:-.02em}
+h2{font-size:20px;margin:0 0 12px}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:36px;padding-block:20px 60px;max-width:1400px;margin:auto}
+@media(min-width:900px){main{grid-template-columns:400px minmax(0,1fr)}form{position:sticky;top:20px}}
+button,select,textarea,input{font:inherit;color:inherit;border:0;border-radius:12px;min-height:44px}
+button{background:var(--su2);padding:0 16px;cursor:pointer}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+textarea,select,input:not([type=radio],[type=file]){width:100%;background:var(--su);padding:12px}
+textarea{min-height:120px;resize:vertical;display:block}
+form{display:grid;gap:16px;align-content:start;align-self:start}
+fieldset{border:0;padding:0;margin:0}
+legend,label.t{font-size:14px;color:var(--soft);padding:0;margin-bottom:6px;display:block}
+.seg{display:flex;background:var(--su);border-radius:12px;padding:4px}
+.seg label{flex:1;position:relative;text-align:center;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0}
+.seg span{display:grid;place-items:center;min-height:40px;border-radius:9px;padding:0 6px}
+.seg input:checked+span{background:var(--ink);color:var(--bg);font-weight:600}
+.seg input:focus-visible+span{outline:3px solid var(--acc)}
+.due{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.vai{background:var(--acc);color:var(--si);font-weight:700;font-size:18px;min-height:54px}
+.foto{display:flex;gap:12px;align-items:center}
+.foto img{width:64px;height:64px;object-fit:cover;border-radius:10px}
+.nota{font-size:14px;color:var(--soft);margin:0}
+.err{color:#ffb3a3;margin:0}
+#lista{display:grid;gap:28px 20px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-items:start}
+article video,article img{width:100%;max-height:70vh;object-fit:contain;display:block;border-radius:14px;background:#000}
+article p{margin:10px 0 4px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.att{border-radius:14px;background:var(--su);padding:36px 20px;text-align:center}
+.bar{height:8px;border-radius:4px;background:var(--su2);overflow:hidden;margin-top:14px}
+.bar i{display:block;height:100%;background:var(--acc)}
+.az{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.az button,.az a{font-size:15px;padding:0 14px}
+.az a{display:grid;place-items:center;min-height:44px;background:var(--su2);border-radius:12px;color:inherit;text-decoration:none}
+.vuoto{background:var(--su);border-radius:14px;padding:40px 24px;color:var(--soft)}
+#entra{max-width:360px;margin:15vh auto;padding:0 20px;display:grid;gap:16px}
+#pin{font-size:28px;text-align:center;letter-spacing:.3em}
+dialog{border:0;border-radius:18px;background:var(--su);color:inherit;padding:24px;max-width:min(420px,90vw)}
+dialog::backdrop{background:#000a}
+dialog b{font-size:20px;overflow-wrap:anywhere}
+dialog textarea{background:var(--bg)}
+</style>
+</head>
+<body>
+<form id="entra" hidden>
+  <h1>Studio Video</h1>
+  <label for="pin">Scrivi il PIN che vedi sul PC</label>
+  <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off">
+  <p class="err" id="errpin" role="alert"></p>
+  <button class="vai">Entra</button>
+</form>
+<div id="app" hidden>
+<header><h1>Studio Video</h1><button id="tel">Usa dal telefono</button></header>
+<main>
+  <form id="f">
+    <div class="seg" role="radiogroup" aria-label="Cosa creare">
+      <label><input type="radio" name="tipo" value="video" checked><span>Video</span></label>
+      <label><input type="radio" name="tipo" value="foto"><span>Immagine</span></label>
+    </div>
+    <div><label class="t" for="idea">Cosa vuoi vedere?</label>
+      <textarea id="idea" maxlength="2000" placeholder="Un drago nero vola sopra una città di notte"></textarea></div>
+    <p class="nota">Se il risultato non segue l'idea, prova a scriverla in inglese: i motori lo capiscono meglio.</p>
+    <div class="foto" data-v>
+      <img id="ante" alt="Foto di partenza" hidden>
+      <button type="button" id="scegli">Parti da una foto</button>
+      <button type="button" id="togli" hidden>Togli</button>
+      <input type="file" id="fotofile" accept="image/jpeg,image/png" hidden>
+    </div>
+    <fieldset><legend>Formato</legend><div class="seg">
+      <label><input type="radio" name="formato" value="verticale" checked><span>Verticale</span></label>
+      <label><input type="radio" name="formato" value="orizzontale"><span>Orizzontale</span></label>
+      <label><input type="radio" name="formato" value="quadrato"><span>Quadrato</span></label></div></fieldset>
+    <div class="due">
+      <div><label class="t" for="stile">Stile</label><select id="stile"></select></div>
+      <div data-v><label class="t" for="camera">Camera</label><select id="camera"></select></div>
+    </div>
+    <div class="due" data-v>
+      <fieldset><legend>Qualità</legend><div class="seg">
+        <label><input type="radio" name="qualita" value="bozza" checked><span>Bozza</span></label>
+        <label><input type="radio" name="qualita" value="normale"><span>Buona</span></label></div></fieldset>
+      <fieldset><legend>Durata</legend><div class="seg">
+        <label><input type="radio" name="secondi" value="3" checked><span>3 s</span></label>
+        <label><input type="radio" name="secondi" value="5"><span>5 s</span></label></div></fieldset>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+    <button class="vai" id="crea">Crea video</button>
+  </form>
+  <section><h2>I tuoi lavori</h2>
+    <p class="err" id="rete" role="alert" hidden>Il PC non risponde. Controlla che sia acceso e che il programma sia aperto.</p>
+    <div id="lista"></div>
+    <p class="vuoto" id="vuoto" hidden>Qui compariranno i tuoi video e le tue immagini. Comincia con una Bozza da 3 secondi: è la più veloce.</p>
+  </section>
+</main>
+</div>
+<dialog id="dtel"><h2>Usa dal telefono</h2><p>Con l'iPhone sullo stesso Wi-Fi del PC, apri Safari e scrivi:</p><p><b id="ind"></b></p><p>PIN: <b id="pinv"></b></p><p class="nota">Poi tocca Condividi e "Aggiungi alla schermata Home".</p><form method="dialog"><button>Chiudi</button></form></dialog>
+<dialog id="dall"><h2>Allunga di 5 secondi</h2><label class="t" for="seg">Cosa succede dopo?</label><textarea id="seg" maxlength="2000"></textarea><div class="az"><button id="okall" class="vai">Allunga</button><button id="noall">Chiudi</button></div></dialog>
+<script>{
+const $=i=>document.getElementById(i),f=$('f'),schede=new Map();
+let foto=null,timer,daAllungare;
+const NOMI={video:'Video',foto:'Immagine','4k':'4K',allunga:'Video allungato'};
+async function api(u,o){
+  const r=await fetch('/api/'+u,o);
+  if(r.status===401){$('app').hidden=true;$('entra').hidden=false;throw Error('PIN')}
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(d.errore||'Qualcosa non ha funzionato. Riprova.');
+  return d;
+}
+const manda=(u,d={})=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+const bt=(t,fn)=>{const b=el('button',{type:'button',textContent:t});b.onclick=async()=>{b.disabled=true;try{await fn();await aggiorna()}catch(e){alert(e.message)}b.disabled=false};return b};
+function tempo(s){return s<60?s+' s':Math.round(s/60)+' min'}
+function aspetto(){
+  const v=f.tipo.value==='video';
+  document.querySelectorAll('[data-v]').forEach(e=>e.hidden=!v);
+  $('crea').textContent=v?'Crea video':'Crea immagine';
+  $('ante').hidden=$('togli').hidden=!foto;
+  if(foto)$('ante').src='/file/'+foto;
+  $('scegli').textContent=foto?'Cambia foto':'Parti da una foto';
+}
+f.addEventListener('change',aspetto);
+$('scegli').onclick=()=>$('fotofile').click();
+$('togli').onclick=()=>{foto=null;aspetto()};
+$('fotofile').onchange=async e=>{
+  const x=e.target.files[0];e.target.value='';if(!x)return;
+  $('err').textContent='';$('scegli').disabled=true;
+  try{const d=await api('carica',{method:'POST',body:x});foto=d.foto;f.formato.value=d.formato}catch(q){$('err').textContent=q.message}
+  $('scegli').disabled=false;aspetto();
+};
+f.onsubmit=async e=>{
+  e.preventDefault();$('err').textContent='';$('crea').disabled=true;
+  try{
+    await manda('crea',{tipo:f.tipo.value,idea:$('idea').value,stile:$('stile').value,camera:$('camera').value,formato:f.formato.value,qualita:f.qualita.value,secondi:f.secondi.value,foto});
+    await aggiorna();
+    if(innerWidth<900)$('lista').scrollIntoView({behavior:'smooth'});
+  }catch(q){$('err').textContent=q.message}
+  $('crea').disabled=false;
+};
+function scheda(l){
+  const a=el('article'),az=el('div',{className:'az'}),u='/file/'+l.file;
+  if(l.stato==='fatto'){
+    a.append(l.file.endsWith('.png')?el('img',{src:u,alt:l.idea,loading:'lazy'}):el('video',{src:u+'#t=0.1',controls:true,loop:true,playsInline:true,preload:'metadata'}));
+    if(l.tipo!=='4k'){
+      if(l.tipo==='foto')az.append(bt('Anima',async()=>{foto=l.file;f.tipo.value='video';f.formato.value=l.formato;$('idea').value=l.idea;aspetto();f.scrollIntoView({behavior:'smooth'})}));
+      else az.append(bt('Allunga',async()=>{daAllungare=l.id;$('seg').value=l.idea;$('dall').showModal()}));
+      az.append(bt('Porta in 4K',()=>manda(`lavori/${l.id}/4k`)));
+    }
+    az.append(el('a',{href:u+'?scarica=1',textContent:'Scarica'}));
+  }else{
+    const n=Math.round(l.avanzamento*100);
+    const t={'in coda':'In coda','in corso':n?`In lavorazione, ${n}%`:'Preparo il motore',annullato:'Annullato',errore:l.errore}[l.stato];
+    const b=el('div',{className:'att'},t);
+    if(l.stato==='in corso'){const i=el('i');i.style.width=n+'%';b.append(el('div',{className:'bar'},i))}
+    a.append(b);
+  }
+  if(l.stato==='in coda'||l.stato==='in corso')az.append(bt('Annulla',()=>manda(`lavori/${l.id}/annulla`)));
+  else az.append(bt('Elimina',async()=>{if(confirm('Eliminare per sempre dal PC?')){await manda(`lavori/${l.id}/elimina`);if(foto===l.file){foto=null;aspetto()}}}));
+  a.append(el('p',{textContent:l.idea}),el('p',{className:'nota',textContent:NOMI[l.tipo]+(l.stato==='fatto'?', fatto in '+tempo(l.durata):'')}),az);
+  return a;
+}
+async function aggiorna(){
+  clearTimeout(timer);let attivo=false;
+  try{
+    const d=await api('lavori'),vivi=new Set();
+    d.forEach((l,i)=>{
+      const k=l.stato+l.avanzamento;vivi.add(l.id);attivo||=l.stato.startsWith('in ');
+      let s=schede.get(l.id);
+      if(!s||s.k!==k){const n=scheda(l);if(s)s.e.replaceWith(n);s={k,e:n};schede.set(l.id,s)}
+      if($('lista').children[i]!==s.e)$('lista').insertBefore(s.e,$('lista').children[i]||null);
+    });
+    for(const[id,s]of schede)if(!vivi.has(id)){s.e.remove();schede.delete(id)}
+    $('vuoto').hidden=d.length>0;$('rete').hidden=true;
+  }catch(e){if(e.message==='PIN')return;$('rete').hidden=false}
+  timer=setTimeout(aggiorna,attivo?2000:8000);
+}
+$('okall').onclick=async()=>{try{await manda(`lavori/${daAllungare}/allunga`,{idea:$('seg').value});$('dall').close();aggiorna()}catch(e){alert(e.message)}};
+$('noall').onclick=()=>$('dall').close();
+$('tel').onclick=()=>$('dtel').showModal();
+$('entra').onsubmit=async e=>{e.preventDefault();$('errpin').textContent='';try{await manda('entra',{pin:$('pin').value});await via()}catch(q){if(q.message!=='PIN')$('errpin').textContent=q.message}};
+async function via(){
+  const o=await api('opzioni');
+  $('stile').replaceChildren(...o.stili.map(s=>new Option(s)));$('camera').replaceChildren(...o.camera.map(s=>new Option(s)));
+  $('ind').textContent=o.indirizzo;$('pinv').textContent=o.pin;
+  $('entra').hidden=true;$('app').hidden=false;aspetto();aggiorna();
+}
+via().catch(e=>{if(e.message!=='PIN'){$('app').hidden=false;$('rete').hidden=false}});
+}</script>
+</body>
+</html>
